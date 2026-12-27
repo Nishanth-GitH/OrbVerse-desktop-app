@@ -1,0 +1,284 @@
+# ORBVERSE security SEC-D2 (docs/SECURITY-SPEED-PLAN.md C3, §11):
+# offline dangerous-file warnings without Safe Browsing.
+# Builds Chromium's own download_file_types.asciipb policy (414 extensions)
+# with safe_browsing_mode=0 and uses it in DownloadTargetDeterminer, so
+# .exe/.msi/.scr/.hta/.js... get the "can harm your computer" warning; keeps
+# the danger level on the item and restores the DownloadRestrictions policy
+# values 1/2/4. Adds the user escape hatch
+# orbverse.security.dangerous_download_warnings (registered by 0003).
+# Needs patches/skip-upstream.txt (disable-download-quarantine and
+# windows-disable-download-warning-prompt skipped): without the second one
+# no warning can ever show, without the first no Mark-of-the-Web is written.
+
+diff --git a/chrome/browser/download/BUILD.gn b/chrome/browser/download/BUILD.gn
+--- a/chrome/browser/download/BUILD.gn
++++ b/chrome/browser/download/BUILD.gn
+@@ -386,10 +386,12 @@ source_set("impl") {
+     sources += [ "download_crx_util.cc" ]
+   }
+ 
++  # ORBVERSE: offline file-type danger levels work without Safe Browsing.
++  deps += [ "//components/safe_browsing/content/common/file_type_policies" ]
++
+   if (safe_browsing_mode != 0) {
+     deps += [
+       "//components/safe_browsing/content/browser/download:download_stats",
+-      "//components/safe_browsing/content/common/file_type_policies",
+     ]
+   }
+ 
+diff --git a/chrome/browser/download/chrome_download_manager_delegate.cc b/chrome/browser/download/chrome_download_manager_delegate.cc
+--- a/chrome/browser/download/chrome_download_manager_delegate.cc
++++ b/chrome/browser/download/chrome_download_manager_delegate.cc
+@@ -2349,6 +2349,9 @@ void ChromeDownloadManagerDelegate::OnDownloadTargetDetermined(
+     DownloadItemModel model(item);
+     model.DetermineAndSetShouldPreferOpeningInBrowser(
+         target_info.target_path, target_info.is_filetype_handled_safely);
++    // ORBVERSE: keep the offline file-type danger level (ShouldBlockFile and
++    // the download UI read it back).
++    model.SetDangerLevel(danger_level);
+   }
+   if (ShouldBlockFile(item, target_info.danger_type)) {
+     MaybeReportDangerousDownloadBlocked(
+@@ -2429,20 +2432,53 @@ bool ChromeDownloadManagerDelegate::IsOpenInBrowserPreferredForFile(
+ bool ChromeDownloadManagerDelegate::ShouldBlockFile(
+     download::DownloadItem* item,
+     download::DownloadDangerType danger_type) const {
++  // ORBVERSE: restored. With the offline file-type policy back, the
++  // DownloadRestrictions policy values 1, 2 and 4 work again (file type and
++  // local verdicts only; there are no cloud verdicts).
++  // Chrome-initiated background downloads should not be blocked.
++  if (item && !item->RequireSafetyChecks()) {
++    return false;
++  }
++
+   policy::DownloadRestriction download_restriction =
+       download_prefs_->download_restriction();
+ 
++  if (IsDangerTypeBlocked(danger_type)) {
++    return true;
++  }
++
++  bool file_type_dangerous =
++      (item && DownloadItemModel(item).GetDangerLevel() !=
++                   safe_browsing::DownloadFileType::NOT_DANGEROUS);
++
+   switch (download_restriction) {
+     case (policy::DownloadRestriction::NONE):
+       return false;
+ 
++    case (policy::DownloadRestriction::POTENTIALLY_DANGEROUS_FILES):
++      return danger_type != download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS ||
++             file_type_dangerous;
++
++    case (policy::DownloadRestriction::DANGEROUS_FILES): {
++      return (danger_type == download::DOWNLOAD_DANGER_TYPE_DANGEROUS_CONTENT ||
++              danger_type == download::DOWNLOAD_DANGER_TYPE_DANGEROUS_FILE ||
++              danger_type == download::DOWNLOAD_DANGER_TYPE_DANGEROUS_URL ||
++              danger_type ==
++                  download::DOWNLOAD_DANGER_TYPE_DANGEROUS_ACCOUNT_COMPROMISE ||
++              file_type_dangerous);
++    }
++
++    case (policy::DownloadRestriction::MALICIOUS_FILES): {
++      return (danger_type == download::DOWNLOAD_DANGER_TYPE_DANGEROUS_CONTENT ||
++              danger_type == download::DOWNLOAD_DANGER_TYPE_DANGEROUS_HOST ||
++              danger_type == download::DOWNLOAD_DANGER_TYPE_DANGEROUS_URL ||
++              danger_type ==
++                  download::DOWNLOAD_DANGER_TYPE_DANGEROUS_ACCOUNT_COMPROMISE);
++    }
++
+     case (policy::DownloadRestriction::ALL_FILES):
+       return true;
+ 
+-    // DownloadRestrictions policy key values 1, 2 and 4 treated as invalid
+-    case (policy::DownloadRestriction::POTENTIALLY_DANGEROUS_FILES):
+-    case (policy::DownloadRestriction::DANGEROUS_FILES):
+-    case (policy::DownloadRestriction::MALICIOUS_FILES):
+     default:
+       LOG(ERROR) << "Invalid download restriction value: "
+                  << static_cast<int>(download_restriction);
+diff --git a/chrome/browser/download/download_target_determiner.cc b/chrome/browser/download/download_target_determiner.cc
+--- a/chrome/browser/download/download_target_determiner.cc
++++ b/chrome/browser/download/download_target_determiner.cc
+@@ -26,6 +26,7 @@
+ #include "chrome/browser/download/download_prefs.h"
+ #include "chrome/browser/download/download_stats.h"
+ #include "chrome/browser/history/history_service_factory.h"
++#include "chrome/browser/orbverse/security/orbverse_security_prefs.h"
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/safe_browsing/metrics_collector/safe_browsing_metrics_collector_factory.h"
+ #include "chrome/browser/supervised_user/supervised_user_url_filtering_service_factory.h"
+@@ -38,6 +39,7 @@
+ #include "components/policy/core/common/policy_pref_names.h"
+ #include "components/prefs/pref_service.h"
+ #include "components/safe_browsing/buildflags.h"
++#include "components/safe_browsing/content/common/file_type_policies/file_type_policies.h"
+ #include "components/safe_browsing/core/browser/metrics_collector/safe_browsing_metrics_collector.h"
+ #include "components/supervised_user/core/browser/supervised_user_url_filtering_service.h"
+ #include "components/supervised_user/core/common/features.h"
+@@ -1360,7 +1362,8 @@ DownloadFileType::DangerLevel DownloadTargetDeterminer::GetDangerLevel(
+     return DownloadFileType::NOT_DANGEROUS;
+   }
+ 
+-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
++  // ORBVERSE: the offline file-type policy is used even without Safe
++  // Browsing, so .exe/.msi/.scr/.hta... downloads get a warning.
+   base::FilePath file_display_name = GetFileDisplayName();
+   DownloadFileType::DangerLevel danger_level =
+       safe_browsing::FileTypePolicies::GetInstance()->GetFileDangerLevel(
+@@ -1423,9 +1426,6 @@ DownloadFileType::DangerLevel DownloadTargetDeterminer::GetDangerLevel(
+        (download_->HasUserGesture() && visits == VISITED_REFERRER)))
+     return DownloadFileType::NOT_DANGEROUS;
+   return danger_level;
+-#else
+-  return DownloadFileType::NOT_DANGEROUS;
+-#endif
+ }
+ 
+ base::FilePath DownloadTargetDeterminer::GetFileDisplayName() const {
+@@ -1500,6 +1500,14 @@ bool DownloadTargetDeterminer::ShouldSuppressDangerousFileWarning() const {
+   }
+   return true;
+ #else
+-  return false;
++  // ORBVERSE: Settings > Downloads > "Warn about dangerous files" (on by
++  // default) is the user's escape hatch. The DownloadRestrictions policy
++  // still wins, and Mark-of-the-Web is written either way.
++  if (download_prefs_ && download_prefs_->download_restriction() !=
++                             policy::DownloadRestriction::NONE) {
++    return false;
++  }
++  return !GetProfile()->GetPrefs()->GetBoolean(
++      orbverse::security::prefs::kDangerousDownloadWarnings);
+ #endif
+ }
+diff --git a/chrome/browser/prefs/BUILD.gn b/chrome/browser/prefs/BUILD.gn
+--- a/chrome/browser/prefs/BUILD.gn
++++ b/chrome/browser/prefs/BUILD.gn
+@@ -459,9 +459,8 @@ source_set("impl") {
+     deps += [ "//chrome/browser/pdf:pdf_pref_names" ]
+   }
+ 
+-  if (safe_browsing_mode != 0) {
+-    deps += [ "//components/safe_browsing/content/common/file_type_policies" ]
+-  }
++  # ORBVERSE: file-type policy prefs are registered without Safe Browsing too.
++  deps += [ "//components/safe_browsing/content/common/file_type_policies" ]
+ 
+   if (is_mac) {
+     deps += [
+diff --git a/chrome/browser/prefs/browser_prefs.cc b/chrome/browser/prefs/browser_prefs.cc
+--- a/chrome/browser/prefs/browser_prefs.cc
++++ b/chrome/browser/prefs/browser_prefs.cc
+@@ -576,9 +576,8 @@
+ #include "components/enterprise/data_controls/core/browser/prefs.h"
+ #endif
+ 
+-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
++// ORBVERSE: file-type policies are built without Safe Browsing too.
+ #include "components/safe_browsing/content/common/file_type_policies/file_type_policies_prefs.h"
+-#endif
+ 
+ #if BUILDFLAG(CHROME_FOR_TESTING)
+ #include "chrome/browser/chrome_for_testing/prefs.h"
+@@ -2218,9 +2217,7 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry,
+ #if BUILDFLAG(IS_CHROMEOS)
+   settings::ResetSettingsHandler::RegisterProfilePrefs(registry);
+ #endif  // BUILDFLAG(IS_CHROMEOS)
+-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+-  safe_browsing::file_type::RegisterProfilePrefs(registry);
+-#endif
++  safe_browsing::file_type::RegisterProfilePrefs(registry);  // ORBVERSE
+   safety_check::prefs::RegisterProfilePrefs(registry);
+   SearchPrefetchService::RegisterProfilePrefs(registry);
+   blocked_content::SafeBrowsingTriggeredPopupBlocker::RegisterProfilePrefs(
+diff --git a/components/resources/BUILD.gn b/components/resources/BUILD.gn
+--- a/components/resources/BUILD.gn
++++ b/components/resources/BUILD.gn
+@@ -105,9 +105,8 @@ grit("components_resources") {
+     deps += [ "//components/resources/ssl/ssl_error_assistant:make_ssl_error_assistant_protobuf" ]
+   }
+ 
+-  if (safe_browsing_mode > 0) {
+-    deps += [ "//components/safe_browsing/content/resources/download_file_types:make_file_types_protobuf" ]
+-  }
++  # ORBVERSE: offline download file-type policy, also without Safe Browsing.
++  deps += [ "//components/safe_browsing/content/resources/download_file_types:make_file_types_protobuf" ]
+ 
+   if (is_android && safe_browsing_mode == 2) {
+     deps += [ "//components/safe_browsing/content/resources/real_time_url_checks_allowlist:make_real_time_url_allowlist_protobuf" ]
+diff --git a/components/resources/safe_browsing_resources.grdp b/components/resources/safe_browsing_resources.grdp
+--- a/components/resources/safe_browsing_resources.grdp
++++ b/components/resources/safe_browsing_resources.grdp
+@@ -3,7 +3,6 @@
+   <if expr="is_android and safe_browsing_mode == '2'">
+     <include name="IDR_REAL_TIME_URL_CHECKS_ALLOWLIST_PB" file="${root_gen_dir}\components\safe_browsing\content\resources\real_time_url_checks_allowlist\real_time_url_checks_allowlist.pb" use_base_dir="false" type="BINDATA" />
+   </if>
+-  <if expr="safe_browsing_mode != 0">
+-    <include name="IDR_DOWNLOAD_FILE_TYPES_PB" file="${root_gen_dir}\components\safe_browsing\content\resources\download_file_types\download_file_types.pb" use_base_dir="false" type="BINDATA" compress="gzip" />
+-  </if>
++  <!-- ORBVERSE: built without Safe Browsing too (offline file-type warnings). -->
++  <include name="IDR_DOWNLOAD_FILE_TYPES_PB" file="${root_gen_dir}\components\safe_browsing\content\resources\download_file_types\download_file_types.pb" use_base_dir="false" type="BINDATA" compress="gzip" />
+ </grit-part>
+diff --git a/components/safe_browsing/content/common/file_type_policies/BUILD.gn b/components/safe_browsing/content/common/file_type_policies/BUILD.gn
+--- a/components/safe_browsing/content/common/file_type_policies/BUILD.gn
++++ b/components/safe_browsing/content/common/file_type_policies/BUILD.gn
+@@ -4,32 +4,34 @@
+ 
+ import("//components/safe_browsing/buildflags.gni")
+ 
+-if (safe_browsing_mode != 0) {
+-  source_set("file_type_policies") {
+-    sources = [
+-      "file_type_policies.cc",
+-      "file_type_policies.h",
+-      "file_type_policies_policy_util.cc",
+-      "file_type_policies_policy_util.h",
+-      "file_type_policies_prefs.cc",
+-      "file_type_policies_prefs.h",
+-    ]
++# ORBVERSE: the offline file-type policy (download_file_types.asciipb) is built
++# even with safe_browsing_mode=0, so dangerous file types still get a warning.
++source_set("file_type_policies") {
++  sources = [
++    "file_type_policies.cc",
++    "file_type_policies.h",
++    "file_type_policies_policy_util.cc",
++    "file_type_policies_policy_util.h",
++    "file_type_policies_prefs.cc",
++    "file_type_policies_prefs.h",
++  ]
+ 
+-    public_deps = [
+-      "//base",
+-      "//components/safe_browsing/content/common/file_type_policies/proto:download_file_types_proto",
+-      "//url",
+-    ]
++  public_deps = [
++    "//base",
++    "//components/safe_browsing/content/common/file_type_policies/proto:download_file_types_proto",
++    "//url",
++  ]
+ 
+-    deps = [
+-      "//components/policy/core/browser",
+-      "//components/prefs",
+-      "//components/resources:components_resources",
+-      "//components/url_matcher",
+-      "//ui/base",
+-    ]
+-  }
++  deps = [
++    "//components/policy/core/browser",
++    "//components/prefs",
++    "//components/resources:components_resources",
++    "//components/url_matcher",
++    "//ui/base",
++  ]
++}
+ 
++if (safe_browsing_mode != 0) {
+   source_set("file_type_policies_test_support") {
+     testonly = true
+     sources = [

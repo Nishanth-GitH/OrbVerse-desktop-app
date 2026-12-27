@@ -1,0 +1,53 @@
+# ORBVERSE security SEC-D0 (docs/SECURITY-SPEED-PLAN.md C5, C6, §10, §11):
+# hooks src-overlay/chrome/browser/orbverse/security/orbverse_pref_defaults.cc
+# into pref registration: Orbverse prefs + safe defaults (password saving on,
+# Windows Hello before filling, WebRTC default_public_interface_only, quiet
+# notification prompts, "Ask where to save" off, JS optimiser blocked on
+# unfamiliar sites). Defaults only; user choices and policy still win.
+
+diff --git a/chrome/browser/prefs/BUILD.gn b/chrome/browser/prefs/BUILD.gn
+--- a/chrome/browser/prefs/BUILD.gn
++++ b/chrome/browser/prefs/BUILD.gn
+@@ -459,6 +459,9 @@ source_set("impl") {
+     deps += [ "//chrome/browser/pdf:pdf_pref_names" ]
+   }
+ 
++  # ORBVERSE: Orbverse security prefs and safe defaults (src-overlay).
++  deps += [ "//chrome/browser/orbverse/security:prefs" ]
++
+   # ORBVERSE: file-type policy prefs are registered without Safe Browsing too.
+   deps += [ "//components/safe_browsing/content/common/file_type_policies" ]
+ 
+diff --git a/chrome/browser/prefs/browser_prefs.cc b/chrome/browser/prefs/browser_prefs.cc
+--- a/chrome/browser/prefs/browser_prefs.cc
++++ b/chrome/browser/prefs/browser_prefs.cc
+@@ -60,6 +60,7 @@
+ #include "chrome/browser/notifications/notification_display_service_impl.h"
+ #include "chrome/browser/notifications/notifier_state_tracker.h"
+ #include "chrome/browser/notifications/platform_notification_service_impl.h"
++#include "chrome/browser/orbverse/security/orbverse_pref_defaults.h"
+ #include "chrome/browser/permissions/quiet_notification_permission_ui_state.h"
+ #include "chrome/browser/platform_experience/prefs.h"
+ #include "chrome/browser/prefs/chrome_pref_service_factory.h"
+@@ -2096,6 +2097,8 @@ void RegisterLocalState(PrefRegistrySimple* registry) {
+       policy::policy_prefs::kLocalNetworkAccessPermissionsPolicyDefaultEnabled,
+       false);
+ 
++  orbverse::security::RegisterLocalStatePrefs(registry);  // ORBVERSE
++
+   // This is intentionally last.
+   RegisterLocalStatePrefsForMigration(registry);
+ }
+@@ -2640,6 +2643,12 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry,
+ #endif  // BUILDFLAG(IS_ANDROID)
+ 
+   registry->RegisterBooleanPref(prefs::kStaticStorageQuotaEnabled, false);
++
++  // ORBVERSE: Orbverse's own security prefs, then Orbverse's safe defaults
++  // for upstream prefs. Must stay last: defaults can only be changed after
++  // the pref is registered.
++  orbverse::security::RegisterProfilePrefs(registry);
++  orbverse::security::OverrideProfilePrefDefaults(registry);
+ }
+ 
+ void RegisterUserProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {

@@ -1,0 +1,45 @@
+# ORBVERSE security SEC-N1 (docs/SECURITY-SPEED-PLAN.md §8): DNS-over-HTTPS
+# on by default in automatic mode (falls back to normal DNS) with Quad9 as
+# the default provider; re-enables the DoH same-provider upgrade table for
+# users who pick "current service provider".
+
+diff --git a/chrome/browser/net/default_dns_over_https_config_source.cc b/chrome/browser/net/default_dns_over_https_config_source.cc
+--- a/chrome/browser/net/default_dns_over_https_config_source.cc
++++ b/chrome/browser/net/default_dns_over_https_config_source.cc
+@@ -27,9 +27,19 @@ DefaultDnsOverHttpsConfigSource::DefaultDnsOverHttpsConfigSource(
+   // result in reentrancy and mess up registration between this code and
+   // NetworkService creation.
+   if (set_up_pref_defaults) {
++    // ORBVERSE (docs/SECURITY-SPEED-PLAN.md §8): DNS-over-HTTPS on by default
++    // in automatic mode (falls back to normal DNS when DoH fails: captive
++    // portals, blocked resolvers, split DNS), with Quad9 as the default
++    // provider (non-profit, blocks known malicious domains). Chromium still
++    // turns DoH off on managed machines and with parental controls. To change
++    // the default provider, change kOrbverseDefaultDohTemplate.
++    static constexpr char kOrbverseDefaultDohTemplate[] =
++        "https://dns.quad9.net/dns-query";
+     local_state->SetDefaultPrefValue(prefs::kDnsOverHttpsMode,
+                                      base::Value(SecureDnsConfig::ModeToString(
+-                                         net::SecureDnsMode::kOff)));
++                                         net::SecureDnsMode::kAutomatic)));
++    local_state->SetDefaultPrefValue(prefs::kDnsOverHttpsTemplates,
++                                     base::Value(kOrbverseDefaultDohTemplate));
+   }
+ }
+ 
+diff --git a/services/network/public/cpp/features.cc b/services/network/public/cpp/features.cc
+--- a/services/network/public/cpp/features.cc
++++ b/services/network/public/cpp/features.cc
+@@ -82,8 +82,11 @@ BASE_FEATURE(kSplitAuthCacheByNetworkIsolationKey,
+              base::FEATURE_DISABLED_BY_DEFAULT);
+ 
+ // Enable usage of hardcoded DoH upgrade mapping for use in automatic mode.
++// ORBVERSE: re-enabled (ungoogled turned it off). Only used in automatic mode
++// when no DoH template is set, i.e. when the user picks "your current service
++// provider"; the Orbverse default template (Quad9) takes precedence.
+ BASE_FEATURE(kDnsOverHttpsUpgrade,
+-             base::FEATURE_DISABLED_BY_DEFAULT
++             base::FEATURE_ENABLED_BY_DEFAULT
+ );
+ 
+ // When enabled, the requests in a third party context to domains included in

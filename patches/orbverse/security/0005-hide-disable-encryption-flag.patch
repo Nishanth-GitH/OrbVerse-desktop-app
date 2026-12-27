@@ -1,0 +1,22 @@
+# ORBVERSE security SEC-P5 (docs/SECURITY-SPEED-PLAN.md C8): hide
+# ungoogled-chromium-windows' "disable-encryption" entry in chrome://flags
+# (plain-text cookies and passwords). The switch stays for developers.
+
+diff --git a/chrome/browser/about_flags.cc b/chrome/browser/about_flags.cc
+--- a/chrome/browser/about_flags.cc
++++ b/chrome/browser/about_flags.cc
+@@ -14557,6 +14557,14 @@ void GetStorage(Profile* profile, GetStorageCallback callback) {
+ 
+ bool ShouldSkipConditionalFeatureEntry(const flags_ui::FlagsStorage* storage,
+                                        const FeatureEntry& entry) {
++  // ORBVERSE (docs/SECURITY-SPEED-PLAN.md C8): hide ungoogled-chromium-windows'
++  // "disable-encryption" flag. It stores cookies and passwords in plain text
++  // and must not be one click away in chrome://flags. The command-line switch
++  // still exists for developers.
++  if (std::string_view("disable-encryption") == entry.internal_name) {
++    return true;
++  }
++
+   version_info::Channel channel = chrome::GetChannel();
+ #if BUILDFLAG(IS_CHROMEOS)
+   // enable-ui-devtools is only available on for non Stable channels.

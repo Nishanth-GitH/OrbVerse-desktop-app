@@ -12,3 +12,9 @@ orbverse/ui/0003-menus.patch
 orbverse/omnibox/0001-centred-address-bar.patch
 orbverse/omnibox/0002-lock-icon.patch
 orbverse/webui/0001-shared-styles.patch
+# orbverse/security
+orbverse/security/0001-download-file-type-policies.patch
+orbverse/security/0002-site-familiarity-without-safe-browsing.patch
+orbverse/security/0003-safe-defaults.patch
+orbverse/security/0004-doh-defaults.patch
+orbverse/security/0005-hide-disable-encryption-flag.patch
