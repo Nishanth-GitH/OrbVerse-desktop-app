@@ -1355,3 +1355,141 @@ Web sources (secondary; vendor figures are self-reported):
 Network note for this research: only GitHub hosts were reachable from the research
 environment; the web sources above were read through search results, not fetched in
 full, so their figures are quoted as reported [U unless also checked in source code].
+
+---
+
+## Implementation status (speed work, 2026-12-27)
+
+Nothing below is compiled yet; every patch applies with
+`python3 scripts/check_patches.py` on top of ungoogled + ungoogled-windows at
+159.0.8154.112. Feature names, namespaces, headers, preprocessor guards, pref
+names and function signatures were checked against the 159 sources.
+
+### Patches (`patches/orbverse/speed/`, appended to `patches/series`)
+
+Numbering is sequential; the plan IDs from section 10 are in brackets.
+
+| Patch | Plan ID | What | Files |
+|---|---|---|---|
+| `0001-feature-defaults.patch` | speed/0001 | Tier A compiled-in feature defaults via the existing extra-overrides vector in `ChromeFeatureListCreator::SetUpFieldTrials()` (`--enable/--disable-features` and chrome://flags still win) | `chrome/browser/metrics/chrome_feature_list_creator.cc` |
+| `0002-feature-param-defaults.patch` | speed/0002 | `ProcessHtmlDataImmediately` params `first`/`main`/`rest` = true (study value; `child` stays false) | `third_party/blink/common/features.cc` |
+| `0003-memory-saver-default-on.patch` | speed/0003 | Memory saver on (`kMemorySaverModeState` = `kEnabled`, legacy bool = true) | `components/performance_manager/user_tuning/prefs.cc` |
+| `0004-memory-saver-times.patch` | speed/0004 | Later 4 h / Balanced 1 h (default, = `kMedium`) / Sooner 15 min; enum and pref unchanged | `chrome/browser/performance_manager/policies/memory_saver_mode_policy.cc` |
+| `0005-preload-standard-default.patch` | speed/0005 | `NetworkPredictionOptions::kDefault = kStandard` (on top of ungoogled's `kDisabled` hunk) | `chrome/browser/preloading/preloading_prefs.h` |
+| `0006-preload-pause-metered.patch` | speed/0007 | `IsSomePreloadingEnabled()` returns `kDataSaverEnabled` when `net::NetworkChangeNotifier::GetConnectionCost()` is `CONNECTION_COST_METERED` (Windows cost API in the browser process; unknown = not paused); `//net` added to the `prefs` source_set deps | `chrome/browser/preloading/preloading_prefs.cc`, `chrome/browser/preloading/BUILD.gn` |
+| `0007-performance-settings-copy.patch` | part of speed/0008 | Settings copy: Later / Balanced (recommended) / Sooner with real times; Preload sub-label "Sites can tell what you might open. Paused on metered connections."; Extended preloading radio hidden | `chrome/app/settings_strings.grdp`, `chrome/app/settings_chromium_strings.grdp`, `chrome/browser/resources/settings/performance_page/speed_page.html.ts` |
+| `omnibox/0001` (reworked in place) | "ui rework" | Glide: layout once at the target state, animate only layer transforms/opacity with `views::AnimationBuilder`, temporary layers dropped at rest; snap on the first keypress during a glide; load line paints once into its own layer, progress = scaleX transform, fade = layer opacity. Behaviour otherwise identical | `location_bar_view.{h,cc}`, `toolbar_view.cc` (others unchanged) |
+
+GN: the section 5 pinning block is in `flags.orbverse.gn` (all five args are
+`declare_args()` in 159 and not set upstream).
+
+### Shipped defaults and how to change them
+
+| Default | Value | Change in |
+|---|---|---|
+| Tier A features | AsyncThreadPoolInit, DeferSessionStorageScavengingOnStartup, PrioritizeCompositorTaskRunnerOnStartup, PrioritizeResizeTaskRunnerOnStartup, SendGPUChannelEarly, WebUIBundledCodeCache, SQLitePersistentCookieStoreEarlyInit, StreamlineRendererInit, PreferWarmRendererProcess, ProcessHtmlDataImmediately, PrioritizeMainFrameNavigationNetworkResponse, BindURLLoaderFactoryToHighPriorityTaskRunner, PreconnectManagerDirectFastPath, EarlyCookieLoadOnPreconnect, Path2DPaintCache, KeepHostResolverJobAliveForCache, InfiniteTabsFreezingOnMemoryPressure (+ DiscardOnCommitLimit off), ThrottleRepeatedNoDamageFrames, BatterySaverModeAlignWakeUps, LowerHighResolutionTimerThreshold | `AddOrbverseSpeedFeatureOverrides()` in speed/0001 (one line each); per user: `--disable-features=` |
+| Dropped from Tier A | `DeferSpellcheckInitialization`: macOS-only in 159 (`#if BUILDFLAG(IS_MAC)`), would not compile on Windows | — |
+| Memory saver | on, Balanced = 1 h | speed/0003, speed/0004 |
+| Preload pages | Standard, paused on metered, no Extended | speed/0005, 0006, 0007 |
+| Memory-pressure freezing | on (Windows thresholds from the feature params) | speed/0001 |
+
+No Google service features, no storage-format features, nothing from section
+4.2.3 "Excluded"; no security setting was weakened (CFG pinned on, site
+isolation untouched).
+
+### Remaining (not done here)
+
+- **speed/0006 "Keep this site awake"** (tab context menu + page info). Not
+  done: a new `tabs::TabContextMenuCommand` value must be handled in every
+  exhaustive `switch` over that enum (`tab_strip_model.cc` has several;
+  compile error under `-Wswitch` otherwise), which needs a full-tree grep
+  this environment cannot do cheaply. Write it with the full tree: add the
+  command, `TabMenuModel` item (string via a new grdp in `src-overlay/`),
+  enable/execute in `TabStripModel` calling
+  `performance_manager::user_tuning::prefs::AddSiteToTabDiscardExceptionsList()`
+  (already in 159, same list as Settings' "Always keep these sites active",
+  which works today). Command IDs 55400–55499 are reserved for any IDC needed.
+- **speed/0008 layout part**: "Keep these sites awake" row, Energy saver mode
+  radio, Speed report row (design approval pending, section 7).
+- **speed/0009** sleeping-tab visuals (UI plan may own), **speed/0010** Speed
+  report page (S4).
+- **Tier B** features: A/B on the same binary with `--enable-features` via the
+  benchmark workflow before promotion (section 11).
+
+### Proposals for the pipeline owner (not edited here)
+
+1. **Benchmark workflow**: `docs/proposals/bench-x64.yml` plus
+   `docs/proposals/bench/{run,compare,finch_gap}.py` (copy to
+   `.github/workflows/` and `scripts/bench/`). Uses the
+   `ORBVERSE_<v>_chromedriver_x64.zip` that `package.py` already produces.
+   TODOs inside: pinned Speedometer/JetStream SHAs, ungoogled release tag
+   name, the security patches' "familiar origin" mechanism for headline runs.
+   `finch_gap.py` was run against the 159 config: 0 missing, 0 to prune.
+2. **PGO check (section 4.1.2) — correction [V]**: the plan's "count profile
+   warnings in the ninja log" cannot work as written, because
+   `build/config/compiler/pgo/BUILD.gn` (159, lines 164–172) passes
+   `-Wno-profile-instr-unprofiled -Wno-profile-instr-out-of-date
+   -Wno-backend-plugin`. Proposed stage-1 diagnostic instead (after `gn gen`,
+   in `build.py` or the stage action):
+   ```powershell
+   # Recompile a sample of hot TUs with the profile warnings re-enabled.
+   $tus = 'obj/v8/v8_base_without_compiler/objects.obj',
+          'obj/third_party/blink/renderer/core/core/document.obj'
+   foreach ($t in $tus) {
+     $cmd = (& out\Default\gn.exe ... ) # or: ninja -C out\Default -t commands -s $t
+     $cmd = (ninja -C out\Default -t commands -s $t | Select-Object -Last 1) `
+       -replace '-Wno-profile-instr-out-of-date','-Wprofile-instr-out-of-date' `
+       -replace '-Wno-backend-plugin','-Wbackend-plugin'
+     cmd /c "cd out\Default && $cmd -o NUL 2>&1" | Select-String 'profile' |
+       Tee-Object -Append pgo-warnings.txt
+   }
+   ```
+   Upload `pgo-warnings.txt`; a high count of "out of date"/"no profile data"
+   on hot TUs means the LLVM 23.1 vs Google-clang question (section 15 Q3)
+   must be answered.
+3. **V8 builtins profile check**: fail stage 1 if
+   `build\src\v8\tools\builtins-pgo\profiles\x64-rl.profile` is missing after
+   `clone.py` (otherwise builtins silently lose PGO):
+   `if (-not (Test-Path build\src\v8\tools\builtins-pgo\profiles\x64-rl.profile)) { throw 'V8 builtins PGO profile missing' }`
+4. **ThinLTO cache size**: the pinned `thin_lto_enable_cache = true` writes
+   `out\Default\thinlto-cache` (policy up to 10 % disk / 40 GB). Log its size
+   in the `[orbverse-disk]` lines; if it threatens the archive/disk budget,
+   add `thin_lto_cache_policy`-style pruning or delete it after the
+   `chrome.dll` link completes.
+5. **Pagefile** for the `chrome.dll` link (section 4.1.1 / SP2): only if M0
+   shows the link stalling.
+
+### Compile-risk hotspots (check first if the CI compile fails)
+
+- speed/0001 includes `content/common/features.h` (content-internal) from
+  `chrome/browser` for three features. Compiles and links in the monolithic
+  build (`gn check` is not run), but is a layering exception; if it ever
+  breaks, drop those three lines.
+- speed/0001 relies on `base::FeatureList::FeatureOverrideInfo` being
+  `std::pair<const std::reference_wrapper<const Feature>, OverrideState>`
+  and `VariationsService::SetUpFieldTrials(const std::vector<...>&, ...)`
+  (both [V] at 159).
+- omnibox/0001: `views::AnimationBuilder` / `AnimationSequenceBlock`
+  (`SetTransform(ui::Layer*, gfx::Transform, Tween)`, `SetOpacity`, `At()`),
+  `ui::LayerAnimator::StopAnimating()` / `StopAnimatingProperty(TRANSFORM)`,
+  `View::GetMirrored()`; the glide's finish step is posted (it destroys
+  layers whose animator reports the end). Behaviour to watch: hit-testing
+  of the centred lock (no transform at rest, so unchanged), RTL scale origin
+  of the load line.
+- speed/0004 changes times that upstream unit tests assert (not built here).
+- speed/0007 changes English strings only; other locales fall back until
+  translated.
+
+### Merge notes
+
+- `patches/series`: this branch appends a `# orbverse/speed` block at the
+  end; keep it after the UI/omnibox patches (speed/0001 has no dependency on
+  them; omnibox/0001 was edited in place).
+- Possible overlaps with other agents: `third_party/blink/common/features.cc`
+  (security fingerprinting patches may edit it; our hunk is the
+  `ProcessHtmlDataImmediately` params only), `chrome/app/settings_*strings.grdp`
+  (security/branding may edit nearby messages), `flags.orbverse.gn` (others
+  may append; blocks are independent). The security plan's SEC-F0 flips
+  defaults inside the feature definition files instead of the override list:
+  both mechanisms coexist; do not list the same feature in both.
+- `docs/SPEED-PLAN.md`: only this section was appended.
