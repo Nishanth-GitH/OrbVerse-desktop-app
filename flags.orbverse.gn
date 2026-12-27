@@ -1,0 +1,6 @@
+# ORBVERSE GN args, appended after ungoogled-chromium/flags.gn and
+# ungoogled-chromium-windows/flags.windows.gn by build.py.
+# gn gen runs with --fail-on-unused-args: only add args that exist and are not
+# already set upstream. Branding is done via the BRANDING file swap
+# (patches/orbverse/branding), NOT is_chrome_branded (must stay false).
+# Intentionally empty for M0.

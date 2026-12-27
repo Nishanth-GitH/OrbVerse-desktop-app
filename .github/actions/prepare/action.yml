@@ -1,0 +1,53 @@
+# Adapted from ungoogled-chromium-windows .github/actions/prepare
+# (BSD-3-Clause, see ungoogled-chromium-windows/LICENSE and NOTICE).
+name: Prepare Build Environment
+description: Report disk, free disk if needed, set up Python, copy workspace, install stage deps and Windows SDK
+inputs:
+  python-version:
+    description: Python version
+    required: false
+    default: '3.12'
+runs:
+  using: composite
+  steps:
+    - name: Disk report (job start)
+      shell: pwsh
+      run: Get-PSDrive -PSProvider FileSystem | Format-Table Name, @{n='UsedGB';e={[math]::Round($_.Used/1GB,1)}}, @{n='FreeGB';e={[math]::Round($_.Free/1GB,1)}}, Root -AutoSize
+
+    - name: Free disk space if needed
+      shell: pwsh
+      run: ./scripts/free_disk.ps1 -MinFreeGB 100
+
+    - name: Set up Python ${{ inputs.python-version }}
+      uses: actions/setup-python@v6
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Init
+      shell: pwsh
+      run: Copy-Item -Path . -Destination 'C:\orbverse' -Recurse
+
+    - name: Setup Stage
+      shell: pwsh
+      run: npm install
+      working-directory: ./.github/actions/stage
+
+    - name: Install Windows SDK 10.0.28000.0
+      shell: pwsh
+      run: |
+        if (Test-Path 'C:\Program Files (x86)\Windows Kits\10\Include\10.0.28000.0') {
+          Write-Host 'SDK 10.0.28000.0 already installed.'
+          exit 0
+        }
+        $installer = "$env:TEMP\winsdksetup.exe"
+        Invoke-WebRequest -Uri 'https://download.microsoft.com/download/38ab8f6d-3676-4860-ae84-3361308b9d7f/KIT_BUNDLE_WINDOWSSDK_MEDIACREATION/winsdksetup.exe' -OutFile $installer
+        $features = '/features OptionId.DesktopCPPx64 OptionId.DesktopCPPx86 OptionId.DesktopCPPArm64 OptionId.WindowsDesktopDebuggers OptionId.UWPCPP OptionId.SigningTools /q /norestart /ceip off'
+        $proc = Start-Process -FilePath $installer -ArgumentList $features -PassThru -Wait
+        if ($proc.ExitCode -ne 0) { throw "winsdksetup.exe failed with code $($proc.ExitCode)" }
+        if (-not (Test-Path 'C:\Program Files (x86)\Windows Kits\10\Include\10.0.28000.0')) {
+          throw 'SDK 10.0.28000.0 not found after install.'
+        }
+
+    - name: Disk report (after prepare)
+      shell: pwsh
+      run: Get-PSDrive -PSProvider FileSystem | Format-Table Name, @{n='UsedGB';e={[math]::Round($_.Used/1GB,1)}}, @{n='FreeGB';e={[math]::Round($_.Free/1GB,1)}}, Root -AutoSize

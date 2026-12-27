@@ -1,0 +1,17 @@
+# Adapted from ungoogled-chromium-windows .github/actions/stage
+# (BSD-3-Clause, see ungoogled-chromium-windows/LICENSE and NOTICE).
+name: 'Stage'
+description: 'One relay stage of the ORBVERSE build'
+inputs:
+  finished:
+    description: If a previous stage already finished the build, the stage will set all output variables to the input ones and exit
+    required: true
+  from_artifact:
+    description: If a previous stage already uploaded build artifacts, the stage will resume building
+    required: true
+outputs:
+  finished:
+    description: Whether the build has finished (installer and zip uploaded)
+runs:
+  using: 'node24'
+  main: 'index.js'
