@@ -1436,7 +1436,6 @@ isolation untouched).
    $tus = 'obj/v8/v8_base_without_compiler/objects.obj',
           'obj/third_party/blink/renderer/core/core/document.obj'
    foreach ($t in $tus) {
-     $cmd = (& out\Default\gn.exe ... ) # or: ninja -C out\Default -t commands -s $t
      $cmd = (ninja -C out\Default -t commands -s $t | Select-Object -Last 1) `
        -replace '-Wno-profile-instr-out-of-date','-Wprofile-instr-out-of-date' `
        -replace '-Wno-backend-plugin','-Wbackend-plugin'
@@ -1454,8 +1453,8 @@ isolation untouched).
 4. **ThinLTO cache size**: the pinned `thin_lto_enable_cache = true` writes
    `out\Default\thinlto-cache` (policy up to 10 % disk / 40 GB). Log its size
    in the `[orbverse-disk]` lines; if it threatens the archive/disk budget,
-   add `thin_lto_cache_policy`-style pruning or delete it after the
-   `chrome.dll` link completes.
+   delete `out\Default\thinlto-cache` once the `chrome.dll` link has
+   completed (it is only useful while that link is unfinished).
 5. **Pagefile** for the `chrome.dll` link (section 4.1.1 / SP2): only if M0
    shows the link stalling.
 
