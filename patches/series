@@ -19,3 +19,4 @@ orbverse/speed/0003-memory-saver-default-on.patch
 orbverse/speed/0004-memory-saver-times.patch
 orbverse/speed/0005-preload-standard-default.patch
 orbverse/speed/0006-preload-pause-metered.patch
+orbverse/speed/0007-performance-settings-copy.patch
