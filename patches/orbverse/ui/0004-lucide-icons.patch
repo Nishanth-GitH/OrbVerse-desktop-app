@@ -1,0 +1,172 @@
+Orbverse: Lucide icons for the toolbar and menus.
+
+35 Lucide icons (lucide-static 1.96.0, ISC; licence and credits entry in
+src-overlay/third_party/orbverse_lucide) are converted to Chromium vector
+icons in src-overlay/components/vector_icons/orbverse/ (24 px canvas,
+stroke 1.5, as design/source/build.mjs draws them; 16 px in the toolbar and
+menus, 14 px in the address bar) and listed in components_vector_icons, so
+they are vector_icons::kOrbverse<Name>Icon everywhere. The licence-only
+//third_party/orbverse_lucide target is a dep of //components/vector_icons so
+about:credits lists Lucide.
+
+Vector icon strokes get round joins (Lucide's stroke-linejoin="round"; the
+default miter join only affects the few stroked Chromium icons).
+
+Toolbar: back arrow-left, forward arrow-right, reload rotate-cw, stop x, app
+menu ellipsis (design/pictures/Main.png, Icons.png). App menu rows use the
+icons in ui/0005; the address bar in omnibox/0003.
+
+--- a/components/vector_icons/BUILD.gn
++++ b/components/vector_icons/BUILD.gn
+@@ -529,6 +529,46 @@
+       "work_old.icon",
+     ]
+ 
++    # ORBVERSE: Lucide icons used by the Orbverse UI (lucide-static 1.96.0,
++    # ISC licence, //third_party/orbverse_lucide). 24 px canvas, stroke 1.5.
++    sources += [
++      "orbverse/orbverse_activity.icon",
++      "orbverse/orbverse_app_window.icon",
++      "orbverse/orbverse_arrow_left.icon",
++      "orbverse/orbverse_arrow_right.icon",
++      "orbverse/orbverse_book_open.icon",
++      "orbverse/orbverse_bookmark.icon",
++      "orbverse/orbverse_cast.icon",
++      "orbverse/orbverse_columns_2.icon",
++      "orbverse/orbverse_copy.icon",
++      "orbverse/orbverse_download.icon",
++      "orbverse/orbverse_ellipsis.icon",
++      "orbverse/orbverse_globe.icon",
++      "orbverse/orbverse_hat_glasses.icon",
++      "orbverse/orbverse_history.icon",
++      "orbverse/orbverse_info.icon",
++      "orbverse/orbverse_key_round.icon",
++      "orbverse/orbverse_layers.icon",
++      "orbverse/orbverse_list_tree.icon",
++      "orbverse/orbverse_lock.icon",
++      "orbverse/orbverse_maximize.icon",
++      "orbverse/orbverse_minus.icon",
++      "orbverse/orbverse_panel_left.icon",
++      "orbverse/orbverse_plus.icon",
++      "orbverse/orbverse_printer.icon",
++      "orbverse/orbverse_puzzle.icon",
++      "orbverse/orbverse_rotate_cw.icon",
++      "orbverse/orbverse_search.icon",
++      "orbverse/orbverse_settings.icon",
++      "orbverse/orbverse_star.icon",
++      "orbverse/orbverse_terminal.icon",
++      "orbverse/orbverse_trash_2.icon",
++      "orbverse/orbverse_triangle_alert.icon",
++      "orbverse/orbverse_users.icon",
++      "orbverse/orbverse_x.icon",
++      "orbverse/orbverse_zoom_in.icon",
++    ]
++
+     if (is_chromeos) {
+       sources += [ "notification_download_old.icon" ]
+     }
+@@ -595,6 +635,7 @@
+     ":components_vector_icons",
+     "//base",
+     "//skia",
++    "//third_party/orbverse_lucide",  # ORBVERSE: Lucide licence
+     "//ui/gfx",
+   ]
+ }
+--- a/ui/gfx/paint_vector_icon.cc
++++ b/ui/gfx/paint_vector_icon.cc
+@@ -149,6 +149,9 @@
+       flags_array.back().setColor(color);
+       flags_array.back().setAntiAlias(true);
+       flags_array.back().setStrokeCap(cc::PaintFlags::kRound_Cap);
++      // Orbverse: round joins, as in the Lucide icons the UI uses
++      // (stroke-linejoin="round").
++      flags_array.back().setStrokeJoin(cc::PaintFlags::kRound_Join);
+     };
+ 
+     if (paths.empty() || command_type == NEW_PATH) {
+--- a/chrome/browser/ui/views/toolbar/back_forward_button.cc
++++ b/chrome/browser/ui/views/toolbar/back_forward_button.cc
+@@ -46,12 +46,9 @@
+   SetTriggerableEventFlags(ui::EF_LEFT_MOUSE_BUTTON |
+                            ui::EF_MIDDLE_MOUSE_BUTTON);
+   if (direction == Direction::kBack) {
+-    SetVectorIcons(features::IsRoundedIconsEnabled()
+-                       ? vector_icons::kArrowBackIcon
+-                       : vector_icons::kBackArrowChromeRefreshOldIcon,
+-                   features::IsRoundedIconsEnabled()
+-                       ? vector_icons::kArrowBackIcon
+-                       : kBackArrowTouchOldIcon);
++    // Orbverse: Lucide arrow-left (design/pictures/Main.png).
++    SetVectorIcons(vector_icons::kOrbverseArrowLeftIcon,
++                   vector_icons::kOrbverseArrowLeftIcon);
+     SetTooltipText(l10n_util::GetStringUTF16(IDS_TOOLTIP_BACK));
+     GetViewAccessibility().SetName(l10n_util::GetStringUTF16(IDS_ACCNAME_BACK));
+     GetViewAccessibility().SetDescription(
+@@ -60,12 +57,9 @@
+     SetProperty(views::kElementIdentifierKey, kToolbarBackButtonElementId);
+     set_menu_identifier(kToolbarBackButtonMenuElementId);
+   } else {
+-    SetVectorIcons(features::IsRoundedIconsEnabled()
+-                       ? vector_icons::kArrowForwardIcon
+-                       : vector_icons::kForwardArrowChromeRefreshOldIcon,
+-                   features::IsRoundedIconsEnabled()
+-                       ? vector_icons::kArrowForwardIcon
+-                       : kForwardArrowTouchOldIcon);
++    // Orbverse: Lucide arrow-right (design/pictures/Main.png).
++    SetVectorIcons(vector_icons::kOrbverseArrowRightIcon,
++                   vector_icons::kOrbverseArrowRightIcon);
+     SetTooltipText(l10n_util::GetStringUTF16(IDS_TOOLTIP_FORWARD));
+     GetViewAccessibility().SetName(
+         l10n_util::GetStringUTF16(IDS_ACCNAME_FORWARD));
+--- a/chrome/browser/ui/views/toolbar/reload_button.cc
++++ b/chrome/browser/ui/views/toolbar/reload_button.cc
+@@ -65,18 +65,11 @@
+       metrics_recorder_(
+           profile ? std::make_unique<WaapUIMetricsRecorder>(profile) : nullptr),
+       command_updater_(command_updater),
+-      reload_icon_(features::IsRoundedIconsEnabled()
+-                       ? vector_icons::kRefreshIcon
+-                       : vector_icons::kReloadChromeRefreshOldIcon),
+-      reload_touch_icon_(features::IsRoundedIconsEnabled()
+-                             ? vector_icons::kRefreshIcon
+-                             : kReloadTouchOldIcon),
+-      stop_icon_(features::IsRoundedIconsEnabled()
+-                     ? kCloseIcon
+-                     : kNavigateStopChromeRefreshOldIcon),
+-      stop_touch_icon_(features::IsRoundedIconsEnabled()
+-                           ? kCloseIcon
+-                           : kNavigateStopTouchOldIcon),
++      // Orbverse: Lucide rotate-cw and x (design/pictures/Main.png).
++      reload_icon_(vector_icons::kOrbverseRotateCwIcon),
++      reload_touch_icon_(vector_icons::kOrbverseRotateCwIcon),
++      stop_icon_(vector_icons::kOrbverseXIcon),
++      stop_touch_icon_(vector_icons::kOrbverseXIcon),
+       double_click_timer_delay_(views::GetDoubleClickInterval()),
+       mode_switch_timer_delay_(base::Milliseconds(1350)),
+       metrics_dispatcher_(metrics_dispatcher) {
+--- a/chrome/browser/ui/views/toolbar/browser_app_menu_button.cc
++++ b/chrome/browser/ui/views/toolbar/browser_app_menu_button.cc
+@@ -22,6 +22,7 @@
+ #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
+ #include "chrome/grit/browser_resources.h"
+ #include "components/feature_engagement/public/feature_constants.h"
++#include "components/vector_icons/vector_icons.h"
+ #include "third_party/skia/include/core/SkColor.h"
+ #include "ui/accessibility/ax_action_data.h"
+ #include "ui/base/metadata/metadata_impl_macros.h"
+@@ -151,12 +152,8 @@
+ }
+ 
+ void BrowserAppMenuButton::UpdateIcon() {
+-  const gfx::VectorIcon& icon =
+-      ui::TouchUiController::Get()->touch_ui()
+-          ? features::IsRoundedIconsEnabled() ? kMoreVertIcon
+-                                              : kBrowserToolsTouchOldIcon
+-      : features::IsRoundedIconsEnabled() ? kMoreVertIcon
+-                                          : kBrowserToolsChromeRefreshOldIcon;
++  // Orbverse: Lucide ellipsis (design/pictures/Main.png).
++  const gfx::VectorIcon& icon = vector_icons::kOrbverseEllipsisIcon;
+   const int icon_size = GetIconSize();
+ 
+   for (auto state : kButtonStates) {

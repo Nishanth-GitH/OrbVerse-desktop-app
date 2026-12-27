@@ -1,0 +1,18 @@
+Name: Lucide
+URL: https://lucide.dev/
+Version: 1.96.0
+Update Mechanism: Manual
+License: ISC, MIT
+License File: LICENSE
+Shipped: yes
+Security Critical: no
+
+Description:
+Lucide icons used by the Orbverse UI (app menu, toolbar, address bar). The
+icons were converted from lucide-static 1.96.0 SVGs to Chromium vector icon
+files, which live in //components/vector_icons/orbverse/. This directory only
+carries the licence so that it appears in about:credits.
+
+Local Modifications: Vendored by Orbverse (not part of upstream Chromium).
+SVG paths rewritten as .icon commands (absolute coordinates, stroke 1.5 on a
+24 px canvas).

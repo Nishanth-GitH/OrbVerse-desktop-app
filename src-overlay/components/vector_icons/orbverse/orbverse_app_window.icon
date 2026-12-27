@@ -1,0 +1,23 @@
+// Copyright 2026 The Orbverse Project. All rights reserved.
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+//
+// Lucide "app-window" (lucide-static 1.96.0, ISC licence:
+// third_party/orbverse_lucide/LICENSE). 24 px canvas, stroke 1.5, round
+// caps and joins, as in design/source/build.mjs.
+
+CANVAS_DIMENSIONS, 24,
+STROKE, 1.5f,
+ROUND_RECT, 2, 4, 20, 16, 2,
+NEW_PATH,
+STROKE, 1.5f,
+MOVE_TO, 14, 4,
+LINE_TO, 14, 8,
+NEW_PATH,
+STROKE, 1.5f,
+MOVE_TO, 18, 4,
+LINE_TO, 18, 8,
+NEW_PATH,
+STROKE, 1.5f,
+MOVE_TO, 2, 8,
+LINE_TO, 22, 8,

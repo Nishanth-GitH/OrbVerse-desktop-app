@@ -1,0 +1,15 @@
+// Copyright 2026 The Orbverse Project. All rights reserved.
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+//
+// Lucide "panel-left" (lucide-static 1.96.0, ISC licence:
+// third_party/orbverse_lucide/LICENSE). 24 px canvas, stroke 1.5, round
+// caps and joins, as in design/source/build.mjs.
+
+CANVAS_DIMENSIONS, 24,
+STROKE, 1.5f,
+ROUND_RECT, 3, 3, 18, 18, 2,
+NEW_PATH,
+STROKE, 1.5f,
+MOVE_TO, 9, 3,
+LINE_TO, 9, 21,

@@ -1,0 +1,9 @@
+# Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# Licence-only target: puts Lucide (README.chromium, LICENSE) in the GN graph
+# so tools/licenses/licenses.py lists it in about:credits. The icons are in
+# //components/vector_icons/orbverse/.
+group("orbverse_lucide") {
+}
