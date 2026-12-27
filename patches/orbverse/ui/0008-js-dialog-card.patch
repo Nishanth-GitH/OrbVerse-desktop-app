@@ -1,0 +1,32 @@
+Orbverse JS dialogs: alert/confirm/prompt as the 320 wide prompt card.
+
+design/pictures/Dialogs.png, pictures-new/Alert.png, Confirm.png: the tab-
+modal JavaScript dialog is 320 wide with 18 px padding. Corners (18), the
+`pop` background and the `ink`/`base` main button already come from ui/0001
+and the colour mixer. Not done: the page-only scrim and the y = 220 position
+(the web-modal dialog host places dialogs at the top of the page).
+
+--- a/chrome/browser/ui/views/javascript_tab_modal_dialog_view_views.cc
++++ b/chrome/browser/ui/views/javascript_tab_modal_dialog_view_views.cc
+@@ -15,6 +15,7 @@
+ #include "ui/base/metadata/metadata_impl_macros.h"
+ #include "ui/base/mojom/dialog_button.mojom.h"
+ #include "ui/base/mojom/ui_base_types.mojom-shared.h"
++#include "ui/gfx/geometry/insets.h"
+ #include "ui/strings/grit/ui_strings.h"
+ #include "ui/views/accessibility/view_accessibility.h"
+ #include "ui/views/bubble/bubble_frame_view.h"
+@@ -144,6 +145,13 @@
+   SetLayoutManager(std::make_unique<views::FillLayout>());
+   AddChildViewRaw(message_box_view_.get());
+ 
++  // Orbverse: the prompt card of design/pictures/Dialogs.png and
++  // pictures-new/Alert.png, Confirm.png, LeaveSite.png: 320 wide, 18 padding
++  // (18 px corners, `pop` background and the `ink` main button come from
++  // ui/0001 and the colour mixer).
++  set_fixed_width(320);
++  set_margins(gfx::Insets(18));
++
+   constrained_window::ShowWebModalDialogViews(this, parent_web_contents);
+ }
+ 

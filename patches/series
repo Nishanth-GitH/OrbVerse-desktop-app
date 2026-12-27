@@ -13,6 +13,7 @@ orbverse/ui/0004-lucide-icons.patch
 orbverse/ui/0005-app-menu.patch
 orbverse/ui/0006-private-wording.patch
 orbverse/ui/0007-menu-bubble-show-animation.patch
+orbverse/ui/0008-js-dialog-card.patch
 orbverse/omnibox/0001-centred-address-bar.patch
 orbverse/omnibox/0002-lock-icon.patch
 orbverse/omnibox/0003-icons-private-mark.patch
