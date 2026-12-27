@@ -1,0 +1,21 @@
+# Upstream patches ORBVERSE does NOT apply.
+#
+# One path per line, relative to the repo root; it must appear in the
+# `series` of ungoogled-chromium/patches or ungoogled-chromium-windows/patches.
+# Honoured by build.py (filters both upstream series) and by
+# scripts/check_patches.py, which also fails if an entry is no longer in its
+# series (review this list on every rebase) and re-applies every later
+# upstream patch that touches the same files, to prove nothing depended on
+# the skipped patch. Write WHY above each entry.
+
+# docs/SECURITY-SPEED-PLAN.md C1/D1 (tooling T1): this patch deletes the
+# quarantine call in BaseFile::AnnotateWithSourceInformation and
+# FileSystemAccessSafeMoveHelper, so no Mark-of-the-Web (Zone.Identifier) is
+# written and SmartScreen, Smart App Control, Office Protected View and the
+# Defender scan via IAttachmentExecute::Save() never run on downloads.
+ungoogled-chromium/patches/extra/ungoogled-chromium/disable-download-quarantine.patch
+
+# docs/SECURITY-SPEED-PLAN.md C2/D1: forces DownloadItemImpl::SetDangerType()
+# to DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS, so no dangerous-download warning can
+# ever show.
+ungoogled-chromium-windows/patches/ungoogled-chromium/windows/windows-disable-download-warning-prompt.patch

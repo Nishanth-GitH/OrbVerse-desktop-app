@@ -9,6 +9,7 @@
 # (see ungoogled-chromium-windows/LICENSE and NOTICE). ORBVERSE changes:
 #   * Windows glue lives in ungoogled-chromium-windows/ instead of the repo root
 #   * ORBVERSE overlay + patch series applied after the Windows patches
+#   * upstream patches listed in patches/skip-upstream.txt are not applied
 #   * flags.orbverse.gn appended to the GN args
 #   * free-disk-space reports after each stage
 """
@@ -32,6 +33,9 @@ import domain_substitution
 import prune_binaries
 import patches
 from _common import ENCODING, USE_REGISTRY, ExtractorEnum, get_logger
+sys.path.pop(0)
+sys.path.insert(0, str(Path(__file__).resolve().parent / 'scripts'))
+import orbverse_patchlib
 sys.path.pop(0)
 
 _ROOT_DIR = Path(__file__).resolve().parent
@@ -245,16 +249,23 @@ def main():
         get_logger().info('Unpacking downloads...')
         downloads.unpack_downloads(download_info_win, downloads_cache, None, source_tree, extractors)
 
-        # Apply patches
+        # Apply patches (minus the ones in patches/skip-upstream.txt)
+        skip_list = orbverse_patchlib.load_skip_list(_ROOT_DIR)
+        ucp_kept, ucp_skipped = orbverse_patchlib.upstream_series(
+            _ROOT_DIR, 'ungoogled-chromium/patches', skip_list)
+        win_kept, win_skipped = orbverse_patchlib.upstream_series(
+            _ROOT_DIR, 'ungoogled-chromium-windows/patches', skip_list)
+        for skipped in ucp_skipped + win_skipped:
+            get_logger().info('Skipping upstream patch (patches/skip-upstream.txt): %s', skipped)
         # First, ungoogled-chromium-patches
         patches.apply_patches(
-            patches.generate_patches_from_series(_ROOT_DIR / 'ungoogled-chromium' / 'patches', resolve=True),
+            ucp_kept,
             source_tree,
             patch_bin_path=(source_tree / _PATCH_BIN_RELPATH)
         )
         # Then Windows-specific patches
         patches.apply_patches(
-            patches.generate_patches_from_series(_GLUE_DIR / 'patches', resolve=True),
+            win_kept,
             source_tree,
             patch_bin_path=(source_tree / _PATCH_BIN_RELPATH)
         )
