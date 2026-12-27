@@ -19,4 +19,15 @@
   <message name="IDS_ORBVERSE_BUILD_AGE_BUTTON" desc="Button in the build-age bubble that opens the Microsoft Store page where the user can update Orbverse.">
     Get update
   </message>
+
+  <!-- "Protections for this site" (lock-icon bubble, docs/SECURITY-SPEED-PLAN.md §4.3, §15) -->
+  <message name="IDS_ORBVERSE_PROTECTIONS_TITLE" desc="Title of the switch in the site information bubble (lock icon) that turns all Orbverse protections (ad and tracker blocking, fingerprinting protection, link cleaning, dangerous-site warnings) on or off for the current site.">
+    Protections for this site
+  </message>
+  <message name="IDS_ORBVERSE_PROTECTIONS_ON_SUBTITLE" desc="Line under the 'Protections for this site' switch when it is on.">
+    Blocks trackers, fingerprinting and tracking in links
+  </message>
+  <message name="IDS_ORBVERSE_PROTECTIONS_OFF_SUBTITLE" desc="Line under the 'Protections for this site' switch when the user turned it off for this site.">
+    Off for this site, including dangerous-site warnings
+  </message>
 </grit-part>

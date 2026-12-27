@@ -1,0 +1,44 @@
+# ORBVERSE security SEC-PR1 (docs/SECURITY-SPEED-PLAN.md §4.3, §15; shared
+# with docs/ADBLOCK-PLAN.md, open item O1): "Protections for this site"
+# master switch in the lock-icon bubble, right under the site name. The
+# per-site setting itself lives in src-overlay/chrome/browser/orbverse/
+# protections/orbverse_protections.{h,cc}; the row view in
+# src-overlay/chrome/browser/ui/views/orbverse/. Applies after
+# orbverse/omnibox/0001 (the lock opens this bubble).
+
+diff --git a/chrome/browser/ui/views/page_info/BUILD.gn b/chrome/browser/ui/views/page_info/BUILD.gn
+--- a/chrome/browser/ui/views/page_info/BUILD.gn
++++ b/chrome/browser/ui/views/page_info/BUILD.gn
+@@ -102,6 +102,7 @@ source_set("impl") {
+     "//chrome/browser/ui/views/controls",
+     "//chrome/browser/ui/views/file_system_access",
+     "//chrome/browser/ui/views/frame:browser_view_header",
++    "//chrome/browser/ui/views/orbverse:protections_row",  # ORBVERSE
+     "//chrome/browser/vr",
+     "//components/content_settings/browser/ui",
+     "//components/omnibox/browser:vector_icons",
+diff --git a/chrome/browser/ui/views/page_info/page_info_main_view.cc b/chrome/browser/ui/views/page_info/page_info_main_view.cc
+--- a/chrome/browser/ui/views/page_info/page_info_main_view.cc
++++ b/chrome/browser/ui/views/page_info/page_info_main_view.cc
+@@ -21,6 +21,7 @@
+ #include "chrome/browser/ui/views/accessibility/non_accessible_image_view.h"
+ #include "chrome/browser/ui/views/chrome_layout_provider.h"
+ #include "chrome/browser/ui/views/chrome_typography.h"
++#include "chrome/browser/ui/views/orbverse/orbverse_protections_row_view.h"
+ #include "chrome/browser/ui/views/controls/rich_hover_button.h"
+ #include "chrome/browser/ui/views/page_info/chosen_object_view.h"
+ #include "chrome/browser/ui/views/page_info/page_info_navigation_handler.h"
+@@ -168,6 +169,13 @@ PageInfoMainView::PageInfoMainView(
+   header_view_->SetProperty(views::kMarginsKey,
+                             gfx::Insets::TLBR(0, 0, hover_list_spacing, 0));
+ 
++  // ORBVERSE: "Protections for this site" master switch, right under the
++  // site name (docs/SECURITY-SPEED-PLAN.md §15).
++  if (auto protections_row = orbverse::ProtectionsRowView::CreateForWebContents(
++          ui_delegate_->GetWebContents())) {
++    AddChildView(std::move(protections_row));
++  }
++
+ #if BUILDFLAG(IS_WIN) && BUILDFLAG(ENABLE_VR)
+   page_feature_info_view_ = AddChildView(std::make_unique<views::View>());
+ #endif

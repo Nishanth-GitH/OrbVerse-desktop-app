@@ -11,6 +11,7 @@
 #include "base/time/time.h"
 #include "base/values.h"
 #include "build/build_config.h"
+#include "chrome/browser/orbverse/protections/orbverse_protections.h"
 #include "chrome/browser/orbverse/security/orbverse_security_prefs.h"
 #include "chrome/common/pref_names.h"
 #include "components/content_settings/core/common/pref_names.h"
@@ -49,6 +50,8 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterBooleanPref(prefs::kDangerousDownloadWarnings, true);
   registry->RegisterBooleanPref(prefs::kStripTrackingParams, true);
   registry->RegisterBooleanPref(prefs::kStripUtmParams, false);
+  // The shared per-site "Protections for this site" setting.
+  orbverse::protections::RegisterProfilePrefs(registry);
 }
 
 void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
