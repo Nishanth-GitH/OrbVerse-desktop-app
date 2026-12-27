@@ -1,4 +1,4 @@
-Rename product to ORBVERSE in the BRANDING file (exe version info, installer names).
+Rename product to Orbverse in the BRANDING file (exe version info, installer names).
 
 --- a/chrome/app/theme/chromium/BRANDING
 +++ b/chrome/app/theme/chromium/BRANDING
@@ -11,13 +11,13 @@ Rename product to ORBVERSE in the BRANDING file (exe version info, installer nam
 -PRODUCT_INSTALLER_SHORTNAME=Chromium Installer
 -COPYRIGHT=Copyright @LASTCHANGE_YEAR@ The Chromium Authors. All rights reserved.
 -MAC_BUNDLE_ID=org.chromium.Chromium
-+COMPANY_FULLNAME=ORBVERSE Project
-+COMPANY_SHORTNAME=ORBVERSE Project
-+PRODUCT_FULLNAME=ORBVERSE
-+PRODUCT_SHORTNAME=ORBVERSE
-+PRODUCT_INSTALLER_FULLNAME=ORBVERSE Installer
-+PRODUCT_INSTALLER_SHORTNAME=ORBVERSE Installer
-+COPYRIGHT=Copyright @LASTCHANGE_YEAR@ The ORBVERSE Project and The Chromium Authors. All rights reserved.
-+MAC_BUNDLE_ID=org.orbverse.ORBVERSE
++COMPANY_FULLNAME=The Orbverse Project
++COMPANY_SHORTNAME=The Orbverse Project
++PRODUCT_FULLNAME=Orbverse
++PRODUCT_SHORTNAME=Orbverse
++PRODUCT_INSTALLER_FULLNAME=Orbverse Installer
++PRODUCT_INSTALLER_SHORTNAME=Orbverse Installer
++COPYRIGHT=Copyright @LASTCHANGE_YEAR@ The Orbverse Project and The Chromium Authors. All rights reserved.
++MAC_BUNDLE_ID=org.orbverse.Orbverse
  MAC_CREATOR_CODE=Cr24
  MAC_TEAM_ID=

@@ -1,0 +1,22 @@
+Orbverse: lock icon for secure pages in the address bar.
+
+User decision (docs/DESIGN.md open question 2, resolved): show a lock before
+the centred domain on secure pages instead of Chromium's "tune" icon. Not
+secure keeps the warning triangle and "Not secure" text (caution colour from
+the Orbverse colour mixer). The location icon still opens page info.
+
+--- a/components/omnibox/browser/location_bar_model_util.cc
++++ b/components/omnibox/browser/location_bar_model_util.cc
+@@ -35,9 +35,9 @@
+                  ? omnibox::kInfoIcon
+                  : omnibox::kHttpChromeRefreshOldIcon;
+     case security_state::SECURE:
+-      return features::IsRoundedIconsEnabled()
+-                 ? omnibox::kPageInfoCustomIcon
+-                 : omnibox::kSecurePageInfoChromeRefreshOldIcon;
++      // Orbverse: a lock on secure pages (the user's choice over Chromium's
++      // "tune" icon); a click still opens page info.
++      return vector_icons::kLockIcon;
+     case security_state::WARNING:
+       if (base::FeatureList::IsEnabled(
+               security_interstitials::features::kHttpsFirstDialogUi) &&

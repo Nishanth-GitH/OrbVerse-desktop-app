@@ -1,4 +1,4 @@
-Use ORBVERSE as the product name in UI strings (window title, About, menus).
+Use Orbverse as the product name in UI strings (window title, About, menus).
 
 --- a/chrome/app/chromium_strings.grd
 +++ b/chrome/app/chromium_strings.grd
@@ -7,11 +7,11 @@ Use ORBVERSE as the product name in UI strings (window title, About, menus).
          <else>
            <message name="IDS_PRODUCT_NAME" desc="The Chrome application name" translateable="false">
 -            Chromium
-+            ORBVERSE
++            Orbverse
            </message>
            <message name="IDS_SHORT_PRODUCT_NAME" desc="The Chrome application short name." translateable="false">
 -            Chromium
-+            ORBVERSE
++            Orbverse
            </message>
          </else>
        </if>

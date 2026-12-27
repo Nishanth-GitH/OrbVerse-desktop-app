@@ -5,3 +5,10 @@
 orbverse/branding/0001-branding-file.patch
 orbverse/branding/0002-product-name-strings.patch
 orbverse/branding/0003-install-modes-names.patch
+orbverse/theme/0001-color-mixer.patch
+orbverse/ui/0001-layout-metrics.patch
+orbverse/ui/0002-pill-tabs.patch
+orbverse/ui/0003-menus.patch
+orbverse/omnibox/0001-centred-address-bar.patch
+orbverse/omnibox/0002-lock-icon.patch
+orbverse/webui/0001-shared-styles.patch

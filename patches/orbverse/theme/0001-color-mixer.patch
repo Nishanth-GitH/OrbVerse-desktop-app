@@ -1,0 +1,385 @@
+Orbverse colour tokens: one colour mixer for dark and light.
+
+Adds AddOrbverseColorMixer() to chrome_color_mixers.cc, run after every
+Chrome mixer (and the native Windows mixer) but before custom themes and app
+controllers. It maps the design tokens (design/pictures/Foundations.png,
+docs/DESIGN.md: base, fill, pop, sel, ink, dim, off, caution, live and the
+nine tab group colours) onto:
+  * the Material system tokens (kColorSys*), so every colour derived from
+    them follows (dialogs, buttons, WebUI --color-sys-* variables);
+  * the Chrome ids whose Material mapping does not fit the design: frame,
+    tab strip and toolbar as one base surface, pill tabs in fill, no
+    separator/divider/outline lines, menus/bubbles/popups in pop, sel for the
+    hovered row and typing state, ink in place of an accent colour.
+Skipped for installed themes, high contrast and forced colours. The user's
+Material "browser colour" seed is ignored on purpose (no accent colour in
+the design); a window tint setting is future work.
+Kept in an existing file (no new source file) so BUILD.gn stays untouched.
+
+--- a/chrome/browser/ui/color/chrome_color_mixers.cc
++++ b/chrome/browser/ui/color/chrome_color_mixers.cc
+@@ -9,6 +9,7 @@
+ 
+ #include "base/functional/bind.h"
+ #include "base/no_destructor.h"
++#include "chrome/browser/ui/color/chrome_color_id.h"
+ #include "chrome/browser/ui/color/chrome_color_mixer.h"
+ #include "chrome/browser/ui/color/chrome_color_provider_utils.h"
+ #include "chrome/browser/ui/color/material_chrome_color_mixer.h"
+@@ -21,7 +22,15 @@
+ #include "chrome/browser/ui/color/omnibox_color_mixer.h"
+ #include "chrome/browser/ui/color/product_specifications_color_mixer.h"
+ #include "chrome/browser/ui/color/tab_strip_color_mixer.h"
++#include "third_party/skia/include/core/SkColor.h"
++#include "ui/color/color_id.h"
++#include "ui/color/color_mixer.h"
++#include "ui/color/color_provider.h"
++#include "ui/color/color_provider_key.h"
+ #include "ui/color/color_provider_utils.h"
++#include "ui/color/color_recipe.h"
++#include "ui/color/color_transform.h"
++#include "ui/gfx/color_utils.h"
+ 
+ namespace {
+ 
+@@ -43,6 +52,330 @@
+   return false;
+ }
+ 
++// Orbverse design tokens (design/pictures/Foundations.png, docs/DESIGN.md).
++// One mixer, added after every Chrome mixer and before custom themes and app
++// controllers, maps the tokens onto the Material system colours (so derived
++// colours follow) and onto the Chrome colour ids whose Material mapping does
++// not match the design (pill tabs on the frame, no separator lines, neutral
++// "ink" in place of an accent colour).
++struct OrbversePalette {
++  SkColor base;     // window, toolbar, pages
++  SkColor fill;     // address bar at rest, current tab, buttons
++  SkColor pop;      // menus, prompts, popups
++  SkColor sel;      // picked option, hovered row, address bar while typing
++  SkColor ink;      // what's active
++  SkColor dim;      // everything else
++  SkColor off;      // switch that's off, disabled
++  SkColor caution;  // not secure, bad certificates
++  SkColor live;     // site using location, camera or microphone
++};
++
++constexpr OrbversePalette kOrbverseDark = {
++    SkColorSetRGB(0x19, 0x19, 0x19), SkColorSetRGB(0x27, 0x27, 0x27),
++    SkColorSetRGB(0x24, 0x24, 0x24), SkColorSetRGB(0x32, 0x32, 0x32),
++    SkColorSetRGB(0xF2, 0xF2, 0xF2), SkColorSetRGB(0xA0, 0xA0, 0xA0),
++    SkColorSetRGB(0x6B, 0x6B, 0x6B), SkColorSetRGB(0xF5, 0xA5, 0x24),
++    SkColorSetRGB(0xFF, 0x7A, 0x70)};
++
++constexpr OrbversePalette kOrbverseLight = {
++    SkColorSetRGB(0xF7, 0xF7, 0xF7), SkColorSetRGB(0xE9, 0xE9, 0xE9),
++    SkColorSetRGB(0xFF, 0xFF, 0xFF), SkColorSetRGB(0xEF, 0xEF, 0xEF),
++    SkColorSetRGB(0x17, 0x17, 0x17), SkColorSetRGB(0x5E, 0x5E, 0x5E),
++    SkColorSetRGB(0x8A, 0x8A, 0x8A), SkColorSetRGB(0x9A, 0x4D, 0x00),
++    SkColorSetRGB(0xC8, 0x28, 0x1E)};
++
++void AddOrbverseColorMixer(ui::ColorProvider* provider,
++                           const ui::ColorProviderKey& key) {
++  // Leave installed themes, high contrast and forced colours alone.
++  if (key.custom_theme ||
++      key.contrast_mode == ui::ColorProviderKey::ContrastMode::kHigh ||
++      key.forced_colors != ui::ColorProviderKey::ForcedColors::kNone) {
++    return;
++  }
++  const bool dark = key.color_mode == ui::ColorProviderKey::ColorMode::kDark;
++  const OrbversePalette& p = dark ? kOrbverseDark : kOrbverseLight;
++  // Hover: 50 % fill + 50 % sel. Selection: ink at 26 % over sel.
++  const SkColor hover = color_utils::AlphaBlend(p.sel, p.fill, 0.5f);
++  const SkColor selection = color_utils::AlphaBlend(p.ink, p.sel, 0.26f);
++  const SkColor kNone = SK_ColorTRANSPARENT;
++  const SkAlpha kHoverAlpha = dark ? 0x14 : 0x0F;
++  const SkAlpha kPressedAlpha = dark ? 0x1F : 0x1A;
++
++  ui::ColorMixer& mixer = provider->AddMixer();
++
++  // Material system tokens: everything that derives from them follows.
++  mixer[ui::kColorSysPrimary] = {p.ink};
++  mixer[ui::kColorSysOnPrimary] = {p.base};
++  mixer[ui::kColorSysPrimaryContainer] = {p.fill};
++  mixer[ui::kColorSysOnPrimaryContainer] = {p.ink};
++  mixer[ui::kColorSysSecondary] = {p.dim};
++  mixer[ui::kColorSysOnSecondary] = {p.base};
++  mixer[ui::kColorSysSecondaryContainer] = {p.fill};
++  mixer[ui::kColorSysOnSecondaryContainer] = {p.ink};
++  mixer[ui::kColorSysTertiary] = {p.dim};
++  mixer[ui::kColorSysOnTertiary] = {p.base};
++  mixer[ui::kColorSysTertiaryContainer] = {p.fill};
++  mixer[ui::kColorSysOnTertiaryContainer] = {p.ink};
++  mixer[ui::kColorSysError] = {p.live};
++  mixer[ui::kColorSysOnError] = {p.base};
++  mixer[ui::kColorSysErrorContainer] = {ui::AlphaBlend({p.live}, {p.base}, 0x1F)};
++  mixer[ui::kColorSysOnErrorContainer] = {p.live};
++  mixer[ui::kColorSysSurface] = {p.base};
++  mixer[ui::kColorSysSurface1] = {p.base};
++  mixer[ui::kColorSysSurface2] = {p.pop};
++  mixer[ui::kColorSysSurface3] = {p.fill};
++  mixer[ui::kColorSysSurface4] = {p.fill};
++  mixer[ui::kColorSysSurface5] = {p.sel};
++  mixer[ui::kColorSysSurfaceVariant] = {p.fill};
++  mixer[ui::kColorSysSurfaceContainerLowest] = {p.base};
++  mixer[ui::kColorSysSurfaceContainerLow] = {p.base};
++  mixer[ui::kColorSysSurfaceContainer] = {p.pop};
++  mixer[ui::kColorSysSurfaceContainerHigh] = {p.fill};
++  mixer[ui::kColorSysSurfaceContainerHighest] = {p.sel};
++  mixer[ui::kColorSysOnSurface] = {p.ink};
++  mixer[ui::kColorSysOnSurfaceVariant] = {p.dim};
++  mixer[ui::kColorSysOnSurfaceSecondary] = {p.dim};
++  mixer[ui::kColorSysOnSurfaceSubtle] = {p.dim};
++  mixer[ui::kColorSysOnSurfacePrimary] = {p.ink};
++  mixer[ui::kColorSysOnSurfacePrimaryInactive] = {p.dim};
++  mixer[ui::kColorSysInverseSurface] = {p.ink};
++  mixer[ui::kColorSysInverseOnSurface] = {p.base};
++  mixer[ui::kColorSysInversePrimary] = {p.base};
++  mixer[ui::kColorSysTonalContainer] = {p.fill};
++  mixer[ui::kColorSysOnTonalContainer] = {p.ink};
++  mixer[ui::kColorSysBaseTonalContainer] = {p.fill};
++  mixer[ui::kColorSysOnBaseTonalContainer] = {p.ink};
++  mixer[ui::kColorSysNeutralContainer] = {p.fill};
++  // No lines: outlines and dividers disappear, space separates instead.
++  mixer[ui::kColorSysOutline] = {p.off};
++  mixer[ui::kColorSysTonalOutline] = {kNone};
++  mixer[ui::kColorSysNeutralOutline] = {kNone};
++  mixer[ui::kColorSysDivider] = {kNone};
++  mixer[ui::kColorSysBase] = {p.base};
++  mixer[ui::kColorSysBaseContainer] = {p.fill};
++  mixer[ui::kColorSysBaseContainerElevated] = {p.pop};
++  mixer[ui::kColorSysHeader] = {p.base};
++  mixer[ui::kColorSysHeaderInactive] = {p.base};
++  mixer[ui::kColorSysHeaderContainer] = {p.fill};
++  mixer[ui::kColorSysHeaderContainerInactive] = {p.fill};
++  mixer[ui::kColorSysOnHeaderDivider] = {kNone};
++  mixer[ui::kColorSysOnHeaderDividerInactive] = {kNone};
++  mixer[ui::kColorSysOnHeaderPrimary] = {p.dim};
++  mixer[ui::kColorSysOnHeaderPrimaryInactive] = {p.off};
++  mixer[ui::kColorSysOmniboxContainer] = {p.fill};
++  mixer[ui::kColorSysStateHoverOnSubtle] = {ui::SetAlpha({p.ink}, kHoverAlpha)};
++  mixer[ui::kColorSysStateHoverOnProminent] = {
++      ui::SetAlpha({p.base}, kHoverAlpha)};
++  mixer[ui::kColorSysStateRippleNeutralOnSubtle] = {
++      ui::SetAlpha({p.ink}, kPressedAlpha)};
++  mixer[ui::kColorSysStateRippleNeutralOnProminent] = {
++      ui::SetAlpha({p.base}, kPressedAlpha)};
++  mixer[ui::kColorSysStateRipplePrimary] = {
++      ui::SetAlpha({p.ink}, kPressedAlpha)};
++  mixer[ui::kColorSysStateFocusRing] = {p.ink};
++  mixer[ui::kColorSysStateFocusRingInverse] = {p.base};
++  mixer[ui::kColorSysStateTextHighlight] = {selection};
++  mixer[ui::kColorSysStateOnTextHighlight] = {p.ink};
++  mixer[ui::kColorSysStateFocusHighlight] = {ui::SetAlpha({p.ink}, kHoverAlpha)};
++  mixer[ui::kColorSysStateHeaderHover] = {p.fill};
++  mixer[ui::kColorSysStateOnHeaderHover] = {p.ink};
++  mixer[ui::kColorSysStateHeaderHoverInactive] = {p.fill};
++
++  // Frame, tab strip and toolbar are one surface (base). Tabs are pills.
++  mixer[ui::kColorFrameActive] = {p.base};
++  mixer[ui::kColorFrameInactive] = {p.base};
++  mixer[kColorTabBackgroundActiveFrameActive] = {p.fill};
++  mixer[kColorTabBackgroundActiveFrameInactive] = {p.fill};
++  mixer[kColorTabBackgroundInactiveFrameActive] = {p.base};
++  mixer[kColorTabBackgroundInactiveFrameInactive] = {p.base};
++  mixer[kColorTabBackgroundInactiveHoverFrameActive] = {hover};
++  mixer[kColorTabBackgroundInactiveHoverFrameInactive] = {hover};
++  mixer[kColorTabBackgroundSelectedFrameActive] = {p.sel};
++  mixer[kColorTabBackgroundSelectedFrameInactive] = {p.sel};
++  mixer[kColorTabBackgroundSelectedHoverFrameActive] = {p.sel};
++  mixer[kColorTabBackgroundSelectedHoverFrameInactive] = {p.sel};
++  mixer[kColorTabForegroundActiveFrameActive] = {p.ink};
++  mixer[kColorTabForegroundActiveFrameInactive] = {p.dim};
++  mixer[kColorTabForegroundInactiveFrameActive] = {p.dim};
++  mixer[kColorTabForegroundInactiveFrameInactive] = {p.off};
++  mixer[kColorTabForegroundInactiveHoverFrameActive] = {p.ink};
++  mixer[kColorTabForegroundInactiveHoverFrameInactive] = {p.dim};
++  mixer[kColorTabDividerFrameActive] = {kNone};
++  mixer[kColorTabDividerFrameInactive] = {kNone};
++  mixer[kColorTabStrokeFrameActive] = {kNone};
++  mixer[kColorTabStrokeFrameInactive] = {kNone};
++  mixer[kColorTabThrobber] = {p.ink};
++  mixer[kColorTabThrobberPreconnect] = {p.dim};
++  mixer[kColorTabHoverCardBackground] = {p.pop};
++  mixer[kColorTabHoverCardForeground] = {p.ink};
++  mixer[kColorTabHoverCardSecondaryText] = {p.dim};
++  mixer[kColorNewTabButtonCRBackgroundFrameActive] = {kNone};
++  mixer[kColorNewTabButtonCRBackgroundFrameInactive] = {kNone};
++  mixer[kColorNewTabButtonCRForegroundFrameActive] = {p.dim};
++  mixer[kColorNewTabButtonCRForegroundFrameInactive] = {p.off};
++  mixer[kColorTabStripComboButtonSeparator] = {kNone};
++  mixer[kColorToolbar] = {p.base};
++  mixer[kColorToolbarSeparator] = {kNone};
++  mixer[kColorToolbarSeparatorDefault] = {kNone};
++  mixer[kColorToolbarTopSeparatorFrameActive] = {kNone};
++  mixer[kColorToolbarTopSeparatorFrameInactive] = {kNone};
++  mixer[kColorToolbarContentAreaSeparator] = {kNone};
++  mixer[kColorToolbarButtonIcon] = {p.dim};
++  mixer[kColorToolbarButtonIconDefault] = {p.dim};
++  mixer[kColorToolbarButtonIconHovered] = {p.ink};
++  mixer[kColorToolbarButtonIconPressed] = {p.ink};
++  mixer[kColorToolbarButtonIconInactive] = {p.off};
++  mixer[kColorToolbarButtonIconDisabled] = {p.off};
++  mixer[kColorToolbarInkDrop] = {p.ink};
++  mixer[kColorToolbarInkDropHover] = {ui::SetAlpha({p.ink}, kHoverAlpha)};
++  mixer[kColorToolbarInkDropRipple] = {ui::SetAlpha({p.ink}, kPressedAlpha)};
++  mixer[kColorToolbarText] = {p.ink};
++  mixer[kColorToolbarTextDefault] = {p.ink};
++  mixer[kColorBookmarkBarBackground] = {p.base};
++  mixer[kColorBookmarkBarForeground] = {p.dim};
++  mixer[kColorBookmarkBarSeparator] = {kNone};
++  mixer[kColorBookmarkBarSeparatorChromeRefresh] = {kNone};
++
++  // Address bar: fill at rest, hover mix, sel while typing; no border.
++  mixer[kColorLocationBarBackground] = {p.fill};
++  mixer[kColorLocationBarBackgroundHovered] = {hover};
++  mixer[kColorLocationBarBorder] = {kNone};
++  mixer[kColorLocationBarBorderOnMismatch] = {kNone};
++  mixer[kColorOmniboxText] = {p.ink};
++  mixer[kColorOmniboxTextDimmed] = {p.dim};
++  mixer[kColorOmniboxSelectionBackground] = {selection};
++  mixer[kColorOmniboxSelectionForeground] = {p.ink};
++  mixer[kColorOmniboxSecurityChipDefault] = {p.dim};
++  mixer[kColorOmniboxSecurityChipSecure] = {p.dim};
++  mixer[kColorOmniboxSecurityChipDangerous] = {p.caution};
++  mixer[kColorOmniboxResultsBackground] = {p.pop};
++  mixer[kColorOmniboxResultsBackgroundHovered] = {p.sel};
++  mixer[kColorOmniboxResultsBackgroundSelected] = {p.sel};
++  mixer[kColorOmniboxResultsIcon] = {p.dim};
++  mixer[kColorOmniboxResultsIconSelected] = {p.ink};
++  mixer[kColorOmniboxResultsUrl] = {p.dim};
++  mixer[kColorOmniboxResultsUrlSelected] = {p.dim};
++  mixer[kColorOmniboxResultsTextDimmed] = {p.dim};
++  mixer[kColorOmniboxResultsTextSelected] = {p.ink};
++  mixer[kColorOmniboxResultsFocusIndicator] = {kNone};
++  mixer[kColorOmniboxKeywordSelected] = {p.ink};
++  mixer[kColorOmniboxKeywordSeparator] = {kNone};
++  mixer[kColorOmniboxBubbleOutline] = {kNone};
++
++  // Menus, bubbles, dialogs: pop panels, sel for the hovered row, no lines.
++  mixer[ui::kColorMenuBackground] = {p.pop};
++  mixer[ui::kColorMenuBorder] = {kNone};
++  mixer[ui::kColorMenuSeparator] = {kNone};
++  mixer[ui::kColorMenuItemBackgroundHighlighted] = {p.sel};
++  mixer[ui::kColorMenuItemBackgroundSelected] = {p.sel};
++  mixer[ui::kColorMenuSelectionBackground] = {p.sel};
++  mixer[ui::kColorMenuItemForeground] = {p.ink};
++  mixer[ui::kColorMenuItemForegroundHighlighted] = {p.ink};
++  mixer[ui::kColorMenuItemForegroundSelected] = {p.ink};
++  mixer[ui::kColorMenuItemForegroundSecondary] = {p.dim};
++  mixer[ui::kColorMenuIcon] = {p.dim};
++  mixer[ui::kColorBubbleBackground] = {p.pop};
++  mixer[ui::kColorBubbleFooterBackground] = {p.pop};
++  mixer[ui::kColorDialogBackground] = {p.pop};
++  mixer[ui::kColorDialogForeground] = {p.ink};
++  mixer[ui::kColorTooltipBackground] = {p.pop};
++  mixer[ui::kColorTooltipForeground] = {p.ink};
++  mixer[ui::kColorSeparator] = {kNone};
++  mixer[ui::kColorFocusableBorderFocused] = {p.ink};
++  mixer[ui::kColorAccent] = {p.ink};
++  // The main button is ink on base; other buttons are soft fills.
++  mixer[ui::kColorButtonBackgroundProminent] = {p.ink};
++  mixer[ui::kColorButtonForegroundProminent] = {p.base};
++  mixer[ui::kColorButtonBackground] = {p.sel};
++  mixer[ui::kColorButtonBorder] = {kNone};
++  mixer[ui::kColorTextfieldBackground] = {p.sel};
++  mixer[ui::kColorTextfieldOutline] = {kNone};
++  mixer[ui::kColorTextfieldSelectionBackground] = {selection};
++  mixer[ui::kColorTextfieldSelectionForeground] = {p.ink};
++  mixer[ui::kColorToggleButtonTrackOn] = {p.ink};
++  mixer[ui::kColorToggleButtonThumbOn] = {p.base};
++  mixer[ui::kColorToggleButtonTrackOff] = {p.off};
++  mixer[ui::kColorToggleButtonThumbOff] = {p.base};
++  mixer[ui::kColorAlertHighSeverity] = {p.live};
++  mixer[ui::kColorAlertMediumSeverityIcon] = {p.caution};
++  mixer[kColorFindBarBackground] = {p.pop};
++  mixer[kColorInfoBarBackground] = {p.base};
++  mixer[kColorInfoBarForeground] = {p.ink};
++  mixer[kColorStatusBubbleBackgroundFrameActive] = {p.pop};
++  mixer[kColorStatusBubbleBackgroundFrameInactive] = {p.pop};
++  mixer[kColorSidePanelBackground] = {p.base};
++  mixer[kColorSidePanelContentBackground] = {p.base};
++  mixer[kColorSidePanelContentAreaSeparator] = {kNone};
++  mixer[kColorSidePanelDivider] = {kNone};
++  mixer[kColorSidePanelEntryIcon] = {p.dim};
++  mixer[kColorSidePanelEntryTitle] = {p.ink};
++  mixer[kColorNewTabPageBackground] = {p.base};
++  mixer[kColorNewTabPageText] = {p.ink};
++  mixer[kColorDownloadToolbarButtonActive] = {p.ink};
++
++  // Tab groups: the name in the colour, on the colour at 12 % (Chromium
++  // derives the tinted chip from the strip colour).
++  struct GroupColors {
++    ui::ColorId strip_active;
++    ui::ColorId strip_inactive;
++    ui::ColorId context_menu;
++    ui::ColorId bookmark_bar;
++    ui::ColorId dialog;
++    SkColor dark;
++    SkColor light;
++  };
++  const GroupColors kGroups[] = {
++      {kColorTabGroupTabStripFrameActiveGrey,
++       kColorTabGroupTabStripFrameInactiveGrey, kColorTabGroupContextMenuGrey,
++       kColorTabGroupBookmarkBarGrey, kColorTabGroupDialogGrey,
++       SkColorSetRGB(0xA8, 0xA8, 0xA8), SkColorSetRGB(0x5C, 0x5C, 0x5C)},
++      {kColorTabGroupTabStripFrameActiveBlue,
++       kColorTabGroupTabStripFrameInactiveBlue, kColorTabGroupContextMenuBlue,
++       kColorTabGroupBookmarkBarBlue, kColorTabGroupDialogBlue,
++       SkColorSetRGB(0x7F, 0xB0, 0xFF), SkColorSetRGB(0x24, 0x57, 0xC5)},
++      {kColorTabGroupTabStripFrameActiveRed,
++       kColorTabGroupTabStripFrameInactiveRed, kColorTabGroupContextMenuRed,
++       kColorTabGroupBookmarkBarRed, kColorTabGroupDialogRed,
++       SkColorSetRGB(0xFF, 0x8A, 0x80), SkColorSetRGB(0xB3, 0x26, 0x1E)},
++      {kColorTabGroupTabStripFrameActiveYellow,
++       kColorTabGroupTabStripFrameInactiveYellow,
++       kColorTabGroupContextMenuYellow, kColorTabGroupBookmarkBarYellow,
++       kColorTabGroupDialogYellow, SkColorSetRGB(0xE9, 0xC4, 0x6A),
++       SkColorSetRGB(0x7A, 0x5A, 0x00)},
++      {kColorTabGroupTabStripFrameActiveGreen,
++       kColorTabGroupTabStripFrameInactiveGreen,
++       kColorTabGroupContextMenuGreen, kColorTabGroupBookmarkBarGreen,
++       kColorTabGroupDialogGreen, SkColorSetRGB(0x7F, 0xD1, 0xA0),
++       SkColorSetRGB(0x1E, 0x6B, 0x3C)},
++      {kColorTabGroupTabStripFrameActivePink,
++       kColorTabGroupTabStripFrameInactivePink, kColorTabGroupContextMenuPink,
++       kColorTabGroupBookmarkBarPink, kColorTabGroupDialogPink,
++       SkColorSetRGB(0xF2, 0x9A, 0xC0), SkColorSetRGB(0xA3, 0x27, 0x5F)},
++      {kColorTabGroupTabStripFrameActivePurple,
++       kColorTabGroupTabStripFrameInactivePurple,
++       kColorTabGroupContextMenuPurple, kColorTabGroupBookmarkBarPurple,
++       kColorTabGroupDialogPurple, SkColorSetRGB(0xBF, 0xA2, 0xFF),
++       SkColorSetRGB(0x62, 0x33, 0xC4)},
++      {kColorTabGroupTabStripFrameActiveCyan,
++       kColorTabGroupTabStripFrameInactiveCyan, kColorTabGroupContextMenuCyan,
++       kColorTabGroupBookmarkBarCyan, kColorTabGroupDialogCyan,
++       SkColorSetRGB(0x74, 0xD3, 0xDC), SkColorSetRGB(0x0B, 0x64, 0x70)},
++      {kColorTabGroupTabStripFrameActiveOrange,
++       kColorTabGroupTabStripFrameInactiveOrange,
++       kColorTabGroupContextMenuOrange, kColorTabGroupBookmarkBarOrange,
++       kColorTabGroupDialogOrange, SkColorSetRGB(0xF2, 0xA2, 0x68),
++       SkColorSetRGB(0x9A, 0x4D, 0x00)},
++  };
++  for (const GroupColors& g : kGroups) {
++    const SkColor c = dark ? g.dark : g.light;
++    mixer[g.strip_active] = {c};
++    mixer[g.strip_inactive] = {c};
++    mixer[g.context_menu] = {c};
++    mixer[g.bookmark_bar] = {c};
++    mixer[g.dialog] = {c};
++  }
++}
++
+ }  // namespace
+ 
+ void AddChromeColorMixers(ui::ColorProvider* provider,
+@@ -66,6 +399,9 @@
+   // Must be the last one in order to override other mixer colors.
+   AddNativeChromeColorMixer(provider, key);
+ 
++  // Orbverse tokens win over Chrome's defaults, but not over themes or apps.
++  AddOrbverseColorMixer(provider, key);
++
+   if (key.custom_theme) {
+     key.custom_theme->AddColorMixers(provider, key);
+   }

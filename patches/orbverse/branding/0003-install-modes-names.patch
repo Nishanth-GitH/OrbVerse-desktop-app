@@ -1,4 +1,4 @@
-Install as ORBVERSE: own install/user-data directory, app name/id and ProgIDs.
+Install as Orbverse: own install/user-data directory, app name/id and ProgIDs.
 GUIDs/CLSIDs are unchanged for now (planned for M1).
 
 --- a/chrome/install_static/chromium_install_modes.h
@@ -8,7 +8,7 @@ GUIDs/CLSIDs are unchanged for now (planned for M1).
  // The brand-specific product name to be included as a component of the install
  // and user data directory paths.
 -inline constexpr wchar_t kProductPathName[] = L"Chromium";
-+inline constexpr wchar_t kProductPathName[] = L"ORBVERSE";
++inline constexpr wchar_t kProductPathName[] = L"Orbverse";
  
  // The brand-specific safe browsing client name.
  inline constexpr char kSafeBrowsingName[] = "chromium";
@@ -19,18 +19,18 @@ GUIDs/CLSIDs are unchanged for now (planned for M1).
 -        .base_app_name = L"Chromium",              // A distinct base_app_name.
 -        .base_app_id = L"Chromium",                // A distinct base_app_id.
 -        .browser_prog_id_prefix = L"ChromiumHTM",  // Browser ProgID prefix.
-+        .base_app_name = L"ORBVERSE",              // A distinct base_app_name.
-+        .base_app_id = L"ORBVERSE",                // A distinct base_app_id.
-+        .browser_prog_id_prefix = L"ORBVERSEHTM",  // Browser ProgID prefix.
++        .base_app_name = L"Orbverse",              // A distinct base_app_name.
++        .base_app_id = L"Orbverse",                // A distinct base_app_id.
++        .browser_prog_id_prefix = L"OrbverseHTM",  // Browser ProgID prefix.
          .browser_prog_id_description =
 -            L"Chromium HTML Document",  // Browser ProgID description.
-+            L"ORBVERSE HTML Document",  // Browser ProgID description.
++            L"Orbverse HTML Document",  // Browser ProgID description.
          .direct_launch_url_scheme = "chromium",
 -        .pdf_prog_id_prefix = L"ChromiumPDF",  // PDF ProgID prefix.
-+        .pdf_prog_id_prefix = L"ORBVERSEPDF",  // PDF ProgID prefix.
++        .pdf_prog_id_prefix = L"OrbversePDF",  // PDF ProgID prefix.
          .pdf_prog_id_description =
 -            L"Chromium PDF Document",  // PDF ProgID description.
-+            L"ORBVERSE PDF Document",  // PDF ProgID description.
++            L"Orbverse PDF Document",  // PDF ProgID description.
          .active_setup_guid =
              L"{7D2B3E1D-D096-4594-9D8F-A6667F12E0AC}",  // Active Setup
                                                          // GUID.

@@ -1,0 +1,112 @@
+Orbverse layout metrics: tab row 40, address row 44, round 32 px buttons.
+
+Design sizes (design/pictures/Foundations.png, docs/DESIGN.md section 1):
+  * tab row 40 high: 32 high tabs with 4 px padding above
+    (kTabHeight 36 + overlap, kTabStripPadding 4);
+  * address row 44 high, padding 0 8 6, address bar 36 high and fully round
+    (kLocationBarHeight 36; TOOLBAR_INTERIOR_MARGIN 2/8/6/8; the bar radius
+    already comes from Emphasis::kMaximum = height / 2);
+  * toolbar buttons 32 x 32 with 16 px icons, 14 px icons inside the bar;
+  * reload/edge padding 5 inside the bar, 8 px between buttons and bar;
+  * 18 px corners on menus and prompts (ChromeLayoutProvider).
+Touch UI values are left as they were.
+
+--- a/chrome/browser/ui/layout_constants.cc
++++ b/chrome/browser/ui/layout_constants.cc
+@@ -82,16 +82,19 @@
+     case LayoutConstant::kLocationBarKeywordInputTextIndent:
+       return -9;
+     case LayoutConstant::kLocationBarTrailingDecorationEdgePadding:
+-      return touch_ui ? 3 : 12;
++      // Orbverse: bar padding 0 5 (reload sits 5 from the round end).
++      return touch_ui ? 3 : 5;
+     case LayoutConstant::kLocationBarTrailingDecorationAimEdgePadding:
+       return 5;
+     case LayoutConstant::kLocationBarTrailingDecorationInnerPadding:
+       return touch_ui ? 3 : 8;
+     case LayoutConstant::kLocationBarHeight:
+-      return touch_ui ? 36 : 34;
++      // Orbverse: address bar 36 high, fully round.
++      return 36;
+     // LINT.IfChange(LocationBarIconSize)
+     case LayoutConstant::kLocationBarIconSize:
+-      return touch_ui ? 20 : 16;
++      // Orbverse: 14 px icons inside the address bar.
++      return touch_ui ? 20 : 14;
+     // LINT.ThenChange(//chrome/browser/ui/omnibox/omnibox_edit_model.cc:SuperGIconSize)
+     case LayoutConstant::kLocationBarIconLabelBubbleSpaceBesideSeparator:
+       return 8;
+@@ -114,12 +117,13 @@
+     case LayoutConstant::kTabCloseButtonSize:
+       return touch_ui ? 24 : (features::IsRoundedIconsEnabled() ? 14 : 16);
+     case LayoutConstant::kTabHeight:
+-      return 34 + GetLayoutConstant(LayoutConstant::kTabstripToolbarOverlap);
++      // Orbverse: 32 high pill + 4 padding above; the tab row is 40 high.
++      return 36 + GetLayoutConstant(LayoutConstant::kTabstripToolbarOverlap);
+     case LayoutConstant::kTabStripHeight:
+       return GetLayoutConstant(LayoutConstant::kTabHeight) +
+              GetLayoutConstant(LayoutConstant::kTabStripPadding);
+     case LayoutConstant::kTabStripPadding:
+-      return 6;
++      return 4;
+     case LayoutConstant::kTabSeparatorHeight:
+       return touch_ui ? 24 : 20;
+     case LayoutConstant::kTabPreTitlePadding:
+@@ -133,10 +137,10 @@
+     case LayoutConstant::kTabstripToolbarOverlap:
+       return 1;
+     case LayoutConstant::kToolbarButtonHeight:
+-      return touch_ui ? 48 : 34;
++      // Orbverse: 32 x 32 round buttons with 16 px icons.
++      return touch_ui ? 48 : 32;
+     case LayoutConstant::kToolbarButtonIconSize:
+-      return touch_ui ? kDefaultTouchableIconSize
+-                      : kDefaultIconSizeChromeRefresh;
++      return touch_ui ? kDefaultTouchableIconSize : 16;
+     case LayoutConstant::kToolbarDividerCornerRadius:
+       return 1;
+     case LayoutConstant::kToolbarDividerHeight:
+@@ -152,7 +156,7 @@
+     case LayoutConstant::kToolbarButtonRefreshExpandedMargin:
+       return 5;
+     case LayoutConstant::kLocationBarMargin:
+-      return touch_ui ? 12 : 9;
++      return touch_ui ? 12 : 8;
+     case LayoutConstant::kSidePanelInset:
+       return 8;
+     case LayoutConstant::kPageInfoIconSize:
+@@ -227,7 +231,7 @@
+     }
+ 
+     case TOOLBAR_BUTTON:
+-      return gfx::Insets(touch_ui ? 12 : 7);
++      return gfx::Insets(touch_ui ? 12 : 8);
+ 
+     case BROWSER_APP_MENU_CHIP_PADDING:
+       if (touch_ui) {
+@@ -250,7 +254,8 @@
+       }
+ 
+     case TOOLBAR_INTERIOR_MARGIN:
+-      return touch_ui ? gfx::Insets::VH(4, 0) : gfx::Insets::VH(6, 6);
++      // Orbverse: address row 44 high, padding 0 8 6 around the 36 high bar.
++      return touch_ui ? gfx::Insets::VH(4, 0) : gfx::Insets::TLBR(2, 8, 6, 8);
+ 
+     case WEBUI_TAB_STRIP_TOOLBAR_INTERIOR_MARGIN:
+       return gfx::Insets::VH(4, 0);
+--- a/chrome/browser/ui/views/chrome_layout_provider.cc
++++ b/chrome/browser/ui/views/chrome_layout_provider.cc
+@@ -355,6 +355,13 @@
+   CHECK_LT(token, kChromeShapeContextTokenEnd, base::NotFatalUntil::M162);
+ 
+   if (token < views::ShapeContextTokens::kShapeContextTokenEnd) {
++    // Orbverse: 18 px corners on menus and prompts; fully round buttons.
++    if (token == views::ShapeContextTokens::kMenuRadius ||
++        token == views::ShapeContextTokens::kMenuAuxRadius ||
++        token == views::ShapeContextTokens::kMenuTouchRadius ||
++        token == views::ShapeContextTokens::kDialogRadius) {
++      return 18;
++    }
+     return LayoutProvider::GetCornerRadiusMetric(token, size);
+   }
+ 

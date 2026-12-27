@@ -1,0 +1,621 @@
+Orbverse Safari-style address bar: centred domain, reload inside, load line.
+
+Implements docs/DESIGN.md 2.1 and design/pictures-new/AddressBar.png
+(AddrCentred, AddrHover, AddrSliding, AddrFocused, AddrLoading, AddrNewTab):
+  * At rest (omnibox not focused, no user input, no keyword/permission chip),
+    LocationBarView shows the host without "www." (IDN-decoded; chrome://,
+    file: and IP addresses show the normal steady-state text) centred on the
+    whole bar, after the location icon (lock / "Not secure"). The textfield's
+    own text is faded out through a temporary layer; the labels let clicks
+    through, so a click anywhere focuses the omnibox as before, while the
+    location icon is moved on top so a click on the lock opens page info.
+    Empty bar (new tab): the omnibox hint is centred the same way.
+  * On focus (click or Ctrl+L) the icon and domain glide to the left edge
+    while the rest of the address fades in (180 ms, FAST_OUT_SLOW_IN), then
+    the real textfield (full address, select-all: Chromium's own focus
+    behaviour) takes over. On blur the reverse glide runs. Tab switches and
+    navigations snap. Reduced motion (gfx::Animation::
+    ShouldRenderRichAnimation() == false): no glide.
+  * Reload/Stop is a 26 x 26 round button (14 px icon) inside the bar on the
+    right; it hides while the user edits. BrowserView::UpdateReloadStopState()
+    switches it. The toolbar reload button is hidden (kept for its state
+    plumbing and keyboard shortcuts).
+  * Focused bar background uses kColorOmniboxResultsBackgroundSelected (sel).
+  * A 2 px load line (OrbverseLoadProgressLine, a toolbar child ignored by the
+    flex layout) runs under the address bar along the bottom of the address
+    row: it follows WebContentsObserver::LoadProgressChanged, glides between
+    values (200 ms ease-out) and fades out on stop (220 ms).
+Popup windows and the full-WebUI omnibox keep Chromium's behaviour.
+Not done here: the "Always show full address" setting/menu item (DESIGN 2.1).
+
+--- a/chrome/browser/ui/views/location_bar/location_bar_view.h
++++ b/chrome/browser/ui/views/location_bar/location_bar_view.h
+@@ -289,6 +289,10 @@
+   // |is_hovering| should be true when mouse is in omnibox; false when exited.
+   void OnOmniboxHovered(bool is_hovering);
+ 
++  // Orbverse: switches the reload button inside the address bar between
++  // Reload and Stop. Called from BrowserView::UpdateReloadStopState().
++  void OrbverseSetLoading(bool is_loading);
++
+   // LocationBar:
+   void SetPermissionPromptShowing(bool showing) override;
+   void UpdateFocusBehavior(bool toolbar_visible) override;
+@@ -642,6 +646,27 @@
+   // Animation to change whole location bar background color on hover.
+   gfx::SlideAnimation hover_animation_{this};
+ 
++  // Orbverse: Safari-style centred address bar. While the omnibox is not
++  // focused and holds no user input, the domain (or the placeholder) is shown
++  // centred on the whole bar after the location icon, and the textfield's own
++  // text is hidden. On focus the domain glides to the left edge while the
++  // rest of the address fades in; on blur it glides back.
++  bool OrbverseShouldCenter();
++  void OrbverseUpdateCentered(bool animate);
++  void OrbverseApplyCenterProgress();
++  void OrbverseLayoutCentered();
++  std::u16string OrbverseGetDomainText() const;
++  void OrbverseRefreshReloadButton();
++  raw_ptr<views::Label> orbverse_domain_label_ = nullptr;
++  raw_ptr<views::Label> orbverse_path_label_ = nullptr;
++  raw_ptr<views::ImageButton> orbverse_reload_button_ = nullptr;
++  // 1 = centred, 0 = left-aligned full address.
++  gfx::SlideAnimation orbverse_center_animation_{this};
++  bool orbverse_loading_ = false;
++  // True while this class owns a layer on `omnibox_view_` (used to fade the
++  // textfield's text out while centred).
++  bool orbverse_owns_omnibox_layer_ = false;
++
+   // Whether we're in popup mode (i.e. location bar is situated within a popup
+   // window). This value also controls whether the location bar is read-only.
+   const bool is_popup_mode_;
+--- a/chrome/browser/ui/views/location_bar/location_bar_view.cc
++++ b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+@@ -15,9 +15,11 @@
+ #include "base/functional/bind.h"
+ #include "base/functional/callback_helpers.h"
+ #include "base/metrics/field_trial_params.h"
++#include "base/strings/string_util.h"
+ #include "base/task/sequenced_task_runner.h"
+ #include "base/trace_event/trace_event.h"
+ #include "build/build_config.h"
++#include "chrome/app/chrome_command_ids.h"
+ #include "chrome/app/vector_icons/vector_icons.h"
+ #include "chrome/browser/actor/ui/actor_ui_window_controller.h"
+ #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
+@@ -119,6 +121,8 @@
+ #include "components/security_state/core/security_state.h"
+ #include "components/startup_metric_utils/common/startup_metric_utils.h"
+ #include "components/tabs/public/tab_interface.h"
++#include "components/url_formatter/url_formatter.h"
++#include "components/vector_icons/vector_icons.h"
+ #include "content/public/browser/navigation_controller.h"
+ #include "content/public/browser/navigation_entry.h"
+ #include "content/public/browser/render_widget_host_view.h"
+@@ -143,6 +147,7 @@
+ #include "ui/compositor/paint_recorder.h"
+ #include "ui/events/event.h"
+ #include "ui/gfx/animation/slide_animation.h"
++#include "ui/gfx/animation/tween.h"
+ #include "ui/gfx/canvas.h"
+ #include "ui/gfx/geometry/skia_conversions.h"
+ #include "ui/gfx/image/image.h"
+@@ -556,6 +561,45 @@
+   ai_mode_hint_label->SetVisible(false);
+   ai_mode_hint_label_ = AddChildView(std::move(ai_mode_hint_label));
+ 
++  // Orbverse: reload/stop inside the bar, and the centred-domain labels. The
++  // labels sit on top of the textfield but let clicks through to it; the
++  // location icon is moved to the top so a click on the centred lock still
++  // opens page info.
++  auto orbverse_reload = views::CreateVectorImageButton(base::BindRepeating(
++      [](LocationBarView* view) {
++        view->command_updater()->ExecuteCommand(
++            view->orbverse_loading_ ? IDC_STOP : IDC_RELOAD);
++      },
++      base::Unretained(this)));
++  orbverse_reload->SetBorder(views::CreateEmptyBorder(gfx::Insets(6)));
++  views::InstallCircleHighlightPathGenerator(orbverse_reload.get());
++  orbverse_reload_button_ = AddChildView(std::move(orbverse_reload));
++  OrbverseRefreshReloadButton();
++  orbverse_reload_button_->SetVisible(!is_popup_mode_);
++
++  auto make_orbverse_label = [&](ui::ColorId color_id) {
++    auto label = std::make_unique<views::Label>(
++        std::u16string(), views::Label::CustomFont{font_list});
++    label->SetHorizontalAlignment(gfx::ALIGN_LEFT);
++    label->SetElideBehavior(gfx::ELIDE_TAIL);
++    label->SetAutoColorReadabilityEnabled(false);
++    label->SetEnabledColor(color_id);
++    label->SetCanProcessEventsWithinSubtree(false);
++    label->SetVisible(false);
++    return label;
++  };
++  orbverse_domain_label_ =
++      AddChildView(make_orbverse_label(kColorOmniboxText));
++  orbverse_path_label_ =
++      AddChildView(make_orbverse_label(kColorOmniboxTextDimmed));
++  orbverse_path_label_->SetSubpixelRenderingEnabled(false);
++  orbverse_path_label_->SetPaintToLayer();
++  orbverse_path_label_->layer()->SetFillsBoundsOpaquely(false);
++  ReorderChildView(location_icon_view_, children().size() - 1);
++  // Glide: 180 ms, ease-out (docs/DESIGN.md 2.1 "Click or Ctrl L").
++  orbverse_center_animation_.SetSlideDuration(base::Milliseconds(180));
++  orbverse_center_animation_.SetTweenType(gfx::Tween::FAST_OUT_SLOW_IN);
++
+   // Initialize the location entry. We do this to avoid a black flash which is
+   // visible when the location entry has just been initialized.
+   Update(nullptr);
+@@ -927,6 +971,16 @@
+     }
+   };
+ 
++  // Orbverse: reload/stop is the right-most item inside the bar (26 x 26).
++  if (orbverse_reload_button_ && orbverse_reload_button_->GetVisible()) {
++    const int reload_size = 26;
++    trailing_decorations.AddDecoration(
++        std::max((height() - reload_size) / 2, 0), reload_size,
++        /*auto_collapse=*/false, /*max_fraction=*/0,
++        /*intra_item_padding=*/0, trailing_decorations_edge_padding,
++        orbverse_reload_button_);
++  }
++
+   if (features::IsPageActionsElevatedToolbarEnabled()) {
+     if (page_action_container_ && page_action_container_->GetVisible()) {
+       const bool is_capsule_active = page_action_container_->IsCapsuleActive();
+@@ -1064,6 +1118,9 @@
+     position_view(omnibox_additional_text_view_, omnibox_additional_text_width);
+   }
+ 
++  // Orbverse: place the centred lock + domain (after the normal layout).
++  OrbverseLayoutCentered();
++
+   LayoutSuperclass<View>(this);
+ }
+ 
+@@ -1528,8 +1585,9 @@
+   if (is_caret_visible) {
+     // Match the background color to the popup if the Omnibox is visibly
+     // focused.
++    // Orbverse: the focused bar uses `sel` (the selected-row colour).
+     background_color_ =
+-        color_provider->GetColor(kColorOmniboxResultsBackground);
++        color_provider->GetColor(kColorOmniboxResultsBackgroundSelected);
+   } else if (input_in_progress && !high_contrast) {
+     // Under CR23 guidelines, if the Omnibox is unfocused, but still contains
+     // in-progress user input, the background color matches the popup (unless
+@@ -2237,16 +2295,28 @@
+ }
+ 
+ void LocationBarView::AnimationProgressed(const gfx::Animation* animation) {
++  if (animation == &orbverse_center_animation_) {
++    OrbverseApplyCenterProgress();
++    return;
++  }
+   DCHECK_EQ(animation, &hover_animation_);
+   RefreshBackground();
+ }
+ 
+ void LocationBarView::AnimationEnded(const gfx::Animation* animation) {
++  if (animation == &orbverse_center_animation_) {
++    OrbverseApplyCenterProgress();
++    return;
++  }
+   DCHECK_EQ(animation, &hover_animation_);
+   AnimationProgressed(animation);
+ }
+ 
+ void LocationBarView::AnimationCanceled(const gfx::Animation* animation) {
++  if (animation == &orbverse_center_animation_) {
++    OrbverseApplyCenterProgress();
++    return;
++  }
+   DCHECK_EQ(animation, &hover_animation_);
+   AnimationProgressed(animation);
+ }
+@@ -2276,6 +2346,9 @@
+       !omnibox_view_->GetText().empty() &&
+       IsVirtualKeyboardVisible(GetWidget()));
+ 
++  // Orbverse: tab switches and navigations snap to the right state.
++  OrbverseUpdateCentered(/*animate=*/false);
++
+   InvalidateLayout();
+   SchedulePaint();
+   UpdateChipVisibility();
+@@ -2307,6 +2380,9 @@
+   hover_animation_.Reset();
+   RefreshBackground();
+ 
++  // Orbverse: glide the centred domain to the left edge.
++  OrbverseUpdateCentered(/*animate=*/true);
++
+   // The AI mode page action should only be visible when the omnibox
+   // is focused, so if there is a change in focus, refresh the icon.
+   RefreshAiModePageAction();
+@@ -2343,6 +2419,9 @@
+   RefreshAiModePageAction();
+ 
+   location_icon_view_->Update(false, false);
++
++  // Orbverse: glide back to the centred domain.
++  OrbverseUpdateCentered(/*animate=*/true);
+ }
+ 
+ bool LocationBarView::IsFullWebUiOmniboxReady() const {
+@@ -2674,6 +2753,171 @@
+ }
+ #endif
+ 
++// Orbverse: Safari-style centred address bar ---------------------------------
++
++void LocationBarView::OrbverseSetLoading(bool is_loading) {
++  if (orbverse_loading_ == is_loading) {
++    return;
++  }
++  orbverse_loading_ = is_loading;
++  if (orbverse_reload_button_) {
++    OrbverseRefreshReloadButton();
++  }
++}
++
++void LocationBarView::OrbverseRefreshReloadButton() {
++  // 26 x 26 round button with a 14 px icon (docs/DESIGN.md 2.1).
++  SetImageFromVectorIconWithColor(
++      orbverse_reload_button_,
++      orbverse_loading_ ? kCloseIcon : vector_icons::kRefreshIcon,
++      {kColorToolbarButtonIcon, kColorToolbarButtonIconDisabled},
++      /*icon_size=*/14);
++  orbverse_reload_button_->SetTooltipText(l10n_util::GetStringUTF16(
++      orbverse_loading_ ? IDS_TOOLTIP_STOP : IDS_TOOLTIP_RELOAD));
++}
++
++bool LocationBarView::OrbverseShouldCenter() {
++  if (!IsInitialized() || is_popup_mode_ || is_full_webui_omnibox_ ||
++      !omnibox_view_ || omnibox_view_->HasFocus()) {
++    return false;
++  }
++  if (GetOmniboxController()->edit_model()->user_input_in_progress() ||
++      ShouldShowKeywordBubble() || ShouldChipOverrideLocationIcon()) {
++    return false;
++  }
++  if (omnibox_view_->GetText().empty()) {
++    // Empty (new tab): centre the hint, if the omnibox has one.
++    return !omnibox_view_->GetPlaceholderText().empty();
++  }
++  return GetLocationBarModel()->ShouldDisplayURL();
++}
++
++std::u16string LocationBarView::OrbverseGetDomainText() const {
++  const GURL url = GetLocationBarModel()->GetURL();
++  if (url.SchemeIsHTTPOrHTTPS() && url.has_host() && !url.HostIsIPAddress()) {
++    std::string host(url.host());
++    if (base::StartsWith(host, "www.")) {
++      host = host.substr(4);
++    }
++    return url_formatter::IDNToUnicode(host);
++  }
++  // Orbverse/chrome pages, files, IP addresses: the steady-state text.
++  return GetLocationBarModel()->GetURLForDisplay();
++}
++
++void LocationBarView::OrbverseUpdateCentered(bool animate) {
++  if (!orbverse_domain_label_) {
++    return;
++  }
++  const bool center = OrbverseShouldCenter();
++  if (center) {
++    const std::u16string text(omnibox_view_->GetText());
++    if (text.empty()) {
++      orbverse_domain_label_->SetText(omnibox_view_->GetPlaceholderText());
++      orbverse_domain_label_->SetEnabledColor(kColorOmniboxTextDimmed);
++      orbverse_path_label_->SetText(std::u16string());
++    } else {
++      const std::u16string domain = OrbverseGetDomainText();
++      orbverse_domain_label_->SetText(domain);
++      orbverse_domain_label_->SetEnabledColor(kColorOmniboxText);
++      // The rest of the address, shown dimmed during the glide.
++      const size_t pos = text.find(domain);
++      orbverse_path_label_->SetText(pos == std::u16string::npos
++                                        ? std::u16string()
++                                        : text.substr(pos + domain.size()));
++    }
++  }
++
++  // Reload sits inside the bar, but hides while the user is editing.
++  orbverse_reload_button_->SetVisible(
++      !is_popup_mode_ && !omnibox_view_->HasFocus() &&
++      !GetOmniboxController()->edit_model()->user_input_in_progress());
++
++  if (!gfx::Animation::ShouldRenderRichAnimation()) {
++    animate = false;  // Reduced motion: snap.
++  }
++  if (center != orbverse_center_animation_.IsShowing()) {
++    if (center && !omnibox_view_->layer()) {
++      // Fade the textfield's own text out with a layer; dropped again once
++      // the bar is back in the left-aligned state (keeps subpixel AA there).
++      omnibox_view_->SetPaintToLayer();
++      omnibox_view_->layer()->SetFillsBoundsOpaquely(false);
++      orbverse_owns_omnibox_layer_ = true;
++    }
++    if (animate) {
++      center ? orbverse_center_animation_.Show()
++             : orbverse_center_animation_.Hide();
++    } else {
++      orbverse_center_animation_.Reset(center ? 1.0 : 0.0);
++    }
++  }
++  OrbverseApplyCenterProgress();
++}
++
++void LocationBarView::OrbverseApplyCenterProgress() {
++  const double t = orbverse_center_animation_.GetCurrentValue();
++  if (orbverse_owns_omnibox_layer_ && omnibox_view_->layer()) {
++    omnibox_view_->layer()->SetOpacity(1.0f - static_cast<float>(t));
++    if (t == 0.0 && !orbverse_center_animation_.is_animating()) {
++      omnibox_view_->DestroyLayer();
++      orbverse_owns_omnibox_layer_ = false;
++    }
++  }
++  if (orbverse_path_label_->layer()) {
++    orbverse_path_label_->layer()->SetOpacity(1.0f - static_cast<float>(t));
++  }
++  // Visibility is decided here, not in Layout(), to avoid re-entrant layout.
++  const bool visible = t > 0.0 && !orbverse_domain_label_->GetText().empty();
++  orbverse_domain_label_->SetVisible(visible);
++  orbverse_path_label_->SetVisible(visible && t < 1.0 &&
++                                   !orbverse_path_label_->GetText().empty());
++  InvalidateLayout();
++  SchedulePaint();
++}
++
++void LocationBarView::OrbverseLayoutCentered() {
++  if (!orbverse_domain_label_) {
++    return;
++  }
++  const double t = orbverse_center_animation_.GetCurrentValue();
++  if (!orbverse_domain_label_->GetVisible()) {
++    return;
++  }
++
++  const gfx::Rect text_bounds = omnibox_view_->bounds();
++  const int text_left = text_bounds.x() + omnibox_view_->GetInsets().left();
++  const bool has_icon = location_icon_view_->GetVisible();
++  const gfx::Rect icon_bounds =
++      has_icon ? location_icon_view_->bounds()
++               : gfx::Rect(text_left, text_bounds.y(), 0, text_bounds.height());
++  const int gap = has_icon ? 6 : 0;
++  const int domain_width =
++      std::min(orbverse_domain_label_->GetPreferredSize().width(),
++               std::max(text_bounds.right() - text_left, 0));
++
++  // Centre the lock + domain group on the whole bar, but never under the
++  // trailing icons or left of the normal icon position.
++  const int group_width = icon_bounds.width() + gap + domain_width;
++  int centred_x = (width() - group_width) / 2;
++  centred_x = std::min(centred_x, text_bounds.right() - group_width);
++  centred_x = std::max(centred_x, icon_bounds.x());
++
++  if (has_icon) {
++    location_icon_view_->SetX(
++        gfx::Tween::LinearIntValueBetween(t, icon_bounds.x(), centred_x));
++  }
++  const int domain_x = gfx::Tween::LinearIntValueBetween(
++      t, text_left, centred_x + icon_bounds.width() + gap);
++  orbverse_domain_label_->SetBounds(domain_x, text_bounds.y(), domain_width,
++                                    text_bounds.height());
++  const int path_x = domain_x + domain_width;
++  orbverse_path_label_->SetBounds(
++      path_x, text_bounds.y(),
++      std::max(std::min(orbverse_path_label_->GetPreferredSize().width(),
++                        text_bounds.right() - path_x),
++               0),
++      text_bounds.height());
++}
+ 
+ BEGIN_METADATA(LocationBarView)
+ ADD_READONLY_PROPERTY_METADATA(int, BorderRadius)
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -2454,6 +2454,10 @@
+   if (reload_button) {
+     reload_button->ChangeMode(mode, force);
+   }
++  // Orbverse: the reload/stop button inside the address bar.
++  if (LocationBarView* location_bar = GetLocationBarView()) {
++    location_bar->OrbverseSetLoading(is_loading);
++  }
+ }
+ 
+ void BrowserView::UpdateToolbar(content::WebContents* contents) {
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.h
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.h
+@@ -67,6 +67,7 @@
+ class ToolbarController;
+ class ToolbarDivider;
+ class OverflowButton;
++class OrbverseLoadProgressLine;
+ class PerformanceInterventionButton;
+ 
+ namespace views {
+@@ -391,6 +392,7 @@
+   raw_ptr<ToolbarButton> back_ = nullptr;
+   raw_ptr<ToolbarButton> forward_ = nullptr;
+   raw_ptr<ReloadButton> reload_ = nullptr;
++  raw_ptr<OrbverseLoadProgressLine> orbverse_progress_line_ = nullptr;
+   raw_ptr<WebUIToolbarWebView> toolbar_webview_ = nullptr;
+   raw_ptr<HomeButton> home_ = nullptr;
+   raw_ptr<SplitTabsToolbarButton> split_tabs_ = nullptr;
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.cc
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+@@ -136,6 +136,7 @@
+ #include "components/strings/grit/components_strings.h"
+ #include "content/public/browser/render_view_host.h"
+ #include "content/public/browser/web_contents.h"
++#include "content/public/browser/web_contents_observer.h"
+ #include "third_party/skia/include/core/SkPath.h"
+ #include "third_party/skia/include/core/SkPathBuilder.h"
+ #include "ui/accessibility/ax_node_data.h"
+@@ -149,6 +150,10 @@
+ #include "ui/color/color_id.h"
+ #include "ui/color/color_provider.h"
+ #include "ui/compositor/layer.h"
++#include "ui/gfx/animation/animation.h"
++#include "ui/gfx/animation/animation_delegate.h"
++#include "ui/gfx/animation/slide_animation.h"
++#include "ui/gfx/animation/tween.h"
+ #include "ui/gfx/canvas.h"
+ #include "ui/gfx/geometry/insets.h"
+ #include "ui/gfx/image/canvas_image_source.h"
+@@ -270,6 +275,104 @@
+ 
+ }  // namespace
+ 
++// Orbverse: the 2 px page-load line under the address bar (design
++// AddrLoading.png). It follows the active tab's load progress, glides between
++// progress values (200 ms, ease-out) and fades out when loading stops
++// (220 ms). Reduced motion: no glide or fade. Ignored by the toolbar layout;
++// ToolbarView::Layout() places it along the bottom of the address row.
++class OrbverseLoadProgressLine : public views::View,
++                                 public content::WebContentsObserver,
++                                 public gfx::AnimationDelegate {
++ public:
++  OrbverseLoadProgressLine() {
++    SetCanProcessEventsWithinSubtree(false);
++    SetProperty(views::kViewIgnoredByLayoutKey, true);
++    grow_.SetSlideDuration(base::Milliseconds(200));
++    grow_.SetTweenType(gfx::Tween::EASE_OUT);
++    fade_.SetSlideDuration(base::Milliseconds(220));
++    fade_.SetTweenType(gfx::Tween::EASE_OUT);
++  }
++  OrbverseLoadProgressLine(const OrbverseLoadProgressLine&) = delete;
++  OrbverseLoadProgressLine& operator=(const OrbverseLoadProgressLine&) =
++      delete;
++  ~OrbverseLoadProgressLine() override = default;
++
++  void SetWebContents(content::WebContents* contents) {
++    if (contents == web_contents()) {
++      return;
++    }
++    Observe(contents);
++    const bool loading = contents && contents->IsLoading();
++    const double progress = loading ? contents->GetLoadProgress() : 0.0;
++    from_ = to_ = progress;
++    grow_.Reset(1.0);
++    fade_.Reset(loading ? 1.0 : 0.0);
++    SchedulePaint();
++  }
++
++  // content::WebContentsObserver:
++  void DidStartLoading() override {
++    from_ = to_ = 0.0;
++    grow_.Reset(1.0);
++    fade_.Reset(1.0);
++    SchedulePaint();
++  }
++  void LoadProgressChanged(double progress) override { GlideTo(progress); }
++  void DidStopLoading() override {
++    GlideTo(1.0);
++    if (gfx::Animation::ShouldRenderRichAnimation()) {
++      fade_.Hide();
++    } else {
++      fade_.Reset(0.0);
++    }
++    SchedulePaint();
++  }
++  void WebContentsDestroyed() override {
++    fade_.Reset(0.0);
++    SchedulePaint();
++  }
++
++  // gfx::AnimationDelegate:
++  void AnimationProgressed(const gfx::Animation* animation) override {
++    SchedulePaint();
++  }
++
++  // views::View:
++  void OnPaint(gfx::Canvas* canvas) override {
++    const double opacity = fade_.GetCurrentValue();
++    const double progress =
++        from_ + (to_ - from_) * grow_.GetCurrentValue();
++    const int line_width = static_cast<int>(width() * progress + 0.5);
++    if (opacity <= 0.0 || line_width <= 0 || !GetColorProvider()) {
++      return;
++    }
++    const SkColor ink =
++        GetColorProvider()->GetColor(kColorToolbarButtonIconHovered);
++    canvas->FillRect(
++        GetMirroredRect(gfx::Rect(0, 0, line_width, height())),
++        SkColorSetA(ink, static_cast<SkAlpha>(SkColorGetA(ink) * opacity)));
++  }
++
++ private:
++  void GlideTo(double progress) {
++    const double current = from_ + (to_ - from_) * grow_.GetCurrentValue();
++    from_ = current;
++    to_ = std::max(progress, current);
++    if (gfx::Animation::ShouldRenderRichAnimation()) {
++      grow_.Reset(0.0);
++      grow_.Show();
++    } else {
++      grow_.Reset(1.0);
++    }
++    SchedulePaint();
++  }
++
++  double from_ = 0.0;
++  double to_ = 0.0;
++  gfx::SlideAnimation grow_{this};
++  gfx::SlideAnimation fade_{this};
++};
++
+ ////////////////////////////////////////////////////////////////////////////////
+ // ToolbarView, public:
+ 
+@@ -473,6 +576,8 @@
+   if (location_bar_view) {
+     location_bar_view_ = AddChildView(std::move(location_bar_view));
+     location_bar_ = location_bar_view_;
++    orbverse_progress_line_ =
++        AddChildView(std::make_unique<OrbverseLoadProgressLine>());
+   } else {
+     location_bar_ = toolbar_webview_->GetLocationBar();
+   }
+@@ -671,6 +776,12 @@
+     home_->SetVisible(show_home_button_.GetValue());
+   }
+ 
++  // Orbverse: reload/stop lives inside the address bar (LocationBarView);
++  // the toolbar button stays (hidden) for its Reload/Stop state plumbing.
++  if (reload_ && location_bar_view_) {
++    reload_->SetVisible(false);
++  }
++
+   auto* vertical_tab_strip_state_controller =
+       tabs::VerticalTabStripStateController::From(browser_view_->browser());
+   if (vertical_tab_strip_state_controller) {
+@@ -1227,6 +1338,10 @@
+     location_bar_->Update(tab);
+   }
+ 
++  if (tab && orbverse_progress_line_) {
++    orbverse_progress_line_->SetWebContents(tab);
++  }
++
+   if (custom_tab_bar_) {
+     custom_tab_bar_->UpdateContents();
+   }
+@@ -1529,6 +1644,13 @@
+   // Call super implementation to ensure layout manager and child layouts
+   // happen.
+   LayoutSuperclass<AccessiblePaneView>(this);
++
++  // Orbverse: the load line runs along the bottom of the address row, as wide
++  // as the address bar.
++  if (orbverse_progress_line_ && location_bar_view_) {
++    orbverse_progress_line_->SetBounds(location_bar_view_->x(), height() - 2,
++                                       location_bar_view_->width(), 2);
++  }
+ }
+ 
+ void ToolbarView::OnThemeChanged() {

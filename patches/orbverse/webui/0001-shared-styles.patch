@@ -1,0 +1,78 @@
+Orbverse WebUI pages: plain rows, no lines, Geist type, subtle fades.
+
+Shared WebUI styling for every chrome:// page that uses cr_elements and
+text_defaults_md.css (settings, history, downloads, bookmarks, extensions,
+password manager, flags, version, ...), per design/pictures/Settings.png,
+History.png, Downloads.png, Bookmarks.png, Extensions.png and docs/DESIGN.md:
+  * cr_shared_vars.css: transparent cards (plain rows on the page), no
+    separators or hairlines, 44 px rows, 704 px page width, 12 px radius;
+    colours already follow the Orbverse colour mixer (--color-sys-*);
+  * text_defaults_md.css: font stack 'Geist', 'Segoe UI Variable Text', then
+    the platform default, at 13 px; 120-150 ms ease-out transitions on hover
+    and press for controls, disabled under prefers-reduced-motion.
+Geist is used only when the face is available locally (it is not bundled:
+see docs/M1-IMPLEMENTATION.md "Fonts").
+
+--- a/ui/webui/resources/cr_elements/cr_shared_vars.css
++++ b/ui/webui/resources/cr_elements/cr_shared_vars.css
+@@ -377,3 +377,22 @@
+     --cr-animations-disabled: 1;
+   }
+ }
++
++/* Orbverse (docs/DESIGN.md): plain rows on the page instead of cards, no
++ * separator lines, rows 44 high, pages 704 wide. Colours come from the
++ * Orbverse colour mixer through the --color-sys-* variables. Kept last so it
++ * wins over the light, dark and refresh-2026 blocks above. */
++html,
++html[webui-refresh-2026] {
++  --cr-card-background-color: transparent;
++  --cr-card-shadow: none;
++  --cr-card-border-radius: 12px;
++  --cr-separator-color: transparent;
++  --cr-scrollable-border-color: transparent;
++  --cr-hairline: 1px solid transparent;
++  --cr-section-min-height: 44px;
++  --cr-section-two-line-min-height: 48px;
++  --cr-centered-card-max-width: 704px;
++  --cr-menu-shadow: rgba(0, 0, 0, .24) 0 8px 24px 0;
++  --cr-toolbar-overlay-animation-duration: 150ms;
++}
+--- a/ui/webui/resources/css/text_defaults_md.css
++++ b/ui/webui/resources/css/text_defaults_md.css
+@@ -36,11 +36,33 @@
+ }
+ </if>
+ 
++/* Orbverse: Geist when it is available (installed, or bundled later; see
++ * docs/M1-IMPLEMENTATION.md), then Segoe UI Variable, then the platform
++ * default. 81.25% = 13 px, the design's body size. */
+ body {
+-  font-family: $i18nRaw{fontfamilyMd};
++  font-family: 'Geist', 'Segoe UI Variable Text', $i18nRaw{fontfamilyMd};
+   font-size: 81.25%;
+ }
+ 
+ button {
+-  font-family: $i18nRaw{fontfamilyMd};
++  font-family: 'Geist', 'Segoe UI Variable Text', $i18nRaw{fontfamilyMd};
++}
++
++/* Orbverse: short, subtle fades on hover/press for page controls. Nothing
++ * moves for people who ask for less motion. */
++@media (prefers-reduced-motion: no-preference) {
++  a,
++  button,
++  cr-button,
++  cr-icon-button,
++  cr-link-row,
++  cr-radio-button,
++  cr-toggle,
++  [role='button'],
++  [role='menuitem'],
++  [role='option'],
++  [role='row'] {
++    transition: background-color 120ms ease-out, color 120ms ease-out,
++        opacity 150ms ease-out, box-shadow 120ms ease-out;
++  }
+ }

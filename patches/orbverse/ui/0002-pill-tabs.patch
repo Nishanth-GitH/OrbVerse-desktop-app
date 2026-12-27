@@ -1,0 +1,56 @@
+Orbverse tabs: detached 12 px pills, up to 220 wide, 4 px apart.
+
+The active tab no longer joins the toolbar with "file folder" flares: its fill
+and border use the same detached rounded rectangle Chromium already uses for
+hover/selected tabs (HorizontalTabStyleViews::GetPath). Top corner radius 12
+(the pill radius), standard width 220, and a 4 px gap between pills (the
+separator is transparent through the colour mixer, kept only as spacing).
+Implements design/pictures/Main.png, Groups.png, SeveralTabs.png.
+Tab open/close/reorder glides and the hover fade are Chromium's own tab strip
+animations and are unchanged.
+
+--- a/chrome/browser/ui/tabs/tab_style.cc
++++ b/chrome/browser/ui/tabs/tab_style.cc
+@@ -20,12 +20,14 @@
+ // Thickness in DIPs of the separator painted on the left and right edges of
+ // the tab.
+ constexpr int kSeparatorThickness = 2;
+-constexpr int kSeparatorHorizontalMargin = 2;
++// Orbverse: no visible separators (transparent); a 4 px gap between pills.
++constexpr int kSeparatorHorizontalMargin = 1;
+ constexpr int kSeparatorHeight = 16;
+ 
+ 
+ // The standard tab width is 232 DIP, excluding separators and overlap.
+-constexpr int kTabWidth = 232;
++// Orbverse: tabs up to 220 wide.
++constexpr int kTabWidth = 220;
+ 
+ }  // namespace
+ 
+@@ -95,7 +97,8 @@
+ }
+ 
+ int TabStyle::GetTopCornerRadius() const {
+-  return 10;
++  // Orbverse: 12 px corners on the tab pill.
++  return 12;
+ }
+ 
+ int TabStyle::GetBottomCornerRadius() const {
+--- a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
++++ b/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
+@@ -88,8 +88,12 @@
+                                   scale;
+ 
+   // Selected, hover, and inactive tab fills are a detached squarcle tab.
++  // Orbverse: the active tab (and its border) is the same detached pill, so
++  // no tab joins the toolbar with "file folder" flares.
+   if (path_type == TabStyle::PathType::kHighlight ||
+-      path_type == TabStyle::PathType::kHitTest) {
++      path_type == TabStyle::PathType::kHitTest ||
++      path_type == TabStyle::PathType::kActiveTab ||
++      path_type == TabStyle::PathType::kBorder) {
+     float top_left_corner_radius = content_corner_radius;
+     float top_right_corner_radius = content_corner_radius;
+     float bottom_left_corner_radius = content_corner_radius;
