@@ -1,0 +1,158 @@
+Orbverse address bar: Lucide icons, private-window mark, centring note.
+
+  * Lock (secure) and triangle-alert (not secure) are the Lucide icons from
+    ui/0004 (AddrCentred, AddrNotSecure); the in-bar reload/stop button uses
+    rotate-cw / x.
+  * Private windows: a 14 px hat-glasses mark in `dim` sits 6 px before the
+    centred lock (design/pictures-new/AddrPrivate.png). It is part of the
+    centred group, hides during the focus/blur glide and comes back at rest.
+  * Centring: the group is centred on the whole bar, so trailing live/status
+    icons, the ad blocker shield (adblock/0005) and reload do not move the
+    domain until it would run into them (docs/DESIGN.md 2.1). Comment only;
+    omnibox/0001 already lays it out that way.
+Applies after omnibox/0001 and before adblock/0005 (whose hunks it leaves
+untouched).
+
+--- a/components/omnibox/browser/location_bar_model_util.cc
++++ b/components/omnibox/browser/location_bar_model_util.cc
+@@ -36,8 +36,8 @@
+                  : omnibox::kHttpChromeRefreshOldIcon;
+     case security_state::SECURE:
+       // Orbverse: a lock on secure pages (the user's choice over Chromium's
+-      // "tune" icon); a click still opens page info.
+-      return vector_icons::kLockIcon;
++      // "tune" icon); a click still opens page info. Lucide lock (ui/0004).
++      return vector_icons::kOrbverseLockIcon;
+     case security_state::WARNING:
+       if (base::FeatureList::IsEnabled(
+               security_interstitials::features::kHttpsFirstDialogUi) &&
+@@ -46,9 +46,8 @@
+                    ? vector_icons::kNoEncryptionIcon
+                    : vector_icons::kNoEncryptionOldIcon;
+       }
+-      return features::IsRoundedIconsEnabled()
+-                 ? vector_icons::kWarningIcon
+-                 : vector_icons::kNotSecureWarningChromeRefreshOldIcon;
++      // Orbverse: Lucide triangle-alert beside "Not secure" (AddrNotSecure).
++      return vector_icons::kOrbverseTriangleAlertIcon;
+     case security_state::DANGEROUS:
+       if (malicious_content_status ==
+               security_state::MALICIOUS_CONTENT_STATUS_MANAGED_POLICY_WARN ||
+--- a/chrome/browser/ui/views/location_bar/location_bar_view.h
++++ b/chrome/browser/ui/views/location_bar/location_bar_view.h
+@@ -76,6 +76,7 @@
+ 
+ namespace views {
+ class ImageButton;
++class ImageView;
+ class Label;
+ }  // namespace views
+ 
+@@ -687,6 +688,9 @@
+   bool orbverse_owns_omnibox_layer_ = false;
+   bool orbverse_owns_icon_layer_ = false;
+   bool orbverse_owns_domain_layer_ = false;
++  // Orbverse: private-window mark (hat-glasses) before the centred lock
++  // (design/pictures-new/AddrPrivate.png). Null outside private windows.
++  raw_ptr<views::ImageView> orbverse_private_icon_ = nullptr;
+ 
+   // Whether we're in popup mode (i.e. location bar is situated within a popup
+   // window). This value also controls whether the location bar is read-only.
+--- a/chrome/browser/ui/views/location_bar/location_bar_view.cc
++++ b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+@@ -159,6 +159,7 @@
+ #include "ui/views/animation/animation_builder.h"
+ #include "ui/views/background.h"
+ #include "ui/views/border.h"
++#include "ui/views/controls/image_view.h"
+ #include "ui/views/bubble/bubble_dialog_delegate_view.h"
+ #include "ui/views/button_drag_utils.h"
+ #include "ui/views/controls/button/image_button.h"
+@@ -597,6 +598,16 @@
+   orbverse_path_label_->SetPaintToLayer();
+   orbverse_path_label_->layer()->SetFillsBoundsOpaquely(false);
+   orbverse_path_label_->layer()->SetOpacity(0.0f);
++  // Orbverse: private windows show a 14 px hat-glasses mark in `dim` before
++  // the centred lock (AddrPrivate.png).
++  if (!is_popup_mode_ && profile_ && profile_->IsIncognitoProfile()) {
++    auto private_icon = std::make_unique<views::ImageView>(
++        ui::ImageModel::FromVectorIcon(vector_icons::kOrbverseHatGlassesIcon,
++                                       kColorOmniboxTextDimmed, 14));
++    private_icon->SetCanProcessEventsWithinSubtree(false);
++    private_icon->SetVisible(false);
++    orbverse_private_icon_ = AddChildView(std::move(private_icon));
++  }
+   ReorderChildView(location_icon_view_, children().size() - 1);
+ 
+   // Initialize the location entry. We do this to avoid a black flash which is
+@@ -2756,7 +2767,8 @@
+   // 26 x 26 round button with a 14 px icon (docs/DESIGN.md 2.1).
+   SetImageFromVectorIconWithColor(
+       orbverse_reload_button_,
+-      orbverse_loading_ ? kCloseIcon : vector_icons::kRefreshIcon,
++      orbverse_loading_ ? vector_icons::kOrbverseXIcon
++                        : vector_icons::kOrbverseRotateCwIcon,
+       {kColorToolbarButtonIcon, kColorToolbarButtonIconDisabled},
+       /*icon_size=*/14);
+   orbverse_reload_button_->SetTooltipText(l10n_util::GetStringUTF16(
+@@ -2873,6 +2885,9 @@
+   }
+   orbverse_domain_label_->SetVisible(true);
+   orbverse_path_label_->SetVisible(!orbverse_path_label_->GetText().empty());
++  if (orbverse_private_icon_) {
++    orbverse_private_icon_->SetVisible(false);  // Back at the end of the glide.
++  }
+   orbverse_glide_pending_ = true;
+   InvalidateLayout();
+   SchedulePaint();
+@@ -2978,6 +2993,10 @@
+   orbverse_path_label_->SetVisible(false);
+   orbverse_domain_label_->SetVisible(
+       orbverse_centered_ && !orbverse_domain_label_->GetText().empty());
++  if (orbverse_private_icon_) {
++    orbverse_private_icon_->SetVisible(
++        orbverse_centered_ && !orbverse_domain_label_->GetText().empty());
++  }
+ 
+   if (orbverse_owns_omnibox_layer_ && omnibox_view_->layer()) {
+     if (orbverse_centered_) {
+@@ -3005,20 +3024,33 @@
+       std::min(orbverse_domain_label_->GetPreferredSize().width(),
+                std::max(text_bounds.right() - text_left, 0));
+ 
+-  // Centre the lock + domain group on the whole bar, but never under the
+-  // trailing icons or left of the normal icon position.
+-  const int group_width = icon_width + gap + domain_width;
++  // Centre the [private mark +] lock + domain group on the whole bar, but
++  // never under the trailing icons or left of the normal icon position. The
++  // centre is the bar's, not the free space's: when live/status icons, the
++  // ad blocker shield or reload take room on the right, the group stays put
++  // (docs/DESIGN.md 2.1 "the left spacer grows ... so the domain stays
++  // centred on the whole bar") until it would run into them.
++  constexpr int kPrivateIconSize = 14;
++  const int private_width =
++      orbverse_private_icon_ ? kPrivateIconSize + 6 : 0;
++  const int group_width = private_width + icon_width + gap + domain_width;
+   int centred_x = (width() - group_width) / 2;
+   centred_x = std::min(centred_x, text_bounds.right() - group_width);
+   centred_x = std::max(centred_x, icon_left);
+ 
+   // Lay out once, at the target state; a glide only animates layers.
+-  const int icon_x = orbverse_centered_ ? centred_x : icon_left;
+-  const int domain_x =
+-      orbverse_centered_ ? centred_x + icon_width + gap : text_left;
++  const int icon_x = orbverse_centered_ ? centred_x + private_width : icon_left;
++  const int domain_x = orbverse_centered_
++                           ? centred_x + private_width + icon_width + gap
++                           : text_left;
+   if (has_icon) {
+     location_icon_view_->SetX(icon_x);
+   }
++  if (orbverse_private_icon_) {
++    orbverse_private_icon_->SetBounds(
++        centred_x, (height() - kPrivateIconSize) / 2, kPrivateIconSize,
++        kPrivateIconSize);
++  }
+   orbverse_domain_label_->SetBounds(domain_x, text_bounds.y(), domain_width,
+                                     text_bounds.height());
+   const int path_x = domain_x + domain_width;
