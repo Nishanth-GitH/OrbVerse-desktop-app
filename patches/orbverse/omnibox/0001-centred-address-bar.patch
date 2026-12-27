@@ -14,8 +14,13 @@ Implements docs/DESIGN.md 2.1 and design/pictures-new/AddressBar.png
     while the rest of the address fades in (180 ms, FAST_OUT_SLOW_IN), then
     the real textfield (full address, select-all: Chromium's own focus
     behaviour) takes over. On blur the reverse glide runs. Tab switches and
-    navigations snap. Reduced motion (gfx::Animation::
+    navigations snap, and so does the first keypress during a glide (typed
+    text never waits for the animation). Reduced motion (gfx::Animation::
     ShouldRenderRichAnimation() == false): no glide.
+    The glide is compositor-driven (docs/SPEED-PLAN.md 4.12.1): Layout()
+    places the icon and labels once, at the target state, and the glide
+    animates only layer transforms and opacity (views::AnimationBuilder);
+    the temporary layers are dropped at the end (subpixel text at rest).
   * Reload/Stop is a 26 x 26 round button (14 px icon) inside the bar on the
     right; it hides while the user edits. BrowserView::UpdateReloadStopState()
     switches it. The toolbar reload button is hidden (kept for its state
@@ -24,9 +29,12 @@ Implements docs/DESIGN.md 2.1 and design/pictures-new/AddressBar.png
   * A 2 px load line (OrbverseLoadProgressLine, a toolbar child ignored by the
     flex layout) runs under the address bar along the bottom of the address
     row: it follows WebContentsObserver::LoadProgressChanged, glides between
-    values (200 ms ease-out) and fades out on stop (220 ms).
+    values (200 ms ease-out) and fades out on stop (220 ms). It paints once
+    into its own layer; progress is a scaleX layer transform and the fade is
+    layer opacity, so page loads do not repaint or relayout the toolbar.
 Popup windows and the full-WebUI omnibox keep Chromium's behaviour.
 Not done here: the "Always show full address" setting/menu item (DESIGN 2.1).
+
 
 --- a/chrome/browser/ui/views/location_bar/location_bar_view.h
 +++ b/chrome/browser/ui/views/location_bar/location_bar_view.h
@@ -41,7 +49,7 @@ Not done here: the "Always show full address" setting/menu item (DESIGN 2.1).
    // LocationBar:
    void SetPermissionPromptShowing(bool showing) override;
    void UpdateFocusBehavior(bool toolbar_visible) override;
-@@ -642,6 +646,27 @@
+@@ -642,6 +646,48 @@
    // Animation to change whole location bar background color on hover.
    gfx::SlideAnimation hover_animation_{this};
  
@@ -50,21 +58,42 @@ Not done here: the "Always show full address" setting/menu item (DESIGN 2.1).
 +  // centred on the whole bar after the location icon, and the textfield's own
 +  // text is hidden. On focus the domain glides to the left edge while the
 +  // rest of the address fades in; on blur it glides back.
++  //
++  // The glide runs on the compositor (docs/SPEED-PLAN.md 4.12.1): Layout()
++  // places the icon and labels once, at the target state; a glide only
++  // animates layer transforms (from the old position to identity) and layer
++  // opacity with views::AnimationBuilder, so there is no per-frame layout or
++  // repaint. The first keypress during a glide snaps it to its end.
 +  bool OrbverseShouldCenter();
 +  void OrbverseUpdateCentered(bool animate);
-+  void OrbverseApplyCenterProgress();
 +  void OrbverseLayoutCentered();
++  void OrbverseStartGlide(int icon_to_x, int domain_to_x);
++  void OrbverseStopGlide();
++  void OrbverseFinishGlide(int generation);
++  void OrbverseApplyRestState();
 +  std::u16string OrbverseGetDomainText() const;
 +  void OrbverseRefreshReloadButton();
 +  raw_ptr<views::Label> orbverse_domain_label_ = nullptr;
 +  raw_ptr<views::Label> orbverse_path_label_ = nullptr;
 +  raw_ptr<views::ImageButton> orbverse_reload_button_ = nullptr;
-+  // 1 = centred, 0 = left-aligned full address.
-+  gfx::SlideAnimation orbverse_center_animation_{this};
++  // Target state: true = centred, false = left-aligned full address.
++  bool orbverse_centered_ = false;
++  // A glide starts at the next Layout(), once the target positions are known.
++  bool orbverse_glide_pending_ = false;
++  bool orbverse_gliding_ = false;
++  // Bumped whenever a glide starts or is stopped; a finished glide whose
++  // generation is stale is ignored.
++  int orbverse_glide_generation_ = 0;
++  // Where the icon and the domain were last laid out (start of a glide).
++  int orbverse_icon_x_ = 0;
++  int orbverse_domain_x_ = 0;
 +  bool orbverse_loading_ = false;
 +  // True while this class owns a layer on `omnibox_view_` (used to fade the
-+  // textfield's text out while centred).
++  // textfield's text out while centred), on the location icon or on the
++  // domain label (only during a glide).
 +  bool orbverse_owns_omnibox_layer_ = false;
++  bool orbverse_owns_icon_layer_ = false;
++  bool orbverse_owns_domain_layer_ = false;
 +
    // Whether we're in popup mode (i.e. location bar is situated within a popup
    // window). This value also controls whether the location bar is read-only.
@@ -100,7 +129,15 @@ Not done here: the "Always show full address" setting/menu item (DESIGN 2.1).
  #include "ui/gfx/canvas.h"
  #include "ui/gfx/geometry/skia_conversions.h"
  #include "ui/gfx/image/image.h"
-@@ -556,6 +561,45 @@
+@@ -151,6 +156,7 @@
+ #include "ui/gfx/vector_icon_types.h"
+ #include "ui/menus/simple_menu_model.h"
+ #include "ui/views/accessibility/view_accessibility.h"
++#include "ui/views/animation/animation_builder.h"
+ #include "ui/views/background.h"
+ #include "ui/views/border.h"
+ #include "ui/views/bubble/bubble_dialog_delegate_view.h"
+@@ -556,6 +562,43 @@
    ai_mode_hint_label->SetVisible(false);
    ai_mode_hint_label_ = AddChildView(std::move(ai_mode_hint_label));
  
@@ -138,15 +175,13 @@ Not done here: the "Always show full address" setting/menu item (DESIGN 2.1).
 +  orbverse_path_label_->SetSubpixelRenderingEnabled(false);
 +  orbverse_path_label_->SetPaintToLayer();
 +  orbverse_path_label_->layer()->SetFillsBoundsOpaquely(false);
++  orbverse_path_label_->layer()->SetOpacity(0.0f);
 +  ReorderChildView(location_icon_view_, children().size() - 1);
-+  // Glide: 180 ms, ease-out (docs/DESIGN.md 2.1 "Click or Ctrl L").
-+  orbverse_center_animation_.SetSlideDuration(base::Milliseconds(180));
-+  orbverse_center_animation_.SetTweenType(gfx::Tween::FAST_OUT_SLOW_IN);
 +
    // Initialize the location entry. We do this to avoid a black flash which is
    // visible when the location entry has just been initialized.
    Update(nullptr);
-@@ -927,6 +971,16 @@
+@@ -927,6 +970,16 @@
      }
    };
  
@@ -163,7 +198,7 @@ Not done here: the "Always show full address" setting/menu item (DESIGN 2.1).
    if (features::IsPageActionsElevatedToolbarEnabled()) {
      if (page_action_container_ && page_action_container_->GetVisible()) {
        const bool is_capsule_active = page_action_container_->IsCapsuleActive();
-@@ -1064,6 +1118,9 @@
+@@ -1064,6 +1117,9 @@
      position_view(omnibox_additional_text_view_, omnibox_additional_text_width);
    }
  
@@ -173,7 +208,7 @@ Not done here: the "Always show full address" setting/menu item (DESIGN 2.1).
    LayoutSuperclass<View>(this);
  }
  
-@@ -1528,8 +1585,9 @@
+@@ -1528,8 +1584,9 @@
    if (is_caret_visible) {
      // Match the background color to the popup if the Omnibox is visibly
      // focused.
@@ -184,36 +219,7 @@ Not done here: the "Always show full address" setting/menu item (DESIGN 2.1).
    } else if (input_in_progress && !high_contrast) {
      // Under CR23 guidelines, if the Omnibox is unfocused, but still contains
      // in-progress user input, the background color matches the popup (unless
-@@ -2237,16 +2295,28 @@
- }
- 
- void LocationBarView::AnimationProgressed(const gfx::Animation* animation) {
-+  if (animation == &orbverse_center_animation_) {
-+    OrbverseApplyCenterProgress();
-+    return;
-+  }
-   DCHECK_EQ(animation, &hover_animation_);
-   RefreshBackground();
- }
- 
- void LocationBarView::AnimationEnded(const gfx::Animation* animation) {
-+  if (animation == &orbverse_center_animation_) {
-+    OrbverseApplyCenterProgress();
-+    return;
-+  }
-   DCHECK_EQ(animation, &hover_animation_);
-   AnimationProgressed(animation);
- }
- 
- void LocationBarView::AnimationCanceled(const gfx::Animation* animation) {
-+  if (animation == &orbverse_center_animation_) {
-+    OrbverseApplyCenterProgress();
-+    return;
-+  }
-   DCHECK_EQ(animation, &hover_animation_);
-   AnimationProgressed(animation);
- }
-@@ -2276,6 +2346,9 @@
+@@ -2276,6 +2333,9 @@
        !omnibox_view_->GetText().empty() &&
        IsVirtualKeyboardVisible(GetWidget()));
  
@@ -223,7 +229,7 @@ Not done here: the "Always show full address" setting/menu item (DESIGN 2.1).
    InvalidateLayout();
    SchedulePaint();
    UpdateChipVisibility();
-@@ -2307,6 +2380,9 @@
+@@ -2307,6 +2367,9 @@
    hover_animation_.Reset();
    RefreshBackground();
  
@@ -233,7 +239,7 @@ Not done here: the "Always show full address" setting/menu item (DESIGN 2.1).
    // The AI mode page action should only be visible when the omnibox
    // is focused, so if there is a change in focus, refresh the icon.
    RefreshAiModePageAction();
-@@ -2343,6 +2419,9 @@
+@@ -2343,6 +2406,9 @@
    RefreshAiModePageAction();
  
    location_icon_view_->Update(false, false);
@@ -243,7 +249,7 @@ Not done here: the "Always show full address" setting/menu item (DESIGN 2.1).
  }
  
  bool LocationBarView::IsFullWebUiOmniboxReady() const {
-@@ -2674,6 +2753,171 @@
+@@ -2674,6 +2740,302 @@
  }
  #endif
  
@@ -323,67 +329,190 @@ Not done here: the "Always show full address" setting/menu item (DESIGN 2.1).
 +  }
 +
 +  // Reload sits inside the bar, but hides while the user is editing.
++  const bool user_input =
++      GetOmniboxController()->edit_model()->user_input_in_progress();
 +  orbverse_reload_button_->SetVisible(
-+      !is_popup_mode_ && !omnibox_view_->HasFocus() &&
-+      !GetOmniboxController()->edit_model()->user_input_in_progress());
++      !is_popup_mode_ && !omnibox_view_->HasFocus() && !user_input);
 +
-+  if (!gfx::Animation::ShouldRenderRichAnimation()) {
-+    animate = false;  // Reduced motion: snap.
-+  }
-+  if (center != orbverse_center_animation_.IsShowing()) {
-+    if (center && !omnibox_view_->layer()) {
-+      // Fade the textfield's own text out with a layer; dropped again once
-+      // the bar is back in the left-aligned state (keeps subpixel AA there).
-+      omnibox_view_->SetPaintToLayer();
-+      omnibox_view_->layer()->SetFillsBoundsOpaquely(false);
-+      orbverse_owns_omnibox_layer_ = true;
++  if (center == orbverse_centered_) {
++    if (orbverse_gliding_ && user_input) {
++      // First keypress during the glide: snap to the end so typed text is
++      // never drawn at partial opacity (DESIGN D5, SPEED-PLAN 4.12.1).
++      OrbverseStopGlide();
++    } else if (!orbverse_gliding_ && !orbverse_glide_pending_) {
++      OrbverseApplyRestState();  // Label text may have changed.
 +    }
-+    if (animate) {
-+      center ? orbverse_center_animation_.Show()
-+             : orbverse_center_animation_.Hide();
-+    } else {
-+      orbverse_center_animation_.Reset(center ? 1.0 : 0.0);
-+    }
++    InvalidateLayout();
++    return;
 +  }
-+  OrbverseApplyCenterProgress();
-+}
 +
-+void LocationBarView::OrbverseApplyCenterProgress() {
-+  const double t = orbverse_center_animation_.GetCurrentValue();
-+  if (orbverse_owns_omnibox_layer_ && omnibox_view_->layer()) {
-+    omnibox_view_->layer()->SetOpacity(1.0f - static_cast<float>(t));
-+    if (t == 0.0 && !orbverse_center_animation_.is_animating()) {
-+      omnibox_view_->DestroyLayer();
-+      orbverse_owns_omnibox_layer_ = false;
-+    }
++  // A reversal while a glide runs jumps to the end of that glide first.
++  if (orbverse_gliding_ || orbverse_glide_pending_) {
++    OrbverseStopGlide();
 +  }
-+  if (orbverse_path_label_->layer()) {
-+    orbverse_path_label_->layer()->SetOpacity(1.0f - static_cast<float>(t));
++  orbverse_centered_ = center;
++
++  if (center && !omnibox_view_->layer()) {
++    // Fade the textfield's own text out with a layer; dropped again once the
++    // bar is back in the left-aligned state (keeps subpixel AA there).
++    omnibox_view_->SetPaintToLayer();
++    omnibox_view_->layer()->SetFillsBoundsOpaquely(false);
++    orbverse_owns_omnibox_layer_ = true;
 +  }
-+  // Visibility is decided here, not in Layout(), to avoid re-entrant layout.
-+  const bool visible = t > 0.0 && !orbverse_domain_label_->GetText().empty();
-+  orbverse_domain_label_->SetVisible(visible);
-+  orbverse_path_label_->SetVisible(visible && t < 1.0 &&
-+                                   !orbverse_path_label_->GetText().empty());
++
++  if (!gfx::Animation::ShouldRenderRichAnimation() || !GetWidget() ||
++      orbverse_domain_label_->GetText().empty()) {
++    animate = false;  // Reduced motion, not shown, or nothing to glide.
++  }
++  if (!animate) {
++    OrbverseApplyRestState();
++    InvalidateLayout();
++    SchedulePaint();
++    return;
++  }
++
++  // Set up the layers the glide animates now (not in Layout(), where layer
++  // and visibility changes could re-enter layout). The glide itself starts
++  // in OrbverseLayoutCentered(), once the target positions are known.
++  if (location_icon_view_->GetVisible() && !location_icon_view_->layer()) {
++    location_icon_view_->SetPaintToLayer();
++    location_icon_view_->layer()->SetFillsBoundsOpaquely(false);
++    orbverse_owns_icon_layer_ = true;
++  }
++  if (!orbverse_domain_label_->layer()) {
++    orbverse_domain_label_->SetPaintToLayer();
++    orbverse_domain_label_->layer()->SetFillsBoundsOpaquely(false);
++    orbverse_owns_domain_layer_ = true;
++  }
++  orbverse_domain_label_->SetVisible(true);
++  orbverse_path_label_->SetVisible(!orbverse_path_label_->GetText().empty());
++  orbverse_glide_pending_ = true;
 +  InvalidateLayout();
 +  SchedulePaint();
 +}
 +
-+void LocationBarView::OrbverseLayoutCentered() {
-+  if (!orbverse_domain_label_) {
++void LocationBarView::OrbverseStartGlide(int icon_to_x, int domain_to_x) {
++  const int generation = ++orbverse_glide_generation_;
++  orbverse_gliding_ = true;
++
++  // Layer transforms are in physical (unmirrored) coordinates.
++  const int dir = GetMirrored() ? -1 : 1;
++  auto translate = [dir](int dx) {
++    return gfx::Transform::MakeTranslation(dir * dx, 0);
++  };
++  const bool icon_layer = location_icon_view_->GetVisible() &&
++                          location_icon_view_->layer();
++  const float end_opacity = orbverse_centered_ ? 0.0f : 1.0f;
++
++  if (icon_layer) {
++    location_icon_view_->layer()->SetTransform(
++        translate(orbverse_icon_x_ - icon_to_x));
++  }
++  orbverse_domain_label_->layer()->SetTransform(
++      translate(orbverse_domain_x_ - domain_to_x));
++  orbverse_path_label_->layer()->SetTransform(
++      translate(orbverse_domain_x_ - domain_to_x));
++  orbverse_path_label_->layer()->SetOpacity(1.0f - end_opacity);
++  const bool fade_textfield =
++      orbverse_owns_omnibox_layer_ && omnibox_view_->layer();
++  if (fade_textfield) {
++    omnibox_view_->layer()->SetOpacity(1.0f - end_opacity);
++  }
++
++  // Glide: 180 ms, ease-out (docs/DESIGN.md 2.1 "Click or Ctrl L"). The
++  // finish step is posted: it destroys layers whose animator is the one
++  // reporting the end.
++  views::AnimationBuilder builder;
++  builder
++      .SetPreemptionStrategy(ui::LayerAnimator::IMMEDIATELY_SET_NEW_TARGET)
++      .OnEnded(base::BindOnce(
++          [](base::WeakPtr<LocationBarView> view, int generation) {
++            base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
++                FROM_HERE, base::BindOnce(&LocationBarView::OrbverseFinishGlide,
++                                          view, generation));
++          },
++          weak_factory_.GetWeakPtr(), generation));
++  views::AnimationSequenceBlock& block =
++      builder.Once().SetDuration(base::Milliseconds(180));
++  const gfx::Tween::Type tween = gfx::Tween::FAST_OUT_SLOW_IN;
++  if (icon_layer) {
++    block.SetTransform(location_icon_view_->layer(), gfx::Transform(), tween);
++  }
++  block.SetTransform(orbverse_domain_label_->layer(), gfx::Transform(), tween)
++      .SetTransform(orbverse_path_label_->layer(), gfx::Transform(), tween)
++      .SetOpacity(orbverse_path_label_->layer(), end_opacity, tween);
++  if (fade_textfield) {
++    block.SetOpacity(omnibox_view_->layer(), end_opacity, tween);
++  }
++}
++
++void LocationBarView::OrbverseStopGlide() {
++  orbverse_glide_pending_ = false;
++  // Jump every running layer animation to its end value. Their OnEnded
++  // callback posts a finish step, made stale by bumping the generation.
++  for (views::View* view :
++       {static_cast<views::View*>(location_icon_view_.get()),
++        static_cast<views::View*>(orbverse_domain_label_.get()),
++        static_cast<views::View*>(orbverse_path_label_.get()),
++        static_cast<views::View*>(omnibox_view_.get())}) {
++    if (view && view->layer()) {
++      view->layer()->GetAnimator()->StopAnimating();
++    }
++  }
++  ++orbverse_glide_generation_;
++  OrbverseApplyRestState();
++}
++
++void LocationBarView::OrbverseFinishGlide(int generation) {
++  if (generation != orbverse_glide_generation_ || !orbverse_gliding_) {
 +    return;
 +  }
-+  const double t = orbverse_center_animation_.GetCurrentValue();
-+  if (!orbverse_domain_label_->GetVisible()) {
++  OrbverseApplyRestState();
++  InvalidateLayout();
++}
++
++void LocationBarView::OrbverseApplyRestState() {
++  orbverse_gliding_ = false;
++  orbverse_glide_pending_ = false;
++
++  // The glide's temporary layers go; untouched layers just lose the offset.
++  if (orbverse_owns_icon_layer_) {
++    location_icon_view_->DestroyLayer();
++    orbverse_owns_icon_layer_ = false;
++  } else if (location_icon_view_->layer()) {
++    location_icon_view_->layer()->SetTransform(gfx::Transform());
++  }
++  if (orbverse_owns_domain_layer_) {
++    orbverse_domain_label_->DestroyLayer();
++    orbverse_owns_domain_layer_ = false;
++  }
++  orbverse_path_label_->layer()->SetTransform(gfx::Transform());
++  orbverse_path_label_->layer()->SetOpacity(0.0f);
++  orbverse_path_label_->SetVisible(false);
++  orbverse_domain_label_->SetVisible(
++      orbverse_centered_ && !orbverse_domain_label_->GetText().empty());
++
++  if (orbverse_owns_omnibox_layer_ && omnibox_view_->layer()) {
++    if (orbverse_centered_) {
++      omnibox_view_->layer()->SetOpacity(0.0f);
++    } else {
++      omnibox_view_->DestroyLayer();
++      orbverse_owns_omnibox_layer_ = false;
++    }
++  }
++  SchedulePaint();
++}
++
++void LocationBarView::OrbverseLayoutCentered() {
++  if (!orbverse_domain_label_ || orbverse_domain_label_->GetText().empty()) {
 +    return;
 +  }
 +
 +  const gfx::Rect text_bounds = omnibox_view_->bounds();
 +  const int text_left = text_bounds.x() + omnibox_view_->GetInsets().left();
 +  const bool has_icon = location_icon_view_->GetVisible();
-+  const gfx::Rect icon_bounds =
-+      has_icon ? location_icon_view_->bounds()
-+               : gfx::Rect(text_left, text_bounds.y(), 0, text_bounds.height());
++  const int icon_left = has_icon ? location_icon_view_->x() : text_left;
++  const int icon_width = has_icon ? location_icon_view_->width() : 0;
 +  const int gap = has_icon ? 6 : 0;
 +  const int domain_width =
 +      std::min(orbverse_domain_label_->GetPreferredSize().width(),
@@ -391,17 +520,18 @@ Not done here: the "Always show full address" setting/menu item (DESIGN 2.1).
 +
 +  // Centre the lock + domain group on the whole bar, but never under the
 +  // trailing icons or left of the normal icon position.
-+  const int group_width = icon_bounds.width() + gap + domain_width;
++  const int group_width = icon_width + gap + domain_width;
 +  int centred_x = (width() - group_width) / 2;
 +  centred_x = std::min(centred_x, text_bounds.right() - group_width);
-+  centred_x = std::max(centred_x, icon_bounds.x());
++  centred_x = std::max(centred_x, icon_left);
 +
++  // Lay out once, at the target state; a glide only animates layers.
++  const int icon_x = orbverse_centered_ ? centred_x : icon_left;
++  const int domain_x =
++      orbverse_centered_ ? centred_x + icon_width + gap : text_left;
 +  if (has_icon) {
-+    location_icon_view_->SetX(
-+        gfx::Tween::LinearIntValueBetween(t, icon_bounds.x(), centred_x));
++    location_icon_view_->SetX(icon_x);
 +  }
-+  const int domain_x = gfx::Tween::LinearIntValueBetween(
-+      t, text_left, centred_x + icon_bounds.width() + gap);
 +  orbverse_domain_label_->SetBounds(domain_x, text_bounds.y(), domain_width,
 +                                    text_bounds.height());
 +  const int path_x = domain_x + domain_width;
@@ -411,6 +541,13 @@ Not done here: the "Always show full address" setting/menu item (DESIGN 2.1).
 +                        text_bounds.right() - path_x),
 +               0),
 +      text_bounds.height());
++
++  if (orbverse_glide_pending_) {
++    orbverse_glide_pending_ = false;
++    OrbverseStartGlide(icon_x, domain_x);
++  }
++  orbverse_icon_x_ = icon_x;
++  orbverse_domain_x_ = domain_x;
 +}
  
  BEGIN_METADATA(LocationBarView)
@@ -456,18 +593,27 @@ Not done here: the "Always show full address" setting/menu item (DESIGN 2.1).
  #include "third_party/skia/include/core/SkPath.h"
  #include "third_party/skia/include/core/SkPathBuilder.h"
  #include "ui/accessibility/ax_node_data.h"
-@@ -149,6 +150,10 @@
+@@ -149,6 +150,11 @@
  #include "ui/color/color_id.h"
  #include "ui/color/color_provider.h"
  #include "ui/compositor/layer.h"
++#include "ui/compositor/layer_animation_element.h"
++#include "ui/compositor/layer_animator.h"
 +#include "ui/gfx/animation/animation.h"
-+#include "ui/gfx/animation/animation_delegate.h"
-+#include "ui/gfx/animation/slide_animation.h"
 +#include "ui/gfx/animation/tween.h"
++#include "ui/gfx/geometry/transform.h"
  #include "ui/gfx/canvas.h"
  #include "ui/gfx/geometry/insets.h"
  #include "ui/gfx/image/canvas_image_source.h"
-@@ -270,6 +275,104 @@
+@@ -156,6 +162,7 @@
+ #include "ui/gfx/scoped_canvas.h"
+ #include "ui/views/accessibility/view_accessibility.h"
+ #include "ui/views/actions/action_view_controller.h"
++#include "ui/views/animation/animation_builder.h"
+ #include "ui/views/background.h"
+ #include "ui/views/cascading_property.h"
+ #include "ui/views/controls/button/label_button.h"
+@@ -270,6 +277,119 @@
  
  }  // namespace
  
@@ -476,17 +622,22 @@ Not done here: the "Always show full address" setting/menu item (DESIGN 2.1).
 +// progress values (200 ms, ease-out) and fades out when loading stops
 +// (220 ms). Reduced motion: no glide or fade. Ignored by the toolbar layout;
 +// ToolbarView::Layout() places it along the bottom of the address row.
++//
++// Compositor-only (docs/SPEED-PLAN.md 4.12.1): the view paints a full-width
++// line into its own layer once (and again only on bounds/theme changes);
++// progress is a horizontal scale transform and the fade is layer opacity,
++// both animated by the layer animator. Page loads never repaint or relayout
++// the toolbar.
 +class OrbverseLoadProgressLine : public views::View,
-+                                 public content::WebContentsObserver,
-+                                 public gfx::AnimationDelegate {
++                                 public content::WebContentsObserver {
 + public:
 +  OrbverseLoadProgressLine() {
 +    SetCanProcessEventsWithinSubtree(false);
 +    SetProperty(views::kViewIgnoredByLayoutKey, true);
-+    grow_.SetSlideDuration(base::Milliseconds(200));
-+    grow_.SetTweenType(gfx::Tween::EASE_OUT);
-+    fade_.SetSlideDuration(base::Milliseconds(220));
-+    fade_.SetTweenType(gfx::Tween::EASE_OUT);
++    SetPaintToLayer();
++    layer()->SetFillsBoundsOpaquely(false);
++    layer()->SetOpacity(0.0f);
++    layer()->SetTransform(ScaleFor(0.0));
 +  }
 +  OrbverseLoadProgressLine(const OrbverseLoadProgressLine&) = delete;
 +  OrbverseLoadProgressLine& operator=(const OrbverseLoadProgressLine&) =
@@ -499,80 +650,90 @@ Not done here: the "Always show full address" setting/menu item (DESIGN 2.1).
 +    }
 +    Observe(contents);
 +    const bool loading = contents && contents->IsLoading();
-+    const double progress = loading ? contents->GetLoadProgress() : 0.0;
-+    from_ = to_ = progress;
-+    grow_.Reset(1.0);
-+    fade_.Reset(loading ? 1.0 : 0.0);
-+    SchedulePaint();
++    progress_ = loading ? contents->GetLoadProgress() : 0.0;
++    SetNow(progress_, loading ? 1.0f : 0.0f);
 +  }
 +
 +  // content::WebContentsObserver:
 +  void DidStartLoading() override {
-+    from_ = to_ = 0.0;
-+    grow_.Reset(1.0);
-+    fade_.Reset(1.0);
-+    SchedulePaint();
++    progress_ = 0.0;
++    SetNow(progress_, 1.0f);
 +  }
-+  void LoadProgressChanged(double progress) override { GlideTo(progress); }
-+  void DidStopLoading() override {
-+    GlideTo(1.0);
-+    if (gfx::Animation::ShouldRenderRichAnimation()) {
-+      fade_.Hide();
-+    } else {
-+      fade_.Reset(0.0);
-+    }
-+    SchedulePaint();
++  void LoadProgressChanged(double progress) override {
++    GlideTo(progress, /*fade_out=*/false);
 +  }
-+  void WebContentsDestroyed() override {
-+    fade_.Reset(0.0);
-+    SchedulePaint();
-+  }
-+
-+  // gfx::AnimationDelegate:
-+  void AnimationProgressed(const gfx::Animation* animation) override {
-+    SchedulePaint();
-+  }
++  void DidStopLoading() override { GlideTo(1.0, /*fade_out=*/true); }
++  void WebContentsDestroyed() override { SetNow(0.0, 0.0f); }
 +
 +  // views::View:
 +  void OnPaint(gfx::Canvas* canvas) override {
-+    const double opacity = fade_.GetCurrentValue();
-+    const double progress =
-+        from_ + (to_ - from_) * grow_.GetCurrentValue();
-+    const int line_width = static_cast<int>(width() * progress + 0.5);
-+    if (opacity <= 0.0 || line_width <= 0 || !GetColorProvider()) {
++    if (!GetColorProvider()) {
 +      return;
 +    }
-+    const SkColor ink =
-+        GetColorProvider()->GetColor(kColorToolbarButtonIconHovered);
 +    canvas->FillRect(
-+        GetMirroredRect(gfx::Rect(0, 0, line_width, height())),
-+        SkColorSetA(ink, static_cast<SkAlpha>(SkColorGetA(ink) * opacity)));
++        GetLocalBounds(),
++        GetColorProvider()->GetColor(kColorToolbarButtonIconHovered));
++  }
++  void OnBoundsChanged(const gfx::Rect& previous_bounds) override {
++    // The RTL scale origin depends on the width.
++    if (width() != previous_bounds.width()) {
++      layer()->GetAnimator()->StopAnimatingProperty(
++          ui::LayerAnimationElement::TRANSFORM);
++      layer()->SetTransform(ScaleFor(progress_));
++    }
 +  }
 +
 + private:
-+  void GlideTo(double progress) {
-+    const double current = from_ + (to_ - from_) * grow_.GetCurrentValue();
-+    from_ = current;
-+    to_ = std::max(progress, current);
-+    if (gfx::Animation::ShouldRenderRichAnimation()) {
-+      grow_.Reset(0.0);
-+      grow_.Show();
-+    } else {
-+      grow_.Reset(1.0);
++  // Horizontal scale anchored at the start edge (right edge in RTL). A tiny
++  // minimum keeps the transform invertible for interpolation.
++  gfx::Transform ScaleFor(double progress) const {
++    const float scale =
++        static_cast<float>(std::clamp(progress, 0.001, 1.0));
++    gfx::Transform transform;
++    if (GetMirrored()) {
++      transform.Translate(width() * (1.0f - scale), 0);
 +    }
-+    SchedulePaint();
++    transform.Scale(scale, 1.0f);
++    return transform;
 +  }
 +
-+  double from_ = 0.0;
-+  double to_ = 0.0;
-+  gfx::SlideAnimation grow_{this};
-+  gfx::SlideAnimation fade_{this};
++  void SetNow(double progress, float opacity) {
++    layer()->GetAnimator()->StopAnimating();
++    layer()->SetTransform(ScaleFor(progress));
++    layer()->SetOpacity(opacity);
++  }
++
++  void GlideTo(double progress, bool fade_out) {
++    progress_ = std::max(progress, progress_);
++    if (!gfx::Animation::ShouldRenderRichAnimation() || !GetWidget()) {
++      SetNow(progress_, fade_out ? 0.0f : 1.0f);
++      return;
++    }
++    // IMMEDIATELY_ANIMATE_TO_NEW_TARGET: a new progress value continues from
++    // wherever the running glide is.
++    views::AnimationBuilder builder;
++    builder.SetPreemptionStrategy(
++        ui::LayerAnimator::IMMEDIATELY_ANIMATE_TO_NEW_TARGET);
++    views::AnimationSequenceBlock& block =
++        builder.Once()
++            .SetDuration(base::Milliseconds(200))
++            .SetTransform(layer(), ScaleFor(progress_), gfx::Tween::EASE_OUT);
++    if (fade_out) {
++      // A second block starting at the same time (one duration per block).
++      block.At(base::TimeDelta())
++          .SetDuration(base::Milliseconds(220))
++          .SetOpacity(layer(), 0.0f, gfx::Tween::EASE_OUT);
++    }
++  }
++
++  // Highest progress seen for the current load (the line never shrinks).
++  double progress_ = 0.0;
 +};
 +
  ////////////////////////////////////////////////////////////////////////////////
  // ToolbarView, public:
  
-@@ -473,6 +576,8 @@
+@@ -473,6 +593,8 @@
    if (location_bar_view) {
      location_bar_view_ = AddChildView(std::move(location_bar_view));
      location_bar_ = location_bar_view_;
@@ -581,7 +742,7 @@ Not done here: the "Always show full address" setting/menu item (DESIGN 2.1).
    } else {
      location_bar_ = toolbar_webview_->GetLocationBar();
    }
-@@ -671,6 +776,12 @@
+@@ -671,6 +793,12 @@
      home_->SetVisible(show_home_button_.GetValue());
    }
  
@@ -594,7 +755,7 @@ Not done here: the "Always show full address" setting/menu item (DESIGN 2.1).
    auto* vertical_tab_strip_state_controller =
        tabs::VerticalTabStripStateController::From(browser_view_->browser());
    if (vertical_tab_strip_state_controller) {
-@@ -1227,6 +1338,10 @@
+@@ -1227,6 +1355,10 @@
      location_bar_->Update(tab);
    }
  
@@ -605,7 +766,7 @@ Not done here: the "Always show full address" setting/menu item (DESIGN 2.1).
    if (custom_tab_bar_) {
      custom_tab_bar_->UpdateContents();
    }
-@@ -1529,6 +1644,13 @@
+@@ -1529,6 +1661,13 @@
    // Call super implementation to ensure layout manager and child layouts
    // happen.
    LayoutSuperclass<AccessiblePaneView>(this);
