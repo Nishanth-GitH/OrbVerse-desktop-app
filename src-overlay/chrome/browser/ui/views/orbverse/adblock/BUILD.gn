@@ -15,6 +15,7 @@ source_set("adblock") {
   deps = [
     "//base",
     "//base:i18n",
+    "//chrome/browser:browser_process",
     "//chrome/browser/content_settings:content_settings_factory",
     "//chrome/browser/orbverse/adblock",
     "//chrome/browser/orbverse/protections",
@@ -23,6 +24,8 @@ source_set("adblock") {
     "//chrome/browser/ui/views/location_bar",
     "//components/content_settings/core/browser",
     "//components/content_settings/core/common",
+    "//components/orbverse_adblock/core",
+    "//components/prefs",
     "//components/vector_icons",
     "//content/public/browser",
     "//ui/base",

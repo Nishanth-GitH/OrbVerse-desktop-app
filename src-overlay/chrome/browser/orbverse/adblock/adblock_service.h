@@ -25,6 +25,7 @@
 #include "components/orbverse_adblock/core/engine_pair.h"
 #include "components/prefs/pref_change_registrar.h"
 
+class GURL;
 class PrefService;
 
 namespace network {
@@ -91,6 +92,12 @@ class AdblockService {
   void CheckRequest(const RequestInfo& request,
                     bool aggressive,
                     base::OnceCallback<void(CheckResult)> callback);
+  // Document-level check of a top-level URL against `$document` rules
+  // (docs/SECURITY-SPEED-PLAN.md 12.3). The result's `security` flag says
+  // whether the matching list is a safety (phishing / malware) list. If the
+  // engine is not loaded yet the result is empty (never blocks).
+  void CheckDocument(const GURL& url,
+                     base::OnceCallback<void(CheckResult)> callback);
   void GetCosmetic(const std::string& url,
                    bool aggressive,
                    base::OnceCallback<void(CosmeticPayload)> callback);

@@ -39,3 +39,4 @@ orbverse/adblock/0002-build-wiring.patch
 orbverse/adblock/0003-browser-hooks.patch
 orbverse/adblock/0004-renderer-cosmetic-observer.patch
 orbverse/adblock/0005-address-bar-shield.patch
+orbverse/adblock/0006-document-throttle.patch

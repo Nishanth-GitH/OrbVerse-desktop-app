@@ -14,6 +14,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/i18n/number_formatting.h"
 #include "base/strings/utf_string_conversions.h"
+#include "chrome/browser/browser_process.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/orbverse/adblock/adblock_service.h"
 #include "chrome/browser/orbverse/adblock/adblock_site_settings.h"
@@ -23,9 +24,13 @@
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/content_settings/core/common/content_settings.h"
 #include "components/content_settings/core/common/content_settings_types.h"
+#include "components/orbverse_adblock/core/filter_list_catalog.h"
+#include "components/orbverse_adblock/core/pref_names.h"
+#include "components/prefs/pref_service.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/reload_type.h"
 #include "content/public/browser/web_contents.h"
+#include "ui/base/l10n/time_format.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/base/mojom/dialog_button.mojom.h"
 #include "ui/base/ui_base_types.h"
@@ -35,6 +40,7 @@
 #include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/controls/button/toggle_button.h"
 #include "ui/views/controls/label.h"
+#include "ui/views/controls/textarea/textarea.h"
 #include "ui/views/layout/box_layout.h"
 #include "ui/views/style/typography.h"
 #include "ui/views/view.h"
@@ -151,6 +157,7 @@ bool AdblockBubbleView::ScriptsBlocked() const {
 }
 
 void AdblockBubbleView::Rebuild() {
+  rules_editor_ = nullptr;
   RemoveAllChildViews();
   switch (page_) {
     case Page::kMain:
@@ -161,6 +168,9 @@ void AdblockBubbleView::Rebuild() {
       break;
     case Page::kFix:
       BuildFix(this);
+      break;
+    case Page::kSettings:
+      BuildSettings(this);
       break;
   }
   if (GetWidget()) {
@@ -293,6 +303,169 @@ void AdblockBubbleView::BuildMain(views::View* root) {
   AddLinkRow(root, u"Something not working?",
              base::BindRepeating(&AdblockBubbleView::ShowPage,
                                  base::Unretained(this), Page::kFix));
+  AddLinkRow(root, u"Ad blocker settings",
+             base::BindRepeating(&AdblockBubbleView::ShowPage,
+                                 base::Unretained(this), Page::kSettings));
+}
+
+void AdblockBubbleView::BuildSettings(views::View* root) {
+  AdblockService* service = AdblockService::Get();
+  PrefService* local_state = g_browser_process->local_state();
+  if (!service || !local_state) {
+    return;
+  }
+  AddLinkRow(root, u"\u2039  Ad blocker settings",
+             base::BindRepeating(&AdblockBubbleView::ShowPage,
+                                 base::Unretained(this), Page::kMain));
+
+  auto enabled = std::make_unique<views::ToggleButton>(base::BindRepeating(
+      [](AdblockBubbleView* view) {
+        PrefService* local_state = g_browser_process->local_state();
+        local_state->SetBoolean(prefs::kEnabled,
+                                !local_state->GetBoolean(prefs::kEnabled));
+        view->ScheduleRebuild();
+      },
+      base::Unretained(this)));
+  enabled->SetIsOn(local_state->GetBoolean(prefs::kEnabled));
+  enabled->GetViewAccessibility().SetName(u"Ad blocker");
+  AddRow(root, u"Ad blocker", std::move(enabled));
+  AddText(root, u"Blocks ads, trackers and cookie notices on every site.");
+
+  const bool aggressive = service->GlobalMode() == Mode::kAggressive;
+  auto modes = std::make_unique<views::View>();
+  modes->SetLayoutManager(std::make_unique<views::BoxLayout>(
+      views::BoxLayout::Orientation::kHorizontal, gfx::Insets(), 4));
+  for (const bool strict : {false, true}) {
+    auto* button = modes->AddChildView(std::make_unique<views::MdTextButton>(
+        base::BindRepeating(
+            [](AdblockBubbleView* view, bool strict) {
+              g_browser_process->local_state()->SetInteger(
+                  prefs::kMode, static_cast<int>(strict ? Mode::kAggressive
+                                                        : Mode::kStandard));
+              view->ScheduleRebuild();
+            },
+            base::Unretained(this), strict),
+        strict ? u"Aggressive" : u"Standard"));
+    button->SetStyle(strict == aggressive ? ui::ButtonStyle::kTonal
+                                          : ui::ButtonStyle::kText);
+  }
+  AddRow(root, u"Blocking", std::move(modes));
+  AddText(root, aggressive
+                    ? u"Also blocks first-party ads, annoyances and tracking "
+                      u"parameters. More likely to break sites."
+                    : u"Blocks third-party ads and trackers. Works on almost "
+                      u"every site.");
+
+  // One switch per list group (plan 4.5), with the newest update time.
+  struct Group {
+    ListGroup group;
+    const char16_t* title;
+  };
+  const Group kGroups[] = {
+      {ListGroup::kAds, u"Ads"},
+      {ListGroup::kTrackers, u"Trackers"},
+      {ListGroup::kHarmful, u"Harmful sites"},
+      {ListGroup::kCookieNotices, u"Cookie notices"},
+      {ListGroup::kAnnoyances, u"Annoyances"},
+      {ListGroup::kUrlTracking, u"Tracking parameters"},
+      {ListGroup::kRegional, u"Regional"},
+  };
+  const std::vector<AdblockService::ListStatus> lists = service->GetListStatus();
+  AddText(root, u"Lists", views::style::STYLE_EMPHASIZED);
+  for (const Group& group : kGroups) {
+    bool any_on = false;
+    base::Time newest;
+    std::u16string error;
+    for (const auto& list : lists) {
+      if (list.group != static_cast<int>(group.group)) {
+        continue;
+      }
+      any_on |= list.enabled;
+      if (list.enabled && list.updated > newest) {
+        newest = list.updated;
+      }
+      if (list.enabled && !list.error.empty()) {
+        error = u"Couldn't update one list. Using the stored copy.";
+      }
+    }
+    auto toggle = std::make_unique<views::ToggleButton>(base::BindRepeating(
+        [](AdblockBubbleView* view, ListGroup group, bool on) {
+          if (AdblockService* s = AdblockService::Get()) {
+            for (const CatalogEntry& entry : GetCatalog()) {
+              if (entry.group == group) {
+                s->SetListEnabled(entry.id, on);
+              }
+            }
+          }
+          view->ScheduleRebuild();
+        },
+        base::Unretained(this), group.group, !any_on));
+    toggle->SetIsOn(any_on);
+    toggle->GetViewAccessibility().SetName(group.title);
+    AddRow(root, group.title, std::move(toggle));
+    if (any_on) {
+      AddText(root, !error.empty()
+                        ? error
+                        : (newest.is_null()
+                               ? std::u16string(u"Using the built-in copy")
+                               : u"Updated " +
+                                     ui::TimeFormat::Simple(
+                                         ui::TimeFormat::FORMAT_ELAPSED,
+                                         ui::TimeFormat::LENGTH_LONG,
+                                         base::Time::Now() - newest)));
+    }
+  }
+
+  auto auto_update = std::make_unique<views::ToggleButton>(base::BindRepeating(
+      [](AdblockBubbleView* view) {
+        PrefService* local_state = g_browser_process->local_state();
+        local_state->SetBoolean(
+            prefs::kListsAutoUpdate,
+            !local_state->GetBoolean(prefs::kListsAutoUpdate));
+        view->ScheduleRebuild();
+      },
+      base::Unretained(this)));
+  auto_update->SetIsOn(local_state->GetBoolean(prefs::kListsAutoUpdate));
+  auto_update->GetViewAccessibility().SetName(u"Update lists automatically");
+  AddRow(root, u"Update lists automatically", std::move(auto_update));
+  root->AddChildView(std::make_unique<views::MdTextButton>(
+      base::BindRepeating(
+          [](AdblockBubbleView* view) {
+            if (AdblockService* s = AdblockService::Get()) {
+              s->UpdateListsNow();
+            }
+            view->ScheduleRebuild();
+          },
+          base::Unretained(this)),
+      u"Update now"));
+
+  AddText(root, u"Your rules", views::style::STYLE_EMPHASIZED);
+  AddText(root, u"One rule per line, in Adblock Plus / uBlock Origin syntax.");
+  auto editor = std::make_unique<views::Textarea>();
+  editor->SetText(base::UTF8ToUTF16(local_state->GetString(prefs::kCustomRules)));
+  editor->SetPreferredSize(gfx::Size(kPanelWidth - 36, 96));
+  editor->GetViewAccessibility().SetName(u"Your rules");
+  rules_editor_ = root->AddChildView(std::move(editor));
+  root->AddChildView(std::make_unique<views::MdTextButton>(
+      base::BindRepeating(&AdblockBubbleView::SaveCustomRules,
+                          base::Unretained(this)),
+      u"Save rules"));
+
+  AddText(root,
+          u"Lists come from EasyList, uBlock Origin and other open projects. "
+          u"Orbverse downloads them from their sites about once a day. "
+          u"Blocking runs in private windows too; nothing from a private "
+          u"window is counted.");
+}
+
+void AdblockBubbleView::SaveCustomRules() {
+  if (!rules_editor_) {
+    return;
+  }
+  // Applies to new page loads (the custom engine is rebuilt in the
+  // background).
+  g_browser_process->local_state()->SetString(
+      prefs::kCustomRules, base::UTF16ToUTF8(rules_editor_->GetText()));
 }
 
 void AdblockBubbleView::BuildBlockedSoFar(views::View* root) {

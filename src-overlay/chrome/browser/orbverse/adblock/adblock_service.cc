@@ -30,6 +30,7 @@
 #include "components/prefs/scoped_user_pref_update.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "ui/base/resource/resource_bundle.h"
+#include "url/gurl.h"
 
 namespace orbverse_adblock {
 
@@ -506,6 +507,25 @@ void AdblockService::CheckRequest(const RequestInfo& request,
         base::BindOnce(&AdblockService::FlushPending, base::Unretained(this),
                        /*engine_available=*/false));
   }
+}
+
+void AdblockService::CheckDocument(
+    const GURL& url,
+    base::OnceCallback<void(CheckResult)> callback) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!engine_ready_ || !url.SchemeIsHTTPOrHTTPS()) {
+    std::move(callback).Run(CheckResult());
+    return;
+  }
+  RequestInfo info;
+  info.url = url.spec();
+  info.host = std::string(url.host());
+  info.source_host = info.host;
+  info.request_type = "document";
+  info.third_party = false;
+  engine_.AsyncCall(&EnginePair::Check)
+      .WithArgs(std::move(info), /*aggressive=*/true)
+      .Then(std::move(callback));
 }
 
 void AdblockService::GetCosmetic(

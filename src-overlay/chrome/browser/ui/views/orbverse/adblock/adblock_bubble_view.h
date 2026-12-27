@@ -7,6 +7,7 @@
 
 #include <string>
 
+#include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "chrome/browser/orbverse/adblock/adblock_tab_helper.h"
@@ -19,6 +20,7 @@ class WebContents;
 }
 
 namespace views {
+class Textarea;
 class View;
 }
 
@@ -26,7 +28,9 @@ namespace orbverse_adblock {
 
 // The shield panel (docs/ADBLOCK-PLAN.md 4.3, 4.4; design AdblockPanel*.png,
 // AdblockSnapshot.png, AdblockFix.png): site switch, counts, mode, "Block
-// scripts", "Blocked so far" and "Something not working?". Native Views
+// scripts", "Blocked so far", "Something not working?" and an interim
+// "Ad blocker settings" view (global switch, mode, list groups, updates,
+// your own rules) until the Settings page (plan 4.5) exists. Native Views
 // instead of the planned WebUI bubble: no TypeScript build, and it follows
 // the Orbverse colour mixer like every other bubble.
 class AdblockBubbleView : public LocationBarBubbleDelegateView,
@@ -45,13 +49,15 @@ class AdblockBubbleView : public LocationBarBubbleDelegateView,
   void OnAdblockCountsChanged(AdblockTabHelper* helper) override;
 
  private:
-  enum class Page { kMain, kBlockedSoFar, kFix };
+  enum class Page { kMain, kBlockedSoFar, kFix, kSettings };
 
   void Rebuild();
   void ScheduleRebuild();
   void BuildMain(views::View* root);
   void BuildBlockedSoFar(views::View* root);
   void BuildFix(views::View* root);
+  void BuildSettings(views::View* root);
+  void SaveCustomRules();
   views::View* AddRow(views::View* root,
                       const std::u16string& title,
                       std::unique_ptr<views::View> trailing);
@@ -70,6 +76,7 @@ class AdblockBubbleView : public LocationBarBubbleDelegateView,
   GURL url_;
   Page page_ = Page::kMain;
   bool rebuild_pending_ = false;
+  raw_ptr<views::Textarea> rules_editor_ = nullptr;
   base::ScopedObservation<AdblockTabHelper, AdblockTabHelper::Observer>
       tab_observation_{this};
   base::WeakPtrFactory<AdblockBubbleView> weak_factory_{this};
