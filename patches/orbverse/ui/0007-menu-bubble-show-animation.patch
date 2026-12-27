@@ -1,0 +1,125 @@
+Orbverse motion: menus and bubbles fade in with a 6 px slide.
+
+docs/DESIGN.md 1.4 / M1-IMPLEMENTATION "Animations" (bubble/menu "fade + 4-8
+px slide"). When a menu (MenuHost) or a bubble (BubbleDialogDelegate) is
+shown, its widget layer starts at opacity 0, 6 px off, and animates to rest
+in 150 ms, ease-out (views::AnimationBuilder, compositor only):
+  * menus slide down from above; submenus, which cascade sideways, only fade;
+  * bubbles slide away from their anchor (down for bubbles under the
+    toolbar, up for bubbles anchored below their anchor).
+Skipped when gfx::Animation::ShouldRenderRichAnimation() is false (Windows
+"Animation effects" off), and when the widget layer is already animating or
+not fully opaque (bubbles with their own fade, e.g. the tab hover card).
+Hide stays instant (closing would have to wait for the animation).
+
+--- a/ui/views/controls/menu/menu_host.cc
++++ b/ui/views/controls/menu/menu_host.cc
+@@ -25,6 +25,12 @@
+ #include "ui/gfx/geometry/insets.h"
+ #include "ui/gfx/geometry/rect.h"
+ #include "ui/gfx/native_ui_types.h"
++#include "ui/compositor/layer.h"
++#include "ui/compositor/layer_animator.h"
++#include "ui/gfx/animation/animation.h"
++#include "ui/gfx/animation/tween.h"
++#include "ui/gfx/geometry/transform.h"
++#include "ui/views/animation/animation_builder.h"
+ #include "ui/native_theme/native_theme.h"
+ #include "ui/views/controls/menu/menu_controller.h"
+ #include "ui/views/controls/menu/menu_host_root_view.h"
+@@ -49,6 +55,30 @@
+ 
+ namespace views {
+ 
++namespace {
++
++// Orbverse: fade in while sliding 6 px down; submenus only fade
++// (150 ms, ease-out; docs/DESIGN.md 1.4). Compositor only (the widget's
++// layer). Skipped under reduced motion and when something
++// else already animates or fades the widget (e.g. the tab hover card).
++void OrbverseAnimateShow(Widget* widget, int from_dy) {
++  ui::Layer* layer = widget ? widget->GetLayer() : nullptr;
++  if (!layer || !gfx::Animation::ShouldRenderRichAnimation() ||
++      layer->GetAnimator()->is_animating() || layer->opacity() < 1.0f) {
++    return;
++  }
++  layer->SetOpacity(0.0f);
++  layer->SetTransform(gfx::Transform::MakeTranslation(0, from_dy));
++  AnimationBuilder()
++      .SetPreemptionStrategy(ui::LayerAnimator::IMMEDIATELY_SET_NEW_TARGET)
++      .Once()
++      .SetDuration(base::Milliseconds(150))
++      .SetOpacity(layer, 1.0f, gfx::Tween::EASE_OUT)
++      .SetTransform(layer, gfx::Transform(), gfx::Tween::EASE_OUT);
++}
++
++}  // namespace
++
+ namespace internal {
+ 
+ #if defined(USE_AURA)
+@@ -257,6 +287,11 @@
+     return;
+   }
+ 
++  // Orbverse: fade in and slide 6 px down; submenus (cascading sideways) only
++  // fade.
++  OrbverseAnimateShow(this,
++                      submenu_->GetMenuItem()->GetParentMenuItem() ? 0 : -6);
++
+   if (do_capture) {
+     MenuController* menu_controller =
+         submenu_->GetMenuItem()->GetMenuController();
+--- a/ui/views/bubble/bubble_dialog_delegate_view.cc
++++ b/ui/views/bubble/bubble_dialog_delegate_view.cc
+@@ -43,6 +43,10 @@
+ #include "ui/compositor/layer_animation_element.h"
+ #include "ui/compositor/layer_animator.h"
+ #include "ui/compositor/layer_type.h"
++#include "ui/gfx/animation/animation.h"
++#include "ui/gfx/animation/tween.h"
++#include "ui/gfx/geometry/transform.h"
++#include "ui/views/animation/animation_builder.h"
+ #include "ui/display/screen.h"
+ #include "ui/gfx/color_palette.h"
+ #include "ui/gfx/color_utils.h"
+@@ -224,6 +228,26 @@
+   return bubble_widget.release();
+ }
+ 
++// Orbverse: fade in while sliding 6 px away from the anchor
++// (150 ms, ease-out; docs/DESIGN.md 1.4). Compositor only (the widget's
++// layer). Skipped under reduced motion and when something
++// else already animates or fades the widget (e.g. the tab hover card).
++void OrbverseAnimateShow(Widget* widget, int from_dy) {
++  ui::Layer* layer = widget ? widget->GetLayer() : nullptr;
++  if (!layer || !gfx::Animation::ShouldRenderRichAnimation() ||
++      layer->GetAnimator()->is_animating() || layer->opacity() < 1.0f) {
++    return;
++  }
++  layer->SetOpacity(0.0f);
++  layer->SetTransform(gfx::Transform::MakeTranslation(0, from_dy));
++  AnimationBuilder()
++      .SetPreemptionStrategy(ui::LayerAnimator::IMMEDIATELY_SET_NEW_TARGET)
++      .Once()
++      .SetDuration(base::Milliseconds(150))
++      .SetOpacity(layer, 1.0f, gfx::Tween::EASE_OUT)
++      .SetTransform(layer, gfx::Transform(), gfx::Tween::EASE_OUT);
++}
++
+ }  // namespace
+ 
+ class BubbleDialogDelegate::AnchorViewObserver : public ViewObserver {
+@@ -1358,6 +1382,12 @@
+       bubble_created_time_.reset();
+     }
+     bubble_shown_time_ = base::TimeTicks::Now();
++    // Orbverse: fade in, sliding 6 px from the anchor side.
++    OrbverseAnimateShow(GetWidget(),
++                        BubbleBorder::has_arrow(arrow()) &&
++                                !BubbleBorder::is_arrow_on_top(arrow())
++                            ? 6
++                            : -6);
+   } else {
+     if (bubble_shown_time_.has_value()) {
+       bubble_shown_duration_ += base::TimeTicks::Now() - *bubble_shown_time_;
