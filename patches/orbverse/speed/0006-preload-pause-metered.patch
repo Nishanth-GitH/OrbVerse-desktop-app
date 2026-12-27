@@ -1,0 +1,44 @@
+Orbverse speed: pause preloading on metered connections.
+
+docs/SPEED-PLAN.md 4.6.2 (planned as speed/0007). IsSomePreloadingEnabled()
+returns kDataSaverEnabled when net::NetworkChangeNotifier reports a metered
+connection (Windows "metered connection" setting, via
+NetworkCostChangeNotifierWin; cellular links via the default logic). Unknown
+cost (no notifier) keeps preloading on. should_ignore_saver_modes callers
+are unaffected, as for Data saver and Energy saver.
+
+--- a/chrome/browser/preloading/preloading_prefs.cc
++++ b/chrome/browser/preloading/preloading_prefs.cc
+@@ -10,6 +10,7 @@
+ #include "components/pref_registry/pref_registry_syncable.h"
+ #include "components/prefs/pref_service.h"
+ #include "content/public/browser/preloading.h"
++#include "net/base/network_change_notifier.h"
+ 
+ namespace prefetch {
+ void RegisterPredictionOptionsProfilePrefs(
+@@ -71,6 +72,14 @@
+     if (battery::IsBatterySaverEnabled()) {
+       return content::PreloadingEligibility::kBatterySaverEnabled;
+     }
++    // Orbverse: pause preloading on metered connections (the Windows
++    // "metered connection" setting, or a cellular link). Reported with the
++    // existing data-saver reason so every preloading trigger already handles
++    // it. docs/SPEED-PLAN.md 4.6.2.
++    if (net::NetworkChangeNotifier::GetConnectionCost() ==
++        net::NetworkChangeNotifier::CONNECTION_COST_METERED) {
++      return content::PreloadingEligibility::kDataSaverEnabled;
++    }
+   }
+ 
+   return content::PreloadingEligibility::kEligible;
+--- a/chrome/browser/preloading/BUILD.gn
++++ b/chrome/browser/preloading/BUILD.gn
+@@ -56,6 +56,7 @@
+     "//chrome/browser/prefetch",
+     "//components/pref_registry",
+     "//components/prefs",
++    "//net",  # Orbverse: metered-connection check.
+   ]
+ }
+ 

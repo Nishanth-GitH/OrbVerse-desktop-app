@@ -1,0 +1,23 @@
+Orbverse speed: "Preload pages" defaults to Standard.
+
+docs/SPEED-PLAN.md 4.6.2. ungoogled-chromium (0006-modify-default-prefs)
+sets the default to kDisabled, which in 159 also turns off site speculation
+rules, omnibox prerender and navigation preconnect. Orbverse restores
+Standard preloading (no Google prefetch proxy: Extended is not offered).
+Applies on top of the ungoogled hunk. Paused on metered connections by
+speed/0006.
+
+--- a/chrome/browser/preloading/preloading_prefs.h
++++ b/chrome/browser/preloading/preloading_prefs.h
+@@ -23,7 +23,10 @@
+   kWifiOnlyDeprecated = 1,
+   kDisabled = 2,
+   kExtended = 3,
+-  kDefault = kDisabled,
++  // Orbverse: "Preload pages" defaults to Standard (ungoogled-chromium sets
++  // kDisabled). Extended preloading (Google's prefetch proxy) is not offered.
++  // See docs/SPEED-PLAN.md 4.6.2.
++  kDefault = kStandard,
+ };
+ 
+ // Enum representing possible values of the Preload Pages opt-in state. These

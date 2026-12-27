@@ -1,0 +1,102 @@
+# Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# Orbverse security and privacy (docs/SECURITY-SPEED-PLAN.md).
+
+# Pref names and safe defaults. Used by //chrome/browser/prefs:impl.
+source_set("prefs") {
+  sources = [
+    "orbverse_pref_defaults.cc",
+    "orbverse_pref_defaults.h",
+    "orbverse_security_prefs.h",
+  ]
+  deps = [
+    "//base",
+    "//chrome/browser/orbverse/protections",
+    "//chrome/common:constants",
+    "//components/content_settings/core/common",
+    "//components/password_manager/core/common",
+    "//components/pref_registry",
+    "//components/prefs",
+    "//third_party/blink/public/common",
+  ]
+}
+
+# Build-age guard (C7/A1). UI code: only //chrome/browser:browser depends on
+# this (never :core), so there is no dependency cycle; :core calls
+# StartBuildAgeGuard() from ChromeBrowserMainParts::PostBrowserStart().
+source_set("build_age_guard") {
+  sources = [
+    "build_age_guard.cc",
+    "build_age_guard.h",
+  ]
+  deps = [
+    ":prefs",
+    "//base",
+    "//chrome/app:generated_resources",
+    "//chrome/browser:browser_process",
+    "//chrome/browser/ui:browser_element_identifiers",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/dialogs:browser_dialogs",
+    "//chrome/browser/ui/interaction",
+    "//components/prefs",
+    "//content/public/browser",
+    "//ui/base",
+    "//url",
+  ]
+}
+
+# Tracking-parameter stripping (§6.5). Components-only deps, so :core can
+# depend on it (registered in chrome_content_browser_client_navigation_throttles).
+source_set("query_filter") {
+  sources = [
+    "query_filter/query_filter.cc",
+    "query_filter/query_filter.h",
+    "query_filter/query_filter_throttle.cc",
+    "query_filter/query_filter_throttle.h",
+  ]
+  deps = [
+    ":prefs",
+    "//base",
+    "//chrome/browser/orbverse/protections",
+    "//components/prefs",
+    "//components/user_prefs",
+    "//content/public/browser",
+    "//content/public/common",
+    "//net",
+    "//ui/base",
+    "//url",
+  ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "query_filter/query_filter_unittest.cc" ]
+  deps = [
+    ":query_filter",
+    "//base",
+    "//testing/gtest",
+    "//url",
+  ]
+}
+
+# Password breach check through Have I Been Pwned (k-anonymity), behind
+# Chromium's BulkLeakCheckServiceInterface (§13.3). Used by
+# //chrome/browser/password_manager/factories (BulkLeakCheckServiceFactory).
+source_set("pwned_passwords") {
+  sources = [
+    "passwords/pwned_passwords_leak_check_service.cc",
+    "passwords/pwned_passwords_leak_check_service.h",
+  ]
+  deps = [
+    "//base",
+    "//components/keyed_service/core",
+    "//components/password_manager/core/browser/leak_detection",
+    "//crypto",
+    "//net",
+    "//services/network/public/cpp",
+    "//services/network/public/mojom",
+    "//url",
+  ]
+}

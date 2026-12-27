@@ -1,0 +1,66 @@
+# ORBVERSE security SEC-E1 (docs/SECURITY-SPEED-PLAN.md C4, §9): make
+# "JavaScript optimisation: blocked for unfamiliar sites" real without Safe
+# Browsing (no allowlist => not familiar, instead of every site familiar),
+# and let the pref's default value (true, set by 0003) turn it on =
+# Enhanced security "Balanced".
+
+diff --git a/chrome/browser/site_protection/site_familiarity_fetcher.cc b/chrome/browser/site_protection/site_familiarity_fetcher.cc
+--- a/chrome/browser/site_protection/site_familiarity_fetcher.cc
++++ b/chrome/browser/site_protection/site_familiarity_fetcher.cc
+@@ -171,8 +171,13 @@ void SiteFamiliarityFetcher::
+   }
+ #endif
+ 
++  // ORBVERSE: there is no Safe Browsing allowlist in this build. Chromium's
++  // fallback reported every URL as allowlisted, i.e. familiar, which made
++  // "JavaScript optimisation: blocked for unfamiliar sites" a no-op. Without
++  // the list, familiarity comes only from local signals (site engagement,
++  // history age, default search engine, user exceptions).
+   OnGotHighConfidenceAllowlistResult(
+-      /*url_on_safe_browsing_high_confidence_allowlist=*/true,
++      /*url_on_safe_browsing_high_confidence_allowlist=*/false,
+       /*logging_details=*/std::nullopt);
+ }
+ 
+diff --git a/chrome/browser/site_protection/site_familiarity_utils.cc b/chrome/browser/site_protection/site_familiarity_utils.cc
+--- a/chrome/browser/site_protection/site_familiarity_utils.cc
++++ b/chrome/browser/site_protection/site_familiarity_utils.cc
+@@ -122,28 +122,17 @@ ComputeDefaultJavascriptOptimizerSetting(Profile* profile) {
+     return content_settings::JavascriptOptimizerSetting::kAllowed;
+   }
+ 
++  // ORBVERSE: Enhanced security "Balanced". The pref's default value counts,
++  // not only an explicit user choice: Orbverse defaults it to true
++  // (chrome/browser/orbverse/security/orbverse_pref_defaults.cc), so V8's
++  // optimisers are off on unfamiliar sites unless the user turns it off.
++  // (Chromium only applied it with an explicit pref or the Safe Browsing
++  // migration/ESB features, none of which exist in this build.)
+   PrefService* prefs = profile->GetPrefs();
+-  if (prefs->HasPrefPath(
+-          prefs::kJavascriptOptimizerBlockedForUnfamiliarSites)) {
+-    return prefs->GetBoolean(
+-               prefs::kJavascriptOptimizerBlockedForUnfamiliarSites)
+-               ? content_settings::JavascriptOptimizerSetting::
+-                     kBlockedForUnfamiliarSites
+-               : content_settings::JavascriptOptimizerSetting::kAllowed;
+-  }
+-
+-  if (base::FeatureList::IsEnabled(
+-          safe_browsing::kMigrateToBlockV8OptimizerOnUnfamiliarSites)) {
+-    return content_settings::JavascriptOptimizerSetting::
+-        kBlockedForUnfamiliarSites;
+-  }
+-
+-  if (IsBlockFeaturesOnUnfamiliarSitesForEsbEnabled(profile)) {
+-    return content_settings::JavascriptOptimizerSetting::
+-        kBlockedForUnfamiliarSites;
+-  }
+-
+-  return content_settings::JavascriptOptimizerSetting::kAllowed;
++  return prefs->GetBoolean(prefs::kJavascriptOptimizerBlockedForUnfamiliarSites)
++             ? content_settings::JavascriptOptimizerSetting::
++                   kBlockedForUnfamiliarSites
++             : content_settings::JavascriptOptimizerSetting::kAllowed;
+ }
+ 
+ bool IsV8OptimizerBlockingDryRun(Profile* profile) {

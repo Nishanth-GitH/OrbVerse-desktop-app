@@ -1,0 +1,28 @@
+# Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# Orbverse views UI for security and privacy.
+
+# "Protections for this site" row in the lock-icon bubble. Used by
+# //chrome/browser/ui/views/page_info:impl.
+source_set("protections_row") {
+  sources = [
+    "orbverse_protections_row_view.cc",
+    "orbverse_protections_row_view.h",
+  ]
+  deps = [
+    "//base",
+    "//chrome/app:generated_resources",
+    "//chrome/app/vector_icons",
+    "//chrome/browser/orbverse/protections",
+    "//chrome/browser/ui/views:layout_provider",
+    "//chrome/browser/ui/views/controls",
+    "//chrome/browser/ui/views/page_info",
+    "//content/public/browser",
+    "//ui/base",
+    "//ui/gfx",
+    "//ui/views",
+    "//url",
+  ]
+}

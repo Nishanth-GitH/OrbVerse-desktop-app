@@ -1,0 +1,26 @@
+Orbverse speed: Memory saver on by default.
+
+docs/SPEED-PLAN.md 4.3.2. Chromium ships Memory saver off. Orbverse turns
+it on; the 159 discard protections (audio, capture, form input/user edits,
+pinned tabs, PiP, notifications, USB/Bluetooth, DevTools, exception list)
+are unchanged. Users can turn it off in Settings > Performance.
+
+--- a/components/performance_manager/user_tuning/prefs.cc
++++ b/components/performance_manager/user_tuning/prefs.cc
+@@ -27,12 +27,14 @@
+ }
+ 
+ void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
+-  registry->RegisterBooleanPref(kMemorySaverModeEnabled, false);
++  // Orbverse: Memory saver is on by default (docs/SPEED-PLAN.md 4.3.2). The
++  // legacy bool is kept consistent with the multi-state pref below.
++  registry->RegisterBooleanPref(kMemorySaverModeEnabled, true);
+   registry->RegisterIntegerPref(
+       kMemorySaverModeTimeBeforeDiscardInMinutes,
+       kDefaultMemorySaverModeTimeBeforeDiscardInMinutes);
+   registry->RegisterIntegerPref(
+-      kMemorySaverModeState, static_cast<int>(MemorySaverModeState::kDisabled));
++      kMemorySaverModeState, static_cast<int>(MemorySaverModeState::kEnabled));
+   registry->RegisterIntegerPref(
+       kMemorySaverModeAggressiveness,
+       static_cast<int>(MemorySaverModeAggressiveness::kMedium));

@@ -1,0 +1,22 @@
+# Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# The shared per-site "Protections for this site" setting
+# (orbverse_protections.h). Only depends on components, so any browser target
+# (adblock, security, UI) can depend on it without cycles.
+source_set("protections") {
+  sources = [
+    "orbverse_protections.cc",
+    "orbverse_protections.h",
+  ]
+  deps = [
+    "//base",
+    "//components/pref_registry",
+    "//components/prefs",
+    "//components/user_prefs",
+    "//content/public/browser",
+    "//net",
+    "//url",
+  ]
+}

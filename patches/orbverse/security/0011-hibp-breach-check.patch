@@ -1,0 +1,43 @@
+# ORBVERSE security SEC-P3 (docs/SECURITY-SPEED-PLAN.md §13.3): Password
+# Checkup and Safety Hub check saved passwords with Have I Been Pwned's
+# k-anonymity range API (only 5 hex chars of the SHA-1 leave the device)
+# instead of Google's account-based leak API. The service lives in
+# src-overlay/chrome/browser/orbverse/security/passwords/ and implements
+# Chromium's BulkLeakCheckServiceInterface.
+
+diff --git a/chrome/browser/password_manager/factories/BUILD.gn b/chrome/browser/password_manager/factories/BUILD.gn
+--- a/chrome/browser/password_manager/factories/BUILD.gn
++++ b/chrome/browser/password_manager/factories/BUILD.gn
+@@ -39,6 +39,7 @@ source_set("factories") {
+     "//base",
+     "//chrome/browser:browser_process",
+     "//chrome/browser/affiliations",
++    "//chrome/browser/orbverse/security:pwned_passwords",  # ORBVERSE
+     "//chrome/browser/optimization_guide",
+     "//chrome/browser/profiles",
+     "//chrome/browser/signin",
+diff --git a/chrome/browser/password_manager/factories/bulk_leak_check_service_factory.cc b/chrome/browser/password_manager/factories/bulk_leak_check_service_factory.cc
+--- a/chrome/browser/password_manager/factories/bulk_leak_check_service_factory.cc
++++ b/chrome/browser/password_manager/factories/bulk_leak_check_service_factory.cc
+@@ -5,6 +5,7 @@
+ #include "chrome/browser/password_manager/factories/bulk_leak_check_service_factory.h"
+ 
+ #include "base/no_destructor.h"
++#include "chrome/browser/orbverse/security/passwords/pwned_passwords_leak_check_service.h"
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/signin/identity_manager_factory.h"
+ #include "components/password_manager/core/browser/leak_detection/bulk_leak_check_service.h"
+@@ -44,8 +45,11 @@ std::unique_ptr<KeyedService>
+ BulkLeakCheckServiceFactory::BuildServiceInstanceForBrowserContext(
+     content::BrowserContext* context) const {
+   Profile* profile = Profile::FromBrowserContext(context);
+-  return std::make_unique<password_manager::BulkLeakCheckService>(
+-      IdentityManagerFactory::GetForProfile(profile),
++  // ORBVERSE (docs/SECURITY-SPEED-PLAN.md §13.3, SEC-P3): Chromium's service
++  // needs a Google account and Google's leak API (both unavailable). Check
++  // saved passwords with Have I Been Pwned's k-anonymity range API instead;
++  // same interface, so Password Checkup and Safety Hub work unchanged.
++  return std::make_unique<orbverse::passwords::PwnedPasswordsLeakCheckService>(
+       profile->GetDefaultStoragePartition()
+           ->GetURLLoaderFactoryForBrowserProcess());
+ }
