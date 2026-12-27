@@ -80,3 +80,23 @@ source_set("unit_tests") {
     "//url",
   ]
 }
+
+# Password breach check through Have I Been Pwned (k-anonymity), behind
+# Chromium's BulkLeakCheckServiceInterface (§13.3). Used by
+# //chrome/browser/password_manager/factories (BulkLeakCheckServiceFactory).
+source_set("pwned_passwords") {
+  sources = [
+    "passwords/pwned_passwords_leak_check_service.cc",
+    "passwords/pwned_passwords_leak_check_service.h",
+  ]
+  deps = [
+    "//base",
+    "//components/keyed_service/core",
+    "//components/password_manager/core/browser/leak_detection",
+    "//crypto",
+    "//net",
+    "//services/network/public/cpp",
+    "//services/network/public/mojom",
+    "//url",
+  ]
+}
