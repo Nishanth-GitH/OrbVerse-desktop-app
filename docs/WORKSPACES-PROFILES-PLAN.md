@@ -962,7 +962,7 @@ Verified during planning [V] (Chromium 159.0.8154.112 unless stated): `AppMenuMo
 
 ## 19. Open questions for the owner
 
-1. Pinned tabs: per workspace (planned) or shared by all workspaces in a window?
+1. ~~Pinned tabs: per workspace (planned) or shared by all workspaces in a window?~~ **Decided (owner, 2026-12-27): per workspace.** The "Pinned tabs stay in every workspace" option is dropped from v1.
 2. Shortcuts: enable Alt+Shift+1…9 and Alt+Shift+PageUp/PageDown by default, or leave unassigned?
 3. "Ask before closing a workspace": confirm before **delete** (planned)? Closing a workspace's window never deletes it.
 4. New windows (Ctrl+N): start unsaved (planned) or as a new auto-named workspace?
