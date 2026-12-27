@@ -572,7 +572,7 @@ Design (new code, `chrome/browser/orbverse/workspaces/`):
 - Create / rename / delete / switch from the app-menu Workspaces submenu and `orbverse://workspaces` (D7); Ctrl+Alt+1..9 optional. [Superseded] ~~sidebar workspaces panel~~.
 - Restore: active workspace per window restored by normal session restore; others from JSON.
 - Export/import: JSON file via file picker (`ui::SelectFileDialog`).
-- Alternative cheaper v1: map workspace = saved tab group, "switch" = close/open group. Milestone: M2 (workspaces/profiles, §10); choice between the two designs is made in `docs/WORKSPACES-PROFILES-PLAN.md`.
+- ~~Alternative cheaper v1: map workspace = saved tab group.~~ **[Superseded]** Decided in `docs/WORKSPACES-PROFILES-PLAN.md`: an Orbverse `WorkspaceService` per profile storing tabs, pinned tabs, groups and history in `<profile>/Orbverse/workspaces.json` (saved tab groups can't hold pinned tabs or nested groups). That document takes precedence. Milestone: M2.
 
 Effort L–XL, risk M (owned code, low churn except TabStripModel APIs).
 
@@ -771,7 +771,7 @@ Every milestone ends with a buildable artifact; GitHub pre-releases while the re
 | M1 | Branding | BRANDING, icons, strings, install_static GUIDs/paths, About page, output names, smoke test job, Ctrl+B command stub | Installs side-by-side with Chrome/ungoogled as "ORBVERSE"; smoke test green |
 | M2 | Design system | color mixer (dark+light), layout constants (density), Lucide icons for toolbar/tabs/menu, flat tab style | Screenshots match tokens; contrast checked |
 | M3 | Chrome polish & defaults | privacy defaults, clutter removal, omnibox centring + lock icon, side panel restyle + Ctrl+B, settings reorganisation (Appearance accent, Tabs page), Private window naming | Manual checklist pass for these areas |
-| M4 | NTP + workspaces v1 | `chrome://orbverse-ntp`; workspaces on saved tab groups; workspaces side panel | NTP zero network; workspaces survive restart |
+| M4 | NTP + workspaces v1 | `chrome://orbverse-ntp`; ~~workspaces on saved tab groups; workspaces side panel~~ [Superseded: see docs/WORKSPACES-PROFILES-PLAN.md, M2] | NTP zero network; workspaces survive restart |
 | M5 | Sidebar rail + extras | icon rail; downloads/history/extensions panels; AI panel + AI Mode engine (off); update-check (opt-in); Inter UI font option | Feature acceptance criteria met |
 | M6 | 1.0 | full manual test, docs, release notes, rebase onto latest stable | Stable release |
 | Later | | full WorkspaceService; native mouse gestures; encrypted sync file to OneDrive/Drive folder; exe rename; ARM64; signing via SignPath | |
