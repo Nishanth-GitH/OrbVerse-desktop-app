@@ -1,0 +1,29 @@
+# Copyright 2026 The Orbverse Project. All rights reserved.
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# Engine wrapper, catalog and helpers of the built-in ad blocker. No
+# //content or //chrome dependencies (docs/ADBLOCK-PLAN.md 2.3).
+static_library("core") {
+  sources = [
+    "adblock_types.cc",
+    "adblock_types.h",
+    "domain_resolver.cc",
+    "domain_resolver.h",
+    "engine_pair.cc",
+    "engine_pair.h",
+    "filter_list_catalog.cc",
+    "filter_list_catalog.h",
+    "list_checks.cc",
+    "list_checks.h",
+    "pref_names.h",
+  ]
+  public_deps = [
+    "//base",
+    "//components/orbverse_adblock/rs:rust_lib",
+  ]
+  deps = [
+    "//net",
+    "//third_party/boringssl",
+  ]
+}

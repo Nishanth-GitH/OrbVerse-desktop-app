@@ -1,0 +1,22 @@
+Orbverse adblock: cosmetic filtering observer for every frame (docs/ADBLOCK-PLAN.md 2.6).
+
+--- a/chrome/renderer/chrome_content_renderer_client.cc
++++ b/chrome/renderer/chrome_content_renderer_client.cc
+@@ -63,6 +63,7 @@
+ #include "chrome/renderer/media/flash_embed_rewrite.h"
+ #include "chrome/renderer/media/webrtc_logging_agent_impl.h"
+ #include "chrome/renderer/net/net_error_helper.h"
++#include "chrome/renderer/orbverse/adblock/cosmetic_frame_observer.h"  // nogncheck
+ #include "chrome/renderer/plugins/non_loadable_plugin_placeholder.h"
+ #include "chrome/renderer/plugins/pdf_plugin_placeholder.h"
+ #include "chrome/renderer/process_state.h"
+@@ -657,6 +658,9 @@
+ 
+   new prerender::NoStatePrefetchRenderFrameObserver(render_frame);
+ 
++  // ORBVERSE: cosmetic filtering and scriptlets of the built-in ad blocker.
++  new orbverse_adblock::CosmeticFrameObserver(render_frame);
++
+   auto content_settings_delegate =
+       std::make_unique<ChromeContentSettingsAgentDelegate>(render_frame);
+ #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)

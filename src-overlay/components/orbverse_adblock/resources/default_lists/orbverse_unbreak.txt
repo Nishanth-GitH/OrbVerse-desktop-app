@@ -1,0 +1,19 @@
+[Adblock Plus 2.0]
+! Title: Orbverse fixes
+! Description: Orbverse's own fixes for sites broken by other lists.
+! Expires: 1 day
+! Homepage: https://github.com/orbverse
+! Licence: same as Orbverse (closed); rules only.
+!
+! Never block sign-in and payment providers (docs/ADBLOCK-PLAN.md 7.2).
+@@||login.microsoftonline.com^$document,subdocument,script,xmlhttprequest
+@@||accounts.google.com^$subdocument,script,xmlhttprequest
+@@||js.stripe.com^$script,subdocument
+@@||checkout.stripe.com^$document,subdocument,script
+@@||www.paypal.com/sdk/js$script
+@@||www.paypalobjects.com^$script,image,stylesheet
+@@||appleid.cdn-apple.com^$script
+@@||challenges.cloudflare.com^$script,subdocument
+@@||hcaptcha.com^$script,subdocument
+@@||www.google.com/recaptcha/$script,subdocument
+@@||www.gstatic.com/recaptcha/$script

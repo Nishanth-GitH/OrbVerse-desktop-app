@@ -35,3 +35,6 @@ orbverse/security/0011-hibp-breach-check.patch
 orbverse/security/0012-fingerprinting-standard-phase1.patch
 # orbverse/adblock (docs/ADBLOCK-PLAN.md)
 orbverse/adblock/0001-rust-deps-for-adblock.patch
+orbverse/adblock/0002-build-wiring.patch
+orbverse/adblock/0003-browser-hooks.patch
+orbverse/adblock/0004-renderer-cosmetic-observer.patch

@@ -1,0 +1,64 @@
+# Copyright 2026 The Orbverse Project. All rights reserved.
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# Built-in ad blocker, browser side (docs/ADBLOCK-PLAN.md 2.3). Linked into
+# //chrome/browser by patch adblock/0002; must not depend on
+# //chrome/browser itself (cycle).
+
+# Pref registration only, used by //chrome/browser/prefs:impl.
+source_set("prefs") {
+  sources = [
+    "adblock_prefs.cc",
+    "adblock_prefs.h",
+  ]
+  deps = [
+    "//components/orbverse_adblock/core",
+    "//components/pref_registry",
+    "//components/prefs",
+  ]
+}
+
+source_set("adblock") {
+  sources = [
+    "adblock_list_updater.cc",
+    "adblock_list_updater.h",
+    "adblock_main_extra_parts.cc",
+    "adblock_main_extra_parts.h",
+    "adblock_proxying_url_loader_factory.cc",
+    "adblock_proxying_url_loader_factory.h",
+    "adblock_service.cc",
+    "adblock_service.h",
+    "adblock_site_settings.cc",
+    "adblock_site_settings.h",
+    "adblock_stats.cc",
+    "adblock_stats.h",
+    "adblock_tab_helper.cc",
+    "adblock_tab_helper.h",
+    "cosmetic_resources_host.cc",
+    "cosmetic_resources_host.h",
+  ]
+  public_deps = [
+    "//base",
+    "//components/orbverse_adblock/common:mojom",
+    "//components/orbverse_adblock/core",
+    "//components/prefs",
+    "//content/public/browser",
+    "//mojo/public/cpp/bindings",
+    "//services/network/public/cpp",
+    "//services/network/public/mojom",
+    "//url",
+  ]
+  deps = [
+    ":prefs",
+    "//chrome/browser:browser_process",
+    "//chrome/browser:main_extra_parts",
+    "//chrome/browser:resources",
+    "//chrome/browser/orbverse/protections",
+    "//chrome/browser/profiles:profile",
+    "//chrome/common:constants",
+    "//components/pref_registry",
+    "//net",
+    "//ui/base",
+  ]
+}

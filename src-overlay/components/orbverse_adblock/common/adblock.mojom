@@ -1,0 +1,40 @@
+// Copyright 2026 The Orbverse Project. All rights reserved.
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+module orbverse_adblock.mojom;
+
+import "url/mojom/url.mojom";
+
+// Cosmetic filtering resources for one document (docs/ADBLOCK-PLAN.md 2.6).
+struct CosmeticPayload {
+  // False when the blocker is off for this page: inject nothing.
+  bool enabled;
+  // Plain CSS selectors hidden with `display: none !important`.
+  array<string> hide_selectors;
+  // JSON-encoded procedural / action filters for the content script.
+  array<string> procedural_actions;
+  // Class / id selectors excepted from generic hiding.
+  array<string> exceptions;
+  // Scriptlets for the page's main world, run before page scripts.
+  string scriptlets;
+  // `$generichide`: do not look up generic selectors.
+  bool generichide;
+};
+
+// Browser-side source of cosmetic filters, bound per frame through the
+// frame's BrowserInterfaceBroker.
+interface CosmeticResources {
+  // Sync: the renderer asks while the document is being created so that
+  // scriptlets run before the page's own scripts (Brave does the same).
+  [Sync]
+  GetForUrl(url.mojom.Url url) => (CosmeticPayload payload);
+
+  // Generic hide selectors for classes and ids seen on the page.
+  HiddenSelectors(array<string> classes, array<string> ids,
+                  array<string> exceptions) => (array<string> selectors);
+
+  // Elements newly hidden since the last report (`cookie_count` of them by
+  // cookie-notice rules), for the shield count.
+  ReportHidden(uint32 count, uint32 cookie_count);
+};

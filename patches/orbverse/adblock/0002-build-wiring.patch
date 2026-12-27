@@ -1,0 +1,53 @@
+Orbverse adblock: link the ad blocker into the browser and renderer.
+
+Adds the new src-overlay targets (//chrome/browser/orbverse/adblock,
+//chrome/renderer/orbverse/adblock, the prefs target) to chrome's build and
+bundles the CC BY-SA filter list snapshot (EasyList, EasyPrivacy) and the
+Orbverse fixes list into browser_resources.pak (docs/ADBLOCK-PLAN.md 3.3).
+
+--- a/chrome/browser/BUILD.gn
++++ b/chrome/browser/BUILD.gn
+@@ -1375,6 +1375,7 @@
+     "//components/payments/core",
+     "//components/pdf/common:constants",
+     "//components/pdf/common:util",
++    "//chrome/browser/orbverse/adblock",  # ORBVERSE: built-in ad blocker
+     "//components/performance_manager",
+     "//components/policy/content",
+     "//components/policy/content:safe_sites_navigation_throttle",
+--- a/chrome/browser/prefs/BUILD.gn
++++ b/chrome/browser/prefs/BUILD.gn
+@@ -462,6 +462,9 @@
+   # ORBVERSE: Orbverse security prefs and safe defaults (src-overlay).
+   deps += [ "//chrome/browser/orbverse/security:prefs" ]
+ 
++  # ORBVERSE: built-in ad blocker prefs (src-overlay).
++  deps += [ "//chrome/browser/orbverse/adblock:prefs" ]
++
+   # ORBVERSE: file-type policy prefs are registered without Safe Browsing too.
+   deps += [ "//components/safe_browsing/content/common/file_type_policies" ]
+ 
+--- a/chrome/renderer/BUILD.gn
++++ b/chrome/renderer/BUILD.gn
+@@ -195,6 +195,7 @@
+     "//components/security_interstitials/core:",
+     "//components/security_interstitials/core/common/mojom:",
+     "//components/spellcheck:buildflags",
++    "//chrome/renderer/orbverse/adblock",  # ORBVERSE: built-in ad blocker
+     "//components/subresource_filter/content/renderer",
+     "//components/subresource_filter/core/common",
+     "//components/supervised_user/core/common:buildflags",
+--- a/chrome/browser/browser_resources.grd
++++ b/chrome/browser/browser_resources.grd
+@@ -211,6 +211,11 @@
+         <!-- FedCM -->
+         <part file="ui/views/webid/resources/webid_resources.grdp" />
+       </if>
++      <!-- ORBVERSE: bundled ad blocker lists (docs/ADBLOCK-PLAN.md 3.3).
++           EasyList and EasyPrivacy are used under CC BY-SA 3.0. -->
++      <include name="IDR_ORBVERSE_ADBLOCK_EASYLIST" file="../../components/orbverse_adblock/resources/default_lists/easylist.txt" type="BINDATA" compress="brotli" />
++      <include name="IDR_ORBVERSE_ADBLOCK_EASYPRIVACY" file="../../components/orbverse_adblock/resources/default_lists/easyprivacy.txt" type="BINDATA" compress="brotli" />
++      <include name="IDR_ORBVERSE_ADBLOCK_UNBREAK" file="../../components/orbverse_adblock/resources/default_lists/orbverse_unbreak.txt" type="BINDATA" compress="brotli" />
+     </includes>
+   </release>
+ </grit>
