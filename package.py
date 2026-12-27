@@ -7,7 +7,8 @@
 #
 # Adapted for ORBVERSE from ungoogled-chromium-windows package.py
 # (see ungoogled-chromium-windows/LICENSE and NOTICE). ORBVERSE changes:
-# output names (ORBVERSE_<version>_...), SHA256SUMS.txt, revision paths.
+# output names (ORBVERSE_<version>_...), SHA256SUMS.txt, revision paths,
+# separate chromedriver zip for benchmarking (docs/SPEED-PLAN.md T1).
 """
 ORBVERSE packaging script for Microsoft Windows
 """
@@ -22,6 +23,7 @@ import platform
 from pathlib import Path
 import shutil
 import hashlib
+import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / 'ungoogled-chromium' / 'utils'))
 import filescfg
@@ -92,8 +94,22 @@ def main():
     filescfg.create_archive(
         files_generator, tuple(), build_outputs, output, timestamp)
 
+    # chromedriver.exe (built by `ninja ... chromedriver`) in its own zip, for
+    # the benchmark workflow (docs/SPEED-PLAN.md section 9, T1). Not part of the
+    # user-facing packages. Missing file = warning, never a failed build.
+    packages = [installer, output]
+    chromedriver = build_outputs / 'chromedriver.exe'
+    if chromedriver.exists():
+        driver_zip = Path('build/ORBVERSE_{}_chromedriver_{}.zip'.format(
+            version, _get_target_cpu(build_outputs)))
+        with zipfile.ZipFile(driver_zip, 'w', zipfile.ZIP_DEFLATED) as zf:
+            zf.write(chromedriver, 'chromedriver.exe')
+        packages.append(driver_zip)
+    else:
+        print('WARNING: {} not found; chromedriver zip not created'.format(chromedriver))
+
     lines = []
-    for path in (installer, output):
+    for path in packages:
         digest = hashlib.sha256()
         with open(path, 'rb') as f:
             for chunk in iter(lambda: f.read(1 << 20), b''):
