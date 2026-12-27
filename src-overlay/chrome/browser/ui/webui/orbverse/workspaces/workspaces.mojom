@@ -1,0 +1,84 @@
+// Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+// orbverse://workspaces (shown as chrome://workspaces until the orbverse://
+// alias lands). docs/WORKSPACES-PROFILES-PLAN.md 7.2.
+module orbverse.workspaces.mojom;
+
+enum WorkspaceState { kCurrent, kOpenInOtherWindow, kNotOpen };
+
+struct WorkspaceSummary {
+  // Lowercase UUID.
+  string id;
+  string name;
+  // "grey", "blue"... (tab-group hues).
+  string color;
+  uint32 tab_count;
+  uint32 group_count;
+  WorkspaceState state;
+  // Localized second line, e.g. "5 tabs, open in this window".
+  string description;
+};
+
+struct Settings {
+  bool lazy_load;
+  bool confirm_delete;
+  bool shortcuts_enabled;
+  // False when the workspaces file can't be written (switching blocked).
+  bool can_save;
+  // False when no more workspaces can be added (100).
+  bool can_add;
+};
+
+enum ImportStatus {
+  kOk,
+  kCancelled,
+  kTooLarge,
+  kNotJson,
+  kWrongFormat,
+  kNewerVersion,
+  kInvalid,
+  kNothingToImport,
+  kNoRoom,
+};
+
+struct ImportResult {
+  ImportStatus status;
+  uint32 imported_count;
+  uint32 skipped_tabs;
+  // Localized message for the page's status line.
+  string message;
+};
+
+interface PageHandlerFactory {
+  CreatePageHandler(pending_remote<Page> page,
+                    pending_receiver<PageHandler> handler);
+};
+
+interface PageHandler {
+  GetWorkspaces() => (array<WorkspaceSummary> workspaces);
+  GetSettings() => (Settings settings);
+  // Bound window: new empty workspace, switched to. Unsaved window: its tabs
+  // become the workspace. An empty name uses "Workspace N".
+  CreateWorkspace(string name) => (bool ok);
+  RenameWorkspace(string id, string name) => (bool ok);
+  // Switches the page's window, or focuses the window that shows it.
+  OpenWorkspace(string id);
+  // Soft delete; UndoDelete() works for 8 seconds.
+  DeleteWorkspace(string id) => (bool ok);
+  UndoDelete(string id) => (bool ok);
+  MoveWorkspace(string id, uint32 new_index);
+  SetLazyLoad(bool enabled);
+  SetConfirmDelete(bool enabled);
+  SetShortcutsEnabled(bool enabled);
+  // Native save dialog; exports all workspaces. `message` is localized.
+  ExportWorkspaces() => (bool written, string message);
+  // Native open dialog.
+  ImportWorkspaces() => (ImportResult result);
+};
+
+interface Page {
+  OnWorkspacesChanged(array<WorkspaceSummary> workspaces);
+  OnSettingsChanged(Settings settings);
+};

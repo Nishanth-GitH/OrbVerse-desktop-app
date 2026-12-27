@@ -1,0 +1,45 @@
+# Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# chrome://workspaces (orbverse://workspaces), docs/WORKSPACES-PROFILES-PLAN.md
+# 7. Wired in by patch workspaces/0005 (configs, binders, paks, resource ids).
+
+import("//mojo/public/tools/bindings/mojom.gni")
+
+assert(!is_android)
+
+mojom("mojo_bindings") {
+  sources = [ "workspaces.mojom" ]
+  webui_module_path = "/"
+}
+
+source_set("workspaces") {
+  sources = [
+    "workspaces_page_handler.cc",
+    "workspaces_page_handler.h",
+    "workspaces_ui.cc",
+    "workspaces_ui.h",
+  ]
+  public_deps = [
+    ":mojo_bindings",
+    "//content/public/browser",
+    "//mojo/public/cpp/bindings",
+    "//ui/shell_dialogs",
+    "//ui/webui",
+  ]
+  deps = [
+    "//base",
+    "//chrome/app:generated_resources",
+    "//chrome/browser/orbverse/workspaces",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/resources/orbverse/workspaces:resources",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/select_file_policy",
+    "//chrome/common",
+    "//components/prefs",
+    "//components/tabs:public",
+    "//components/version_info",
+    "//ui/base",
+  ]
+}

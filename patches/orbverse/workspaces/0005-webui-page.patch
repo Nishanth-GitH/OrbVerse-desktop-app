@@ -1,0 +1,137 @@
+Orbverse workspaces W09 (docs/WORKSPACES-PROFILES-PLAN.md 7): the
+workspaces page, chrome://workspaces (shown as orbverse://workspaces once
+the orbverse:// alias patch lands).
+
+Registers the WebUI config, the mojo binder and the resources pak, and
+reserves grit ids 5430 (+20) after the last chrome/ WebUI entry (5370 +50,
+next section at 5500). Code in
+src-overlay/chrome/browser/ui/webui/orbverse/workspaces and
+src-overlay/chrome/browser/resources/orbverse/workspaces. Export/import
+(W10) is in the same page handler.
+
+diff --git a/chrome/common/webui_url_constants.h b/chrome/common/webui_url_constants.h
+--- a/chrome/common/webui_url_constants.h
++++ b/chrome/common/webui_url_constants.h
+@@ -140,6 +140,9 @@
+ inline constexpr char kChromeUIDownloadInternalsHost[] = "download-internals";
+ inline constexpr char kChromeUIDownloadsHost[] = "downloads";
+ inline constexpr char kChromeUIDownloadsURL[] = "chrome://downloads/";
++// ORBVERSE: orbverse://workspaces (docs/WORKSPACES-PROFILES-PLAN.md).
++inline constexpr char kChromeUIWorkspacesHost[] = "workspaces";
++inline constexpr char kChromeUIWorkspacesURL[] = "chrome://workspaces/";
+ inline constexpr char kChromeUIDrivePickerHostHost[] = "drive-picker-host";
+ inline constexpr char kChromeUIDrivePickerHostURL[] =
+     "chrome://drive-picker-host/";
+diff --git a/chrome/common/webui_url_constants.cc b/chrome/common/webui_url_constants.cc
+--- a/chrome/common/webui_url_constants.cc
++++ b/chrome/common/webui_url_constants.cc
+@@ -185,6 +185,7 @@
+ #endif
+       kChromeUIBookmarksHost,
+       kChromeUIDownloadsHost,
++      kChromeUIWorkspacesHost,  // ORBVERSE
+       kChromeUIHelpHost,
+       kChromeUIInspectHost,
+       kChromeUINewTabPageHost,
+diff --git a/chrome/browser/ui/webui/chrome_web_ui_configs.cc b/chrome/browser/ui/webui/chrome_web_ui_configs.cc
+--- a/chrome/browser/ui/webui/chrome_web_ui_configs.cc
++++ b/chrome/browser/ui/webui/chrome_web_ui_configs.cc
+@@ -107,6 +107,7 @@
+ #include "chrome/browser/ui/webui/craft/craft_ui.h"
+ #include "chrome/browser/ui/webui/critical_actions/critical_actions_ui.h"
+ #include "chrome/browser/ui/webui/downloads/downloads_ui.h"
++#include "chrome/browser/ui/webui/orbverse/workspaces/workspaces_ui.h"  // ORBVERSE
+ #include "chrome/browser/ui/webui/drive_picker_host/drive_picker_host_ui.h"
+ #include "chrome/browser/ui/webui/feedback/feedback_ui.h"
+ #include "chrome/browser/ui/webui/infobar_internals/infobar_internals_ui.h"
+@@ -379,6 +380,7 @@
+   map.AddWebUIConfig(
+       std::make_unique<critical_actions::CriticalActionsInternalsUIConfig>());
+   map.AddWebUIConfig(std::make_unique<DownloadsUIConfig>());
++  map.AddWebUIConfig(std::make_unique<orbverse::workspaces::WorkspacesUIConfig>());  // ORBVERSE
+   map.AddWebUIConfig(std::make_unique<DrivePickerHostUIConfig>());
+   map.AddWebUIConfig(std::make_unique<FeedbackUIConfig>());
+   map.AddWebUIConfig(std::make_unique<HistorySidePanelUIConfig>());
+diff --git a/chrome/browser/ui/webui/BUILD.gn b/chrome/browser/ui/webui/BUILD.gn
+--- a/chrome/browser/ui/webui/BUILD.gn
++++ b/chrome/browser/ui/webui/BUILD.gn
+@@ -110,6 +110,7 @@
+ 
+   if (!is_android) {
+     deps += [
++      "//chrome/browser/ui/webui/orbverse/workspaces",  # ORBVERSE
+       "//chrome/browser/actor/ui:actor_overlay_web_view",
+       "//chrome/browser/contextual_cueing/internals",
+       "//chrome/browser/glic/selection",
+diff --git a/chrome/browser/chrome_browser_interface_binders_webui_parts_desktop.cc b/chrome/browser/chrome_browser_interface_binders_webui_parts_desktop.cc
+--- a/chrome/browser/chrome_browser_interface_binders_webui_parts_desktop.cc
++++ b/chrome/browser/chrome_browser_interface_binders_webui_parts_desktop.cc
+@@ -38,6 +38,8 @@
+ #include "chrome/browser/ui/webui/data_sharing/data_sharing_ui.h"
+ #include "chrome/browser/ui/webui/downloads/downloads.mojom.h"
+ #include "chrome/browser/ui/webui/downloads/downloads_ui.h"
++#include "chrome/browser/ui/webui/orbverse/workspaces/workspaces.mojom.h"  // ORBVERSE
++#include "chrome/browser/ui/webui/orbverse/workspaces/workspaces_ui.h"  // ORBVERSE
+ #include "chrome/browser/ui/webui/drive_picker_host/drive_picker_host.mojom.h"
+ #include "chrome/browser/ui/webui/drive_picker_host/drive_picker_host_ui.h"
+ #include "chrome/browser/ui/webui/drive_picker_host/untrusted/drive_picker_host_untrusted.mojom.h"
+@@ -223,6 +225,10 @@
+   RegisterWebUIControllerInterfaceBinder<downloads::mojom::PageHandlerFactory,
+                                          DownloadsUI>(map);
+ 
++  // ORBVERSE: chrome://workspaces.
++  RegisterWebUIControllerInterfaceBinder<orbverse::workspaces::mojom::PageHandlerFactory,
++                                         orbverse::workspaces::WorkspacesUI>(map);
++
+   if (lens::features::IsLensOverlayEnabled()) {
+     RegisterWebUIControllerInterfaceBinder<
+         lens::mojom::LensSidePanelPageHandlerFactory,
+diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
+--- a/chrome/browser/BUILD.gn
++++ b/chrome/browser/BUILD.gn
+@@ -539,6 +539,8 @@
+       "//chrome/browser/ui/webui/data_sharing:mojo_bindings",
+       "//chrome/browser/ui/webui/downloads",
+       "//chrome/browser/ui/webui/downloads:mojo_bindings",
++      "//chrome/browser/ui/webui/orbverse/workspaces",  # ORBVERSE
++      "//chrome/browser/ui/webui/orbverse/workspaces:mojo_bindings",  # ORBVERSE
+       "//chrome/browser/ui/webui/drive_picker_host",
+       "//chrome/browser/ui/webui/drive_picker_host:mojo_bindings",
+       "//chrome/browser/ui/webui/drive_picker_host/untrusted",
+diff --git a/chrome/browser/resources/BUILD.gn b/chrome/browser/resources/BUILD.gn
+--- a/chrome/browser/resources/BUILD.gn
++++ b/chrome/browser/resources/BUILD.gn
+@@ -73,6 +73,7 @@
+       "craft:resources",
+       "data_sharing:resources",
+       "downloads:resources",
++      "orbverse/workspaces:resources",  # ORBVERSE
+       "drive_picker_host:resources",
+       "drive_picker_host/untrusted:resources",
+       "feedback:resources",
+diff --git a/chrome/chrome_paks.gni b/chrome/chrome_paks.gni
+--- a/chrome/chrome_paks.gni
++++ b/chrome/chrome_paks.gni
+@@ -250,6 +250,7 @@
+         "$root_gen_dir/chrome/data_sharing_resources.pak",
+         "$root_gen_dir/chrome/dev_ui_resources.pak",
+         "$root_gen_dir/chrome/downloads_resources.pak",
++        "$root_gen_dir/chrome/orbverse_workspaces_resources.pak",  # ORBVERSE
+         "$root_gen_dir/chrome/drive_picker_host_resources.pak",
+         "$root_gen_dir/chrome/drive_picker_host_untrusted_resources.pak",
+         "$root_gen_dir/chrome/feedback_resources.pak",
+diff --git a/tools/gritsettings/resource_ids.spec b/tools/gritsettings/resource_ids.spec
+--- a/tools/gritsettings/resource_ids.spec
++++ b/tools/gritsettings/resource_ids.spec
+@@ -939,6 +939,11 @@
+     "META": {"sizes": {"includes": [50]}},
+     "includes": [5370],
+   },
++  # ORBVERSE: orbverse://workspaces (src-overlay).
++  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/orbverse/workspaces/resources.grd": {
++    "META": {"sizes": {"includes": [20]}},
++    "includes": [5430],
++  },
+   # END chrome/ WebUI resources section
+ 
+   # START chrome/ miscellaneous section.
