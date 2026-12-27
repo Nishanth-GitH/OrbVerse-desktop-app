@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+     Use of this source code is governed by a BSD-style license that can be
+     found in the LICENSE file. -->
+<!-- Orbverse security and privacy strings (included from
+     generated_resources.grd). British spelling, short plain sentences
+     (docs/DESIGN.md 1.2). -->
+<grit-part>
+  <!-- Build-age guard (docs/SECURITY-SPEED-PLAN.md A1) -->
+  <message name="IDS_ORBVERSE_BUILD_AGE_TITLE" desc="Title of the bubble shown when this Orbverse build is more than 45 days old.">
+    Update Orbverse
+  </message>
+  <message name="IDS_ORBVERSE_BUILD_AGE_TEXT" desc="Body of the bubble shown when this Orbverse build is more than 45 days old.">
+    This version of Orbverse is more than 6 weeks old. Updates fix security problems, so get the latest version.
+  </message>
+  <message name="IDS_ORBVERSE_BUILD_AGE_STALE_TEXT" desc="Body of the bubble shown when this Orbverse build is more than 70 days old, after which some built-in security data (HSTS preload list, certificate pins) is no longer used.">
+    This version of Orbverse is more than 10 weeks old. Some built-in protections have switched off until you update.
+  </message>
+  <message name="IDS_ORBVERSE_BUILD_AGE_BUTTON" desc="Button in the build-age bubble that opens the Microsoft Store page where the user can update Orbverse.">
+    Get update
+  </message>
+</grit-part>
