@@ -20,3 +20,4 @@ orbverse/security/0004-doh-defaults.patch
 orbverse/security/0005-hide-disable-encryption-flag.patch
 orbverse/security/0006-build-age-guard.patch
 orbverse/security/0007-protections-lock-switch.patch
+orbverse/security/0008-strip-tracking-params.patch
