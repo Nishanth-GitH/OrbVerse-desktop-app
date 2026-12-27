@@ -1,0 +1,255 @@
+Orbverse app menu: the rows and order of Menu.png and More.png, 272 wide.
+
+AppMenuModel::OrbverseBuild() builds, after Chromium's update/error rows:
+  New tab, New window, Private window, [Workspaces, Profiles hook]
+  History, Downloads, Bookmarks, Passwords, Extensions
+  Zoom, Find in page, Print, More >
+  Settings
+and "More" (design/pictures/More.png): Bookmark this tab, Reading list,
+Search tabs, Split view, Tabs on the side | Save page as, Install as an app,
+Reading mode, Copy link or QR code, Cast | Delete browsing data, Task
+manager, Developer tools, About Orbverse. Translate is left out (needs
+Google). Lucide icons (ui/0004), strings in
+src-overlay/chrome/app/orbverse_ui_strings.grdp (wired into
+generated_resources.grd here). Shortcuts come from the accelerator table.
+--orbverse-classic-app-menu brings back Chromium's menu (kept compiled, so
+no helper goes unused).
+
+ORBVERSE-HOOK(workspaces-profiles): AppMenuModel::
+SetOrbverseWorkspacesProfilesHook(fn) registers one function that adds the
+Workspaces/Profiles rows between "Private window" and History; it may hand
+submenus to OrbverseAdoptSubMenu(). Workspaces/profiles code registers it
+from its own files and does not need to edit app_menu_model.cc.
+
+The app menu panel is at least 272 wide (docs/DESIGN.md 1.3). This patch
+keeps the ungoogled-chromium app_menu_model.cc hunks (it applies on top).
+
+--- a/chrome/app/generated_resources.grd
++++ b/chrome/app/generated_resources.grd
+@@ -323,6 +323,9 @@
+ 
+       <!-- Settings specific strings -->
+       <part file="settings_strings.grdp" />
++
++      <!-- ORBVERSE: UI strings (src-overlay) -->
++      <part file="orbverse_ui_strings.grdp" />
+       <if expr="not is_android">
+         <part file="shared_settings_strings.grdp"/>
+         <part file="settings_search_tag_strings.grdp" />
+--- a/chrome/browser/ui/toolbar/app_menu_model.h
++++ b/chrome/browser/ui/toolbar/app_menu_model.h
+@@ -351,6 +351,22 @@
+   // Getters.
+   BrowserWindowInterface* browser() const { return browser_; }
+ 
++  // ORBVERSE-HOOK(workspaces-profiles): the Workspaces submenu and, when there
++  // is more than one profile, the Profiles submenu belong between "Private
++  // window" and "History" (design/pictures-new/MenuLight.png,
++  // WorkspaceSwitch.png, ProfileSwitch.png). The code that owns those
++  // features registers one function at startup; OrbverseBuild() calls it at
++  // that point with this model. The function adds its rows with the public
++  // SimpleMenuModel API (AddSubMenuWithStringIdAndIcon, AddItem...), passes
++  // submenus it creates to OrbverseAdoptSubMenu() so they live as long as the
++  // menu, and adds no separators (the gap after the section is already
++  // there). Not called for the classic menu (--orbverse-classic-app-menu).
++  using OrbverseMenuSectionHook = void (*)(AppMenuModel* model);
++  static void SetOrbverseWorkspacesProfilesHook(OrbverseMenuSectionHook hook);
++  // Keeps `submenu` alive as long as this model and returns it.
++  ui::SimpleMenuModel* OrbverseAdoptSubMenu(
++      std::unique_ptr<ui::SimpleMenuModel> submenu);
++
+   BookmarkSubMenuModel* bookmark_sub_menu_model() const {
+     return bookmark_sub_menu_model_.get();
+   }
+@@ -371,6 +387,11 @@
+   // Appends a zoom menu (without separators).
+   void CreateZoomMenu();
+ 
++  // Orbverse: builds the app menu of design/pictures/Menu.png (and the "More"
++  // submenu of More.png) after the update/error rows. Returns false when the
++  // classic Chromium menu was asked for with --orbverse-classic-app-menu.
++  bool OrbverseBuild();
++
+   // Called when a command is selected.
+   // Logs UMA metrics about which command was chosen and how long the user
+   // took to select the command.
+--- a/chrome/browser/ui/toolbar/app_menu_model.cc
++++ b/chrome/browser/ui/toolbar/app_menu_model.cc
+@@ -2014,6 +2014,13 @@
+       AddDefaultBrowserMenuItems() || has_scheduled_restart_item) {
+     AddSeparator(ui::NORMAL_SEPARATOR);
+   }
++
++  // Orbverse: the design's rows (Menu.png, More.png) replace Chromium's.
++  if (OrbverseBuild()) {
++    uma_action_recorded_ = false;
++    return;
++  }
++
+   int new_tab_string_id = IDS_NEW_TAB;
+   if (browser_->GetProfile()->IsEnterpriseIsolatedModeProfile() &&
+       !browser_->GetProfile()->IsGuestSession()) {
+@@ -2395,6 +2402,150 @@
+   uma_action_recorded_ = false;
+ }
+ 
++// Orbverse app menu ----------------------------------------------------------
++
++namespace {
++
++// Set once at startup by the workspaces/profiles code (see app_menu_model.h).
++AppMenuModel::OrbverseMenuSectionHook g_orbverse_workspaces_profiles_hook =
++    nullptr;
++
++}  // namespace
++
++// static
++void AppMenuModel::SetOrbverseWorkspacesProfilesHook(
++    OrbverseMenuSectionHook hook) {
++  g_orbverse_workspaces_profiles_hook = hook;
++}
++
++ui::SimpleMenuModel* AppMenuModel::OrbverseAdoptSubMenu(
++    std::unique_ptr<ui::SimpleMenuModel> submenu) {
++  sub_menus_.push_back(std::move(submenu));
++  return sub_menus_.back().get();
++}
++
++// Rows, top to bottom (design/pictures/Menu.png, pictures-new/MenuLight.png):
++//   New tab, New window, Private window, [Workspaces, Profiles]
++//   History, Downloads, Bookmarks, Passwords, Extensions
++//   Zoom, Find in page, Print, More >
++//   Settings
++// Sets are separated by an 8 px gap (ui/0003: separators are gaps). Shortcuts
++// come from the accelerator table as before. "More" (More.png) holds the rest
++// of the page and window tools. Translate is left out (needs Google).
++bool AppMenuModel::OrbverseBuild() {
++  if (base::CommandLine::ForCurrentProcess()->HasSwitch(
++          "orbverse-classic-app-menu")) {
++    return false;
++  }
++  Profile* const profile = browser_->GetProfile();
++  const bool guest = profile->IsGuestSession();
++
++  AddItemWithStringIdAndVectorIcon(this, IDC_NEW_TAB, IDS_ORBVERSE_MENU_NEW_TAB,
++                  vector_icons::kOrbversePlusIcon);
++  AddItemWithStringIdAndVectorIcon(this, IDC_NEW_WINDOW, IDS_ORBVERSE_MENU_NEW_WINDOW,
++                  vector_icons::kOrbverseAppWindowIcon);
++  if (!guest) {
++    AddItemWithStringIdAndVectorIcon(this, IDC_NEW_INCOGNITO_WINDOW,
++                    IDS_ORBVERSE_MENU_PRIVATE_WINDOW,
++                    vector_icons::kOrbverseHatGlassesIcon);
++    SetElementIdentifierAt(
++        GetIndexOfCommandId(IDC_NEW_INCOGNITO_WINDOW).value(),
++        kIncognitoMenuItem);
++  }
++
++  // ORBVERSE-HOOK(workspaces-profiles): Workspaces and Profiles rows.
++  if (g_orbverse_workspaces_profiles_hook) {
++    g_orbverse_workspaces_profiles_hook(this);
++  }
++  AddSeparator(ui::NORMAL_SEPARATOR);
++
++  AddItemWithStringIdAndVectorIcon(this, IDC_SHOW_HISTORY, IDS_ORBVERSE_MENU_HISTORY,
++                  vector_icons::kOrbverseHistoryIcon);
++  SetElementIdentifierAt(GetIndexOfCommandId(IDC_SHOW_HISTORY).value(),
++                         kHistoryMenuItem);
++  AddItemWithStringIdAndVectorIcon(this, IDC_SHOW_DOWNLOADS, IDS_ORBVERSE_MENU_DOWNLOADS,
++                  vector_icons::kOrbverseDownloadIcon);
++  SetElementIdentifierAt(GetIndexOfCommandId(IDC_SHOW_DOWNLOADS).value(),
++                         kDownloadsMenuItem);
++  if (!guest) {
++    AddItemWithStringIdAndVectorIcon(this, IDC_SHOW_BOOKMARK_MANAGER,
++                    IDS_ORBVERSE_MENU_BOOKMARKS,
++                    vector_icons::kOrbverseBookmarkIcon);
++    AddItemWithStringIdAndVectorIcon(this, IDC_SHOW_PASSWORD_MANAGER,
++                    IDS_ORBVERSE_MENU_PASSWORDS,
++                    vector_icons::kOrbverseKeyRoundIcon);
++  }
++  AddItemWithStringIdAndVectorIcon(this, IDC_MANAGE_EXTENSIONS, IDS_ORBVERSE_MENU_EXTENSIONS,
++                  vector_icons::kOrbversePuzzleIcon);
++  AddSeparator(ui::NORMAL_SEPARATOR);
++
++  CreateZoomMenu();
++  SetCommandIcon(this, kZoomMenuPlaceholder, vector_icons::kOrbverseZoomInIcon);
++  AddItemWithStringIdAndVectorIcon(this, IDC_FIND, IDS_ORBVERSE_MENU_FIND,
++                  vector_icons::kOrbverseSearchIcon);
++  AddItemWithStringIdAndVectorIcon(this, IDC_PRINT, IDS_ORBVERSE_MENU_PRINT,
++                  vector_icons::kOrbversePrinterIcon);
++
++  // More (design/pictures/More.png).
++  ui::SimpleMenuModel* more =
++      OrbverseAdoptSubMenu(std::make_unique<ui::SimpleMenuModel>(this));
++  if (!guest) {
++    AddItemWithStringIdAndVectorIcon(more, IDC_BOOKMARK_THIS_TAB,
++                    IDS_ORBVERSE_MENU_BOOKMARK_TAB,
++                    vector_icons::kOrbverseStarIcon);
++    AddItemWithStringIdAndVectorIcon(more, IDC_READING_LIST_MENU_SHOW_UI,
++                    IDS_ORBVERSE_MENU_READING_LIST,
++                    vector_icons::kOrbverseBookmarkIcon);
++  }
++  AddItemWithStringIdAndVectorIcon(more, IDC_TAB_SEARCH, IDS_ORBVERSE_MENU_SEARCH_TABS,
++                  vector_icons::kOrbverseListTreeIcon);
++  AddItemWithStringIdAndVectorIcon(more, IDC_NEW_SPLIT_TAB, IDS_ORBVERSE_MENU_SPLIT_VIEW,
++                  vector_icons::kOrbverseColumns2Icon);
++  if (auto* controller =
++          tabs::VerticalTabStripStateController::From(browser_)) {
++    AddItemWithStringIdAndVectorIcon(more, IDC_TOGGLE_VERTICAL_TABS,
++                    controller->ShouldDisplayVerticalTabs()
++                        ? IDS_ORBVERSE_MENU_TABS_ON_TOP
++                        : IDS_ORBVERSE_MENU_TABS_ON_SIDE,
++                    vector_icons::kOrbversePanelLeftIcon);
++  }
++  more->AddSeparator(ui::NORMAL_SEPARATOR);
++  AddItemWithStringIdAndVectorIcon(more, IDC_SAVE_PAGE, IDS_ORBVERSE_MENU_SAVE_PAGE,
++                  vector_icons::kOrbverseDownloadIcon);
++  AddItemWithStringIdAndVectorIcon(more, IDC_CREATE_SHORTCUT, IDS_ORBVERSE_MENU_INSTALL_APP,
++                  vector_icons::kOrbverseAppWindowIcon);
++  AddItemWithStringIdAndVectorIcon(more, IDC_SHOW_READING_MODE, IDS_ORBVERSE_MENU_READING_MODE,
++                  vector_icons::kOrbverseBookOpenIcon);
++  AddItemWithStringIdAndVectorIcon(more, IDC_QRCODE_GENERATOR, IDS_ORBVERSE_MENU_COPY_LINK,
++                  vector_icons::kOrbverseCopyIcon);
++  if (media_router::MediaRouterEnabled(profile)) {
++    AddItemWithStringIdAndVectorIcon(more, IDC_ROUTE_MEDIA, IDS_ORBVERSE_MENU_CAST,
++                    vector_icons::kOrbverseCastIcon);
++  }
++  more->AddSeparator(ui::NORMAL_SEPARATOR);
++  AddItemWithStringIdAndVectorIcon(more, IDC_CLEAR_BROWSING_DATA,
++                  IDS_ORBVERSE_MENU_DELETE_BROWSING_DATA,
++                  vector_icons::kOrbverseTrash2Icon);
++  if (chrome::CanOpenTaskManager()) {
++    AddItemWithStringIdAndVectorIcon(more, IDC_TASK_MANAGER_APP_MENU,
++                    IDS_ORBVERSE_MENU_TASK_MANAGER,
++                    vector_icons::kOrbverseActivityIcon);
++  }
++  AddItemWithStringIdAndVectorIcon(more, IDC_DEV_TOOLS, IDS_ORBVERSE_MENU_DEVELOPER_TOOLS,
++                  vector_icons::kOrbverseTerminalIcon);
++  AddItemWithStringIdAndVectorIcon(more, IDC_ABOUT, IDS_ABOUT, vector_icons::kOrbverseInfoIcon);
++  AddSubMenuWithStringIdAndVectorIcon(this, kMoreToolsMenuPlaceholder,
++                                      IDS_ORBVERSE_MENU_MORE, more,
++                                      vector_icons::kOrbverseEllipsisIcon);
++  SetElementIdentifierAt(GetIndexOfCommandId(kMoreToolsMenuPlaceholder).value(),
++                         kMoreToolsMenuItem);
++  AddSeparator(ui::NORMAL_SEPARATOR);
++
++  AddItemWithStringIdAndVectorIcon(this, IDC_OPTIONS, IDS_ORBVERSE_MENU_SETTINGS,
++                  vector_icons::kOrbverseSettingsIcon);
++  return true;
++}
++
+ void AppMenuModel::CreateCutCopyPasteMenu() {
+   edit_menu_item_model_ =
+       std::make_unique<ui::ButtonMenuItemModel>(IDS_EDIT, this);
+--- a/chrome/browser/ui/views/toolbar/app_menu.cc
++++ b/chrome/browser/ui/views/toolbar/app_menu.cc
+@@ -1034,6 +1034,10 @@
+   auto root = std::make_unique<MenuItemView>(/*delegate=*/this);
+   root_ = root.get();
+   PopulateMenu(root_, model);
++  // Orbverse: the app menu panel is 272 wide (docs/DESIGN.md 1.3, Menu.png).
++  if (root_->HasSubmenu()) {
++    root_->GetSubmenu()->set_minimum_preferred_width(272);
++  }
+ 
+   int32_t types = views::MenuRunner::HAS_MNEMONICS;
+   if (for_drop()) {

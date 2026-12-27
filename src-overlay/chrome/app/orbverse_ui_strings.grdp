@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+     Use of this source code is governed by a BSD-style license that can be
+     found in the LICENSE file. -->
+<!-- Orbverse UI strings (included from generated_resources.grd): app menu
+     (design/pictures/Menu.png, More.png), address bar setting
+     (design/pictures-new/SettingsLight.png), error pages and prompts.
+     British spelling, short plain sentences (docs/DESIGN.md 1.2). -->
+<grit-part>
+  <!-- App menu (design/pictures/Menu.png) -->
+  <message name="IDS_ORBVERSE_MENU_NEW_TAB" desc="App menu row that opens a new tab.">
+    New tab
+  </message>
+  <message name="IDS_ORBVERSE_MENU_NEW_WINDOW" desc="App menu row that opens a new browser window.">
+    New window
+  </message>
+  <message name="IDS_ORBVERSE_MENU_PRIVATE_WINDOW" desc="App menu row that opens a new private (incognito) window.">
+    Private window
+  </message>
+  <message name="IDS_ORBVERSE_MENU_HISTORY" desc="App menu row that opens the History page.">
+    History
+  </message>
+  <message name="IDS_ORBVERSE_MENU_DOWNLOADS" desc="App menu row that opens the Downloads page.">
+    Downloads
+  </message>
+  <message name="IDS_ORBVERSE_MENU_BOOKMARKS" desc="App menu row that opens the Bookmarks page.">
+    Bookmarks
+  </message>
+  <message name="IDS_ORBVERSE_MENU_PASSWORDS" desc="App menu row that opens the saved passwords page.">
+    Passwords
+  </message>
+  <message name="IDS_ORBVERSE_MENU_EXTENSIONS" desc="App menu row that opens the Extensions page.">
+    Extensions
+  </message>
+  <message name="IDS_ORBVERSE_MENU_FIND" desc="App menu row that opens the find bar to search the current page.">
+    Find in page
+  </message>
+  <message name="IDS_ORBVERSE_MENU_PRINT" desc="App menu row that prints the current page.">
+    Print
+  </message>
+  <message name="IDS_ORBVERSE_MENU_MORE" desc="App menu row that opens a submenu with more tools.">
+    More
+  </message>
+  <message name="IDS_ORBVERSE_MENU_SETTINGS" desc="App menu row that opens Settings.">
+    Settings
+  </message>
+
+  <!-- App menu, More (design/pictures/More.png) -->
+  <message name="IDS_ORBVERSE_MENU_BOOKMARK_TAB" desc="More submenu row that bookmarks the current tab.">
+    Bookmark this tab
+  </message>
+  <message name="IDS_ORBVERSE_MENU_READING_LIST" desc="More submenu row that opens the reading list.">
+    Reading list
+  </message>
+  <message name="IDS_ORBVERSE_MENU_SEARCH_TABS" desc="More submenu row that opens the tab search.">
+    Search tabs
+  </message>
+  <message name="IDS_ORBVERSE_MENU_SPLIT_VIEW" desc="More submenu row that shows two tabs side by side.">
+    Split view
+  </message>
+  <message name="IDS_ORBVERSE_MENU_TABS_ON_SIDE" desc="More submenu row that moves the tabs to a list on the side of the window.">
+    Tabs on the side
+  </message>
+  <message name="IDS_ORBVERSE_MENU_TABS_ON_TOP" desc="More submenu row that moves the tabs from the side of the window back to the top.">
+    Tabs on top
+  </message>
+  <message name="IDS_ORBVERSE_MENU_SAVE_PAGE" desc="More submenu row that saves the current page to a file.">
+    Save page as
+  </message>
+  <message name="IDS_ORBVERSE_MENU_INSTALL_APP" desc="More submenu row that installs the current site as an app.">
+    Install as an app
+  </message>
+  <message name="IDS_ORBVERSE_MENU_READING_MODE" desc="More submenu row that opens reading mode.">
+    Reading mode
+  </message>
+  <message name="IDS_ORBVERSE_MENU_COPY_LINK" desc="More submenu row that shows the page link and a QR code to copy or share.">
+    Copy link or QR code
+  </message>
+  <message name="IDS_ORBVERSE_MENU_CAST" desc="More submenu row that casts the tab to a screen.">
+    Cast
+  </message>
+  <message name="IDS_ORBVERSE_MENU_DELETE_BROWSING_DATA" desc="More submenu row that opens the delete browsing data page.">
+    Delete browsing data
+  </message>
+  <message name="IDS_ORBVERSE_MENU_TASK_MANAGER" desc="More submenu row that opens the task manager.">
+    Task manager
+  </message>
+  <message name="IDS_ORBVERSE_MENU_DEVELOPER_TOOLS" desc="More submenu row that opens the developer tools.">
+    Developer tools
+  </message>
+
+  <!-- Settings, Appearance (design/pictures-new/SettingsLight.png) -->
+  <message name="IDS_ORBVERSE_SETTINGS_ADDRESS_BAR" desc="Settings, Appearance: label of the choice between a centred address bar and one that always shows the full address.">
+    Address bar
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_ADDRESS_BAR_CENTRED" desc="Settings, Appearance, Address bar: option that shows only the site name, centred, until the bar is clicked.">
+    Centred
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_ADDRESS_BAR_FULL" desc="Settings, Appearance, Address bar: option that always shows the full web address, left-aligned.">
+    Full address
+  </message>
+</grit-part>
