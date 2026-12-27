@@ -6,3 +6,6 @@ series text eol=lf
 *.py text eol=lf
 *.png binary
 *.ico binary
+# New Chromium files are copied byte for byte (vendored crates carry
+# checksums, and patches may edit these files): never convert line endings.
+src-overlay/** -text

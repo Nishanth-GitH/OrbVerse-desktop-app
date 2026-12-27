@@ -34,8 +34,11 @@ on:
       - 'orbverse_version.txt'
       - 'patches/**'
       - 'branding/overlay/**'
+      - 'src-overlay/**'
       - 'scripts/apply_orbverse.py'
       - 'scripts/check_patches.py'
+      - 'scripts/orbverse_patchlib.py'
+      - 'scripts/test_patch_tooling.py'
       - 'scripts/free_disk.ps1'
       - 'ungoogled-chromium'
       - 'ungoogled-chromium-windows/**'
@@ -54,6 +57,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           submodules: 'recursive'
+      - name: Self-test patch tooling (src-overlay, skip-upstream.txt)
+        run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
       - name: Check ORBVERSE patches apply on top of ungoogled + windows patches
         run: python3 scripts/check_patches.py
       - name: Check generated workflow is up to date
