@@ -1,0 +1,247 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+     Use of this source code is governed by a BSD-style license that can be
+     found in the LICENSE file. -->
+<!-- Orbverse workspaces and local profiles strings (included from
+     generated_resources.grd, docs/WORKSPACES-PROFILES-PLAN.md). British
+     spelling, short plain sentences (docs/DESIGN.md 1.2). -->
+<grit-part>
+  <!-- Workspaces: app-menu submenu (WorkspaceSwitch.png) -->
+  <message name="IDS_ORB_WORKSPACES_TITLE" desc="Title of the Workspaces submenu in the app menu, of the orbverse://workspaces page and of the app-menu row that opens the submenu. A workspace is a named, saved set of tabs.">
+    Workspaces
+  </message>
+  <message name="IDS_ORB_WORKSPACES_NEW" desc="Menu item and page button that creates a new workspace (a named set of tabs).">
+    New workspace
+  </message>
+  <message name="IDS_ORB_WORKSPACES_MANAGE" desc="Menu item that opens the orbverse://workspaces page.">
+    Manage workspaces
+  </message>
+  <message name="IDS_ORB_WORKSPACES_SAVE_WINDOW" desc="Menu item shown when the current window is not part of a workspace. Saves the tabs of this window as a new workspace.">
+    Save this window as a workspace
+  </message>
+  <message name="IDS_ORB_WORKSPACES_MORE" desc="Last row of the Workspaces submenu when there are more workspaces than fit. Opens the orbverse://workspaces page.">
+    More workspaces…
+  </message>
+  <message name="IDS_ORB_WORKSPACES_TAB_COUNT" desc="Second line of a workspace row: how many tabs the workspace has.">
+    {COUNT, plural, =1 {1 tab} other {# tabs}}
+  </message>
+  <message name="IDS_ORB_WORKSPACES_GROUP_COUNT" desc="Part of the second line of a workspace row on the workspaces page: how many tab groups the workspace has. Joined to the tab count with a comma, for example '8 tabs, 1 group'.">
+    {COUNT, plural, =1 {1 group} other {# groups}}
+  </message>
+  <message name="IDS_ORB_WORKSPACES_DETAIL_JOIN" desc="Joins two parts of the second line of a workspace row, for example '8 tabs' and '1 group' gives '8 tabs, 1 group'.">
+    <ph name="FIRST">$1<ex>8 tabs</ex></ph>, <ph name="SECOND">$2<ex>1 group</ex></ph>
+  </message>
+  <message name="IDS_ORB_WORKSPACES_OPEN_HERE" desc="Part of the second line of the workspace row that is shown in the current window, for example '5 tabs, open in this window'.">
+    open in this window
+  </message>
+  <message name="IDS_ORB_WORKSPACES_OPEN_ELSEWHERE" desc="Part of the second line of a workspace row whose workspace is shown in another window, for example '3 tabs, open in another window'.">
+    open in another window
+  </message>
+  <message name="IDS_ORB_WORKSPACES_ROW_ACCESSIBLE" desc="Accessible name of a workspace row in the menu, read by screen readers. Example: 'Home, 5 tabs'.">
+    <ph name="NAME">$1<ex>Home</ex></ph>, <ph name="TAB_COUNT">$2<ex>5 tabs</ex></ph>
+  </message>
+  <message name="IDS_ORB_WORKSPACES_CANT_SAVE" desc="Second line of disabled workspace rows when Orbverse cannot write its workspaces file (for example the disk is full). Switching is blocked so no tabs are lost.">
+    Can't save right now
+  </message>
+  <message name="IDS_ORB_WORKSPACES_DEFAULT_NAME" desc="Name of the first workspace, created from the tabs that were open when workspaces were first used.">
+    Home
+  </message>
+  <message name="IDS_ORB_WORKSPACES_SUGGESTED_NAME" desc="Name suggested for a new workspace. The number makes it different from the other workspaces.">
+    Workspace <ph name="NUMBER">$1<ex>4</ex></ph>
+  </message>
+  <message name="IDS_ORB_WORKSPACES_IMPORTED_NAME" desc="Name given to an imported workspace whose file has no usable name.">
+    Imported workspace
+  </message>
+  <message name="IDS_ORB_WORKSPACES_NAME_COLLISION" desc="Name of an imported workspace when a workspace with the same name exists; a number is added. Example: 'Work (2)'.">
+    <ph name="NAME">$1<ex>Work</ex></ph> (<ph name="NUMBER">$2<ex>2</ex></ph>)
+  </message>
+
+  <!-- Workspaces: create / rename card (WorkspaceNew.png) -->
+  <message name="IDS_ORB_WORKSPACES_RENAME_TITLE" desc="Title of the card that renames the current workspace.">
+    Rename workspace
+  </message>
+  <message name="IDS_ORB_WORKSPACES_NEW_BODY" desc="Text in the New workspace card. The placeholder is the name of the workspace the window shows now.">
+    Starts with a new tab. Your other tabs stay in <ph name="WORKSPACE">$1<ex>Home</ex></ph>.
+  </message>
+  <message name="IDS_ORB_WORKSPACES_SAVE_BODY" desc="Text in the New workspace card when the window is not part of a workspace yet: its tabs become the new workspace.">
+    {COUNT, plural, =1 {Keeps the tab in this window.} other {Keeps the # tabs in this window.}}
+  </message>
+  <message name="IDS_ORB_WORKSPACES_NAME_LABEL" desc="Accessible label of the name field in the New workspace and Rename workspace cards.">
+    Workspace name
+  </message>
+  <message name="IDS_ORB_WORKSPACES_CREATE" desc="Default button of the New workspace card.">
+    Create
+  </message>
+  <message name="IDS_ORB_WORKSPACES_SAVE" desc="Default button of the Rename workspace card.">
+    Save
+  </message>
+  <message name="IDS_ORB_WORKSPACES_DUPLICATE_HINT" desc="Hint under the name field when another workspace already has this name. Duplicate names are allowed.">
+    You already have <ph name="NAME">$1<ex>Work</ex></ph>
+  </message>
+
+  <!-- Workspaces: announcements (docs/WORKSPACES-PROFILES-PLAN.md 13) -->
+  <message name="IDS_ORB_WORKSPACES_SWITCHED" desc="Screen reader announcement after the window switched to another workspace. Example: 'Switched to Work, 8 tabs'.">
+    Switched to <ph name="NAME">$1<ex>Work</ex></ph>, <ph name="TAB_COUNT">$2<ex>8 tabs</ex></ph>
+  </message>
+  <message name="IDS_ORB_WORKSPACES_STAYED" desc="Screen reader announcement when a workspace switch was cancelled because a page asked to stay open.">
+    Stayed in <ph name="NAME">$1<ex>Home</ex></ph>
+  </message>
+
+  <!-- Workspaces: orbverse://workspaces page (Workspaces.png) -->
+  <message name="IDS_ORB_WORKSPACES_IMPORT" desc="Button on the workspaces page that imports workspaces from a file.">
+    Import
+  </message>
+  <message name="IDS_ORB_WORKSPACES_EXPORT" desc="Button on the workspaces page that saves all workspaces to a file.">
+    Export
+  </message>
+  <message name="IDS_ORB_ROW_CURRENT" desc="Label at the end of the row for the workspace or profile shown in this window.">
+    Current
+  </message>
+  <message name="IDS_ORB_ROW_OPEN" desc="Button at the end of a workspace or profile row that opens it.">
+    Open
+  </message>
+  <message name="IDS_ORB_ROW_OPEN_ARIA" desc="Accessible label of the Open button of a row. Example: 'Open Work'.">
+    Open <ph name="NAME">$1<ex>Work</ex></ph>
+  </message>
+  <message name="IDS_ORB_ROW_DELETE_ARIA" desc="Accessible label of the delete button (x) of a row. Example: 'Delete Work'.">
+    Delete <ph name="NAME">$1<ex>Work</ex></ph>
+  </message>
+  <message name="IDS_ORB_ROW_RENAME_ARIA" desc="Accessible label of the name of a row, which can be clicked to rename it. Example: 'Rename Work'.">
+    Rename <ph name="NAME">$1<ex>Work</ex></ph>
+  </message>
+  <message name="IDS_ORB_WORKSPACES_LAZY_LOAD" desc="Switch on the workspaces page. When on, tabs of a workspace only load when the user opens them.">
+    Load tabs only when you open them
+  </message>
+  <message name="IDS_ORB_WORKSPACES_LAZY_LOAD_SUB" desc="Line under the 'Load tabs only when you open them' switch.">
+    Switching stays quick with many tabs
+  </message>
+  <message name="IDS_ORB_WORKSPACES_CONFIRM_DELETE" desc="Switch on the workspaces page. When on, Orbverse asks before it deletes a workspace.">
+    Ask before closing a workspace
+  </message>
+  <message name="IDS_ORB_WORKSPACES_SHORTCUTS" desc="Switch on the workspaces page that turns on keyboard shortcuts for workspaces.">
+    Switch workspaces with Alt+Shift+1 to 9
+  </message>
+  <message name="IDS_ORB_WORKSPACES_SHORTCUTS_SUB" desc="Line under the workspace shortcuts switch.">
+    Alt+Shift+Page Up and Page Down go to the previous or next workspace
+  </message>
+  <message name="IDS_ORB_WORKSPACES_ISOLATION_NOTE" desc="Footnote on the workspaces page. Explains that workspaces do not separate sign-ins.">
+    A workspace is a named set of tabs. Sign-ins and cookies are shared with the rest of this profile. For a separate set, use another profile.
+  </message>
+  <message name="IDS_ORB_WORKSPACES_EXPORT_NOTE" desc="Note on the workspaces page about what an exported file contains.">
+    Exports contain addresses and titles only.
+  </message>
+  <message name="IDS_ORB_WORKSPACES_EMPTY" desc="Shown on the workspaces page when there are no workspaces.">
+    No workspaces yet
+  </message>
+  <message name="IDS_ORB_WORKSPACES_DELETED" desc="Shown in place of a workspace row for a few seconds after it was deleted, next to an Undo button. Example: 'Work deleted.'">
+    <ph name="NAME">$1<ex>Work</ex></ph> deleted.
+  </message>
+  <message name="IDS_ORB_UNDO" desc="Button that undoes a delete.">
+    Undo
+  </message>
+  <message name="IDS_ORB_WORKSPACES_DELETE_TITLE" desc="Title of the card that asks before deleting a workspace. Example: 'Delete Work?'">
+    Delete <ph name="NAME">$1<ex>Work</ex></ph>?
+  </message>
+  <message name="IDS_ORB_WORKSPACES_DELETE_BODY" desc="Text of the card that asks before deleting a workspace.">
+    Its tabs stay open in any window that shows it.
+  </message>
+  <message name="IDS_ORB_DELETE" desc="Button that deletes a workspace or a profile.">
+    Delete
+  </message>
+  <message name="IDS_ORB_CANCEL" desc="Button that closes a confirmation card without doing anything.">
+    Cancel
+  </message>
+  <message name="IDS_ORB_WORKSPACES_REORDER_HINT" desc="Hint for screen readers on the workspaces page: how to move a workspace up or down the list with the keyboard.">
+    To move a workspace, press Alt+Shift+Up or Alt+Shift+Down.
+  </message>
+  <message name="IDS_ORB_WORKSPACES_EXPORT_TITLE" desc="Title of the save dialog that exports workspaces.">
+    Export workspaces
+  </message>
+  <message name="IDS_ORB_WORKSPACES_IMPORT_TITLE" desc="Title of the open dialog that imports workspaces.">
+    Import workspaces
+  </message>
+  <message name="IDS_ORB_WORKSPACES_EXPORTED" desc="Message on the workspaces page after the workspaces were saved to a file.">
+    Saved your workspaces to a file.
+  </message>
+  <message name="IDS_ORB_WORKSPACES_EXPORT_FAILED" desc="Message on the workspaces page when the export file could not be written.">
+    Couldn't save the file. Try another folder.
+  </message>
+  <message name="IDS_ORB_WORKSPACES_IMPORTED" desc="Message on the workspaces page after an import.">
+    {COUNT, plural, =1 {Imported 1 workspace.} other {Imported # workspaces.}}
+  </message>
+  <message name="IDS_ORB_WORKSPACES_IMPORT_SKIPPED_TABS" desc="Added after the import message when some tabs could not be imported (for example addresses that are not allowed).">
+    {COUNT, plural, =1 {1 tab was skipped.} other {# tabs were skipped.}}
+  </message>
+  <message name="IDS_ORB_WORKSPACES_IMPORT_TOO_LARGE" desc="Message on the workspaces page when the chosen import file is too large.">
+    This file is too large to import.
+  </message>
+  <message name="IDS_ORB_WORKSPACES_IMPORT_WRONG_FILE" desc="Message on the workspaces page when the chosen import file is not an Orbverse workspaces file.">
+    This isn't an Orbverse workspaces file.
+  </message>
+  <message name="IDS_ORB_WORKSPACES_IMPORT_NEWER" desc="Message on the workspaces page when the import file was made by a newer version of Orbverse.">
+    This file comes from a newer Orbverse. Update Orbverse, then try again.
+  </message>
+  <message name="IDS_ORB_WORKSPACES_IMPORT_INVALID" desc="Message on the workspaces page when the import file is damaged.">
+    This file is damaged and can't be imported.
+  </message>
+  <message name="IDS_ORB_WORKSPACES_IMPORT_NOTHING" desc="Message on the workspaces page when the import file had no workspaces that could be imported.">
+    There was nothing to import in this file.
+  </message>
+  <message name="IDS_ORB_WORKSPACES_IMPORT_FULL" desc="Message on the workspaces page when no more workspaces can be added (the limit is 100).">
+    You have the most workspaces Orbverse can keep. Delete one, then try again.
+  </message>
+
+  <!-- Profiles: app-menu submenu (ProfileSwitch.png) -->
+  <message name="IDS_ORB_PROFILES_TITLE" desc="Title of the Profiles submenu in the app menu, of the app-menu row that opens it and of the orbverse://profiles page. A profile is a separate local set of history, passwords and extensions; there are no accounts.">
+    Profiles
+  </message>
+  <message name="IDS_ORB_PROFILES_THIS_WINDOW" desc="Second line of the current profile's row in the Profiles submenu.">
+    This window
+  </message>
+  <message name="IDS_ORB_PROFILES_NEW_WINDOW" desc="Second line of another profile's row in the Profiles submenu: choosing it opens a new window.">
+    Opens in a new window
+  </message>
+  <message name="IDS_ORB_PROFILES_ADD" desc="Menu item and page button that adds a new local profile.">
+    Add profile
+  </message>
+  <message name="IDS_ORB_PROFILES_PRIVATE_WINDOW" desc="Menu item and profile picker row that opens a private (incognito) window.">
+    Private window
+  </message>
+  <message name="IDS_ORB_PROFILES_MANAGE" desc="Menu item that opens the orbverse://profiles page.">
+    Manage profiles
+  </message>
+
+  <!-- Profiles: orbverse://profiles page (Profiles.png) -->
+  <message name="IDS_ORB_PROFILES_THIS_PROFILE" desc="Second line of the current profile's row on the profiles page.">
+    This profile
+  </message>
+  <message name="IDS_ORB_PROFILES_OTHER_PROFILE" desc="Second line of the other profiles' rows on the profiles page.">
+    Its own history, passwords and extensions
+  </message>
+  <message name="IDS_ORB_PROFILES_SHOW_PICKER" desc="Switch on the profiles page: show the profile picker when Orbverse starts.">
+    Show the profile picker when Orbverse starts
+  </message>
+  <message name="IDS_ORB_PROFILES_LOCAL_NOTE" desc="Footnote on the profiles page.">
+    Profiles stay on this device. There's no account and nothing syncs.
+  </message>
+  <message name="IDS_ORB_PROFILES_DELETE_TITLE" desc="Title of the card that asks before deleting a profile. Example: 'Delete Work?'">
+    Delete <ph name="NAME">$1<ex>Work</ex></ph>?
+  </message>
+  <message name="IDS_ORB_PROFILES_DELETE_BODY" desc="Text of the card that asks before deleting a profile.">
+    Its history, passwords, bookmarks and extensions are removed from this device.
+  </message>
+  <message name="IDS_ORB_PROFILES_NAME_LABEL" desc="Accessible label of the field that renames a profile on the profiles page.">
+    Profile name
+  </message>
+
+  <!-- Profiles: picker window (ProfilePicker.png) -->
+  <message name="IDS_ORB_PROFILE_PICKER_TITLE" desc="Title of the profile picker window.">
+    Who's browsing?
+  </message>
+  <message name="IDS_ORB_PROFILE_PICKER_SUBTITLE" desc="Line under the title of the profile picker window.">
+    Each profile keeps its own history, passwords and extensions.
+  </message>
+  <message name="IDS_ORB_PROFILE_PICKER_ASK_ON_STARTUP" desc="Switch in the profile picker window: show the picker when Orbverse starts.">
+    Show this when Orbverse starts
+  </message>
+</grit-part>

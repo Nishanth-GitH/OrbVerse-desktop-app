@@ -1,0 +1,98 @@
+# Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# Orbverse workspaces (docs/WORKSPACES-PROFILES-PLAN.md 4, 5). Linked into
+# //chrome/browser by patch workspaces/0002. Must not depend on
+# //chrome/browser itself (cycle); uses header-only targets instead.
+
+assert(!is_android)
+
+# Model, file store, codecs, service and prefs. No window code, so the unit
+# tests link only this.
+source_set("core") {
+  sources = [
+    "workspace.cc",
+    "workspace.h",
+    "workspace_json.cc",
+    "workspace_json.h",
+    "workspace_prefs.cc",
+    "workspace_prefs.h",
+    "workspace_service.cc",
+    "workspace_service.h",
+    "workspace_service_factory.cc",
+    "workspace_service_factory.h",
+    "workspace_store.cc",
+    "workspace_store.h",
+  ]
+  public_deps = [
+    "//base",
+    "//components/keyed_service/core",
+    "//components/sessions",
+    "//components/tab_groups",
+    "//url",
+  ]
+  deps = [
+    "//base:i18n",
+    "//chrome/browser/profiles:profile",
+    "//components/keyed_service/content",
+    "//components/pref_registry",
+    "//components/prefs",
+    "//third_party/blink/public/common",
+  ]
+}
+
+# Window binding, switching and commands. The window UI it calls
+# (workspace_ui_hooks.h) is implemented in
+# //chrome/browser/ui/views/orbverse/workspaces.
+source_set("workspaces") {
+  sources = [
+    "workspace_commands.cc",
+    "workspace_commands.h",
+    "workspace_ui_hooks.h",
+    "workspace_window_controller.cc",
+    "workspace_window_controller.h",
+  ]
+  public_deps = [
+    ":core",
+    "//chrome/browser/ui/tabs:tab_strip_model_observer",
+    "//components/tabs:public",
+    "//ui/base/unowned_user_data",
+  ]
+  deps = [
+    "//chrome/app:command_ids",
+    "//chrome/app:generated_resources",
+    "//chrome/browser:primitives",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/sessions",
+    "//chrome/browser/ui:browser_tabrestore",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/browser_window:create_browser_window",
+    "//chrome/browser/ui/tabs:tab_enums",
+    "//chrome/browser/ui/tabs:tab_group",
+    "//chrome/browser/ui/tabs:tab_strip",
+    "//chrome/common:constants",
+    "//components/prefs",
+    "//components/sessions",
+    "//content/public/browser",
+    "//ui/base",
+  ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [
+    "workspace_json_unittest.cc",
+    "workspace_service_unittest.cc",
+  ]
+  deps = [
+    ":core",
+    "//base",
+    "//base/test:test_support",
+    "//components/prefs:test_support",
+    "//components/sessions",
+    "//components/sync_preferences:test_support",
+    "//testing/gtest",
+    "//url",
+  ]
+}

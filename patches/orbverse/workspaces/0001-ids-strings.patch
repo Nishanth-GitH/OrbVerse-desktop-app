@@ -1,0 +1,55 @@
+Orbverse workspaces W01 (docs/WORKSPACES-PROFILES-PLAN.md 8.3, 15): command
+ids 55100-55199 for workspaces and profiles, and the strings file
+src-overlay/chrome/app/orbverse_workspaces_strings.grdp.
+
+diff --git a/chrome/app/chrome_command_ids.h b/chrome/app/chrome_command_ids.h
+--- a/chrome/app/chrome_command_ids.h
++++ b/chrome/app/chrome_command_ids.h
+@@ -562,6 +562,34 @@
+ #define IDC_CONTENT_CONTEXT_ASK_GOOGLE_ABOUT_THIS_PAGE 54034
+ #define IDC_ASK_GOOGLE_ABOUT_THIS_PAGE 54035
+ 
++// ORBVERSE: workspaces and profiles (55100-55199,
++// docs/WORKSPACES-PROFILES-PLAN.md 8.3). Orbverse owns 55000-55999; other
++// Orbverse features take ids from 55000-55099.
++#define IDC_ORB_WORKSPACES_MENU          55100  // submenu placeholder
++#define IDC_ORB_WORKSPACE_NEW            55101
++#define IDC_ORB_WORKSPACES_MANAGE        55102
++#define IDC_ORB_WORKSPACE_SAVE_WINDOW    55103
++#define IDC_ORB_WORKSPACE_RENAME         55104
++#define IDC_ORB_WORKSPACE_NEXT           55105  // Alt+Shift+PageDown (pref)
++#define IDC_ORB_WORKSPACE_PREVIOUS       55106  // Alt+Shift+PageUp (pref)
++#define IDC_ORB_PROFILES_MANAGE          55107
++#define IDC_ORB_PROFILES_MENU            55108  // submenu placeholder
++#define IDC_ORB_WORKSPACES_MORE          55109
++#define IDC_ORB_WORKSPACE_FIRST          55110  // 55110-55139: menu rows
++#define IDC_ORB_WORKSPACE_LAST           55139
++#define IDC_ORB_WORKSPACE_SHORTCUT_1     55140  // Alt+Shift+1 (pref)
++#define IDC_ORB_WORKSPACE_SHORTCUT_2     55141
++#define IDC_ORB_WORKSPACE_SHORTCUT_3     55142
++#define IDC_ORB_WORKSPACE_SHORTCUT_4     55143
++#define IDC_ORB_WORKSPACE_SHORTCUT_5     55144
++#define IDC_ORB_WORKSPACE_SHORTCUT_6     55145
++#define IDC_ORB_WORKSPACE_SHORTCUT_7     55146
++#define IDC_ORB_WORKSPACE_SHORTCUT_8     55147
++#define IDC_ORB_WORKSPACE_SHORTCUT_9     55148  // Alt+Shift+9 (pref)
++#define IDC_ORB_PROFILE_FIRST            55150  // 55150-55179: profile rows
++#define IDC_ORB_PROFILE_LAST             55179
++#define IDC_ORB_RANGE_LAST               55199
++
+ 
+ // NOTE: The last valid command value is 57343 (0xDFFF)
+ // See http://msdn.microsoft.com/en-us/library/t2zechd4(VS.71).aspx
+diff --git a/chrome/app/generated_resources.grd b/chrome/app/generated_resources.grd
+--- a/chrome/app/generated_resources.grd
++++ b/chrome/app/generated_resources.grd
+@@ -371,6 +371,9 @@
+       <!-- ORBVERSE: security and privacy strings (src-overlay) -->
+       <part file="orbverse_security_strings.grdp" />
+ 
++      <!-- ORBVERSE: workspaces and profiles strings (src-overlay) -->
++      <part file="orbverse_workspaces_strings.grdp" />
++
+       <!-- Strings that are only used when VR devices are supported -->
+       <if expr="enable_vr">
+         <part file="vr_strings.grdp" />

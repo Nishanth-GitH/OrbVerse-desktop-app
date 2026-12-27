@@ -50,3 +50,6 @@ orbverse/adblock/0003-browser-hooks.patch
 orbverse/adblock/0004-renderer-cosmetic-observer.patch
 orbverse/adblock/0005-address-bar-shield.patch
 orbverse/adblock/0006-document-throttle.patch
+# orbverse/workspaces (docs/WORKSPACES-PROFILES-PLAN.md)
+orbverse/workspaces/0001-ids-strings.patch
+orbverse/workspaces/0002-build-and-service.patch
