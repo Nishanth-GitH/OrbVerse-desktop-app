@@ -1,0 +1,28 @@
+# Copyright 2026 The Orbverse Project. All rights reserved.
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+#
+# Standalone manifest so the bridge can be tested with `cargo test` on Linux
+# without a Chromium checkout. Inside Chromium the crate is built by BUILD.gn
+# with the `cxx` feature on; this manifest leaves it off.
+
+[package]
+name = "orbverse_adblock"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "orbverse_adblock"
+path = "src/lib.rs"
+
+[dependencies]
+adblock = { path = "../../../third_party/rust/chromium_crates_io/vendor/adblock-v0_14", default-features = false, features = ["full-regex-handling", "single-thread", "debug-info"] }
+serde_json = "1.0.154"
+cxx = { version = "1.0.205", optional = true }
+
+[features]
+# Builds the C++ bridge (src/ffi.rs). Only meaningful inside Chromium.
+cxx = ["dep:cxx"]
+
+[workspace]

@@ -1,0 +1,12 @@
+Name: flatbuffers
+URL: https://crates.io/crates/flatbuffers
+Version: 25.12.19
+Update Mechanism: Manual
+License: Apache-2.0
+License File: //third_party/rust/chromium_crates_io/vendor/flatbuffers-v25/LICENSE
+Shipped: yes
+Security Critical: yes
+
+Description: Official FlatBuffers Rust runtime library.
+
+Local Modifications: Vendored by Orbverse (not part of upstream Chromium).

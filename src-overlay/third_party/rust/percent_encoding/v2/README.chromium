@@ -1,0 +1,12 @@
+Name: percent-encoding
+URL: https://crates.io/crates/percent-encoding
+Version: 2.3.2
+Update Mechanism: Manual
+License: Apache-2.0
+License File: //third_party/rust/chromium_crates_io/vendor/percent-encoding-v2/LICENSE-APACHE, //third_party/rust/chromium_crates_io/vendor/percent-encoding-v2/LICENSE-MIT
+Shipped: yes
+Security Critical: yes
+
+Description: Percent encoding and decoding
+
+Local Modifications: Vendored by Orbverse (not part of upstream Chromium).
