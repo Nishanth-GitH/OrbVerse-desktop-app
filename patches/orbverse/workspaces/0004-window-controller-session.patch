@@ -1,0 +1,145 @@
+Orbverse workspaces W04 (docs/WORKSPACES-PROFILES-PLAN.md 4.5, 6): every
+normal window of a regular profile gets a WorkspaceWindowController
+(src-overlay/chrome/browser/orbverse/workspaces/workspace_window_controller.cc)
+that binds it to a workspace, keeps the workspace's snapshot current and
+switches workspaces in place.
+
+The binding is stored in Chromium's session file as window extra data
+"orbverse_workspace_id": written when it changes, re-emitted when the
+session is rebuilt (next to the vertical-tabs precedent) and handed back to
+the controller when session restore recreates the window. (The plan's extra
+field in BrowserWindowCreateParams is not needed: session restore calls the
+controller right after the window exists.)
+
+diff --git a/chrome/browser/ui/browser_window/public/browser_window_features.h b/chrome/browser/ui/browser_window/public/browser_window_features.h
+--- a/chrome/browser/ui/browser_window/public/browser_window_features.h
++++ b/chrome/browser/ui/browser_window/public/browser_window_features.h
+@@ -212,6 +212,11 @@
+ class OmniboxPopupCloser;
+ }  // namespace omnibox
+ 
++// ORBVERSE: workspaces (docs/WORKSPACES-PROFILES-PLAN.md 4.1).
++namespace orbverse::workspaces {
++class WorkspaceWindowController;
++}  // namespace orbverse::workspaces
++
+ #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+ namespace pdf::infobar {
+ class PdfInfoBarController;
+@@ -472,6 +477,11 @@
+ 
+   std::unique_ptr<WindowMetadataController> window_metadata_controller_;
+ 
++  // ORBVERSE: binds this window to a workspace (TYPE_NORMAL windows of
++  // regular profiles only).
++  std::unique_ptr<orbverse::workspaces::WorkspaceWindowController>
++      orbverse_workspace_window_controller_;
++
+   // Must come before zoom_bubble_coordinator_.
+   std::unique_ptr<ZoomBubbleManager> zoom_bubble_manager_;
+   std::unique_ptr<ZoomBubbleCoordinator> zoom_bubble_coordinator_;
+diff --git a/chrome/browser/ui/browser_window/internal/browser_window_features.cc b/chrome/browser/ui/browser_window/internal/browser_window_features.cc
+--- a/chrome/browser/ui/browser_window/internal/browser_window_features.cc
++++ b/chrome/browser/ui/browser_window/internal/browser_window_features.cc
+@@ -114,6 +114,7 @@
+ #include "chrome/browser/ui/tabs/tab_strip_prefs.h"
+ #include "chrome/browser/ui/tabs/vertical_tab_iph_controller.h"
+ #include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller_impl.h"
++#include "chrome/browser/orbverse/workspaces/workspace_window_controller.h"  // ORBVERSE
+ #include "chrome/browser/ui/toasts/toast_features.h"
+ #include "chrome/browser/ui/toasts/toast_service.h"
+ #include "chrome/browser/ui/toolbar/avatar_toolbar_iph_controller.h"
+@@ -645,6 +646,10 @@
+           GetUserDataFactory().CreateInstance<OrganizerPanelController>(
+               *browser, *browser, browser_actions_->root_action_item());
+     }
++
++    // ORBVERSE: workspaces (null for Private/Guest profiles).
++    orbverse_workspace_window_controller_ =
++        orbverse::workspaces::WorkspaceWindowController::MaybeCreate(browser);
+   }
+ 
+   // Constructed last, out of alphabetical order:
+@@ -1173,6 +1178,8 @@
+   // InitPostWindowConstruction (reverse).
+ 
+   // TYPE_NORMAL members.
++  // ORBVERSE: saves the window's last snapshot while the strip still exists.
++  orbverse_workspace_window_controller_.reset();
+   tab_group_focus_iph_controller_.reset();
+   send_tab_to_self_iph_controller_.reset();
+   vertical_tab_iph_controller_.reset();
+diff --git a/chrome/browser/ui/browser_window/internal/BUILD.gn b/chrome/browser/ui/browser_window/internal/BUILD.gn
+--- a/chrome/browser/ui/browser_window/internal/BUILD.gn
++++ b/chrome/browser/ui/browser_window/internal/BUILD.gn
+@@ -78,6 +78,7 @@
+       "//chrome/browser/contextual_tasks:ui",
+       "//chrome/browser/devtools",
+       "//chrome/browser/glic",
++      "//chrome/browser/orbverse/workspaces",  # ORBVERSE
+       "//chrome/browser/glic/browser_ui",
+       "//chrome/browser/glic/browser_ui/activity_list_bubble:controller",
+       "//chrome/browser/lens/region_search",
+diff --git a/chrome/browser/sessions/session_service_base.cc b/chrome/browser/sessions/session_service_base.cc
+--- a/chrome/browser/sessions/session_service_base.cc
++++ b/chrome/browser/sessions/session_service_base.cc
+@@ -38,6 +38,7 @@
+ #include "chrome/browser/ui/tabs/tab_strip_model.h"
+ #include "chrome/browser/ui/tabs/tab_strip_model_selection_state.h"
+ #include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
++#include "chrome/browser/orbverse/workspaces/workspace_window_controller.h"  // ORBVERSE
+ #include "chrome/browser/ui/ui_features.h"
+ #include "chrome/browser/ui/window_feature_controller/window_feature_controller.h"
+ #include "chrome/browser/ui/window_metadata/window_metadata_controller.h"
+@@ -794,6 +795,17 @@
+             base::NumberToString(controller->GetUncollapsedWidth())));
+   }
+ 
++  // ORBVERSE: the window's workspace (docs/WORKSPACES-PROFILES-PLAN.md 4.5).
++  if (const auto* const workspace_controller =
++          orbverse::workspaces::WorkspaceWindowController::From(browser)) {
++    command_storage_manager()->AppendRebuildCommand(
++        sessions::CreateAddWindowExtraDataCommand(
++            browser->GetSessionID(),
++            orbverse::workspaces::WorkspaceWindowController::
++                kSessionExtraDataKey,
++            workspace_controller->GetSessionValue()));
++  }
++
+   int index = 0;
+   for (const tabs::TabInterface* tab_interface : *tab_strip) {
+     WebContents* tab = tab_interface->GetContents();
+diff --git a/chrome/browser/sessions/session_restore.cc b/chrome/browser/sessions/session_restore.cc
+--- a/chrome/browser/sessions/session_restore.cc
++++ b/chrome/browser/sessions/session_restore.cc
+@@ -83,6 +83,7 @@
+ #include "chrome/browser/ui/tabs/tab_strip_model_selection_state.h"
+ #include "chrome/browser/ui/tabs/tab_strip_user_gesture_details.h"
+ #include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
++#include "chrome/browser/orbverse/workspaces/workspace_window_controller.h"  // ORBVERSE
+ #include "chrome/browser/ui/ui_features.h"
+ #include "chrome/browser/ui/waap/window_creation.h"
+ #include "chrome/browser/ui/webui/whats_new/whats_new_util.h"
+@@ -1425,6 +1426,11 @@
+     BrowserWindowInterface* browser_window =
+         waap::CreateBrowserWindowAndRecordCreationSource(
+             std::move(params), waap::NewWindowCreationSource::kSessionRestore);
++    // ORBVERSE: rebind the window to its workspace (plan 4.5).
++    if (browser_window) {
++      orbverse::workspaces::WorkspaceWindowController::
++          OnWindowRestoredFromSession(browser_window, extra_data);
++    }
+     g_is_any_session_restored = true;
+     return browser_window;
+   }
+diff --git a/chrome/browser/sessions/BUILD.gn b/chrome/browser/sessions/BUILD.gn
+--- a/chrome/browser/sessions/BUILD.gn
++++ b/chrome/browser/sessions/BUILD.gn
+@@ -85,6 +85,7 @@
+   deps = [
+     "//chrome/browser:buildflags",
+     "//chrome/browser/glic",
++    "//chrome/browser/orbverse/workspaces",  # ORBVERSE
+     "//chrome/browser/lifetime",
+     "//chrome/browser/search",
+   ]

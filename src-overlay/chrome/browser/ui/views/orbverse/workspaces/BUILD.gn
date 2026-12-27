@@ -1,0 +1,37 @@
+# Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# Views UI of Orbverse workspaces and profiles: switch animation,
+# create/rename card and the app-menu submenus (registered with
+# AppMenuModel::SetOrbverseWorkspacesProfilesHook, patch ui/0005). Defines
+# the functions declared in
+# //chrome/browser/orbverse/workspaces/workspace_ui_hooks.h. Linked into
+# //chrome/browser by patch workspaces/0002.
+source_set("workspaces") {
+  sources = [
+    "orbverse_app_menu_section.cc",
+    "orbverse_app_menu_section.h",
+    "workspace_name_bubble.cc",
+    "workspace_switch_animation.cc",
+  ]
+  deps = [
+    "//base",
+    "//chrome/app:command_ids",
+    "//chrome/app:generated_resources",
+    "//chrome/browser:browser_process",
+    "//chrome/browser/orbverse/workspaces",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/profiles:profile_manager",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/views/frame:browser_view_header",
+    "//chrome/browser/ui/views/frame:toolbar_button_provider",
+    "//components/vector_icons",
+    "//ui/base",
+    "//ui/color",
+    "//ui/compositor",
+    "//ui/gfx",
+    "//ui/menus",
+    "//ui/views",
+  ]
+}

@@ -53,3 +53,5 @@ orbverse/adblock/0006-document-throttle.patch
 # orbverse/workspaces (docs/WORKSPACES-PROFILES-PLAN.md)
 orbverse/workspaces/0001-ids-strings.patch
 orbverse/workspaces/0002-build-and-service.patch
+orbverse/workspaces/0003-commands-shortcuts.patch
+orbverse/workspaces/0004-window-controller-session.patch

@@ -1,0 +1,104 @@
+Orbverse workspaces W05 (docs/WORKSPACES-PROFILES-PLAN.md 8.3, 8.4):
+browser commands for workspaces and profiles (IDC 55100-55199) and the
+optional shortcuts Alt+Shift+1...9 / Alt+Shift+PageUp/PageDown.
+
+The shortcut commands are enabled only while the profile pref
+orbverse.workspaces.shortcuts_enabled is on (default off, owner decision
+pending, plan 19.2); a disabled command does not consume the key, so pages
+still get it. Execution lives in
+src-overlay/chrome/browser/orbverse/workspaces/workspace_commands.cc.
+
+diff --git a/chrome/browser/ui/browser_command_controller.cc b/chrome/browser/ui/browser_command_controller.cc
+--- a/chrome/browser/ui/browser_command_controller.cc
++++ b/chrome/browser/ui/browser_command_controller.cc
+@@ -43,6 +43,8 @@
+ #include "chrome/browser/glic/public/service/glic_instance_coordinator.h"
+ #include "chrome/browser/lifetime/application_lifetime.h"
+ #include "chrome/browser/prefs/incognito_mode_prefs.h"
++#include "chrome/browser/orbverse/workspaces/workspace_commands.h"  // nogncheck
++#include "chrome/browser/orbverse/workspaces/workspace_prefs.h"  // nogncheck
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/profiles/profile_manager.h"
+ #include "chrome/browser/profiles/profile_window.h"
+@@ -412,6 +414,12 @@
+           &BrowserCommandController::UpdateCommandsForFullscreenMode,
+           base::Unretained(this)));
+ #endif  //! BUILDFLAG(IS_MAC)
++  // ORBVERSE: workspace shortcuts follow their pref (off by default).
++  profile_pref_registrar_.Add(
++      orbverse::workspaces::prefs::kShortcutsEnabled,
++      base::BindRepeating(&orbverse::workspaces::UpdateWorkspaceCommands,
++                          base::Unretained(command_updater_.get()),
++                          base::Unretained(browser_.get())));
+ 
+   if (glic::GlicEnabling::IsEnabledByGlobalCriteria()) {
+     auto* glic_service =
+@@ -687,6 +695,12 @@
+     base::TimeTicks time_stamp) {
+   DCHECK(IsCommandEnabled(id)) << "Invalid/disabled command " << id;
+ 
++  // ORBVERSE: workspaces and profiles commands (55100-55199).
++  if (orbverse::workspaces::IsWorkspaceCommand(id)) {
++    orbverse::workspaces::ExecuteWorkspaceCommand(browser_, id);
++    return;
++  }
++
+   // LINT.IfChange
+   // ===========================================================================
+   // When adding a new command below, you MUST also create a corresponding
+@@ -1999,6 +2013,9 @@
+   command_updater_->UpdateCommandEnabled(IDC_ADD_NEW_PROFILE, true);
+   command_updater_->UpdateCommandEnabled(IDC_MANAGE_CHROME_PROFILES, true);
+ #endif  // BUILDFLAG(IS_CHROMEOS)
++  // ORBVERSE: workspaces and profiles commands.
++  orbverse::workspaces::UpdateWorkspaceCommands(command_updater_.get(),
++                                                browser_);
+ 
+   if (profile()->IsIncognitoProfile()) {
+     command_updater_->UpdateCommandEnabled(IDC_CLEAR_BROWSING_DATA, true);
+diff --git a/chrome/browser/ui/accelerator_table.cc b/chrome/browser/ui/accelerator_table.cc
+--- a/chrome/browser/ui/accelerator_table.cc
++++ b/chrome/browser/ui/accelerator_table.cc
+@@ -250,6 +250,31 @@
+     {ui::VKEY_PRIOR, ui::EF_CONTROL_DOWN | ui::EF_SHIFT_DOWN,
+      IDC_MOVE_TAB_PREVIOUS},
+     {ui::VKEY_N, ui::EF_SHIFT_DOWN | ui::EF_ALT_DOWN, IDC_NEW_SPLIT_TAB},
++    // ORBVERSE: workspaces (docs/WORKSPACES-PROFILES-PLAN.md 8.4). Ctrl+Alt
++    // is reserved on Windows (AltGr). The commands are disabled, so the keys
++    // reach the page, unless orbverse.workspaces.shortcuts_enabled is on.
++    {ui::VKEY_1, ui::EF_SHIFT_DOWN | ui::EF_ALT_DOWN,
++     IDC_ORB_WORKSPACE_SHORTCUT_1},
++    {ui::VKEY_2, ui::EF_SHIFT_DOWN | ui::EF_ALT_DOWN,
++     IDC_ORB_WORKSPACE_SHORTCUT_2},
++    {ui::VKEY_3, ui::EF_SHIFT_DOWN | ui::EF_ALT_DOWN,
++     IDC_ORB_WORKSPACE_SHORTCUT_3},
++    {ui::VKEY_4, ui::EF_SHIFT_DOWN | ui::EF_ALT_DOWN,
++     IDC_ORB_WORKSPACE_SHORTCUT_4},
++    {ui::VKEY_5, ui::EF_SHIFT_DOWN | ui::EF_ALT_DOWN,
++     IDC_ORB_WORKSPACE_SHORTCUT_5},
++    {ui::VKEY_6, ui::EF_SHIFT_DOWN | ui::EF_ALT_DOWN,
++     IDC_ORB_WORKSPACE_SHORTCUT_6},
++    {ui::VKEY_7, ui::EF_SHIFT_DOWN | ui::EF_ALT_DOWN,
++     IDC_ORB_WORKSPACE_SHORTCUT_7},
++    {ui::VKEY_8, ui::EF_SHIFT_DOWN | ui::EF_ALT_DOWN,
++     IDC_ORB_WORKSPACE_SHORTCUT_8},
++    {ui::VKEY_9, ui::EF_SHIFT_DOWN | ui::EF_ALT_DOWN,
++     IDC_ORB_WORKSPACE_SHORTCUT_9},
++    {ui::VKEY_NEXT, ui::EF_SHIFT_DOWN | ui::EF_ALT_DOWN,
++     IDC_ORB_WORKSPACE_NEXT},
++    {ui::VKEY_PRIOR, ui::EF_SHIFT_DOWN | ui::EF_ALT_DOWN,
++     IDC_ORB_WORKSPACE_PREVIOUS},
+ };
+ #endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
+ 
+diff --git a/chrome/browser/ui/BUILD.gn b/chrome/browser/ui/BUILD.gn
+--- a/chrome/browser/ui/BUILD.gn
++++ b/chrome/browser/ui/BUILD.gn
+@@ -676,6 +676,7 @@
+     sources = [ "browser_command_controller.cc" ]
+     public_deps = [ ":browser_command_controller" ]
+     deps = [
++      "//chrome/browser/orbverse/workspaces",  # ORBVERSE
+       ":accelerator_table",
+       ":browser_actions",
+       ":browser_commands",
