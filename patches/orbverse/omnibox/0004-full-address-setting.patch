@@ -1,0 +1,119 @@
+Orbverse address bar setting: "Address bar: Centred | Full address".
+
+docs/DESIGN.md 2.1 (AddrMenu, SettingsLight): Centred is the default; "Full
+address" brings back the left-aligned bar of the original design. Both the
+Settings row and the bar's right-click item use Chromium's existing pref
+omnibox.prevent_url_elisions ("Always show full URLs", renamed "Always show
+full address"), so turning it on also shows the full URL un-elided.
+  * LocationBarView: OrbverseShouldCenter() is false while the pref is on;
+    the pref change re-runs OnChanged() (snaps to the new state).
+  * Settings, Appearance: a radio group under the colour scheme row
+    (Centred / Full address); the pref is allowlisted for settingsPrivate;
+    strings from src-overlay/chrome/app/orbverse_ui_strings.grdp.
+
+--- a/chrome/browser/ui/views/location_bar/location_bar_view.cc
++++ b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+@@ -108,6 +108,7 @@
+ #include "components/omnibox/browser/location_bar_model.h"
+ #include "components/omnibox/browser/omnibox_client.h"
+ #include "components/omnibox/browser/omnibox_field_trial.h"
++#include "components/omnibox/browser/omnibox_pref_names.h"
+ #include "components/omnibox/browser/omnibox_prefs.h"
+ #include "components/omnibox/browser/omnibox_text_util.h"
+ #include "components/omnibox/browser/page_classification_functions.h"
+@@ -239,6 +240,11 @@
+     pref_registrar_->Add(omnibox::kShowAiModeOmniboxButton,
+                          base::BindRepeating(&LocationBarView::OnChanged,
+                                              base::Unretained(this)));
++    // Orbverse: "Address bar: Centred | Full address" (Settings, Appearance)
++    // and the bar's "Always show full address" menu item share this pref.
++    pref_registrar_->Add(omnibox::kPreventUrlElisionsInOmnibox,
++                         base::BindRepeating(&LocationBarView::OnChanged,
++                                             base::Unretained(this)));
+   }
+ 
+   run_omnibox_context_menu_callback_ =
+@@ -2780,6 +2786,12 @@
+       !omnibox_view_ || omnibox_view_->HasFocus()) {
+     return false;
+   }
++  // "Full address" (Settings, Appearance; the bar's "Always show full
++  // address" item): the left-aligned bar of the original design.
++  if (profile_ && profile_->GetPrefs()->GetBoolean(
++                      omnibox::kPreventUrlElisionsInOmnibox)) {
++    return false;
++  }
+   if (GetOmniboxController()->edit_model()->user_input_in_progress() ||
+       ShouldShowKeywordBubble() || ShouldChipOverrideLocationIcon()) {
+     return false;
+--- a/chrome/browser/extensions/api/settings_private/prefs_util.cc
++++ b/chrome/browser/extensions/api/settings_private/prefs_util.cc
+@@ -560,6 +560,9 @@
+       settings_api::PrefType::kDictionary;
+   (*s_allowlist)[::omnibox::kKeywordSpaceTriggeringEnabled] =
+       settings_api::PrefType::kBoolean;
++  // Orbverse: Settings, Appearance, "Address bar: Centred | Full address".
++  (*s_allowlist)[::omnibox::kPreventUrlElisionsInOmnibox] =
++      settings_api::PrefType::kBoolean;
+   (*s_allowlist)[omnibox_everywhere::prefs::kOmniboxEverywhereEnabled] =
+       settings_api::PrefType::kBoolean;
+   (*s_allowlist)[omnibox_everywhere::prefs::kOmniboxEverywhereHotkey] =
+--- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
++++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+@@ -563,6 +563,10 @@
+                           Profile* profile) {
+   static constexpr webui::LocalizedString kLocalizedStrings[] = {
+       {"appearancePageTitle", IDS_SETTINGS_APPEARANCE},
++      // Orbverse: "Address bar: Centred | Full address".
++      {"orbverseAddressBar", IDS_ORBVERSE_SETTINGS_ADDRESS_BAR},
++      {"orbverseAddressBarCentred", IDS_ORBVERSE_SETTINGS_ADDRESS_BAR_CENTRED},
++      {"orbverseAddressBarFull", IDS_ORBVERSE_SETTINGS_ADDRESS_BAR_FULL},
+       {"ctrlTabMru", IDS_SETTINGS_CTRL_TAB_MRU},
+       {"glassEffect", IDS_SETTINGS_TAB_STYLING},
+       {"glassEffectClassic", IDS_SETTINGS_TAB_STYLING_CLASSIC},
+--- a/chrome/app/generated_resources.grd
++++ b/chrome/app/generated_resources.grd
+@@ -7178,12 +7178,12 @@
+       </message>
+       <if expr="use_titlecase">
+         <message name="IDS_CONTEXT_MENU_SHOW_FULL_URLS" desc="In Title Case: The text label of the omnibox context menu option to show full URLs">
+-          Always Show Full URLs
++          Always Show Full Address
+         </message>
+       </if>
+       <if expr="not use_titlecase">
+         <message name="IDS_CONTEXT_MENU_SHOW_FULL_URLS" desc="The text label of the omnibox context menu option to show full URLs">
+-          Always show full URLs
++          Always show full address
+         </message>
+       </if>
+       <if expr="use_titlecase">
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
+@@ -78,6 +78,26 @@
+         `)}
+       </select>
+     </div>
++    <!-- Orbverse: "Address bar: Centred | Full address"
++         (design/pictures-new/SettingsLight.png, docs/DESIGN.md 2.1). -->
++    <div class="cr-row" id="orbverseAddressBarRow">
++      <div class="flex cr-padded-text" aria-hidden="true">
++        $i18n{orbverseAddressBar}
++      </div>
++    </div>
++    <div class="list-frame">
++      <settings-radio-group pref-key="omnibox.prevent_url_elisions"
++          group-aria-label="$i18n{orbverseAddressBar}">
++        <controlled-radio-button class="list-item" name="false"
++            pref-key="omnibox.prevent_url_elisions"
++            label="$i18n{orbverseAddressBarCentred}" no-extension-indicator>
++        </controlled-radio-button>
++        <controlled-radio-button class="list-item" name="true"
++            pref-key="omnibox.prevent_url_elisions"
++            label="$i18n{orbverseAddressBarFull}" no-extension-indicator>
++        </controlled-radio-button>
++      </settings-radio-group>
++    </div>
+     <div class="hr"
+         ?hidden="${!this.showHr_(
+             this.pageVisibility_.setTheme, this.pageVisibility_.homeButton)}">
