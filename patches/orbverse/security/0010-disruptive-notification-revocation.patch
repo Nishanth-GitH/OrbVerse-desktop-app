@@ -1,0 +1,32 @@
+# ORBVERSE security SEC-PM1 (docs/SECURITY-SPEED-PLAN.md §10): restore
+# Safety Hub's disruptive notification revocation (site engagement +
+# local notification counts only; no Google service), removed by
+# ungoogled's fix-building-without-safebrowsing.patch.
+
+diff --git a/chrome/browser/ui/safety_hub/revoked_permissions_service.cc b/chrome/browser/ui/safety_hub/revoked_permissions_service.cc
+--- a/chrome/browser/ui/safety_hub/revoked_permissions_service.cc
++++ b/chrome/browser/ui/safety_hub/revoked_permissions_service.cc
+@@ -163,6 +163,23 @@ RevokedPermissionsService::RevokedPermissionsService(
+           browser_context_);
+ #endif
+ 
++  // ORBVERSE (docs/SECURITY-SPEED-PLAN.md §10, SEC-PM1): restore the
++  // disruptive notification revocation that ungoogled removed together with
++  // the Safe Browsing code. It needs no Google service: it only uses site
++  // engagement and local notification counts (many notifications, little
++  // engagement => permission revoked, the user is told in Safety Hub). The
++  // abusive-notification manager stays off (it needs Safe Browsing lists).
++  if (base::FeatureList::IsEnabled(
++          features::kSafetyHubDisruptiveNotificationRevocation)) {
++    disruptive_notification_manager_ =
++        std::make_unique<DisruptiveNotificationPermissionsManager>(
++            browser_context, hcsm(),
++            site_engagement::SiteEngagementServiceFactory::GetForProfile(
++                browser_context_),
++            RevokedPermissionsOSNotificationDisplayManagerFactory::
++                GetForProfile(Profile::FromBrowserContext(browser_context_)));
++  }
++
+   unused_site_permissions_manager_ =
+       std::make_unique<UnusedSitePermissionsManager>(browser_context, prefs);
+ 

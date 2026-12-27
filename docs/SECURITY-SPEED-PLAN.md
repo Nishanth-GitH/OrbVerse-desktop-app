@@ -1044,3 +1044,83 @@ Not reachable from this session (claims marked [U]; owner to verify):
 - privacytests.org: https://privacytests.org/ and https://github.com/arthuredelstein/privacytests.org
 - Site isolation cost: Reis, Moshchuk, Oskov, "Site Isolation: Process Separation for Web Sites within the Browser", USENIX Security 2019.
 - Quad9 privacy policy: https://quad9.net/privacy/policy/
+
+---
+
+## Implementation status (security & privacy, 2026-12-27)
+
+Patches: `patches/orbverse/security/0001…0012` (listed in `patches/series` under `# orbverse/security`, after `omnibox/0001`), new files in `src-overlay/`. `python3 scripts/check_patches.py` passes (all patches dry-run + apply on the pinned 159 sources with the ungoogled hunks; 20 new `src-overlay/` files checked). **Nothing has been compiled yet**; the first CI build is the compile check (see "Compile-risk hotspots").
+
+Depends on `patches/skip-upstream.txt` (tooling): `disable-download-quarantine` and `windows-disable-download-warning-prompt` are skipped, which restores Mark-of-the-Web (SmartScreen / Smart App Control / Defender scan via `IAttachmentExecute`) and lets download warnings show at all. 0001 is useless without the second skip.
+
+Command ids: none used yet (security owns 55300–55399). Prefs: `orbverse.security.*` and `orbverse.protections.sites`.
+
+### Done
+
+| Plan item | Patch / files | Notes |
+|---|---|---|
+| D2/D4 offline file-type warnings, DownloadRestrictions 1/2/4 | `0001-download-file-type-policies` | Builds `file_type_policies` + `download_file_types.pb` with `safe_browsing_mode=0`; `GetDangerLevel()` uses it; danger level stored on the item again; `ShouldBlockFile()` restored. Escape hatch pref `orbverse.security.dangerous_download_warnings` (default on, no Settings UI yet). |
+| D3 "Ask where to save" off | `0003` (pref default) | Also makes warnings work (a prompted path counted as approval). |
+| E1/E2 Enhanced security "Balanced" | `0002-site-familiarity-without-safe-browsing` + `0003` | No SB allowlist ⇒ not familiar (was: everything familiar). `ComputeDefaultJavascriptOptimizerSetting()` honours the pref *default* (true). Familiar = engagement ≥ 10, first visit > 24 h, default search engine, user exception. |
+| SEC-D0 safe defaults | `0003-safe-defaults`, `src-overlay/chrome/browser/orbverse/security/orbverse_pref_defaults.{h,cc}` | One table, defaults only (user choice and policy win): password saving on, Windows Hello before filling on (Chromium applies it only where biometrics were seen), WebRTC `default_public_interface_only`, quiet notification prompts (CPSS off: needs Google), "Ask where to save" off, JS optimiser blocked on unfamiliar sites. Logs instead of crashing if upstream renames a pref. |
+| SEC-N1 DoH (defaults only) | `0004-doh-defaults` | Mode `automatic` + template `https://dns.quad9.net/dns-query` (owner O2 still open; change `kOrbverseDefaultDohTemplate`). Verified in 159 `StubResolverConfigReader`: automatic mode uses the templates and falls back to normal DNS; managed machines / parental controls still turn DoH off. `kDnsOverHttpsUpgrade` back on (used only when no template is set). |
+| SEC-P5 hide `disable-encryption` | `0005-hide-disable-encryption-flag` | Hidden from chrome://flags via `ShouldSkipConditionalFeatureEntry()`; switch still works from the command line. The portable launcher must never pass it. |
+| HTTPS-First defaults (§5) | none needed | Verified in 159: Balanced is auto-enabled (`kHttpsFirstBalancedModeAutoEnable`), and HTTPS-First in Incognito is on (`kHttpsFirstModeIncognito` + pref default true), which already behaves as the plan's "Strict-public" (warns on public HTTP, exempts non-unique hostnames because it is not the strict pref). ungoogled only removed the ESB pairing. SEC-H1 therefore needs no patch; only the 3-way Settings UI remains. |
+| SEC-A1 build-age guard | `0006-build-age-guard`, `src-overlay/.../security/build_age_guard.{h,cc}`, strings in `src-overlay/chrome/app/orbverse_security_strings.grdp` | Chromium's own outdated-build detector is compiled out (`enable_update_notifications = is_chrome_branded`). Own bubble on the app-menu button (same API as `OutdatedUpgradeBubble`) after 45 days, at most daily (local-state `orbverse.security.build_age_warning_last_shown`); stronger text after 70 days. "Get update" opens `ms-windows-store://downloadsandupdates` (change `kBuildAgeUpdateUrl` if distribution changes). Started from `ChromeBrowserMainParts::PostBrowserStart()`. |
+| SEC-PR1 per-site Protections + lock switch | `0007-protections-lock-switch`, `src-overlay/chrome/browser/orbverse/protections/`, `src-overlay/chrome/browser/ui/views/orbverse/` | See API below. Row "Protections for this site" + switch right under the site name in the page-info bubble (opened by the centred omnibox's lock); toggling writes the setting and reloads. |
+| SEC-T1 tracking-parameter stripping | `0008-strip-tracking-params`, `src-overlay/.../security/query_filter/` | Orbverse's own list (fbclid, gclid, dclid, gbraid, wbraid, msclkid, mc_eid, igshid, yclid, twclid, ttclid, HubSpot, Marketo, Omeda, Vero, Rakuten, Drip, Squarespace, Openstat, Wicked; `ref_src`/`ref_url` on x.com/twitter.com); `utm_*` only with `orbverse.security.strip_utm_params`. Primary main frame, cross-site or browser-started, not POST/back-forward/reload; cancels and restarts with the cleaned URL. Pref `orbverse.security.strip_tracking_params` (default on) + Protections `kStripTrackingParams`. Unit test file included (not wired into a test target). |
+| SEC-P2 generator for local profiles | `0009-password-generation-local-profiles` | `IsGenerationEnabled()` true without sync; saving must be enabled for the site. |
+| SEC-PM1 disruptive notification revocation | `0010-disruptive-notification-revocation` | Restores `DisruptiveNotificationPermissionsManager` (engagement + local counts). Abusive (SB-list) manager stays off. Unused-permission revocation and one-time grants: Chromium defaults, kept. |
+| SEC-P3 HIBP breach check | `0011-hibp-breach-check`, `src-overlay/.../security/passwords/pwned_passwords_leak_check_service.{h,cc}` | Implements `BulkLeakCheckServiceInterface`; `BulkLeakCheckServiceFactory` builds it. Range API, `Add-Padding: true`, no cookies, no username, per-run prefix cache, network error ⇒ `kNetworkError`. Password Checkup ("Check passwords") uses it on demand. |
+| SEC-FP3 (part) fingerprinting Standard phase 1 | `0012-fingerprinting-standard-phase1` | Written from scratch, Blink feature `OrbverseFingerprintingStandard` (on): `hardwareConcurrency` rounded down to 2/4/8/16; WebGL `UNMASKED_RENDERER_WEBGL` keeps GPU family + D3D backend, hides model and PCI id (software renderers untouched). |
+
+### Shared Protections API (for the adblock engine and every protection)
+
+Header `chrome/browser/orbverse/protections/orbverse_protections.h`, GN target `//chrome/browser/orbverse/protections` (components-only deps, safe for any browser target). UI thread.
+
+```cpp
+namespace orbverse::protections {
+enum class Feature { kAll, kAdsAndTrackers, kFingerprinting,
+                     kStripTrackingParams, kSafetyLists };
+inline constexpr char kSitesPref[] = "orbverse.protections.sites";
+std::string GetSiteKey(const GURL& url);   // eTLD+1, or host; "" if not http(s)
+bool IsEnabled(content::BrowserContext*, const GURL& top_level_url,
+               Feature = Feature::kAll);
+bool IsEnabled(const PrefService&, const GURL& top_level_url, Feature);
+void SetEnabled(content::BrowserContext*, const GURL& top_level_url,
+                bool enabled, Feature = Feature::kAll);
+void ResetSite(content::BrowserContext*, const GURL& top_level_url);
+std::vector<std::string> GetSitesWithExceptions(const PrefService&);
+}
+```
+
+* Always pass the **top-level** URL (also for subresources/iframes). Everything is ON unless the user turned it off; a feature is on only if the master switch and the feature are on.
+* `kSafetyLists` (phishing/malware lists through the adblock engine, ADBLOCK-PLAN) ignores per-feature switches: only the master switch turns it off, so "Ads and trackers: off" never disables phishing protection.
+* Adblock: check `IsEnabled(context, top_url, Feature::kAdsAndTrackers)` per page; cache per site and observe `kSitesPref` with a `PrefChangeRegistrar` on `user_prefs::UserPrefs::Get(context)`. Private windows read the regular profile's choices and keep their own changes in memory only.
+* Storage is a profile pref dict (`{site: {"all": false, "ads": false, ...}}`), not a new `ContentSettingsType` (plan §4.3): no enum/histogram churn and nothing in Site settings yet. The API hides this, so moving to a website setting later needs no caller change.
+* The pref is registered by `orbverse::security::RegisterProfilePrefs()` (patch 0003); the adblock work must not register it again.
+
+### Remaining (not implemented)
+
+* **Fingerprinting phase 2** (SEC-FP1/FP2): per-site, per-session seed and farbling of canvas readback, WebGL `readPixels`, Web Audio, `measureText`/client rects, wired to `Feature::kFingerprinting`; UA-CH high-entropy reduction; Strict level (fonts allowlist, screen). Needs a seed pipe to renderers (renderer preferences mojom) and Blink hooks; ungoogled's Bromite-derived noise patches should then be skipped (licence, C9).
+* **Enhanced security Strict** (SEC-E2: JIT-less + DrumBrake on unfamiliar sites) and the UI (SEC-E3: Settings segmented control, "Trust this site" row in the bubble).
+* **Settings UI** for everything above (Privacy and security IA §15): Secure DNS provider picker + Mullvad/AdGuard entries, "Warn about dangerous downloads", "Remove tracking from links", "Check passwords for breaches" schedule, HIBP attribution line in Checkup, Protections exceptions list. Note: Chromium's Secure DNS row may show "automatic" without naming Quad9 until the picker work is done [U: check `secure_dns.ts`].
+* **Phishing/malware lists** (SEC-TL1/TL2): depends on the adblock engine + licence check (§12, §23).
+* **Weekly automatic breach check** (O3): the on-demand check works; whether Safety Hub's periodic password check runs the leak check without a signed-in account is [U] — check `PasswordStatusCheckService` in the first build.
+* **zxcvbn bundling** (SEC-P4), **Windows Hello first-save offer** (SEC-P6), **GPC** (A3), **clear on exit / forget site** (A4), **origin-keyed processes** (after memory measurement), **network-service sandbox** (A7), **CRLSet** (§17), **MOTW privacy for Private-window downloads** (D6: verify what `HostUrl` Chromium writes for OTR downloads).
+* **Lock-switch details**: no command id/keyboard shortcut yet (reserve `IDC_ORB_TOGGLE_SITE_PROTECTIONS` 55301), no per-feature rows ("Ads and trackers: N blocked" comes with the adblock engine).
+
+### Compile-risk hotspots (first CI build)
+
+1. `0001`: making `file_type_policies` and `download_file_types.pb` build with `safe_browsing_mode=0` (BUILD/grdp edits); `download_target_determiner.cc` now includes `file_type_policies.h` unconditionally.
+2. `0007`: the page-info row (`RichControlsContainerView`, `PageInfoViewFactory::GetImageModel`, `kSecurityIcon` from `//chrome/app/vector_icons`) and the new GN deps between `page_info:impl` and `//chrome/browser/ui/views/orbverse:protections_row` (cycle-free by inspection only).
+3. `0006`: `build_age_guard` is a dep of `//chrome/browser:browser` while `:core` (`chrome_browser_main.cc`) calls it without a GN dep (link-only; `gn check` is not run by `build.py`).
+4. `0008`: `NavigationController::LoadURLParams` fields copied from the `NavigationHandle` (renderer-initiated restarts); `blink::mojom::Referrer` → `content::Referrer`.
+5. `0011`: `crypto::hash::Hash(kSha1, …)` (SHA-1 marked deprecated in `crypto/hash.h`), `SimpleURLLoader`, `BulkLeakCheckServiceInterface` details.
+6. `0012`: Blink `String::Utf8()` / `String::FromUTF8()` and `std::string` use inside `webgl_rendering_context_base.cc`.
+7. New strings (`orbverse_security_strings.grdp`) have no translations; grit falls back to English.
+
+### Merge notes
+
+* `chrome/browser/BUILD.gn` (core deps: query filter; browser deps: build-age guard), `chrome/browser/prefs/BUILD.gn`, `chrome/app/generated_resources.grd`, `third_party/blink/common/features.cc` / `public/common/features.h` and `services/network/public/cpp/features.cc` are also likely edited by the adblock and speed patches: one-line hunks, re-run `check_patches.py` after merging and rebase contexts if needed.
+* `scripts/`, `.github/`, `build.py` were not changed by this work; the tooling commit `4d0a198` (src-overlay + skip list) was cherry-picked into this branch only to validate, and must not be merged twice.

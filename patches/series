@@ -20,3 +20,16 @@ orbverse/speed/0004-memory-saver-times.patch
 orbverse/speed/0005-preload-standard-default.patch
 orbverse/speed/0006-preload-pause-metered.patch
 orbverse/speed/0007-performance-settings-copy.patch
+# orbverse/security
+orbverse/security/0001-download-file-type-policies.patch
+orbverse/security/0002-site-familiarity-without-safe-browsing.patch
+orbverse/security/0003-safe-defaults.patch
+orbverse/security/0004-doh-defaults.patch
+orbverse/security/0005-hide-disable-encryption-flag.patch
+orbverse/security/0006-build-age-guard.patch
+orbverse/security/0007-protections-lock-switch.patch
+orbverse/security/0008-strip-tracking-params.patch
+orbverse/security/0009-password-generation-local-profiles.patch
+orbverse/security/0010-disruptive-notification-revocation.patch
+orbverse/security/0011-hibp-breach-check.patch
+orbverse/security/0012-fingerprinting-standard-phase1.patch
