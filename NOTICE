@@ -1,7 +1,7 @@
-ORBVERSE
+Orbverse
 ========
 
-ORBVERSE's own files are under the BSD-3-Clause licence in LICENSE.
+Orbverse's own files are proprietary, all rights reserved (see LICENSE).
 
 This repository contains or builds on third-party work:
 
@@ -12,7 +12,7 @@ This repository contains or builds on third-party work:
   ungoogled-chromium-windows/UPSTREAM_COMMIT), full licence text in
   ungoogled-chromium-windows/LICENSE. build.py, package.py and
   .github/actions/{prepare,stage} are adapted from it; each keeps the
-  upstream copyright notice and lists the ORBVERSE changes.
+  upstream copyright notice and lists the Orbverse changes.
 
 * ungoogled-chromium
   https://github.com/ungoogled-software/ungoogled-chromium
@@ -23,7 +23,8 @@ This repository contains or builds on third-party work:
   Copyright The Chromium Authors. BSD-3-Clause plus the third-party
   licences listed in chrome://credits of the built browser. Chromium
   source is downloaded by CI and never committed here. The patches in
-  patches/ modify Chromium files and are offered under Chromium's licence.
+  patches/ are Orbverse's own proprietary work; Chromium's BSD-3-Clause
+  notices are kept and reproduced in the built browser (chrome://credits).
 
-"Chrome" and "Google" are trademarks of Google LLC. ORBVERSE is not
+"Chrome" and "Google" are trademarks of Google LLC. Orbverse is not
 affiliated with or endorsed by Google.
