@@ -1,0 +1,29 @@
+ORBVERSE
+========
+
+ORBVERSE's own files are under the BSD-3-Clause licence in LICENSE.
+
+This repository contains or builds on third-party work:
+
+* ungoogled-chromium-windows
+  https://github.com/ungoogled-software/ungoogled-chromium-windows
+  Copyright 2022 The ungoogled-chromium Authors. BSD-3-Clause.
+  Vendored copy in ungoogled-chromium-windows/ (upstream commit in
+  ungoogled-chromium-windows/UPSTREAM_COMMIT), full licence text in
+  ungoogled-chromium-windows/LICENSE. build.py, package.py and
+  .github/actions/{prepare,stage} are adapted from it; each keeps the
+  upstream copyright notice and lists the ORBVERSE changes.
+
+* ungoogled-chromium
+  https://github.com/ungoogled-software/ungoogled-chromium
+  BSD-3-Clause. Git submodule in ungoogled-chromium/ (see its LICENSE).
+
+* Chromium
+  https://www.chromium.org/
+  Copyright The Chromium Authors. BSD-3-Clause plus the third-party
+  licences listed in chrome://credits of the built browser. Chromium
+  source is downloaded by CI and never committed here. The patches in
+  patches/ modify Chromium files and are offered under Chromium's licence.
+
+"Chrome" and "Google" are trademarks of Google LLC. ORBVERSE is not
+affiliated with or endorsed by Google.
