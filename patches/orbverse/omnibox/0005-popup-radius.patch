@@ -1,0 +1,21 @@
+Orbverse omnibox popup: 18 px corners (AddrTyping.png).
+
+kOmniboxExpandedRadius (the suggestion popup frame) returns 18, the menu and
+prompt radius. The popup keeps Chromium's position (it still wraps the
+address bar); the design's detached card 42 px under the bar top needs a
+RoundedOmniboxResultsFrame change and is not done here.
+
+--- a/chrome/browser/ui/views/chrome_layout_provider.cc
++++ b/chrome/browser/ui/views/chrome_layout_provider.cc
+@@ -374,8 +374,10 @@
+     case kActionAppMenuBlockEntryCornerRadius:
+     case kExtensionsMenuButtonRadius:
+     case kFindBarViewRadius:
+-    case kOmniboxExpandedRadius:
+       return GetCornerRadiusMetric(GetShapeSysToken(token));
++    case kOmniboxExpandedRadius:
++      // Orbverse: the suggestion popup has 18 px corners (AddrTyping.png).
++      return 18;
+     case kRecentActivityFaviconContainerRadius:
+       return 9;
+     case kActionAppMenuDividerAdjacentCornerRadius:
