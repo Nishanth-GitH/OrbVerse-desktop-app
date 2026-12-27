@@ -1,0 +1,32 @@
+Orbverse speed: feature parameter defaults for compiled-in features.
+
+docs/SPEED-PLAN.md 4.2.2. ProcessHtmlDataImmediately (enabled by
+speed/0001) does nothing unless its params are set; Chrome's study
+ProcessHtmlDataImmediately/AllChunks uses first=main=rest=true. Child
+frames stay false, as in the study.
+
+--- a/third_party/blink/common/features.cc
++++ b/third_party/blink/common/features.cc
+@@ -1909,19 +1909,19 @@
+                    kProcessHtmlDataImmediatelyFirstChunk,
+                    &kProcessHtmlDataImmediately,
+                    "first",
+-                   false);
++                   true);  // Orbverse: Chrome study value.
+ 
+ BASE_FEATURE_PARAM(bool,
+                    kProcessHtmlDataImmediatelyMainFrame,
+                    &kProcessHtmlDataImmediately,
+                    "main",
+-                   false);
++                   true);  // Orbverse: Chrome study value.
+ 
+ BASE_FEATURE_PARAM(bool,
+                    kProcessHtmlDataImmediatelySubsequentChunks,
+                    &kProcessHtmlDataImmediately,
+                    "rest",
+-                   false);
++                   true);  // Orbverse: Chrome study value.
+ 
+ BASE_FEATURE(kForceProduceCompileHints, base::FEATURE_DISABLED_BY_DEFAULT);
+ 
