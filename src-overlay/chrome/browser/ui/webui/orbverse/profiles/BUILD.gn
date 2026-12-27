@@ -1,0 +1,41 @@
+# Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# chrome://profiles (orbverse://profiles), docs/WORKSPACES-PROFILES-PLAN.md
+# 11.4. Wired in by patch profiles/0002.
+
+import("//mojo/public/tools/bindings/mojom.gni")
+
+assert(!is_android)
+
+mojom("mojo_bindings") {
+  sources = [ "profiles.mojom" ]
+  webui_module_path = "/"
+}
+
+source_set("profiles") {
+  sources = [
+    "profiles_page_handler.cc",
+    "profiles_page_handler.h",
+    "profiles_ui.cc",
+    "profiles_ui.h",
+  ]
+  public_deps = [
+    ":mojo_bindings",
+    "//content/public/browser",
+    "//mojo/public/cpp/bindings",
+    "//ui/webui",
+  ]
+  deps = [
+    "//base",
+    "//chrome/app:generated_resources",
+    "//chrome/browser:browser_process",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/profiles:profile_manager",
+    "//chrome/browser/resources/orbverse/profiles:resources",
+    "//chrome/common",
+    "//components/prefs",
+    "//ui/base",
+  ]
+}

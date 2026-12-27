@@ -1,0 +1,79 @@
+Orbverse profiles P01 (docs/WORKSPACES-PROFILES-PLAN.md 11.1, 11.2):
+local-only profile picker.
+
+- IsBrowserSigninAllowed() returns false (ungoogled cannot sign in to
+  Google; before this the picker still offered it unless the BrowserSignin
+  policy was set), and the sign-in profile-creation flow is off, so "Add
+  profile" goes to the local name/colour step.
+- No Guest row (the design has none).
+- Strings of ProfilePicker.png: "Who's browsing?", "Each profile keeps its
+  own history, passwords and extensions.", "Add profile", "Show this when
+  Orbverse starts".
+
+The picker restyle and a "Private window" row are not in this patch (see
+the implementation status in the plan).
+
+diff --git a/chrome/browser/ui/webui/signin/profile_picker_ui.cc b/chrome/browser/ui/webui/signin/profile_picker_ui.cc
+--- a/chrome/browser/ui/webui/signin/profile_picker_ui.cc
++++ b/chrome/browser/ui/webui/signin/profile_picker_ui.cc
+@@ -59,6 +59,12 @@
+ constexpr int kMinimumPickerSizePx = 620;
+ 
+ bool IsBrowserSigninAllowed() {
++  // ORBVERSE: profiles are local only; there is no Google sign-in to offer
++  // (docs/WORKSPACES-PROFILES-PLAN.md 11.1). The code below is kept so the
++  // upstream hunk stays small.
++  if ((true)) {
++    return false;
++  }
+ #if BUILDFLAG(IS_CHROMEOS)
+   return true;
+ #else
+@@ -120,8 +126,9 @@
+                 bool is_glic_version,
+                 bool is_first_run_desktop_refresh_enabled) {
+   constexpr webui::LocalizedString kLocalizedStrings[] = {
+-      {"addSpaceButton", IDS_PROFILE_PICKER_ADD_SPACE_BUTTON},
+-      {"askOnStartupText", IDS_PROFILE_PICKER_ASK_ON_STARTUP},
++      // ORBVERSE: ProfilePicker.png wording.
++      {"addSpaceButton", IDS_ORB_PROFILES_ADD},
++      {"askOnStartupText", IDS_ORB_PROFILE_PICKER_ASK_ON_STARTUP},
+       {"openAllProfilesButtonText",
+        IDS_PROFILE_PICKER_OPEN_ALL_PROFILES_BUTTON},
+       {"browseAsGuestButton", IDS_PROFILE_PICKER_BROWSE_AS_GUEST_BUTTON},
+@@ -174,12 +181,14 @@
+   html_source->AddLocalizedString("declineSignInButtonLabel",
+                                   GetProfileTypeChoiceNotNowButtonLabelId(
+                                       is_first_run_desktop_refresh_enabled));
+-  html_source->AddLocalizedString("mainViewTitle",
+-                                  GetMainViewTitleId(is_glic_version));
++  // ORBVERSE: "Who's browsing?" (ProfilePicker.png).
++  html_source->AddLocalizedString(
++      "mainViewTitle", is_glic_version ? GetMainViewTitleId(is_glic_version)
++                                       : IDS_ORB_PROFILE_PICKER_TITLE);
+   html_source->AddLocalizedString(
+       "mainViewSubtitle", is_glic_version
+                               ? IDS_PROFILE_PICKER_MAIN_VIEW_SUBTITLE_GLIC
+-                              : IDS_PROFILE_PICKER_MAIN_VIEW_SUBTITLE);
++                              : IDS_ORB_PROFILE_PICKER_SUBTITLE);
+ 
+   html_source->AddLocalizedString(
+       "profileTypeChoiceSubtitle",
+@@ -235,13 +244,14 @@
+   html_source->AddBoolean(
+       "profilesReorderingEnabled",
+       base::FeatureList::IsEnabled(switches::kProfilesReordering));
+-  html_source->AddBoolean("signInProfileCreationFlowSupported",
+-                          AccountConsistencyModeManager::IsDiceSignInAllowed());
++  // ORBVERSE: no sign-in flow when creating a profile.
++  html_source->AddBoolean("signInProfileCreationFlowSupported", false);
+ 
+   html_source->AddBoolean("isBrowserSigninAllowed", IsBrowserSigninAllowed());
+   html_source->AddBoolean("isForceSigninEnabled",
+                           signin_util::IsForceSigninEnabled());
+-  html_source->AddBoolean("isGuestModeEnabled", profiles::IsGuestModeEnabled());
++  // ORBVERSE: the design has no Guest row (plan 11.2; owner question 19.6).
++  html_source->AddBoolean("isGuestModeEnabled", false);
+   html_source->AddBoolean("isProfileCreationAllowed",
+                           profiles::IsProfileCreationAllowed());
+ 
