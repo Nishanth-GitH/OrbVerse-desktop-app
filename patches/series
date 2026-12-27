@@ -21,3 +21,5 @@ orbverse/security/0005-hide-disable-encryption-flag.patch
 orbverse/security/0006-build-age-guard.patch
 orbverse/security/0007-protections-lock-switch.patch
 orbverse/security/0008-strip-tracking-params.patch
+orbverse/security/0009-password-generation-local-profiles.patch
+orbverse/security/0010-disruptive-notification-revocation.patch
