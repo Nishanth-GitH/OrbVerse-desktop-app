@@ -1,0 +1,15 @@
+// Draws pictures-new/AddressBar.png: the centred address bar, frame by frame, from the pictures shoot.mjs made.
+import {createRequire} from 'module';import fs from 'fs';import path from 'path';
+const require=createRequire(import.meta.url);let pw;try{pw=require('playwright')}catch(e){pw=require('/opt/node22/lib/node_modules/playwright')}
+const dir=path.resolve('../pictures-new');
+const font=(f,p,w)=>`@font-face{font-family:'${f}';font-weight:${w};src:url(data:font/woff2;base64,${fs.readFileSync(`node_modules/@fontsource/${p}/files/${p}-latin-${w}-normal.woff2`).toString('base64')}) format('woff2')}`;
+const F=[['AddrCentred','At rest','Only the domain, in the middle, after the lock. Reload sits inside the bar on the right.'],['AddrHover','Pointing at it','The bar lifts a little. The cursor is a text cursor.'],['AddrSliding','After a click, 180 ms','The domain slides left and the rest of the address fades in beside it.'],['AddrFocused','Ready to type','The whole address is picked. Ctrl L does the same. Esc or a click on the page slides it back.'],['AddrTyping','Typing','Suggestions open under the bar, as before.'],['AddrLoading','Loading','Reload turns into Stop. The 2 px line runs under the address row.'],['AddrNotSecure','Not secure','Amber triangle and words in place of the lock.'],['AddrPrivate','Private window','The private mark joins the lock.'],['AddrNewTab','Empty','A search icon and the hint, in the middle.'],['AddrLight','Light, site using your location','Live icons sit at the right, before Reload. The domain stays centred on the whole bar.']];
+const rows=F.map(([f,t,d])=>`<div class="row"><div class="lab"><b>${t}</b><span>${d}</span></div><img src="data:image/png;base64,${fs.readFileSync(`${dir}/${f}.png`).toString('base64')}"></div>`).join('');
+const html=`<!doctype html><html><head><meta charset="utf-8"><style>${font('Geist','geist',400)}${font('Geist','geist',500)}
+body{margin:0;background:#191919;color:#F2F2F2;font:13px/20px Geist,sans-serif}
+.w{padding:64px 80px;display:flex;flex-direction:column;gap:28px;width:1280px;box-sizing:border-box}
+h1{margin:0;font-size:36px;line-height:42px;font-weight:500;letter-spacing:-.03em}p{margin:8px 0 0;color:#A0A0A0;max-width:820px;font-size:14px}
+.row{display:flex;flex-direction:column;gap:10px}.lab{display:flex;gap:12px;align-items:baseline}.lab b{font-weight:500;min-width:200px}.lab span{color:#A0A0A0}
+img{display:block;width:1120px;height:78px;object-fit:cover;object-position:0 0;border-radius:12px}</style></head><body><div class="w"><div><h1>Address bar, centred</h1><p>Like Safari: at rest the bar shows only the domain, centred on the whole bar. A click, or Ctrl L, slides it left into the full address, picked and ready to type. Settings, Appearance, Address bar, Full address brings back the first design’s bar.</p></div>${rows}</div></body></html>`;
+const b=await pw.chromium.launch();const p=await b.newPage({viewport:{width:1280,height:800},deviceScaleFactor:1});
+await p.setContent(html);await p.evaluate(()=>document.fonts.ready);await p.screenshot({path:`${dir}/AddressBar.png`,fullPage:true});await b.close();console.log('AddressBar.png');

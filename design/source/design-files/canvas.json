@@ -1,0 +1,821 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-27T18:07:25Z"
+ },
+ "title": "Orbverse browser",
+ "launch": {
+  "view": "canvas",
+  "page": "window"
+ },
+ "pages": [
+  {
+   "id": "window",
+   "name": "The window"
+  },
+  {
+   "id": "pages",
+   "name": "Orbverse pages"
+  },
+  {
+   "id": "build",
+   "name": "Build from this"
+  }
+ ],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1280,
+   "h": 800,
+   "title": "Orbverse, click through it",
+   "page": "window",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "NewTab.dc.html": {
+   "x": 0,
+   "y": 1180,
+   "w": 1200,
+   "h": 760,
+   "title": "New tab",
+   "page": "window",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Groups.dc.html": {
+   "x": 1280,
+   "y": 1180,
+   "w": 1200,
+   "h": 760,
+   "title": "Tab groups, pinned and muted tabs",
+   "page": "window",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "GroupEdit.dc.html": {
+   "x": 2560,
+   "y": 1180,
+   "w": 1200,
+   "h": 760,
+   "title": "Naming a group",
+   "page": "window",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "TabMenu.dc.html": {
+   "x": 3840,
+   "y": 1180,
+   "w": 1200,
+   "h": 760,
+   "title": "Right-click a tab",
+   "page": "window",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SideTabs.dc.html": {
+   "x": 0,
+   "y": 2060,
+   "w": 1200,
+   "h": 760,
+   "title": "Tabs on the side",
+   "page": "window",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Split.dc.html": {
+   "x": 1280,
+   "y": 2060,
+   "w": 1200,
+   "h": 760,
+   "title": "Split view",
+   "page": "window",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SearchTabs.dc.html": {
+   "x": 2560,
+   "y": 2060,
+   "w": 1200,
+   "h": 760,
+   "title": "Search tabs",
+   "page": "window",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Typing.dc.html": {
+   "x": 3840,
+   "y": 2060,
+   "w": 1200,
+   "h": 760,
+   "title": "Typing in the address bar",
+   "page": "window",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Menu.dc.html": {
+   "x": 0,
+   "y": 2940,
+   "w": 1200,
+   "h": 760,
+   "title": "The menu",
+   "page": "window",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "More.dc.html": {
+   "x": 1280,
+   "y": 2940,
+   "w": 1200,
+   "h": 760,
+   "title": "More, inside the menu",
+   "page": "window",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SideList.dc.html": {
+   "x": 2560,
+   "y": 2940,
+   "w": 1200,
+   "h": 760,
+   "title": "Reading list and bookmarks bar, light",
+   "page": "window",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "NotSecure.dc.html": {
+   "x": 3840,
+   "y": 2940,
+   "w": 1200,
+   "h": 760,
+   "title": "A site that isn’t secure",
+   "page": "window",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Permission.dc.html": {
+   "x": 0,
+   "y": 3820,
+   "w": 1200,
+   "h": 760,
+   "title": "A site asks for something, light",
+   "page": "window",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Find.dc.html": {
+   "x": 1280,
+   "y": 3820,
+   "w": 1200,
+   "h": 760,
+   "title": "Find in page while downloading, light",
+   "page": "window",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Reading.dc.html": {
+   "x": 2560,
+   "y": 3820,
+   "w": 1200,
+   "h": 760,
+   "title": "Reading mode, light",
+   "page": "window",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Private.dc.html": {
+   "x": 3840,
+   "y": 3820,
+   "w": 1200,
+   "h": 760,
+   "title": "Private window",
+   "page": "window",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Narrow.dc.html": {
+   "x": 0,
+   "y": 4700,
+   "w": 560,
+   "h": 760,
+   "title": "Small window, 560 wide",
+   "page": "window",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "TabPreview.dc.html": {
+   "x": 1280,
+   "y": 4700,
+   "w": 1200,
+   "h": 760,
+   "title": "Point at a tab",
+   "page": "window",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SavedGroups.dc.html": {
+   "x": 2560,
+   "y": 4700,
+   "w": 1200,
+   "h": 760,
+   "title": "Saved groups on the bookmarks bar",
+   "page": "window",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SeveralTabs.dc.html": {
+   "x": 3840,
+   "y": 4700,
+   "w": 1200,
+   "h": 760,
+   "title": "Several tabs picked at once",
+   "page": "window",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "MoveTab.dc.html": {
+   "x": 0,
+   "y": 5580,
+   "w": 1200,
+   "h": 760,
+   "title": "Move a tab to another window, light",
+   "page": "window",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "NameWindow.dc.html": {
+   "x": 1280,
+   "y": 5580,
+   "w": 1200,
+   "h": 760,
+   "title": "Name a window",
+   "page": "window",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "FullScreen.dc.html": {
+   "x": 2560,
+   "y": 5580,
+   "w": 1200,
+   "h": 760,
+   "title": "Full screen",
+   "page": "window",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SiteSearch.dc.html": {
+   "x": 3840,
+   "y": 5580,
+   "w": 1200,
+   "h": 760,
+   "title": "Search one site from the address bar",
+   "page": "window",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Share.dc.html": {
+   "x": 0,
+   "y": 6460,
+   "w": 1200,
+   "h": 760,
+   "title": "Copy link or QR code",
+   "page": "window",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Playing.dc.html": {
+   "x": 1280,
+   "y": 6460,
+   "w": 1200,
+   "h": 760,
+   "title": "Playing now",
+   "page": "window",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SmallPlayer.dc.html": {
+   "x": 2560,
+   "y": 6460,
+   "w": 1200,
+   "h": 760,
+   "title": "Small video window, light",
+   "page": "window",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Cast.dc.html": {
+   "x": 3840,
+   "y": 6460,
+   "w": 1200,
+   "h": 760,
+   "title": "Cast to another screen",
+   "page": "window",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Spelling.dc.html": {
+   "x": 0,
+   "y": 7340,
+   "w": 1200,
+   "h": 760,
+   "title": "Fix a spelling, light",
+   "page": "window",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AppWindow.dc.html": {
+   "x": 1280,
+   "y": 7340,
+   "w": 1200,
+   "h": 760,
+   "title": "A site as an app",
+   "page": "window",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ExtensionOpen.dc.html": {
+   "x": 2560,
+   "y": 7340,
+   "w": 1200,
+   "h": 760,
+   "title": "An extension on the address row",
+   "page": "window",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Settings.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1200,
+   "h": 760,
+   "title": "Settings",
+   "page": "pages",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SettingsPrivacy.dc.html": {
+   "x": 1280,
+   "y": 0,
+   "w": 1200,
+   "h": 760,
+   "title": "Settings, privacy, light",
+   "page": "pages",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SettingsSites.dc.html": {
+   "x": 2560,
+   "y": 0,
+   "w": 1200,
+   "h": 1240,
+   "title": "Settings, sites",
+   "page": "pages",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SettingsData.dc.html": {
+   "x": 3840,
+   "y": 0,
+   "w": 1200,
+   "h": 760,
+   "title": "Settings, import and export",
+   "page": "pages",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "History.dc.html": {
+   "x": 0,
+   "y": 1360,
+   "w": 1200,
+   "h": 760,
+   "title": "History",
+   "page": "pages",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Downloads.dc.html": {
+   "x": 1280,
+   "y": 1360,
+   "w": 1200,
+   "h": 760,
+   "title": "Downloads, light",
+   "page": "pages",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Bookmarks.dc.html": {
+   "x": 2560,
+   "y": 1360,
+   "w": 1200,
+   "h": 760,
+   "title": "Bookmarks",
+   "page": "pages",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Passwords.dc.html": {
+   "x": 3840,
+   "y": 1360,
+   "w": 1200,
+   "h": 760,
+   "title": "Passwords, light",
+   "page": "pages",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Extensions.dc.html": {
+   "x": 0,
+   "y": 2240,
+   "w": 1200,
+   "h": 760,
+   "title": "Extensions",
+   "page": "pages",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Clear.dc.html": {
+   "x": 1280,
+   "y": 2240,
+   "w": 1200,
+   "h": 760,
+   "title": "Delete browsing data",
+   "page": "pages",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Print.dc.html": {
+   "x": 2560,
+   "y": 2240,
+   "w": 1200,
+   "h": 760,
+   "title": "Print",
+   "page": "pages",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Welcome.dc.html": {
+   "x": 3840,
+   "y": 2240,
+   "w": 1200,
+   "h": 760,
+   "title": "First run",
+   "page": "pages",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Offline.dc.html": {
+   "x": 0,
+   "y": 3120,
+   "w": 1200,
+   "h": 760,
+   "title": "Offline",
+   "page": "pages",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "NotPrivate.dc.html": {
+   "x": 1280,
+   "y": 3120,
+   "w": 1200,
+   "h": 760,
+   "title": "Bad certificate, light",
+   "page": "pages",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Dangerous.dc.html": {
+   "x": 2560,
+   "y": 3120,
+   "w": 1200,
+   "h": 760,
+   "title": "Dangerous site",
+   "page": "pages",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Stopped.dc.html": {
+   "x": 3840,
+   "y": 3120,
+   "w": 1200,
+   "h": 760,
+   "title": "A page that stopped",
+   "page": "pages",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Tasks.dc.html": {
+   "x": 0,
+   "y": 4000,
+   "w": 1200,
+   "h": 760,
+   "title": "Task manager",
+   "page": "pages",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Flags.dc.html": {
+   "x": 1280,
+   "y": 4000,
+   "w": 1200,
+   "h": 760,
+   "title": "Flags",
+   "page": "pages",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Version.dc.html": {
+   "x": 2560,
+   "y": 4000,
+   "w": 1200,
+   "h": 760,
+   "title": "Version, the shared layout",
+   "page": "pages",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Graphics.dc.html": {
+   "x": 3840,
+   "y": 4000,
+   "w": 1200,
+   "h": 760,
+   "title": "Graphics, the shared layout, light",
+   "page": "pages",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "About.dc.html": {
+   "x": 0,
+   "y": 4880,
+   "w": 1200,
+   "h": 760,
+   "title": "About Orbverse",
+   "page": "pages",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "InternalPages.dc.html": {
+   "x": 1280,
+   "y": 4880,
+   "w": 1200,
+   "h": 1240,
+   "title": "All internal pages",
+   "page": "pages",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "PdfViewer.dc.html": {
+   "x": 2560,
+   "y": 4880,
+   "w": 1200,
+   "h": 760,
+   "title": "PDF viewer",
+   "page": "pages",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ViewSource.dc.html": {
+   "x": 3840,
+   "y": 4880,
+   "w": 1200,
+   "h": 760,
+   "title": "View source, light",
+   "page": "pages",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SettingsColour.dc.html": {
+   "x": 0,
+   "y": 6240,
+   "w": 1200,
+   "h": 760,
+   "title": "Settings, colour, with a green tint",
+   "page": "pages",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SettingsShortcuts.dc.html": {
+   "x": 1280,
+   "y": 6240,
+   "w": 1200,
+   "h": 760,
+   "title": "Settings, site shortcuts",
+   "page": "pages",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SettingsAddresses.dc.html": {
+   "x": 2560,
+   "y": 6240,
+   "w": 1200,
+   "h": 760,
+   "title": "Settings, addresses",
+   "page": "pages",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AddressForm.dc.html": {
+   "x": 3840,
+   "y": 6240,
+   "w": 1200,
+   "h": 760,
+   "title": "Edit an address, light",
+   "page": "pages",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SettingsCards.dc.html": {
+   "x": 0,
+   "y": 7120,
+   "w": 1200,
+   "h": 760,
+   "title": "Settings, payment methods",
+   "page": "pages",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SettingsFonts.dc.html": {
+   "x": 1280,
+   "y": 7120,
+   "w": 1200,
+   "h": 760,
+   "title": "Settings, fonts",
+   "page": "pages",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SettingsCaptions.dc.html": {
+   "x": 2560,
+   "y": 7120,
+   "w": 1200,
+   "h": 760,
+   "title": "Settings, caption style, light",
+   "page": "pages",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SettingsWords.dc.html": {
+   "x": 3840,
+   "y": 7120,
+   "w": 1200,
+   "h": 760,
+   "title": "Settings, your words",
+   "page": "pages",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ExtensionPage.dc.html": {
+   "x": 0,
+   "y": 8000,
+   "w": 1200,
+   "h": 900,
+   "title": "One extension",
+   "page": "pages",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ExtensionKeys.dc.html": {
+   "x": 1280,
+   "y": 8000,
+   "w": 1200,
+   "h": 760,
+   "title": "Extension shortcuts",
+   "page": "pages",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Foundations.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1280,
+   "h": 1840,
+   "title": "Colour, type and size",
+   "page": "build"
+  },
+  "Icons.dc.html": {
+   "x": 0,
+   "y": 1960,
+   "w": 1280,
+   "h": 1120,
+   "title": "Icons",
+   "page": "build"
+  },
+  "Menus.dc.html": {
+   "x": 1360,
+   "y": 0,
+   "w": 1280,
+   "h": 1460,
+   "title": "Right-click menus",
+   "page": "build"
+  },
+  "Dialogs.dc.html": {
+   "x": 1360,
+   "y": 1580,
+   "w": 1280,
+   "h": 1110,
+   "title": "Prompts",
+   "page": "build"
+  },
+  "Features.dc.html": {
+   "x": 2720,
+   "y": 0,
+   "w": 1280,
+   "h": 2560,
+   "title": "Where every Chromium feature went",
+   "page": "build"
+  },
+  "PagesMap.dc.html": {
+   "x": 4080,
+   "y": 0,
+   "w": 1280,
+   "h": 1120,
+   "title": "Every Chromium page",
+   "page": "build"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "NewTab.dc.html",
+  "Groups.dc.html",
+  "GroupEdit.dc.html",
+  "TabMenu.dc.html",
+  "SideTabs.dc.html",
+  "Split.dc.html",
+  "SearchTabs.dc.html",
+  "Typing.dc.html",
+  "Menu.dc.html",
+  "More.dc.html",
+  "SideList.dc.html",
+  "NotSecure.dc.html",
+  "Permission.dc.html",
+  "Find.dc.html",
+  "Reading.dc.html",
+  "Private.dc.html",
+  "Narrow.dc.html",
+  "TabPreview.dc.html",
+  "SavedGroups.dc.html",
+  "SeveralTabs.dc.html",
+  "MoveTab.dc.html",
+  "NameWindow.dc.html",
+  "FullScreen.dc.html",
+  "SiteSearch.dc.html",
+  "Share.dc.html",
+  "Playing.dc.html",
+  "SmallPlayer.dc.html",
+  "Cast.dc.html",
+  "Spelling.dc.html",
+  "AppWindow.dc.html",
+  "ExtensionOpen.dc.html",
+  "Settings.dc.html",
+  "SettingsPrivacy.dc.html",
+  "SettingsSites.dc.html",
+  "SettingsData.dc.html",
+  "History.dc.html",
+  "Downloads.dc.html",
+  "Bookmarks.dc.html",
+  "Passwords.dc.html",
+  "Extensions.dc.html",
+  "Clear.dc.html",
+  "Print.dc.html",
+  "Welcome.dc.html",
+  "Offline.dc.html",
+  "NotPrivate.dc.html",
+  "Dangerous.dc.html",
+  "Stopped.dc.html",
+  "Tasks.dc.html",
+  "Flags.dc.html",
+  "Version.dc.html",
+  "Graphics.dc.html",
+  "About.dc.html",
+  "InternalPages.dc.html",
+  "PdfViewer.dc.html",
+  "ViewSource.dc.html",
+  "SettingsColour.dc.html",
+  "SettingsShortcuts.dc.html",
+  "SettingsAddresses.dc.html",
+  "AddressForm.dc.html",
+  "SettingsCards.dc.html",
+  "SettingsFonts.dc.html",
+  "SettingsCaptions.dc.html",
+  "SettingsWords.dc.html",
+  "ExtensionPage.dc.html",
+  "ExtensionKeys.dc.html",
+  "Foundations.dc.html",
+  "Icons.dc.html",
+  "Menus.dc.html",
+  "Dialogs.dc.html",
+  "Features.dc.html",
+  "PagesMap.dc.html"
+ ],
+ "notes": {
+  "states": {
+   "x": 0,
+   "y": 900,
+   "text": "Every state",
+   "kind": "title1",
+   "maxW": 2480,
+   "page": "window"
+  }
+ },
+ "designSystems": []
+}

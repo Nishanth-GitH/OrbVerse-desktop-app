@@ -1,0 +1,96 @@
+// Screens added after the first design, for surfaces it left out. Same window, same kit, same sample sites.
+// Each board is a start state for the prototype. "act" is a script the picture maker runs before taking the picture.
+const at = (s, x) => ({ k: x.k, stack: [].concat(s), i: [].concat(s).length - 1, ...x });
+const T = (ids, cur) => ({ tabs: ids.map((s, i) => Array.isArray(s) ? at(s[0], { k: 't' + i, ...s[1] }) : at(s, { k: 't' + i })), cur: 't' + cur });
+const own = (...n) => ({ main: T(['tide', ...n.map((x) => 'o:' + x)], 1) });
+const g = { g1: { name: 'Trip', hue: 'Blue' } };
+const four = T(['tide', ['north', { g: 'g1' }], ['kiln', { g: 'g1' }], 'maps'], 0);
+const three = T(['tide', 'north', 'maps'], 0);
+const many = T([['wave', { pin: true, mute: true }], ['grid', { pin: true }], ['north', { g: 'g1' }], ['ferry', { g: 'g1' }], ['tide', { g: 'g1' }], ['rye', { g: 'g2' }], ['kiln', { g: 'g2' }], ['s:tide tables', { g: 'g3' }], ['s:rail passes', { g: 'g3' }], 'maps'], 4);
+const gg = { g1: { name: 'Trip', hue: 'Blue' }, g2: { name: 'Kitchen', hue: 'Orange' }, g3: { name: 'Work', hue: 'Green', shut: true } };
+const err = (f) => ({ main: T(['tide', 'e:' + f + '|ferry'], 1), groups: {} });
+const selectAll = `document.querySelector('input[aria-label="Address and search"]').focus();document.querySelector('input[aria-label="Address and search"]').select();`;
+const selectMoon = `(()=>{const p=[...document.querySelectorAll('p')].find(x=>x.textContent.startsWith('The reason'));const t=p.firstChild.firstChild||p.firstChild;const walk=document.createTreeWalker(p,NodeFilter.SHOW_TEXT);let n;while((n=walk.nextNode())){const i=n.data.indexOf('the moon');if(i>=0){const r=document.createRange();r.setStart(n,i);r.setEnd(n,i+8);const s=getSelection();s.removeAllRanges();s.addRange(r);break}}})()`;
+const hoverBar = `(async()=>{})()`;
+
+export default [
+  // The address bar, centred like Safari
+  { file: 'AddrCentred', title: 'Address bar at rest, centred', start: { main: four, groups: g } },
+  { file: 'AddrHover', title: 'Pointing at the address bar', start: { main: four, groups: g, barHover: true }, hover: 'button[aria-label^="Address:"]' },
+  { file: 'AddrSliding', title: 'Address bar sliding left after a click', start: { main: four, groups: g, slide: 0.55 } },
+  { file: 'AddrFocused', title: 'Address bar clicked, the whole address picked', start: { main: four, groups: g, focus: true, q: 'tidelines.example/harbour-time' }, act: selectAll },
+  { file: 'AddrTyping', title: 'Typing in the centred bar', start: { main: four, groups: g, focus: true, typed: true, q: 'old' } },
+  { file: 'AddrLoading', title: 'A page loading', start: { main: T(['tide', ['north', { g: 'g1' }], ['kiln', { g: 'g1' }], 'maps'], 1), groups: g, loading: true } },
+  { file: 'AddrNotSecure', title: 'A site that isn’t secure, centred', start: { main: T(['tide', 'north', 'maps'], 2), groups: {} } },
+  { file: 'AddrPrivate', title: 'Private window, centred', start: { win: 'priv', priv: T(['wave'], 0) } },
+  { file: 'AddrNewTab', title: 'New tab before you type', start: { main: T(['tide', 'new'], 1), groups: {} } },
+  { file: 'AddrLight', title: 'Centred bar, light, site using your location', theme: 'light', start: { main: four, groups: g, perms: { 'tide:Location': 'Allow' } } },
+  { file: 'AddrNarrow', title: 'Centred bar in a small window', w: 560, start: { main: many, groups: gg } },
+  { file: 'AddrMenu', title: 'Right-click the address bar', start: { main: four, groups: g, panel: 'ctx', of: 'addr', x: 560, y: 70 } },
+
+  // Right-click menus in the window
+  { file: 'MenuPage', title: 'Right-click the page', start: { main: four, groups: g, panel: 'ctx', of: 'page', x: 520, y: 250 } },
+  { file: 'MenuLink', title: 'Right-click a link, light', theme: 'light', start: { main: T(['tide', 'w:search.example|tide tables'], 1), groups: {}, panel: 'ctx', of: 'link', x: 420, y: 230 } },
+  { file: 'MenuImage', title: 'Right-click an image', start: { main: T(['kiln', 'tide'], 0), groups: {}, panel: 'ctx', of: 'image', x: 250, y: 360 } },
+  { file: 'MenuText', title: 'Right-click picked text', start: { main: four, groups: g, panel: 'ctx', of: 'text', x: 470, y: 572 }, act: selectMoon },
+
+  // A site asks for something
+  { file: 'AskCamera', title: 'A site asks for the camera and microphone', start: { main: four, groups: g, pops: [{ at: 'addr', w: 340, title: 'tidelines.example', text: 'wants to use your camera and microphone.', fields: [{ label: 'Camera', v: 'Built-in camera' }, { label: 'Microphone', v: 'Headset' }], lw: 80, btns: ['Block', 'This time', 'Always'], even: true }] } },
+  { file: 'CameraOn', title: 'A site using the camera', start: { main: four, groups: g, camOn: true, panel: 'site', perms: { 'tide:Camera': 'Allow', 'tide:Microphone': 'Allow' } } },
+  { file: 'AskNotify', title: 'A site asks to send notifications, light', theme: 'light', start: { main: four, groups: g, pops: [{ at: 'addr', title: 'tidelines.example', text: 'wants to send you notifications.', btns: ['Block', 'Allow'], even: true }] } },
+  { file: 'AskClipboard', title: 'A site asks to see what you copy', start: { main: four, groups: g, pops: [{ at: 'addr', title: 'tidelines.example', text: 'wants to see text and pictures you copy.', btns: ['Block', 'Allow'], even: true }] } },
+  { file: 'PopupBlocked', title: 'A pop-up was blocked', start: { main: four, groups: g, blocked: true, pops: [{ at: 'barRight', w: 340, title: 'Pop-up blocked', text: 'tidelines.example tried to open a window.', rows: [{ ic: 'app-window', t: 'tidelines.example/print-tides', k: 'Open' }], btns: ['Always allow', '*Done'] }] } },
+  { file: 'SiteSecure', title: 'About this site, encrypted', start: { main: four, groups: g, panel: 'site' } },
+
+  // Passwords, autofill, zoom, downloads
+  { file: 'SavePassword', title: 'Save a password', start: { main: four, groups: g, keyIcon: true, pops: [{ at: 'barRight', w: 340, title: 'Save password?', text: 'For tidelines.example', fields: [{ label: 'Name', v: 'harbourmaster' }, { label: 'Password', v: '••••••••••', eye: true }], btns: ['Never', '*Save'] }] } },
+  { file: 'UpdatePassword', title: 'Update a password, light', theme: 'light', start: { main: four, groups: g, keyIcon: true, pops: [{ at: 'barRight', w: 340, title: 'Update password?', text: 'harbourmaster on tidelines.example', fields: [{ label: 'Password', v: '••••••••••••', eye: true }], btns: ['Not now', '*Update'] }] } },
+  { file: 'Autofill', title: 'Fill a form from saved details', start: { main: T(['tide', 'maps'], 1), groups: {}, pops: [{ x: 32, y: 490, w: 320, rows: [{ ic: 'user', t: 'harbour@post.example', d: 'Home, 4 Quay Street' }, { ic: 'user', t: 'studio@kiln.example', d: 'Studio, 19 Salt Road' }, 0, { ic: 'settings', t: 'Manage addresses' }] }] } },
+  { file: 'SaveCard', title: 'Save a payment card', start: { main: T(['tide', 'kiln'], 1), groups: {}, pops: [{ at: 'barRight', w: 340, title: 'Save this card?', text: 'Kept on this device only. Orbverse asks for your device’s password before filling it.', rows: [{ ic: 'credit-card', t: 'Everyday card', d: 'Ends in 4242, runs out 08/29' }], btns: ['No thanks', '*Save'] }] } },
+  { file: 'Zoom', title: 'Zoom changed for one site', start: { main: four, groups: g, zoomIcon: true, zoom: 110, pops: [{ at: 'barRight', w: 300, title: '110%', text: 'Only on tidelines.example', btns: ['−', '+', 'Reset'], even: true }] } },
+  { file: 'DownloadBubble', title: 'Downloads while they run', start: { main: four, groups: g, dls: [{ name: 'tide-table-2027.pdf', size: '2 MB', p: 0.62 }, { name: 'winter-64n.zip', size: '48 MB', p: 1 }], pops: [{ title: 'Downloads', w: 340, rows: [{ ic: 'file', t: 'tide-table-2027.pdf', d: '1.2 of 2 MB, 3 seconds left', p: 0.62, b: 'Pause' }, { ic: 'file', t: 'winter-64n.zip', d: '48 MB, done', b: 'Open' }, { ic: 'file', t: 'sheet-2-salt-road.tif', d: '12 MB, done', b: 'Open' }, 0, { ic: 'folder', t: 'Open the downloads folder' }, { ic: 'download', t: 'All downloads', k: 'Ctrl J' }] }] } },
+  { file: 'DownloadDanger', title: 'A download that may be harmful, light', theme: 'light', start: { main: four, groups: g, dls: [{ name: 'setup.exe', size: '3 MB', p: 0.99 }], pops: [{ title: 'Downloads', w: 340, rows: [{ ic: 'triangle-alert', icTone: 'caution', t: 'setup.exe', d: 'Isn’t downloaded often. It may be harmful.', tone: 'caution', b: 'Delete', bMain: true }, { ic: 'file', t: 'tide-table-2027.pdf', d: '2 MB, done', b: 'Open' }, 0, { ic: 'download', t: 'All downloads', k: 'Ctrl J' }], note: 'To keep setup.exe anyway, open All downloads.' }] } },
+
+  // Tabs
+  { file: 'Sleeping', title: 'Sleeping tabs, and the preview of one', start: { main: T(['tide', 'north', 'kiln', 'maps', 'wave'], 0), groups: {}, sleep: ['t2', 't3', 't4'], hover: { k: 't2', x: 460, y: 42 } } },
+  { file: 'FindNone', title: 'Find in page with no matches', start: { main: four, groups: g, finding: true, fq: 'ebb tide' } },
+  { file: 'SwipeBack', title: 'Swipe back with two fingers', start: { main: T([['tide', {}], 'north'], 0), groups: {}, gesture: true } },
+
+  // Prompts in the window
+  { file: 'RestorePages', title: 'Orbverse closed by accident', start: { main: T(['new'], 0), groups: {}, pops: [{ title: 'Orbverse closed by accident', text: 'Your 7 tabs and 2 groups can come back.', btns: ['Not now', '*Bring back'] }] } },
+  { file: 'UpdateReady', title: 'A new version is out', start: { main: four, groups: g, pops: [{ title: 'A new version is out', text: 'Orbverse [VERSION] has security fixes. It downloads from the Orbverse releases page.', btns: ['Later', '*Get it'] }] } },
+  { file: 'DefaultBrowser', title: 'Make Orbverse the default browser', start: { main: T(['new'], 0), groups: {}, pops: [{ at: 'left', title: 'Open links in Orbverse?', text: 'Windows asks you to pick it in its own settings.', btns: ['Not now', '*Make default'] }] } },
+  { file: 'Alert', title: 'A site shows a message', start: { main: four, groups: g, pops: [{ at: 'mid', modal: true, title: 'tidelines.example says', text: 'Your tide list is saved.', btns: ['*OK'] }] } },
+  { file: 'Confirm', title: 'A site asks you to confirm, light', theme: 'light', start: { main: four, groups: g, pops: [{ at: 'mid', modal: true, title: 'tidelines.example asks', text: 'Delete the list “Spring tides”?', btns: ['Cancel', '*OK'] }] } },
+  { file: 'LeaveSite', title: 'Leave a page with unsaved changes', start: { main: T(['tide', 'film'], 1), groups: {}, pops: [{ at: 'mid', modal: true, title: 'Leave this page?', text: 'What you typed may be lost.', btns: ['Stay', '*Leave'] }] } },
+  { file: 'SignIn', title: 'A site asks for a name and password', start: { main: T(['tide', 'new'], 1), groups: {}, pops: [{ at: 'mid', modal: true, w: 360, title: 'ferry.example wants a password', text: 'The connection is encrypted.', fields: [{ ph: 'Name', focus: true }, { ph: 'Password' }], btns: ['Cancel', '*Sign in'] }] } },
+  { file: 'Unresponsive', title: 'A page stops answering', start: { main: four, groups: g, pops: [{ at: 'mid', modal: true, title: 'This page isn’t answering', text: 'tidelines.example. Wait for it, or close it to free the tab.', btns: ['Close page', '*Wait'] }] } },
+
+  // Error pages
+  { file: 'ErrNoSite', title: 'A site that can’t be found', start: err('dns') },
+  { file: 'ErrTimeout', title: 'A site taking too long', start: err('timeout') },
+  { file: 'ErrBlocked', title: 'A blocked page', start: err('blocked') },
+  { file: 'ErrMemory', title: 'A page out of memory', start: err('memory') },
+  { file: 'ErrCertDate', title: 'A certificate that ran out, light', theme: 'light', start: err('certdate') },
+
+  // Workspaces and profiles
+  { file: 'Workspaces', title: 'Workspaces page', start: own('workspaces') },
+  { file: 'WorkspaceSwitch', title: 'Switch workspace from the menu', start: { main: four, groups: g, panel: 'ws' } },
+  { file: 'WorkspaceNew', title: 'Name a new workspace', start: { main: four, groups: g, pops: [{ title: 'New workspace', text: 'Starts with a new tab. Your other tabs stay in Home.', fields: [{ v: 'Harbour research', focus: true }], btns: ['Cancel', '*Create'] }] } },
+  { file: 'ProfilePicker', title: 'Profile picker when Orbverse starts', start: { main: T(['new'], 0), groups: {}, full: true, pops: [{ at: 'mid', y: 190, w: 400, pad: '8px', title: 'Who’s browsing?', text: 'Each profile keeps its own history, passwords and extensions.', rows: [{ av: 'P', avS: 44, t: 'Personal', d: 'Last used today' }, { av: 'W', avS: 44, t: 'Work', d: 'Last used yesterday' }, 0, { ic: 'plus', t: 'Add profile' }, { ic: 'hat-glasses', t: 'Private window' }, 0, { t: 'Show this when Orbverse starts', toggle: true }] }] } },
+  { file: 'ProfileSwitch', title: 'Switch profile from the menu', start: { main: four, groups: g, profiles: true, panel: 'prof' } },
+  { file: 'Profiles', title: 'Profiles page', start: own('profiles') },
+
+  // Optional AI, off by default
+  { file: 'AiModeSuggest', title: 'AI Mode in the suggestions, when turned on', start: { main: four, groups: g, focus: true, typed: true, q: 'why do tides lag the moon', aimode: true } },
+  { file: 'AiPanel', title: 'AI panel, when turned on', start: { main: four, groups: g, ai: 'panel', aiPick: 0 } },
+
+  // Empty states, light theme, laptop size
+  { file: 'HistoryEmpty', title: 'History with nothing in it', start: { ...own('history'), hist: [] } },
+  { file: 'DownloadsEmpty', title: 'Downloads with nothing in it, light', theme: 'light', start: { ...own('downloads'), dls: [] } },
+  { file: 'BookmarksEmpty', title: 'Bookmarks with nothing in it', start: { ...own('bookmarks'), marks: [] } },
+  { file: 'MenuLight', title: 'The menu, light', theme: 'light', start: { main: four, groups: g, panel: 'menu' } },
+  { file: 'NewTabLight', title: 'New tab, light', theme: 'light', start: { main: T(['new'], 0), groups: {}, focus: true } },
+  { file: 'SettingsLight', title: 'Settings, appearance, light, with the address bar choice', theme: 'light', start: own('settings/appearance') },
+  { file: 'Laptop', title: 'A 1366 × 768 laptop screen', w: 1366, h: 768, start: { main: many, groups: gg } }
+].map((b) => ({ ...b, file: b.file + '.dc.html', page: 'new', x: 0, y: 0, w: b.w || 1200, h: b.h || 760 }));

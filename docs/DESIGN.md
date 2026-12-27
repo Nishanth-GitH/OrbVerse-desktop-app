@@ -1,0 +1,419 @@
+# ORBVERSE design spec
+
+This document is the engineering-facing summary of the owner's ORBVERSE UI design. It covers the tokens, the components, every designed screen and the Chromium surface it maps to, the gaps the original design left open, and the screens added to close them. It also lists where the design conflicts with `docs/PLAN.md` and with earlier instructions.
+
+The design files are in `design/`:
+
+| Path | What it is |
+|---|---|
+| `design/pictures/*.png` | The owner's 72 original screens. They are unchanged. |
+| `design/pictures-new/*.png` | 61 new pictures: 60 screens for surfaces the original left out, plus the `AddressBar.png` sheet. |
+| `design/Orbverse.html` | A clickable prototype that works offline and includes every original and new screen. Open `Orbverse.html#AddrCentred`, for example. |
+| `design/source/` | The design's own readable source. Rebuild instructions are at the end of this document. |
+| `design/DESIGN-GUIDE.md` | The designer's original guide. It records the owner's decisions and is still the reference for wording and intent. |
+| `design/licences/` | Licence notices for Lucide, Geist, Newsreader and React. |
+
+Status words used below:
+
+- **Covered**: an original picture shows the surface.
+- **Partly**: the original shows it only as a spec sheet (`Menus.png`, `Dialogs.png`, `Features.png`), or shows a different state.
+- **Missing**: no original design.
+- **New**: drawn in `design/pictures-new/`.
+
+---
+
+## 1. Design tokens
+
+### 1.1 Colour
+
+The default palette is monochrome. There is no accent colour: white marks the main button in dark mode, and black in light mode.
+
+| Token | Dark | Light | Use |
+|---|---|---|---|
+| `base` | `#191919` | `#F7F7F7` | Window frame, tab row, address row, new tab page, Orbverse pages |
+| `fill` | `#272727` | `#E9E9E9` | Address bar at rest, current tab, filled buttons |
+| `pop` | `#242424` | `#FFFFFF` | Menus, prompts, bubbles, find bar, hover card |
+| `sel` | `#323232` | `#EFEFEF` | Picked option, hovered row, address bar while typing, secondary pill buttons, input fields inside prompts |
+| `ink` | `#F2F2F2` | `#171717` | Active text and icons; main button background |
+| `dim` | `#A0A0A0` | `#5E5E5E` | Everything else: secondary text and idle icons |
+| `off` | `#6B6B6B` | `#8A8A8A` | Track of a switch that is off |
+| `caution` | `#F5A524` | `#9A4D00` | Not secure, bad certificate, dangerous site or file |
+| `live` | `#FF7A70` | `#C8281E` | A site is using your location, camera or microphone |
+| `edge` (shadow) | `0 12px 48px rgba(0,0,0,.55)` | `0 12px 48px rgba(0,0,0,.16)` | The only shadow. Used on floating panels. |
+| Hover on the address bar *(new)* | 50 % `fill` + 50 % `sel` (`#2D2D2D`) | (`#ECECEC`) | Pointing at the centred bar |
+| Selection in the address bar *(new)* | `ink` at 26 % | `ink` at 26 % | The full address picked on focus |
+| Page-modal scrim *(new)* | `rgba(0,0,0,.45)` | `rgba(0,0,0,.16)` | Behind JS dialogs and HTTP auth. It covers the page only, from y = 84 down. |
+| Find highlight | `#FFE9B8`, current `#FFB224`, text `#171717` | same | Find in page |
+
+Tab group colours: each group's name is drawn in its colour, on a pill of the same colour at 12 % (`1F` alpha in dark, `1A` in light).
+
+| Group | Dark | Light |
+|---|---|---|
+| Gray | `#A8A8A8` | `#5C5C5C` |
+| Blue | `#7FB0FF` | `#2457C5` |
+| Red | `#FF8A80` | `#B3261E` |
+| Yellow | `#E9C46A` | `#7A5A00` |
+| Green | `#7FD1A0` | `#1E6B3C` |
+| Pink | `#F29AC0` | `#A3275F` |
+| Purple | `#BFA2FF` | `#6233C4` |
+| Cyan | `#74D3DC` | `#0B6470` |
+| Orange | `#F2A268` | `#9A4D00` |
+
+**Window tint** (Settings, Appearance, Colour) mixes the hue into `base`, `fill`, `pop` and `sel`:
+
+- Dark: 7 % into `base`, 10 % into `fill`.
+- Light and the remaining amounts: see `tones()` in `design/source/src/more.js`.
+
+Grey text must keep at least 4.5:1 contrast on every tint.
+
+New-screen avatars (profiles) use the group hues: initials in the hue, on the hue at 20 % in dark and 15 % in light.
+
+### 1.2 Type
+
+UI text is Geist. Technical values use Geist Mono. The sample web pages use Newsreader, but that font is sample content only.
+
+| Style | Size / line height | Weight |
+|---|---|---|
+| Window, menus, rows | 13 / 20 | 400 |
+| Group name, prompt title | 13 / 20 | 500 |
+| Page title (Orbverse pages) | 24 / 32 | 500 |
+| Error title | 28 / 34 | 500 |
+| Error body | 15 / 23 | 400 |
+| Technical values (Geist Mono) | 13 / 20 (12 on error codes) | 400 |
+
+Wording uses British spelling ("Colour") and short, plain sentences.
+
+### 1.3 Size and shape
+
+| Part | Value |
+|---|---|
+| Tab row | 40 high. Tabs 32 high, 12 corners, up to 220 wide. Below 96 wide, every tab except the current one shrinks to its icon (36). Gap between tabs 4. |
+| Window buttons | 46 × 40 (Windows style) |
+| Address row | 44 high, padding `0 8 6`. Bar 36 high, radius 18 (fully round), fills the width. |
+| Toolbar buttons | 32 × 32, radius 16 |
+| Icons | Lucide, 16 px, stroke 1.5. 14 px inside the address bar and on close buttons. 20 for the swipe arrow, 24 on error pages. |
+| Menus | 272 wide (context menus 264), radius 18, padding 8. Rows 32 high, radius 10, padding `0 12`. Sets are separated by an 8 px gap, never a line. |
+| Prompts | 320–360 wide, radius 18, padding 18, gap 14. Buttons are 32-high pills with 14 padding. In permission prompts all buttons are equal: 34 high, `flex: 1`, all `sel`. |
+| Two-line rows (lists, downloads, side panel) | 48 min height, padding `6 12`, radius 12 |
+| Fields | 34–36 high, fully round, `sel` (in prompts) or `fill` (on pages) |
+| Pages | 704 wide; 960 with a section list on the left (170 wide). Rows 44, 28 between sets. |
+| Switch | 36 × 22, knob 16. On: track `ink`, knob `base`. Off: track `off`, knob `pop`. |
+| Loading | 2 px line under the address row, `ink`, scaleX animation over 0.9 s. None under reduced motion. |
+| Bookmarks bar | 34 high, off by default |
+| Side panel | 300 wide (new AI panel: 340) |
+| Split view gap | 8 |
+| Focus | 2 px ring in `dim`, offset 1. Keyboard focus only (`:focus-visible`). |
+
+Shape rules: no lines between rows, no outlines on tabs, fields or prompts. Use soft fills instead. Corners are 12 on tabs, 18 on menus and prompts, and fully round on buttons and fields.
+
+### 1.4 Motion
+
+Motion is nearly absent:
+
+- The loading bar runs for 0.9 s.
+- *(New)* The address-bar slide runs for 180 ms ease-out, using the flex-grow ratio in §2.1.
+- Both are disabled under `prefers-reduced-motion`.
+
+---
+
+## 2. Components
+
+### 2.1 Address bar, centred (new; replaces the original at-rest state)
+
+This follows the user's requirement: the bar works exactly like Safari.
+
+| State | Spec | Picture |
+|---|---|---|
+| At rest | The bar keeps its full width. The left inside slot is a spacer equal to the right slot. The centre holds a 14 px `lock` in `dim`, a 6 px gap, then the domain in `ink` with `www.` stripped. Reload (26 × 26, radius 13, 14 px icon) sits inside the bar on the right. Back and Forward stay outside on the left. Bar padding is `0 5`. | `AddrCentred` |
+| Hover | Bar background is the hover mix. Text cursor. Reload hover uses `sel`. | `AddrHover` |
+| Click or Ctrl L | The domain slides from centre to the left edge while the path fades in, in `dim`, after it. Implementation: left spacer `flex-grow = (1−s)/(1+s)`, right spacer `flex-grow = 1`, path absolutely positioned after the domain with `opacity = s`, s from 0 to 1 over 180 ms. | `AddrSliding` |
+| Focused | The field takes over, left-aligned, with the full address picked (selection = `ink` at 26 %). Background `sel`. Reload and the live icons hide. Esc or a blur slides it back. | `AddrFocused` |
+| Typing | As in the original design (`Typing.png`): the suggestion popup is `pop`, radius 18, at 42 px under the bar top. | `AddrTyping` |
+| Loading | Reload inside the bar becomes Stop (`x`). The 2 px line runs under the address row. | `AddrLoading` |
+| Not secure / bad certificate | `triangle-alert` plus "Not secure" in `caution`, in place of the lock | `AddrNotSecure`, `ErrCertDate` |
+| Private | `hat-glasses` in `dim` before the lock | `AddrPrivate` |
+| Empty (new tab, unfocused) | 14 px `search` plus "Search or enter address" in `dim`, centred | `AddrNewTab` |
+| Live and status icons | 24-wide slots, right of the text and before Reload: map-pin or camera in `live`; key, zoom or blocked pop-up in `ink`/`dim`. The left spacer grows by 30 per icon so the domain stays centred on the whole bar. | `AddrLight`, `CameraOn`, `PopupBlocked`, `SavePassword`, `Zoom` |
+| Small window | Same rules at 560 wide | `AddrNarrow` |
+| Right-click | The original "The address bar" menu, now in place. "Always show full address" switches the bar to the original design. | `AddrMenu` |
+| Setting | Settings, Appearance, "Address bar: Centred \| Full address". Centred is the default. | `SettingsLight` |
+
+Sheet: `design/pictures-new/AddressBar.png`.
+
+Prompts that come from the site (permissions, About this site) now open centred under the lock (`left = barCentre − width/2`). Prompts about the browser's own icons (password key, zoom, pop-up blocked) open under the right end of the bar.
+
+### 2.2 Prompt card
+
+The prompt card is the one shape from `Dialogs.png`:
+
+- Background `pop`, radius 18, padding 18, gap 14, `edge` shadow.
+- A title (500), with an optional second line in `dim`, or in `caution`/`live` for warnings.
+- Optional labelled fields (34 high, `sel`, fully round, label column 72–80 wide in `dim`).
+- Optional rows. Buttons are right-aligned pills. The main button is `ink` with `base` text; the others are `sel`.
+- In permission prompts the buttons are equal, so no button pushes the user.
+
+Anchors:
+
+| Anchor | Use |
+|---|---|
+| Under the bar centre | The site asks |
+| Under the bar's right end | Browser icons |
+| Under the menu button | Browser messages: restore, update, downloads |
+| Page centre at y = 220 with scrim | The page has to wait: alert, confirm, beforeunload, HTTP auth, unresponsive |
+
+### 2.3 Menu panel
+
+Menu panels use the same card with padding 8 and no buttons. They contain:
+
+- Rows 32 high, radius 10, with 16 px icons in `dim` and shortcuts in `dim` on the right.
+- A `chevron-right` on rows that open a submenu.
+- A `check` on the picked row.
+
+Two-line rows (48 min height) are used for downloads, profiles and workspaces. Progress is a 2 px track in `sel` with fill in `ink`, under the second line.
+
+### 2.4 Other components (from the original design)
+
+| Component | Spec |
+|---|---|
+| Tab strip | See §1.3. Close button only on the current tab and the hovered tab. Pinned tabs are icon-only and come first. Speaker icons at 14 px. |
+| Hover card | 256 wide, `pop`, radius 18. Contains a 140-high page thumbnail (radius 12), title and host. *(New)* Sleeping tabs add a `moon` line: "Sleeping. 140 MB freed". Sleeping tabs are drawn at 50 % opacity in the strip. |
+| Find bar | 320 × 44, radius 22, top-right at y 86. Shows count text in `dim` and chevron up, chevron down and close. *(New)* With no hits it reads "No matches". |
+| Segmented pick | 28 high pills; picked = `sel` and `ink`, others transparent and `dim` |
+| Error page | Max 480 wide, top padding 150. Optional 24 px caution triangle, 28/34 title, 15/23 body in `dim`, `fill` pill buttons (36 high), and the error code in Geist Mono 12 `dim`. |
+| Swipe arrow *(new)* | A 48 px circle in `pop` with `edge` shadow and a 20 px arrow, 20 px from the left edge, vertically centred |
+
+---
+
+## 3. Inventory: original screens and the Chromium surface each maps to
+
+Chromium paths are relative to `src/`. **[U]** marks paths that still need checking against the Chromium revision we build on.
+
+### 3.1 Window
+
+| Picture | Surface | Chromium area |
+|---|---|---|
+| Main | Whole window, clickable | `chrome/browser/ui/views/frame/browser_view.cc` |
+| NewTab | New tab page (empty, bar focused) | Custom NTP WebUI (`chrome://newtab`, PLAN §6.4) |
+| Groups | Tab strip with groups, pinned and muted tabs | `chrome/browser/ui/views/tabs/tab_strip.cc`, `tab_group_header.cc` |
+| GroupEdit | Tab group editor bubble | `tabs/tab_group_editor_bubble_view.cc` |
+| TabMenu | Tab context menu | `chrome/browser/ui/tabs/tab_menu_model.cc` |
+| SideTabs | Vertical tabs | `views/tabs/vertical/…` (`vertical_tab_strip_region_view.cc`) [U] |
+| Split | Split view | `chrome/browser/ui/views/frame/multi_contents_view.cc` [U] |
+| SearchTabs | Tab search bubble | `chrome/browser/resources/tab_search/` (WebUI) |
+| Typing | Omnibox popup | `views/omnibox/omnibox_popup_view_views.cc`, `omnibox_result_view.cc` |
+| Menu, More | App menu and "More" submenu | `chrome/browser/ui/toolbar/app_menu_model.cc`, `views/toolbar/browser_app_menu_button.cc` |
+| SideList | Side panel (reading list) and bookmarks bar | `views/side_panel/`, `views/bookmarks/bookmark_bar_view.cc` |
+| NotSecure | Page info bubble, insecure | `views/page_info/page_info_bubble_view.cc` |
+| Permission | Permission prompt (location) | `views/permissions/permission_prompt_bubble_base_view.cc` |
+| Find | Find bar and download icon | `views/find_bar_view.cc`, `views/download/bubble/` |
+| Reading | Reading mode | `chrome/browser/resources/side_panel/read_anything/` |
+| Private | Incognito window | Frame and omnibox incognito styling |
+| Narrow | Window at 560 px | Layout constants |
+| TabPreview | Tab hover card | `views/tabs/tab_hover_card_bubble_view.cc` |
+| SavedGroups | Saved tab groups on the bookmarks bar | `views/bookmarks/saved_tab_groups/` |
+| SeveralTabs | Multi-select tab menu | `tab_menu_model.cc` |
+| MoveTab | Move tab to window submenu | `tab_menu_model.cc` |
+| NameWindow | Name window dialog | `views/frame/browser_frame…` / `name_window` dialog [U] |
+| FullScreen | Fullscreen exit hint | `views/exclusive_access_bubble_views.cc` |
+| SiteSearch | Omnibox keyword mode | `views/omnibox/omnibox_view_views.cc` keyword chip |
+| Share | Copy link and QR code bubble | `views/qrcode_generator/`, `sharing_hub` |
+| Playing | Global media controls | `views/global_media_controls/` |
+| SmallPlayer | Picture in picture | `views/overlay/video_overlay_window_views.cc` |
+| Cast | Cast dialog | `views/media_router/cast_dialog_view.cc` |
+| Spelling | Text-box context menu with spelling | `chrome/browser/renderer_context_menu/render_view_context_menu.cc` |
+| AppWindow | PWA window | `views/frame/web_app_frame_toolbar_view.cc` |
+| ExtensionOpen | Pinned extension popup | `views/extensions/extensions_toolbar_container.cc` |
+
+### 3.2 Orbverse pages (WebUI)
+
+| Picture | Page |
+|---|---|
+| Settings, SettingsPrivacy, SettingsSites, SettingsData, SettingsColour, SettingsShortcuts, SettingsAddresses, AddressForm, SettingsCards, SettingsFonts, SettingsCaptions, SettingsWords, About | `chrome://settings/*` (`chrome/browser/resources/settings/`) |
+| History | `chrome://history` |
+| Downloads | `chrome://downloads` |
+| Bookmarks | `chrome://bookmarks` |
+| Passwords | `chrome://password-manager` |
+| Extensions, ExtensionPage, ExtensionKeys | `chrome://extensions` |
+| Clear | `chrome://settings/clearBrowserData` (shown as its own page) |
+| Print | Print preview (`chrome/browser/resources/print_preview/`) |
+| Welcome | `chrome://intro` / first run (`chrome/browser/ui/views/first_run…`) [U] |
+| Offline, NotPrivate, Dangerous, Stopped | Net error page (`components/neterror/`), SSL interstitial (`components/security_interstitials/`), Safe Browsing interstitial, sad tab (`chrome/browser/ui/views/sad_tab_view.cc`) |
+| Tasks | Task manager (`views/task_manager_view.cc`) |
+| Flags | `chrome://flags` |
+| Version, Graphics | `chrome://version`, `chrome://gpu`. These two are the worked examples of the "shared layout" used for 75 internal pages. |
+| InternalPages | `chrome://chrome-urls` (shown as `orbverse://pages`) |
+| PdfViewer | `chrome/browser/resources/pdf/` |
+| ViewSource | `view-source:` |
+
+### 3.3 Spec sheets
+
+| Sheet | Contents |
+|---|---|
+| Foundations | Tokens |
+| Icons | Lucide icon map |
+| Menus | 12 context menus |
+| Dialogs | 15 prompts |
+| Features | Every Chromium feature and where it went |
+| PagesMap | Every `chrome://` page and how it is handled |
+
+---
+
+## 4. Gap analysis
+
+| Surface | Status before | Now | Extends | Picture(s) |
+|---|---|---|---|---|
+| Safari-style centred address bar: rest, hover, slide, focused, typing, loading, not secure, private, empty, light, narrow | Missing (the original bar is left-aligned with the path) | **New** | Main, Typing, NotSecure | `AddressBar`, `AddrCentred`, `AddrHover`, `AddrSliding`, `AddrFocused`, `AddrTyping`, `AddrLoading`, `AddrNotSecure`, `AddrPrivate`, `AddrNewTab`, `AddrLight`, `AddrNarrow` |
+| Address bar right-click | Partly (Menus sheet) | **New** | Menus | `AddrMenu` |
+| Page context menu | Partly (Menus sheet) | **New** | Menus | `MenuPage` |
+| Link, image and selected-text menus | Partly (Menus sheet) | **New** | Menus | `MenuLink` (light), `MenuImage`, `MenuText` |
+| Text-box, tab, tab-group, bookmark and extension menus | Covered (Spelling, TabMenu, GroupEdit, SavedGroups) or sheet | Unchanged | — | — |
+| Download bubble while running | Partly (icon in Find; Downloads page) | **New** | Find, Downloads | `DownloadBubble` |
+| Dangerous download warning | Partly (Dialogs card) | **New** | Dialogs | `DownloadDanger` (light) |
+| HTTP basic auth | Partly (Dialogs card) | **New** | Dialogs | `SignIn` |
+| JS alert, confirm and prompt | Partly (Dialogs cards) | **New**: alert and confirm. Prompt stays on the sheet. | Dialogs | `Alert`, `Confirm` (light) |
+| beforeunload "Leave this page?" | Partly (Dialogs card) | **New** | Dialogs | `LeaveSite` |
+| Page unresponsive | Missing | **New** | Dialogs | `Unresponsive` |
+| Certificate interstitial variants | Covered (authority invalid) | **New**: expired certificate | NotPrivate | `ErrCertDate` (light) |
+| Page info bubble, secure | Partly (insecure variant only) | **New** | NotSecure | `SiteSecure`, `CameraOn` |
+| Permission: location | Covered | — | Permission | — |
+| Permission: camera and microphone (with device pick) | Missing | **New** | Permission | `AskCamera` |
+| Camera or microphone in use | Partly (Features lists `camera`/`mic` icons) | **New** | NotSecure | `CameraOn` |
+| Permission: notifications | Missing | **New** | Permission | `AskNotify` (light) |
+| Permission: clipboard | Missing | **New** | Permission | `AskClipboard` |
+| Pop-up blocked | Missing | **New** | — | `PopupBlocked` |
+| Password save and update | Partly (Dialogs card) | **New** | Dialogs | `SavePassword`, `UpdatePassword` (light) |
+| Autofill dropdown | Missing (Dialogs has "Use your saved address?") | **New** | Dialogs | `Autofill` |
+| Save payment card | Missing | **New** | SettingsCards | `SaveCard` |
+| Zoom bubble | Partly (zoom row in the menu) | **New** | Menu | `Zoom` |
+| Find with no results | Partly (logic only) | **New** | Find | `FindNone` |
+| Sad tab / crash | Covered (Stopped) | — | — | — |
+| Out of memory | Missing | **New** | Stopped | `ErrMemory` |
+| Restore pages after crash | Partly (Dialogs card) | **New** | Dialogs | `RestorePages` |
+| Update available / relaunch | Partly (Dialogs card "An update is ready") | **New**: reworded for an opt-in GitHub check | Dialogs, About | `UpdateReady` |
+| Error pages: DNS, timeout, blocked | Missing (only offline) | **New** | Offline | `ErrNoSite`, `ErrTimeout`, `ErrBlocked`. Connection reset is defined in data (`FAULTS.reset`) but not drawn. |
+| Profile picker and switcher (local, no accounts) | Missing; left out as "accounts" | **New**, needs owner decision | Menu | `ProfilePicker`, `ProfileSwitch`, `Profiles` |
+| Workspaces: switcher, create, manage, export and import | Missing | **New** | Menu, Settings | `WorkspaceSwitch`, `WorkspaceNew`, `Workspaces` |
+| Reading list | Covered (SideList) | — | — | — |
+| Tab hover card | Covered | — | — | — |
+| Tab audio and muted | Covered (Groups, Playing) | — | — | — |
+| Sleeping (discarded) tabs | Missing | **New** | TabPreview | `Sleeping` |
+| Overscroll back and forward arrow | Missing | **New** | — | `SwipeBack` |
+| Right-drag mouse-gesture trail | Missing | Skipped. PLAN §7.1 recommends an extension in v1. | — | — |
+| AI Mode search option | Missing | **New** (off by default) | Typing | `AiModeSuggest` |
+| AI side panel | Missing | **New**: setup state (off by default) | SideList | `AiPanel` |
+| First run | Covered (Welcome, one page) | — | — | — |
+| Default-browser prompt | Partly (button on Welcome) | **New** | Dialogs | `DefaultBrowser` |
+| `orbverse://pages` list | Covered (InternalPages) | — | — | — |
+| Empty history, downloads and bookmarks | Partly (generic "Nothing here yet") | **New**: specific wording | History etc. | `HistoryEmpty`, `DownloadsEmpty` (light), `BookmarksEmpty` |
+| Light theme of key screens | Partly (11 light originals) | **New**: menu, new tab, settings, plus light variants above | — | `MenuLight`, `NewTabLight`, `SettingsLight` |
+| 1366 × 768 laptop | Missing (1200 and 560 only) | **New** | Groups | `Laptop` (1366 × 768) |
+| Loading state | Partly (2 px bar in code) | **New** | — | `AddrLoading` |
+| Picture in picture, media hub, cast, fullscreen hint | Covered | — | — | — |
+| Translate | Removed (needs Google) | Skipped | — | — |
+| OS file picker | OS-owned | Skipped | — | — |
+| JS `prompt()`, external protocol, screen share picker, Bluetooth, extension install, passkey | Partly (Dialogs cards only) | Not placed in the window. The cards are enough to build from. | Dialogs | — |
+| Skeleton loading of Orbverse pages | Missing | Not drawn. Orbverse pages are local and fast. | — | — |
+
+Totals: the design has 72 original pictures, 66 screens and 6 spec sheets. The checklist above has 51 surfaces. Before this work, 10 were covered, 20 partly covered, 19 missing and 2 skipped on purpose (Translate needs Google; the file picker belongs to the OS). 37 rows now have new pictures. 61 new pictures were made: 60 screens plus 1 sheet.
+
+---
+
+## 5. New screens
+
+All new pictures are 1200 × 760, apart from `Laptop` (1366 × 768) and `AddressBar` (a 1280 wide sheet). They are in `design/pictures-new/`:
+
+| Group | Files |
+|---|---|
+| Address bar | `AddressBar`, `AddrCentred`, `AddrHover`, `AddrSliding`, `AddrFocused`, `AddrTyping`, `AddrLoading`, `AddrNotSecure`, `AddrPrivate`, `AddrNewTab`, `AddrLight`, `AddrNarrow`, `AddrMenu` |
+| Context menus | `MenuPage`, `MenuLink`, `MenuImage`, `MenuText` |
+| Site asks | `AskCamera`, `CameraOn`, `AskNotify`, `AskClipboard`, `PopupBlocked`, `SiteSecure` |
+| Passwords and forms | `SavePassword`, `UpdatePassword`, `Autofill`, `SaveCard` |
+| Zoom and downloads | `Zoom`, `DownloadBubble`, `DownloadDanger` |
+| Tabs and page | `Sleeping`, `FindNone`, `SwipeBack` |
+| Browser messages | `RestorePages`, `UpdateReady`, `DefaultBrowser` |
+| Page has to wait | `Alert`, `Confirm`, `LeaveSite`, `SignIn`, `Unresponsive` |
+| Error pages | `ErrNoSite`, `ErrTimeout`, `ErrBlocked`, `ErrMemory`, `ErrCertDate` |
+| Workspaces | `Workspaces`, `WorkspaceSwitch`, `WorkspaceNew` |
+| Profiles | `ProfilePicker`, `ProfileSwitch`, `Profiles` |
+| AI (off by default) | `AiModeSuggest`, `AiPanel` |
+| Empty, light, laptop | `HistoryEmpty`, `DownloadsEmpty`, `BookmarksEmpty`, `MenuLight`, `NewTabLight`, `SettingsLight`, `Laptop` |
+
+The new screens come from the design's own template (`main.html`), kit and sample data, so they share every token and component. The additions are:
+
+- `src/extra.js`
+- `boards-new.mjs`
+- A generic prompt-card block, the centred-bar block, the AI aside and the swipe arrow in `main.html`
+- Three rules in `style.css`
+- "Workspaces" and "Profiles" rows in the app menu. The Profiles row shows only when there is more than one profile.
+
+`app.js` changed only by appending icon names to `ICONS`. `more.js` is unchanged; `build.mjs` and `standalone.mjs` gained the icon names and the `extra.js` include.
+
+Known limit: `ProfilePicker` shows the picker card on an empty frame. The real picker is its own small window, and its window buttons are not drawn.
+
+---
+
+## 6. Conflicts that need the owner's decision
+
+1. **Centred address bar and the designer's guide.** `DESIGN-GUIDE.md` says the owner turned down a centred bar ("nah i think the existing is fine"). The owner's latest instruction asks for a bar that is "exactly like Safari". The new screens follow the latest instruction and make Centred the default. Full address stays available as a setting, so either choice is cheap to keep.
+2. **Lock icon or tune icon.** The user asked for a security icon in the centred bar, so the new screens use a `lock`. The original design, and Chromium since M117, use the "tune" (sliders) icon, because users read a lock as "this site is safe". Pick one before M3.
+3. **Accent colour and font.** The master prompt and PLAN §5.1 say accent `#0E7AFF` and Inter. The design is monochrome with no accent, uses Geist (the owner said "use Geist"), and shows `#0E7AFF` only in the logo. PLAN §5.1 also specifies 4/6 px radii, 1 px borders on popups, no shadows and borders between areas. The design uses 12/18/full-round corners, no lines and one soft shadow. Recommendation: the design wins for the UI. Keep `#0E7AFF` for the brand mark only, and update PLAN §5.1, the "custom accent" setting and the Inter-font tasks (PLAN §5.3, M5 "Inter UI font option").
+4. **Sizes.** PLAN §5.4 targets a 36 px toolbar, a 28 px omnibox and 28 px buttons. The design uses a 44 px address row, a 36 px bar and 32 px buttons. The tab row is 40 with 32 px tabs in both.
+5. **Profiles.** The design left local profiles out because it counted them as accounts. PLAN §2 and §6.6 keep local profiles. The new profile screens are drawn without any account or sync, but the owner has not confirmed them.
+6. **Updates.** Ungoogled-chromium has no auto-updater, and PLAN plans an opt-in GitHub release check. The original "An update is ready / Restart" card implies auto-update. The new `UpdateReady` reads "A new version is out … Get it" to match the plan.
+7. **Search engine.** DuckDuckGo, Google and Kagi in the designs are placeholder sample content. The owner has said DuckDuckGo is not a product decision, so the default engine is still undecided. AI Mode is a non-default engine entry (PLAN §7.2).
+8. **Safe Browsing, translate and location.** The design draws a dangerous-site page, a "Translate" menu line and a location prompt. Each depends on a Google service that ungoogled-chromium removes. The design guide already flags these. Context menus still show "Translate" lines from the original sheet; remove them if Translate stays out.
+9. **Workspaces placement.** PLAN mentions a workspaces side panel. The new design uses an app-menu submenu, a create card and an `orbverse://workspaces` page, and no extra chrome. This matches the minimalist brief, but the owner should confirm it.
+10. **Page-modal scrim.** The design guide says prompts open "in the middle when the page has to wait" but defines no scrim. The new screens dim the page area only. This is a designer's choice to confirm.
+
+---
+
+## 7. Chromium feasibility notes per surface
+
+Size: S = small, M = medium, L = large.
+
+| Surface | Approach | Size | Risk |
+|---|---|---|---|
+| Colours | Override `kColorSys*` and the `kColor*` toolbar, tab, omnibox and bubble IDs in a final color mixer (PLAN §5.2), for both dark and light. Grey palette, no seed colour. | M | L |
+| Geist UI font | Bundle Geist (OFL), load it privately at startup, and set the default `FontList` to Geist 13. WebUI pages use woff2. Same plan as PLAN §5.3 with Inter swapped for Geist. | M | M |
+| Tab strip shape | 32 px tabs, 12 px radius, no separators, filled current tab. Patch `tab_style_views.cc` and the layout constants. | M | M |
+| Address row 44, bar 36, round | `toolbar_view.cc` and `location_bar_view.cc` layout constants and background radius | S–M | L |
+| **Centred omnibox (Safari)** | Unfocused: a custom layout in `LocationBarView`. Hide the path through `LocationBarModel` "simplified domain" (Chromium's `OmniboxView` already has `kOmniboxUIExperimentHideSteadyStateUrlPathQueryAndRef`-style elision [U]). Centre the elided text with the horizontal alignment of `OmniboxViewViews` and keep equal side insets. On focus, switch to left alignment and the full URL with select-all (native). Animate with `gfx::SlideAnimation`. Reload moves into the location bar as a trailing `PageActionIconView`-like button. | L | M |
+| Lock or tune icon | `LocationIconView`, vector icon swap | S | L |
+| Omnibox popup | Restyle `omnibox_result_view.cc` and the popup background, radius 18. No WebUI popup needed. | M | L |
+| Context menus | Native `views::MenuItemView`. Radius and padding through `MenuConfig`; no separators (`ui::SPACING_SEPARATOR` or an empty gap item). Remove Google items. | M | M |
+| Prompt cards and bubbles | `BubbleDialogDelegateView` sets the corner radius (18), button styles and margins through `ChromeLayoutProvider`. Main button styling through `ui::ButtonStyle::kProminent` colours (ink and base). | M | M |
+| Permission prompts | Restyle `permission_prompt_bubble_base_view.cc`, with equal buttons. Anchor to the location icon, which is centred in the new bar: anchor rect = icon bounds. | S–M | L |
+| Page info | Restyle `page_info_bubble_view.cc`. Permissions use segmented controls (custom view). | M | M |
+| JS dialogs and HTTP auth | Tab-modal `JavaScriptTabModalDialogViewViews` and `LoginView`. Scrim via the web-contents-modal dialog host overlay [U]. | M | M |
+| Download bubble | Native `download/bubble/`: restyle rows and the progress ring. A 2 px line under the icon replaces the ring. | M | L |
+| Password, card and address save bubbles | Native `passwords/`, `autofill/` bubbles; restyle | M | L |
+| Autofill dropdown | `autofill_popup_view_native_views.cc`; restyle | M | M |
+| Zoom bubble | `zoom_bubble_view.cc`; restyle and use three equal buttons | S | L |
+| Find bar | `find_bar_view.cc`: round 44 px, top right | S | L |
+| Error pages | `components/neterror/resources/` HTML and CSS; reuse the Orbverse WebUI CSS tokens. SSL and Safe Browsing interstitials live in `components/security_interstitials/core/browser/resources/`. | M | L |
+| Sad tab and out of memory | `sad_tab_view.cc` (Views): restyle labels and button | S | L |
+| Sleeping tabs | Memory saver discards natively. Draw discarded tabs at 50 % opacity in `tab.cc` and add the hover-card line in `tab_hover_card_bubble_view.cc`. | S | L |
+| Swipe arrow | `overscroll_navigation_overlay` / `content/browser/renderer_host/overscroll_controller` affordance: restyle (PLAN §7.1) | S–M | M |
+| Hover card | Native; restyle the radius and the thumbnail corners | S | L |
+| Restore and update messages | Restore pages is native (`session_crashed_bubble_view.cc`); restyle. Update is a new opt-in check (PLAN §8, M5) that uses the same bubble shape, anchored to the app menu button. | S / M | L |
+| Default browser prompt | Native infobar → convert to the bubble style or keep the infobar restyled | S–M | M |
+| Workspaces | New `WorkspaceService` (PLAN §6.5), an app-menu submenu (`app_menu_model.cc`), and an `orbverse://workspaces` WebUI page | L | M |
+| Profiles | Native profile system with the sign-in UI removed. Restyle the profile picker WebUI (`chrome/browser/resources/signin/profile_picker/`) and the profile menu bubble. Hide everything about accounts. | M | M |
+| AI Mode | Add a prepopulated engine entry and a suggestion row (`AutocompleteMatch` from a small provider) when enabled | M | M |
+| AI panel | Side panel entry hosting a `views::WebView` (PLAN §7.2), off by default | M | M |
+| Light theme | The same mixer with light values | S | L |
+| 1366 × 768 | No special layout. Tabs shrink by the existing rule. | — | — |
+
+---
+
+## 8. Rebuilding the design
+
+```bash
+cd design/source
+npm install          # lucide-static, htmlparser2, react@18, react-dom@18, @fontsource/geist, @fontsource/geist-mono, @fontsource/newsreader
+node standalone.mjs node_modules ../Orbverse.html   # one offline HTML file; fonts are embedded as base64 woff2
+node shoot.mjs       # renders every screen in boards-new.mjs to ../pictures-new/*.png (Playwright, 1200×760, scale 1)
+node addressbar.mjs  # renders ../pictures-new/AddressBar.png from those pictures
+```
+
+`node shoot.mjs AddrCentred Zoom` renders only the named screens. The original pictures in `design/pictures/` were made by the designer's own renderer, so small text spacing can differ from the Playwright pictures. `design-files/` (the Claude Design canvas artboards) was not copied or regenerated.

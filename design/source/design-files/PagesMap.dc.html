@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Every Chromium page</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono&amp;family=Newsreader:opsz,wght@6..72,400&amp;display=swap">
+<style>
+body{margin:0}
+a{color:inherit}a:hover{color:inherit}
+[data-theme=dark]{--base:#191919;--fill:#272727;--pop:#242424;--sel:#323232;--ink:#F2F2F2;--dim:#A0A0A0;--off:#6B6B6B;--caution:#F5A524;--live:#FF7A70;--edge:0 12px 48px rgba(0,0,0,.55)}
+[data-theme=light]{--base:#F7F7F7;--fill:#E9E9E9;--pop:#FFFFFF;--sel:#EFEFEF;--ink:#171717;--dim:#5E5E5E;--off:#8A8A8A;--caution:#9A4D00;--live:#C8281E;--edge:0 12px 48px rgba(0,0,0,.16)}
+.orbverse button,.orbverse input{font:inherit;color:inherit;border:0;background:none;margin:0;padding:0}
+.orbverse button{cursor:default;white-space:nowrap}
+.orbverse input{outline:none;min-width:0}
+.orbverse input::placeholder{color:var(--dim);opacity:1}
+.orbverse button:focus-visible{outline:2px solid var(--dim);outline-offset:1px}
+.ico{color:var(--dim)}
+.ico:hover{color:var(--ink);background:var(--fill)}
+.ico:disabled{opacity:.4;background:none;color:var(--dim)}
+.tab{color:var(--dim)}
+.tab:hover,.tab[data-on=true]{color:var(--ink)}
+.shut{opacity:0}
+.tab:hover .shut,.tab[data-on=true] .shut,.tab:focus-within .shut{opacity:1}
+.strip{scrollbar-width:none}
+.strip .shut{width:0;margin:0}
+.strip .tab:hover .shut,.strip .tab[data-on=true] .shut,.strip .tab:focus-within .shut{width:24px;margin-right:4px}
+.hov:hover{background:var(--sel)}
+.lit:hover{color:var(--ink)}
+.bar{animation:bar .9s ease-out}
+@keyframes bar{from{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){.bar{animation:none}}
+.ico2{color:var(--dim)}
+.ico2:hover{color:var(--ink);background:var(--sel)}
+.orbverse input::selection{background:color-mix(in srgb,var(--ink) 26%,transparent)}
+</style>
+</helmet>
+<div data-theme="dark" style="box-sizing: border-box; width: 1280px; height: 1120px; padding: 64px 80px; background: #191919; color: #F2F2F2; font-family: Geist, 'Segoe UI', Arial, sans-serif; font-size: 14px; line-height: 20px; display: flex; flex-direction: column; gap: 44px">
+<div style="display: flex; flex-direction: column; gap: 8px"><h1 style="margin: 0; font-size: 36px; line-height: 42px; font-weight: 500; letter-spacing: -0.03em">Every Chromium page</h1><p style="margin: 0; max-width: 760px; color: #A0A0A0">Most names come from Chromium’s own page list for desktop. A few testing pages come from a public list instead.</p></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><table style="width: 100%; border-collapse: separate; border-spacing: 0; text-align: left; font-size: 13px; line-height: 20px"><thead><tr><th scope="col" style="width: 22%; padding: 10px 16px 10px 0; font-weight: 400; color: #A0A0A0">How</th><th scope="col" style="width: 78%; padding: 10px 16px 10px 0; font-weight: 400; color: #A0A0A0">Pages</th></tr></thead><tbody><tr><th scope="row" style="padding: 10px 16px 10px 0; font-weight: 400; color: #F2F2F2">Designed in full</th><td style="padding: 10px 16px 10px 0; font-weight: 400; color: #C4C4C4">settings, history, downloads, bookmarks, extensions, password-manager, print, intro, flags, certificate-manager, apps, policy, version, gpu, help, chrome-urls, newtab, new-tab-page</td></tr><tr><th scope="row" style="padding: 10px 16px 10px 0; font-weight: 400; color: #F2F2F2">Part of the window</th><td style="padding: 10px 16px 10px 0; font-weight: 400; color: #C4C4C4">tab-search, read-later, bookmarks-side-panel, history-side-panel, read-anything-side-panel, omnibox-popup, reload-button, tab-strip, tab-modal-confirm-dialog, extensions-zero-state, search-engine-choice, customize-chrome-side-panel</td></tr><tr><th scope="row" style="padding: 10px 16px 10px 0; font-weight: 400; color: #F2F2F2">Shared layout, 75 pages</th><td style="padding: 10px 16px 10px 0; font-weight: 400; color: #C4C4C4">components, credits, terms, system, management, support-tool, crashes, view-cert, app-settings, inspect, discards, sandbox, conflicts, linux-proxy-config, dino, updater, browser-switch, internals, accessibility, app-service-internals, autofill-internals, autofill-ml-internals, blob-internals, bluetooth-internals, color-pipeline-internals, connectors-internals, debug-webuis-disabled, device-log, download-internals, extensions-internals, gcm-internals, histograms, history-clusters-internals, indexeddb-internals, infobar-internals, interstitials, local-state, location-internals, media-engagement, media-internals, media-router-internals, memory-internals, metrics-internals, net-export, net-internals, network-errors, ntp-tiles-internals, omnibox, password-manager-internals, predictors, prefs-internals, profile-internals, process-internals, quota-internals, segmentation-internals, sensor-info, serviceworker-internals, site-engagement, subresource-filter-internals, suggest-internals, tab-strip-internals, traces, tracing, translate-internals, on-device-translation-internals, ukm, usb-internals, user-actions, user-education-internals, web-app-internals, webnn-internals, webrtc-internals, webrtc-logs, webui-gallery, webxr-internals</td></tr><tr><th scope="row" style="padding: 10px 16px 10px 0; font-weight: 400; color: #F2F2F2">Left out: accounts</th><td style="padding: 10px 16px 10px 0; font-weight: 400; color: #C4C4C4">chrome-signin, signin-dice-web-intercept, signin-email-confirmation, signin-error, signin-internals, sync-confirmation, sync-internals, history-sync-optin, batch-upload, signout-confirmation, identity-internals, profile-picker, profile-customization, managed-user-profile-notice, managed-user-passphrase, reset-password, family-link-user-internals</td></tr><tr><th scope="row" style="padding: 10px 16px 10px 0; font-weight: 400; color: #F2F2F2">Left out: Google services</th><td style="padding: 10px 16px 10px 0; font-weight: 400; color: #C4C4C4">glic, glic-fre, lens, lens-overlay, compose, contextual-tasks, actor-internals, actor-overlay, legion-internals, on-device-internals, feedback, cast-feedback, access-code-cast, whats-new, data-sharing, data-sharing-internals, saved-tab-groups-unsupported, nearby, nearby-internals, drive-internals, privacy-sandbox-dialog, privacy-sandbox-internals, topics-internals, new-tab-page-third-party, ntp-microsoft-auth, newtab-footer</td></tr><tr><th scope="row" style="padding: 10px 16px 10px 0; font-weight: 400; color: #F2F2F2">Nothing to see</th><td style="padding: 10px 16px 10px 0; font-weight: 400; color: #C4C4C4">crash, kill, quit, restart, uithreadhang, delayeduithreadhang, webuijserror, webui-test, webui-browser, watermark, app-icon, extension-icon, favicon, image, theme</td></tr><tr><th scope="row" style="padding: 10px 16px 10px 0; font-weight: 400; color: #F2F2F2">Other systems</th><td style="padding: 10px 16px 10px 0; font-weight: 400; color: #C4C4C4">About 60 pages that only ChromeOS and Android have</td></tr></tbody></table></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><h2 style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 500">Names</h2><table style="width: 100%; border-collapse: separate; border-spacing: 0; text-align: left; font-size: 13px; line-height: 20px"><thead><tr><th scope="col" style="width: 30%; padding: 6px 16px 6px 0; font-weight: 400; color: #A0A0A0">Type this</th><th scope="col" style="width: 70%; padding: 6px 16px 6px 0; font-weight: 400; color: #A0A0A0">To get</th></tr></thead><tbody><tr><th scope="row" style="padding: 6px 16px 6px 0; font-weight: 400; color: #F2F2F2">orbverse://settings</th><td style="padding: 6px 16px 6px 0; font-weight: 400; color: #C4C4C4">The page</td></tr><tr><th scope="row" style="padding: 6px 16px 6px 0; font-weight: 400; color: #F2F2F2">chrome://settings</th><td style="padding: 6px 16px 6px 0; font-weight: 400; color: #C4C4C4">The same page, so old links and guides still work</td></tr><tr><th scope="row" style="padding: 6px 16px 6px 0; font-weight: 400; color: #F2F2F2">orbverse://pages</th><td style="padding: 6px 16px 6px 0; font-weight: 400; color: #C4C4C4">The full list, with a search</td></tr></tbody></table></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1120}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
