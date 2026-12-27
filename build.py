@@ -205,7 +205,9 @@ def main():
             downloads.unpack_downloads(download_info, downloads_cache, None, source_tree, extractors)
         else:
             # Clone sources
-            subprocess.run([sys.executable, str(_ROOT_DIR / 'ungoogled-chromium' / 'utils' / 'clone.py'), '-o', str(source_tree), '-p', 'win32' if args.x86 else 'win-arm64' if args.arm else 'win64'], check=True)
+            # Relative output path as upstream: clone.py writes it into a gclient
+            # spec, which rejects absolute paths. build.py runs with cwd=_ROOT_DIR.
+            subprocess.run([sys.executable, str(Path('ungoogled-chromium', 'utils', 'clone.py')), '-o', 'build\\src', '-p', 'win32' if args.x86 else 'win-arm64' if args.arm else 'win64'], check=True)
 
         _report_disk('after source retrieval')
 
