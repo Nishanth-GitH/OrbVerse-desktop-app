@@ -1,0 +1,7 @@
+# ORBVERSE patch series (quilt style, -p1 against the Chromium source root).
+# Applied by scripts/apply_orbverse.py AFTER ungoogled-chromium/patches/series
+# and ungoogled-chromium-windows/patches/series, BEFORE domain substitution.
+# Paths are relative to this directory. One patch = one concern.
+orbverse/branding/0001-branding-file.patch
+orbverse/branding/0002-product-name-strings.patch
+orbverse/branding/0003-install-modes-names.patch
