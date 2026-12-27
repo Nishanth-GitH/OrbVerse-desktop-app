@@ -681,3 +681,58 @@ Total ≈ 9–10 developer-weeks of patch work, 12 Chromium patches. Calendar ti
 3. **Companion repo:** OK to create a small public repo `orbverse-adblock-resources` for the signed scriptlets/catalog (needed even after the main repo goes private)?
 4. **Regional list:** turn on the list for the UI language automatically (recommended), or leave all regional lists off?
 5. **Name in the UI:** "Ad blocker" (recommended, plain) or a brand name?
+
+---
+
+## Implementation status (2026-12-27)
+
+Written against Chromium 159.0.8154.112 sources (headers fetched and checked one by one) and adblock-rust 0.14.0. **Not compiled yet** (this machine cannot build Chromium): the first CI build is the compile check. `python3 scripts/check_patches.py` passes with all adblock patches. The Rust bridge is tested: `cd src-overlay/components/orbverse_adblock/rs && cargo test --release` (20 tests, Linux, no Chromium).
+
+### Where the code lives (differs from 2.3)
+
+The plan's `src/orbverse/` became normal Chromium paths in `src-overlay/` (target visibility and DEPS rules are simpler there):
+
+| Plan | Implemented as |
+|---|---|
+| `orbverse/third_party/rust/` | `src-overlay/third_party/rust/<crate>/<epoch>/{BUILD.gn,README.chromium}` + `chromium_crates_io/vendor/<crate>-v<epoch>/` (adblock 0.14.0, arrayvec, flatbuffers, idna, idna_adapter, percent-encoding, rustc-hash, seahash). adblock is unmodified; in GN it uses Chromium's thiserror v2 (checked with cargo). README.chromium makes them show in `chrome://credits`. |
+| `orbverse/components/adblock/rs` | `components/orbverse_adblock/rs` (cxx bridge `src/ffi.rs` over pure-Rust `src/core.rs`; tests in `tests/`) |
+| `.../core` | `components/orbverse_adblock/core` (EnginePair, catalog, list checks, Ed25519, domain resolver, pref names) |
+| `.../common` | `components/orbverse_adblock/common/adblock.mojom` |
+| `.../content/browser` | `chrome/browser/orbverse/adblock` |
+| `.../content/renderer` | `chrome/renderer/orbverse/adblock` |
+| `browser/ui/adblock` | `chrome/browser/ui/views/orbverse/adblock` |
+| `resources/default_lists` | `components/orbverse_adblock/resources/default_lists` (EasyList + EasyPrivacy of 10 Nov 2026 under CC BY-SA 3.0, Orbverse fixes), packed via `browser_resources.grd` |
+
+### Patches (`patches/orbverse/adblock/`)
+
+| Patch | Files | Purpose |
+|---|---|---|
+| 0001 | `third_party/rust/{bitflags,regex}/v*/BUILD.gn` | bitflags serde feature; regex no longer test-only |
+| 0002 | `chrome/browser/BUILD.gn` (`:core`), `chrome/browser/prefs/BUILD.gn`, `chrome/renderer/BUILD.gn`, `chrome/browser/browser_resources.grd` | link the new targets, bundle the lists |
+| 0003 | `chrome_content_browser_client.cc`, `chrome_browser_main.cc`, `chrome_browser_interface_binders.cc`, `prefs/browser_prefs.cc` | proxy hook (first in the chain), service lifetime (extra parts), CosmeticResources binder, prefs |
+| 0004 | `chrome/renderer/chrome_content_renderer_client.cc` | CosmeticFrameObserver per frame |
+| 0005 | `location_bar_view.{h,cc}`, `views/location_bar/BUILD.gn` | shield + count left of the in-bar reload (after omnibox/0001) |
+| 0006 | `chrome_content_browser_client_navigation_throttles.cc` | safety-list `$document` throttle (after security/0008) |
+
+### Done
+
+* **A0** vendored crates, bridge, 20 cargo tests (two engines, Standard/Aggressive first-party rule, `$important`, exceptions, user exceptions over default lists, `$redirect`, `$removeparam` result, `$csp`, cosmetic merge, generic selectors, trusted-scriptlet mask, DAT round trip keeps list index, `$document` for safety lists, junk input, bundled-snapshot block/allow set and timings: ~0.1 s build, ~11 ms DAT load, ~2.5 µs per check in release).
+* **A1** AdblockService (one engine sequence, background builds, DAT cache keyed by adblock-rust version + list hashes, corrupt DAT deleted and rebuilt, 400 ms cold-start hold with pass-through counter), list updater (HTTPS, no cookies, ETag/Last-Modified, `! Expires:` clamped per list ±15 %, back-off 15 min…6 h, mirror after 2 failures, sanity checks, max 3 parallel, 10 MB cap), catalog of plan 3.1 (regional list for the UI language on), proxying URLLoaderFactory (block with `ERR_BLOCKED_BY_CLIENT` + collapse for images/frames/objects, `$redirect` served locally as a `data:` response, CORS headers), per-tab counts, prefs. `--orbverse-adblock-test-list=<file>` for the smoke test.
+* **A2** CosmeticFrameObserver: sync payload at document-element creation, scriptlets in the main world (try-wrapped), specific hide rules as a user-origin sheet (one rule per selector; selectors with `{ } ;` rejected), isolated-world class/id collector polled for generic selectors, hidden counts reported. Signed resources path (format `orbverse-signed-v1\n<base64 sig>\n<json>`, Ed25519 via BoringSSL).
+* **A3** Shield (monochrome shield + count, coalesced 4/s, accessible name, hidden while editing) and a **native Views panel** (not WebUI): site switch, counts, Standard | Aggressive per site, Block scripts (Chromium JavaScript setting), Blocked so far (totals, week, top hosts, this page, reset), Something not working?.
+* **A4 (interim)** "Ad blocker settings" view inside the panel: global switch, default mode, list groups with update status, auto-update, Update now, your own rules.
+* **A5 (part)** `AdblockDocumentThrottle` + `AdblockService::CheckDocument()` for safety lists (plain blocked page).
+* Shared Protections: uses the security agent's `orbverse::protections` (`kAll` turns everything off, `kAdsAndTrackers` is the shield switch, `kSafetyLists` keeps safety lists on when ads are allowed). Catalog `security` flag marks uBO badware, resource abuse and URLhaus.
+
+### Defaults (owner can change; see 11)
+
+On by default, Standard, on in private windows (nothing counted), only CC BY-SA lists bundled, regional list on for the UI language (`IsOnByDefault()` in `filter_list_catalog.cc`; one line to turn off), name "Ad blocker". uBO's own lists are marked trusted (they need `trusted-*` scriptlets for YouTube), as uBO itself does.
+
+### Not done / needs follow-up
+
+1. **Signing key and companion repo**: `kResourcesUrl` and `kResourcesPublicKey` in `adblock_list_updater.cc` are empty, so scriptlets and `$redirect` resources are not downloaded yet (network + cosmetic blocking work). The Orbverse fixes list has no download URL yet (bundled copy only).
+2. Bundled snapshot lacks EasyList Cookie and URLhaus (their hosts were not reachable from the build machine); add them to `default_lists/` + the grd + `bundled = true` in the catalog. No prebuilt `default.dat` (built on first run in ~0.1–1 s in the background instead).
+3. Settings WebUI page (4.5) with allowed-sites list, per-list switches, import/export, custom list URLs (the updater and prefs already support `custom_lists`); Welcome-page row; clear-data hook (0012); credits lines for the bundled lists.
+4. `$removeparam` and `$csp` are computed but not applied (needs a full URLLoader proxy for an internal redirect / response headers); WebSocket hook; CNAME uncloaking; procedural cosmetic filters (needs adblock-rust `css-validation`, plan A5 — such rules are dropped for now); `orbverse://adblock-internals`; extension notice; crash-loop guard; centring spacer for the shield (plan 0010); shield-off icon (the shield is dimmed instead).
+5. Security interstitial for safety-list blocks (owned by SECURITY-SPEED-PLAN 12.5) should replace the plain page in `adblock_document_throttle.cc`.
+6. Debug-info engines are larger (~10 MB DAT for EasyList + EasyPrivacy); measure memory in the first build.

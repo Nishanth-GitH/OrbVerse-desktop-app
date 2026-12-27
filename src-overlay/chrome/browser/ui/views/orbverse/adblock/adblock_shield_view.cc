@@ -19,6 +19,7 @@
 #include "content/public/browser/web_contents.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/base/models/image_model.h"
+#include "ui/color/color_variant.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/border.h"
@@ -39,7 +40,7 @@ AdblockShieldView::AdblockShieldView(WebContentsGetter web_contents_getter)
       web_contents_getter_(std::move(web_contents_getter)) {
   SetImageLabelSpacing(4);
   SetBorder(views::CreateEmptyBorder(gfx::Insets::VH(0, 6)));
-  SetEnabledTextColors(kColorOmniboxTextDimmed);
+  SetEnabledTextColors(ui::ColorVariant(kColorOmniboxTextDimmed));
   SetVisible(false);
 }
 

@@ -5,6 +5,7 @@
 #include "chrome/browser/orbverse/adblock/adblock_stats.h"
 
 #include <algorithm>
+#include <functional>
 #include <memory>
 
 #include "base/functional/bind.h"

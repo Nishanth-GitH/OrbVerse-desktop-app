@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/views/orbverse/adblock/adblock_bubble_view.h"
 
 #include <algorithm>
+#include <functional>
 #include <memory>
 #include <utility>
 #include <vector>
