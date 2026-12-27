@@ -1,0 +1,28 @@
+Orbverse speed: "How soon" times 4 h / 1 h / 15 min.
+
+docs/SPEED-PLAN.md 4.3.2. Memory saver modes map to the design's
+Later / Balanced / Sooner: Conservative 4 h (was 6 h), Medium 1 h (was 4 h,
+stays the default), Aggressive 15 min (was 2 h). Enum and pref unchanged.
+
+--- a/chrome/browser/performance_manager/policies/memory_saver_mode_policy.cc
++++ b/chrome/browser/performance_manager/policies/memory_saver_mode_policy.cc
+@@ -219,13 +219,16 @@
+ 
+ base::TimeDelta MemorySaverModePolicy::GetTimeBeforeDiscardForCurrentMode()
+     const {
++  // Orbverse: Settings shows these as "Later" / "Balanced" (default) /
++  // "Sooner" (docs/SPEED-PLAN.md 4.3.2). Chromium: 6 h / 4 h / 2 h. The enum
++  // and the pref are unchanged, so no migration is needed.
+   switch (mode_) {
+     case MemorySaverModeAggressiveness::kConservative:
+-      return base::Hours(6);
+-    case MemorySaverModeAggressiveness::kMedium:
+       return base::Hours(4);
++    case MemorySaverModeAggressiveness::kMedium:
++      return base::Hours(1);
+     case MemorySaverModeAggressiveness::kAggressive:
+-      return base::Hours(2);
++      return base::Minutes(15);
+   }
+   NOTREACHED();
+ }

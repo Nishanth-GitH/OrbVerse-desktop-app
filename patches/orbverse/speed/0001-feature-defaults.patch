@@ -1,0 +1,164 @@
+Orbverse speed: compiled-in feature defaults (close the "Finch gap").
+
+docs/SPEED-PLAN.md 4.2. ungoogled-chromium builds with
+disable_fieldtrial_testing_config=true and never fetches a variations seed,
+so speed features Chrome enables through field trials stay off. This adds
+a reviewed "Tier A" list (startup, loading, memory/CPU; no Google service,
+no on-disk format change) to the extra feature overrides that
+ChromeFeatureListCreator::SetUpFieldTrials() already passes to
+VariationsService::SetUpFieldTrials(). They are registered after the
+command line, so chrome://flags and --enable/--disable-features still win.
+Feature parameters live in speed/0002.
+
+--- a/chrome/browser/metrics/chrome_feature_list_creator.cc
++++ b/chrome/browser/metrics/chrome_feature_list_creator.cc
+@@ -4,6 +4,7 @@
+ 
+ #include "chrome/browser/metrics/chrome_feature_list_creator.h"
+ 
++#include <functional>
+ #include <memory>
+ #include <utility>
+ #include <vector>
+@@ -14,10 +15,12 @@
+ #include "base/memory/scoped_refptr.h"
+ #include "base/metrics/histogram_functions.h"
+ #include "base/path_service.h"
++#include "base/task/task_features.h"
+ #include "base/time/default_clock.h"
+ #include "base/time/default_tick_clock.h"
+ #include "base/time/time.h"
+ #include "base/trace_event/trace_event.h"
++#include "cc/base/features.h"
+ #include "chrome/browser/about_flags.h"
+ #include "chrome/browser/devtools/features.h"
+ #include "chrome/browser/enterprise/browser_management/management_service_factory.h"
+@@ -30,6 +33,7 @@
+ #include "chrome/installer/util/initial_preferences.h"
+ #include "components/content_settings/core/common/features.h"
+ #include "components/network_time/network_time_tracker.h"
++#include "components/performance_manager/public/features.h"
+ #include "components/prefs/json_pref_store.h"
+ #include "components/prefs/pref_registry_simple.h"
+ #include "components/privacy_sandbox/privacy_sandbox_features.h"
+@@ -37,10 +41,16 @@
+ #include "components/variations/service/variations_service.h"
+ #include "components/variations/variations_switches.h"
+ #include "components/webui/flags/pref_service_flags_storage.h"
++#include "content/common/features.h"  // Orbverse: speed defaults, see below.
++#include "content/public/common/content_features.h"
+ #include "content/public/common/content_switch_dependent_feature_overrides.h"
+ #include "content/public/common/content_switches.h"
++#include "gpu/config/gpu_finch_features.h"
++#include "net/base/features.h"
++#include "services/network/public/cpp/features.h"
+ #include "services/network/public/cpp/network_switches.h"
+ #include "services/network/public/cpp/shared_url_loader_factory.h"
++#include "third_party/blink/public/common/features.h"
+ #include "ui/base/resource/resource_bundle.h"
+ 
+ #if BUILDFLAG(IS_ANDROID)
+@@ -58,6 +68,84 @@
+ #include "chromeos/ash/components/dbus/dbus_thread_manager.h"
+ #endif  // BUILDFLAG(IS_CHROMEOS)
+ 
++namespace {
++
++// Orbverse speed defaults (docs/SPEED-PLAN.md section 4.2, "closing the Finch
++// gap"). ungoogled-chromium builds with disable_fieldtrial_testing_config=true
++// and never fetches a variations seed, so the speed features Chrome turns on
++// through server-side field trials stay at their (off) code defaults. This
++// list compiles a reviewed subset back in.
++//
++// Rules for this list:
++//  * Only "Tier A" features from SPEED-PLAN 4.2.3: launched or near-launched
++//    Chrome studies for Windows, no Google service, no on-disk format change.
++//  * Each line names the Chrome study (fieldtrial_testing_config.json, 159).
++//  * These are registered as "extra overrides": chrome://flags entries and
++//    --enable-features / --disable-features still win, so any of them can be
++//    switched off per user without a rebuild.
++//  * A feature that is renamed or removed upstream is a compile error on
++//    rebase (wanted: it forces a review). Drop entries that upstream flips to
++//    ENABLED_BY_DEFAULT.
++//  * Tier B candidates (DeferHistoryBackendInit, LazyKeyedServiceInstantiation,
++//    FontDataManagerPrewarming, NoPreReadMainDllStartup, SpeculativeImageDecodes,
++//    LCPPDeferUnusedPreload, TransientKeepAlivePolicy, the DNS/QUIC trials,
++//    HistoryDatabaseWriteAheadLogging, persistent caches, V8Flag_*) are NOT
++//    here: they are A/B tested first with --enable-features on the same
++//    binary (SPEED-PLAN 9, 11).
++//  * DeferSpellcheckInitialization (in Chrome's startup bundle) is macOS-only
++//    in 159 and therefore not listed.
++// Feature parameters cannot be set here; see
++// patches/orbverse/speed/0002-feature-param-defaults.patch.
++void AddOrbverseSpeedFeatureOverrides(
++    std::vector<base::FeatureList::FeatureOverrideInfo>& overrides) {
++  auto enable = [&overrides](const base::Feature& feature) {
++    overrides.emplace_back(std::cref(feature),
++                           base::FeatureList::OVERRIDE_ENABLE_FEATURE);
++  };
++  auto disable = [&overrides](const base::Feature& feature) {
++    overrides.emplace_back(std::cref(feature),
++                           base::FeatureList::OVERRIDE_DISABLE_FEATURE);
++  };
++
++  // Startup.
++  enable(base::kAsyncThreadPoolInit);  // AsyncThreadPoolInit
++  // The next four come from Chrome's WebUIReloadButtonStudy startup bundle;
++  // the WebUI toolbar-button parts of that bundle are deliberately excluded
++  // (they would replace the Views reload button omnibox/0001 moves into the
++  // address bar).
++  enable(features::kDeferSessionStorageScavengingOnStartup);
++  enable(features::kPrioritizeCompositorTaskRunnerOnStartup);
++  enable(features::kPrioritizeResizeTaskRunnerOnStartup);
++  enable(features::kSendGPUChannelEarly);
++  enable(features::kWebUIBundledCodeCache);
++  enable(net::features::kSQLitePersistentCookieStoreEarlyInit);  // same name
++  enable(blink::features::kStreamlineRendererInit);              // same name
++  enable(features::kPreferWarmRendererProcess);                  // same name
++
++  // Loading.
++  enable(blink::features::kProcessHtmlDataImmediately);  // + params, 0002
++  enable(features::kPrioritizeMainFrameNavigationNetworkResponse);
++  enable(network::features::kBindURLLoaderFactoryToHighPriorityTaskRunner);
++  enable(features::kPreconnectManagerDirectFastPath);
++  enable(net::features::kEarlyCookieLoadOnPreconnect);
++  enable(blink::features::kPath2DPaintCache);
++  enable(net::features::kKeepHostResolverJobAliveForCache);
++
++  // Memory and CPU.
++  // InfiniteTabsFreezingOnMemoryPressureV2: freezes eligible background tabs
++  // while Windows available memory is low (10 %/15 %, 8 %/12 % on <= 8 GB
++  // Windows 11 25H2+), instead of discarding on the commit limit.
++  enable(performance_manager::features::kInfiniteTabsFreezingOnMemoryPressure);
++  disable(performance_manager::features::kDiscardOnCommitLimit);
++  // ThrottleConsecutiveNoDamageMainFrames (param defaults equal the study).
++  enable(features::kThrottleRepeatedNoDamageFrames);
++  // BatterySaverModeAlignWakeUps: only active while Energy saver is on.
++  enable(features::kBatterySaverModeAlignWakeUps);
++  enable(blink::features::kLowerHighResolutionTimerThreshold);
++}
++
++}  // namespace
++
+ // static
+ ChromeFeatureListCreator* ChromeFeatureListCreator::GetInstance() {
+   static base::NoDestructor<ChromeFeatureListCreator> instance;
+@@ -256,11 +344,14 @@
+ 
+   variations::VariationsService* variations_service =
+       metrics_services_manager_->GetVariationsService();
+-  variations_service->SetUpFieldTrials(
+-      variation_ids,
++  std::vector<base::FeatureList::FeatureOverrideInfo> extra_overrides =
+       content::GetSwitchDependentFeatureOverrides(
+-          *base::CommandLine::ForCurrentProcess()),
+-      std::move(feature_list), browser_field_trials_.get());
++          *base::CommandLine::ForCurrentProcess());
++  // Orbverse: compiled-in speed defaults (see above).
++  AddOrbverseSpeedFeatureOverrides(extra_overrides);
++  variations_service->SetUpFieldTrials(variation_ids, extra_overrides,
++                                       std::move(feature_list),
++                                       browser_field_trials_.get());
+   metrics_services_manager_client_->OnFieldTrialsInitialized();
+ 
+   initial_seed_.reset();

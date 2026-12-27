@@ -12,3 +12,11 @@ orbverse/ui/0003-menus.patch
 orbverse/omnibox/0001-centred-address-bar.patch
 orbverse/omnibox/0002-lock-icon.patch
 orbverse/webui/0001-shared-styles.patch
+# orbverse/speed (docs/SPEED-PLAN.md)
+orbverse/speed/0001-feature-defaults.patch
+orbverse/speed/0002-feature-param-defaults.patch
+orbverse/speed/0003-memory-saver-default-on.patch
+orbverse/speed/0004-memory-saver-times.patch
+orbverse/speed/0005-preload-standard-default.patch
+orbverse/speed/0006-preload-pause-metered.patch
+orbverse/speed/0007-performance-settings-copy.patch

@@ -4,3 +4,26 @@
 # already set upstream. Branding is done via the BRANDING file swap
 # (patches/orbverse/branding), NOT is_chrome_branded (must stay false).
 # Intentionally empty for M0.
+
+# --- Speed (docs/SPEED-PLAN.md section 5). Pins current 159 defaults; no
+# codegen change. If upstream (ungoogled or Chromium) ever flips one, the build
+# keeps our value. All are declare_args() in 159:
+#   use_thin_lto                    build/config/compiler/compiler.gni
+#   thin_lto_enable_optimizations   build/config/compiler/BUILD.gn
+#   thin_lto_enable_cache           build/config/compiler/BUILD.gn
+#   v8_enable_builtins_optimization v8/gni/v8.gni (default "" -> follows
+#                                   chrome_pgo_phase == 2; pinned to true)
+#   win_enable_cfg_guards           build/config/win/control_flow_guard.gni
+# Do NOT repeat chrome_pgo_phase, is_official_build or symbol_level here (set
+# upstream). Never add full LTO, -O3, AVX2 or lldltocgo=3 (SPEED-PLAN 13).
+# ThinLTO with link-time optimisation on chrome.exe/chrome.dll.
+use_thin_lto = true
+thin_lto_enable_optimizations = true
+# Keep the ThinLTO cache: a chrome.dll link killed by the 4.5 h stage limit
+# resumes faster in the next relay stage (the cache lives under out/Default
+# and travels in the stage archive).
+thin_lto_enable_cache = true
+# V8 builtins PGO.
+v8_enable_builtins_optimization = true
+# Windows Control Flow Guard stays on (security plan owns any change).
+win_enable_cfg_guards = true

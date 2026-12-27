@@ -1,0 +1,73 @@
+Orbverse speed: Performance settings copy for the new defaults.
+
+docs/SPEED-PLAN.md 7 (string part of planned speed/0008):
+  * Memory saver "How soon" options read Later / Balanced (recommended) /
+    Sooner, with their real times (4 h / 1 h / 15 min, speed/0004).
+  * Preload pages: honest sub-label ("Sites can tell what you might open.
+    Paused on metered connections.", speed/0005 and 0006).
+  * The Extended preloading radio is hidden: it relies on Google's prefetch
+    proxy. Element kept (hidden) so speed_page.ts references stay valid.
+
+--- a/chrome/app/settings_strings.grdp
++++ b/chrome/app/settings_strings.grdp
+@@ -1171,22 +1171,22 @@
+       Choose time range
+     </message>
+     <message name="IDS_SETTINGS_PERFORMANCE_MEMORY_SAVER_MODE_CONSERVATIVE_LABEL" desc="Label for the conservative memory saver aggressiveness option">
+-      Moderate
++      Later
+     </message>
+     <message name="IDS_SETTINGS_PERFORMANCE_MEMORY_SAVER_MODE_MEDIUM_LABEL" desc="Label for the medium memory saver aggressiveness option">
+       Balanced (recommended)
+     </message>
+     <message name="IDS_SETTINGS_PERFORMANCE_MEMORY_SAVER_MODE_AGGRESSIVE_LABEL" desc="Label for the aggressive memory saver aggressiveness option">
+-      Maximum
++      Sooner
+     </message>
+     <message name="IDS_SETTINGS_PERFORMANCE_MEMORY_SAVER_MODE_CONSERVATIVE_DESCRIPTION" desc="Description for the conservative memory saver aggressiveness option">
+-      Get moderate memory savings. Your tabs become inactive after a longer period of time.
++      Tabs you haven't used for 4 hours go to sleep.
+     </message>
+     <message name="IDS_SETTINGS_PERFORMANCE_MEMORY_SAVER_MODE_MEDIUM_DESCRIPTION" desc="Description for the medium memory saver aggressiveness option">
+-      Get balanced memory savings. Your tabs become inactive after an optimal period of time.
++      Tabs you haven't used for 1 hour go to sleep.
+     </message>
+     <message name="IDS_SETTINGS_PERFORMANCE_MEMORY_SAVER_MODE_AGGRESSIVE_DESCRIPTION" desc="Description for the aggressive memory saver aggressiveness option">
+-      Get maximum memory savings. Your tabs become inactive after a shorter period of time.
++      Tabs you haven't used for 15 minutes go to sleep.
+     </message>
+     <message name="IDS_SETTINGS_PERFORMANCE_TAB_DISCARDING_EXCEPTIONS_ADD_BUTTON_ARIA_LABEL" desc="Accessibility label which will be read by screen readers when focusing the tab discarding exceptions list add button. Sites added to the list will not be discarded by memory saver.">
+       Add to the "always keep these sites active" list
+@@ -1427,7 +1427,7 @@
+       More info about turning on standard preloading
+     </message>
+     <message name="IDS_SETTINGS_PRELOAD_PAGES_STANDARD_PRELOADING_SUMMARY" desc="Short explanation of what the standard preloading mode does in the Preload Pages setting.">
+-      Some of the pages you visit are preloaded
++      Pages you're likely to open next are loaded early. Paused on metered connections.
+     </message>
+     <message name="IDS_SETTINGS_PRELOAD_PAGES_STANDARD_PRELOADING_WHEN_ON_BULLET_ONE" desc="Bullet point in the standard preloading and when on column. Informs the user about what the standard preloading setting does.">
+       Browsing and searching is faster
+--- a/chrome/app/settings_chromium_strings.grdp
++++ b/chrome/app/settings_chromium_strings.grdp
+@@ -312,7 +312,7 @@
+     Chromium conserves battery power by limiting background activity and visual effects, such as smooth scrolling and video frame rates.
+   </message>
+   <message name="IDS_SETTINGS_PERFORMANCE_PRELOAD_TOGGLE_SUMMARY" desc="Summary for the preload pages setting">
+-    Chromium preloads pages which makes browsing and searching faster.
++    Loads pages you're likely to open next. Sites can tell what you might open. Paused on metered connections.
+   </message>
+ 
+   <!-- Languages Page -->
+--- a/chrome/browser/resources/settings/performance_page/speed_page.html.ts
++++ b/chrome/browser/resources/settings/performance_page/speed_page.html.ts
+@@ -28,7 +28,9 @@
+           pref-key="net.network_prediction_options"
+           selectable-elements="settings-collapse-radio-button"
+           @change="${this.onPreloadingStateChange_}">
+-        <settings-collapse-radio-button id="preloadingExtended"
++        <!-- Orbverse: Extended preloading relies on Google's prefetch proxy
++             and is not offered (docs/SPEED-PLAN.md 4.6.2). -->
++        <settings-collapse-radio-button id="preloadingExtended" hidden
+             name="${NetworkPredictionOptions.EXTENDED}"
+             pref-key="net.network_prediction_options"
+             label="$i18n{preloadingPageExtendedPreloadingTitle}"

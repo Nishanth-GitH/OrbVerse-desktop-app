@@ -1,0 +1,159 @@
+# PROPOSAL (docs/SPEED-PLAN.md section 9.6) - not active here.
+# To adopt: copy to .github/workflows/bench-x64.yml and docs/proposals/bench/*.py
+# to scripts/bench/ (pipeline owner). Fill in the pinned SHAs marked TODO.
+#
+# Runs after every successful build-x64 (or by hand with a run id), on the same
+# free windows-2022 runner type. Compares Orbverse with stock
+# ungoogled-chromium of the SAME Chromium version (primary baseline: same
+# engine and toolchain, isolates Orbverse's own changes) and, for context
+# only, the preinstalled Google Chrome. Nothing is uploaded anywhere except
+# the workflow artifact.
+#
+# Enhanced security (SECURITY-SPEED-PLAN 9) turns the JS optimiser off on
+# unfamiliar sites. Headline numbers need the local benchmark origin
+# (http://127.0.0.1:<port>) treated as familiar/trusted; add a second
+# Orbverse variant without that to publish the first-visit cost (SPEED-PLAN
+# 9.4). The mechanism (pref or switch) comes from the security patches: TODO.
+name: bench-x64
+on:
+  workflow_run:
+    workflows: [build-x64]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: 'build-x64 run id whose orbverse-x64 artifact to benchmark'
+        required: true
+      rounds:
+        description: 'interleaved rounds per suite'
+        default: '5'
+
+permissions:
+  contents: read
+  actions: read   # download artifacts of another run
+
+concurrency:
+  group: bench-x64
+  cancel-in-progress: false
+
+env:
+  UNGOOGLED_TAG: '159.0.8154.112-1.1'        # TODO confirm release tag name
+  SPEEDOMETER_REF: 'TODO-sha-of-release-3.1'  # github.com/WebKit/Speedometer
+  JETSTREAM_REF: 'TODO-sha-of-release-3.0'    # github.com/WebKit/JetStream
+
+jobs:
+  bench:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: windows-2022
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Download Orbverse build (orbverse-x64)
+        uses: actions/download-artifact@v4
+        with:
+          name: orbverse-x64
+          path: dl/orbverse
+          run-id: ${{ github.event.workflow_run.id || inputs.build_run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Unpack Orbverse portable + chromedriver
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem dl/orbverse -Filter 'ORBVERSE_*_portable_x64.zip' | Select-Object -First 1
+          $drv = Get-ChildItem dl/orbverse -Filter 'ORBVERSE_*_chromedriver_x64.zip' | Select-Object -First 1
+          if (-not $zip -or -not $drv) { throw 'portable or chromedriver zip missing in orbverse-x64' }
+          Expand-Archive $zip.FullName -DestinationPath b/orbverse
+          Expand-Archive $drv.FullName -DestinationPath b/driver
+          $exe = Get-ChildItem b/orbverse -Recurse -Filter chrome.exe | Select-Object -First 1
+          "ORB_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
+          "ORB_DRIVER=$((Resolve-Path b/driver/chromedriver.exe).Path)" >> $env:GITHUB_ENV
+
+      - name: Download baseline ungoogled-chromium (same Chromium version)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download $env:UNGOOGLED_TAG -R ungoogled-software/ungoogled-chromium-windows `
+            -p '*windows_x64.zip' -D dl/ungoogled
+          $zip = Get-ChildItem dl/ungoogled -Filter '*.zip' | Select-Object -First 1
+          Expand-Archive $zip.FullName -DestinationPath b/ungoogled
+          $exe = Get-ChildItem b/ungoogled -Recurse -Filter chrome.exe | Select-Object -First 1
+          "UG_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
+
+      - name: Fetch benchmark suites (pinned commits)
+        shell: pwsh
+        run: |
+          git clone --filter=blob:none https://github.com/WebKit/Speedometer.git suites/speedometer
+          git -C suites/speedometer checkout $env:SPEEDOMETER_REF
+          git clone --filter=blob:none https://github.com/WebKit/JetStream.git suites/jetstream
+          git -C suites/jetstream checkout $env:JETSTREAM_REF
+
+      - name: Prepare runner (power plan, tools)
+        shell: pwsh
+        run: |
+          powercfg /s SCHEME_MIN
+          python -m pip install --disable-pip-version-check "selenium==4.*" psutil
+
+      - name: Run suites (interleaved)
+        shell: pwsh
+        run: |
+          $rounds = if ('${{ inputs.rounds }}') { '${{ inputs.rounds }}' } else { '5' }
+          # Chrome (context only) uses its own preinstalled driver
+          # ($env:ChromeWebDriver on GitHub images [U]).
+          $chrome = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
+          # Adblock-off variant: local-state pref orbverse.adblock.enabled (ADBLOCK-PLAN).
+          $adblockOff = Join-Path $env:RUNNER_TEMP 'adblock-off-local-state.json'
+          '{"orbverse":{"adblock":{"enabled":false}}}' | Set-Content -Encoding ascii $adblockOff
+          $browsers = @(
+            "--browser", "name=orbverse,binary=$env:ORB_EXE,driver=$env:ORB_DRIVER",
+            "--browser", "name=orbverse-noadblock,binary=$env:ORB_EXE,driver=$env:ORB_DRIVER,localstate=$adblockOff",
+            "--browser", "name=ungoogled,binary=$env:UG_EXE,driver=$env:ORB_DRIVER"
+          )
+          if ((Test-Path $chrome) -and $env:ChromeWebDriver) {
+            $browsers += @("--browser", "name=chrome,binary=$chrome,driver=$env:ChromeWebDriver\chromedriver.exe")
+          }
+          New-Item -ItemType Directory results | Out-Null
+          python scripts/bench/run.py @browsers --rounds $rounds `
+            --suite speedometer --suite jetstream --suite startup `
+            --speedometer suites/speedometer --jetstream suites/jetstream `
+            --out results/results.json
+
+      - name: Compare and gate (vs same-version ungoogled)
+        shell: pwsh
+        run: |
+          python scripts/bench/compare.py results/results.json --candidate orbverse `
+            --baseline ungoogled --report results/report.md --gate
+          Get-Content results/report.md >> $env:GITHUB_STEP_SUMMARY
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench-results
+          path: results
+          retention-days: 30
+
+  finch-gap:
+    # Per Chromium milestone: which Chrome field-trial features Orbverse still
+    # misses, which of ours upstream enabled by default (prune), which vanished.
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: 'recursive'
+      - name: Sparse Chromium checkout (feature files + field-trial config)
+        run: |
+          v=$(cat ungoogled-chromium/chromium_version.txt)
+          git clone --filter=blob:none --no-checkout --depth 1 --branch "$v" \
+            https://github.com/chromium/chromium.git cr
+          git -C cr sparse-checkout set --no-cone '*features*.cc' '*_features.cc' \
+            '*switches*.cc' /testing/variations/fieldtrial_testing_config.json
+          git -C cr checkout
+      - name: Finch gap report
+        run: |
+          python3 scripts/bench/finch_gap.py --src cr --json finch_gap.json | tee finch_gap.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: finch-gap
+          path: finch_gap.*
