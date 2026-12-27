@@ -212,3 +212,182 @@ list add/remove transitions.
 * `menu_config.cc` changes apply to every menu (context menus, comboboxes).
 * The mixer makes separators transparent everywhere; a few dialogs that rely
   on a line may look less structured.
+
+## Round 2
+
+Second UI pass. Same rules: every patch applies with
+`python3 scripts/check_patches.py` (45 patches, no fuzz), nothing compiled
+yet; new files are in `src-overlay/`.
+
+### Patches
+
+| Patch | What it does | Files | Design screens |
+|---|---|---|---|
+| `ui/0004-lucide-icons.patch` | 35 Lucide icons as Chromium vector icons (`vector_icons::kOrbverse<Name>Icon`), round stroke joins, toolbar back/forward/reload/stop/app-menu icons | `components/vector_icons/BUILD.gn`, `ui/gfx/paint_vector_icon.cc`, `toolbar/{back_forward,reload,browser_app_menu}_button.cc`; new: `src-overlay/components/vector_icons/orbverse/*.icon`, `src-overlay/third_party/orbverse_lucide/` | Icons, Main |
+| `ui/0005-app-menu.patch` | App menu rows/order of Menu.png, "More" submenu of More.png, 272 wide, workspaces/profiles hook | `app_menu_model.{h,cc}`, `views/toolbar/app_menu.cc`, `generated_resources.grd` (part include); new: `src-overlay/chrome/app/orbverse_ui_strings.grdp` | Menu, More, MenuLight |
+| `ui/0006-private-wording.patch` | "Private" instead of "Incognito" in English UI strings | `generated_resources.grd`, `chromium_strings.grd`, `{bookmarks,settings,settings_chromium,profiles,extensions}_strings.grdp` | Menu, Private |
+| `ui/0007-menu-bubble-show-animation.patch` | Menus and bubbles fade in with a 6 px slide (150 ms ease-out) | `ui/views/controls/menu/menu_host.cc`, `ui/views/bubble/bubble_dialog_delegate_view.cc` | DESIGN 1.4 |
+| `ui/0008-js-dialog-card.patch` | JS alert/confirm/prompt 320 wide, 18 padding | `javascript_tab_modal_dialog_view_views.cc` | Dialogs, Alert, Confirm, LeaveSite |
+| `omnibox/0003-icons-private-mark.patch` | Lucide lock / triangle-alert / in-bar reload+stop; hat-glasses private mark before the centred lock | `location_bar_model_util.cc`, `location_bar_view.{h,cc}` | AddrCentred, AddrNotSecure, AddrPrivate |
+| `omnibox/0004-full-address-setting.patch` | "Address bar: Centred \| Full address" (Settings, Appearance) + "Always show full address" item, one pref | `location_bar_view.cc`, `prefs_util.cc`, `settings_localized_strings_provider.cc`, `appearance_page.html.ts`, `generated_resources.grd` | AddrMenu, SettingsLight |
+| `omnibox/0005-popup-radius.patch` | Suggestion popup corners 18 | `chrome_layout_provider.cc` | AddrTyping |
+| `webui/0002-empty-new-tab-page.patch` | New tab is always the local third-party NTP, without tiles | `chrome/browser/search/search.cc`, `resources/new_tab_page_third_party/*.{html,ts}` | NewTab, NewTabLight |
+| `webui/0003-error-pages.patch` | Net error pages and security interstitials in the design's error layout | `interstitial_common.css` | ErrNoSite, ErrTimeout, ErrBlocked, ErrCertDate, Offline, NotPrivate |
+
+Series order: `ui/0004..0008` after `ui/0003`; `omnibox/0003..0005` after
+`omnibox/0002` and before `adblock/0005` (which still applies unchanged:
+its hunks' context in `location_bar_view.{h,cc}` was left alone);
+`webui/0002..0003` after `webui/0001`.
+
+### How each part works
+
+**Icons.** `design/source/build.mjs` draws Lucide at `viewBox 0 0 24 24`,
+`stroke-width 1.5`, round caps and joins, at 16 px (14 in the bar). The
+`.icon` files keep exactly that: 24 px canvas, `STROKE, 1.5f`, absolute
+commands converted from lucide-static 1.96.0 (the version in
+`design/source/package-lock.json`); Chromium scales them to the requested
+size, so one file serves 14, 16 and 24 px. Vector icon strokes now use round
+joins (`paint_vector_icon.cc`); this only touches the few stroked Chromium
+icons. Licence: `src-overlay/third_party/orbverse_lucide/{LICENSE,
+README.chromium}` (ISC + the Feather MIT notice, as `design/licences/
+Lucide.txt`) with a licence-only `group()` that `//components/vector_icons`
+depends on, so `tools/licenses/licenses.py` puts Lucide in about:credits.
+Icons in use: plus, app-window, hat-glasses, layers, users, history,
+download, bookmark, key-round, puzzle, zoom-in, search, printer, ellipsis,
+settings, star, list-tree, columns-2, panel-left, book-open, copy, cast,
+trash-2, activity, terminal, info, arrow-left, arrow-right, rotate-cw, x,
+lock, triangle-alert, globe, minus, maximize (layers/users/globe/minus/
+maximize are there for workspaces, profiles, tabs and zoom; not wired yet).
+
+**App menu.** `AppMenuModel::Build()` keeps Chromium's update / safety /
+error / default-browser rows on top, then calls `OrbverseBuild()`. Rows:
+New tab, New window, Private window, [hook] | History, Downloads, Bookmarks,
+Passwords, Extensions | Zoom, Find in page, Print, More | Settings. History,
+Bookmarks, Passwords and Extensions open their pages (no submenus, as in the
+design); shortcuts come from the accelerator table. "More" reuses
+`kMoreToolsMenuPlaceholder` (always enabled in `AppMenu`): Bookmark this tab,
+Reading list, Search tabs, Split view, Tabs on the side / on top | Save page
+as, Install as an app (`IDC_CREATE_SHORTCUT`), Reading mode, Copy link or QR
+code (`IDC_QRCODE_GENERATOR`), Cast (if Media Router is on) | Delete browsing
+data, Task manager, Developer tools, About Orbverse. Translate is left out.
+Exit is not in the design and is gone (close the window). Chromium's menu is
+still compiled and comes back with `--orbverse-classic-app-menu`. The panel
+is at least 272 wide (`SubmenuView::set_minimum_preferred_width`).
+
+**Workspaces / profiles hook (for the workspaces/profiles work).**
+`app_menu_model.h`:
+
+```cpp
+using OrbverseMenuSectionHook = void (*)(AppMenuModel* model);
+static void AppMenuModel::SetOrbverseWorkspacesProfilesHook(OrbverseMenuSectionHook hook);
+ui::SimpleMenuModel* AppMenuModel::OrbverseAdoptSubMenu(std::unique_ptr<ui::SimpleMenuModel> submenu);
+```
+
+Register one function once at startup (e.g. from the workspaces service's
+`BrowserMainExtraParts`). `OrbverseBuild()` calls it right after "Private
+window" and before the gap and History (marked `ORBVERSE-HOOK(workspaces-
+profiles)` in both files). The function adds the Workspaces row (layers icon,
+`vector_icons::kOrbverseLayersIcon`, submenu chevron) and, when there is more
+than one profile, the Profiles row (`kOrbverseUsersIcon`) with the public
+`SimpleMenuModel` API, hands submenus it creates to `OrbverseAdoptSubMenu()`
+so they live as long as the menu, and adds no separators. Submenu commands
+go through the submenu's own delegate (or `model` as delegate, which runs
+`chrome::ExecuteCommand`). No edit to `app_menu_model.cc` is needed.
+
+**Private wording.** Scripted, word-boundary and case-preserving, only in
+translatable English message text (not in `<ph>`/`<ex>`, names, descriptions
+or URLs); "an Incognito" becomes "a Private". Translations are untouched.
+
+**New tab page.** `search.cc` returns `chrome://new-tab-page-third-party` on
+desktop for every regular profile before looking at the search engine, so the
+Google NTP (doodles, OneGoogle bar, modules) and a search engine's remote NTP
+are never used. The third-party page lost its `<cr-most-visited>` tiles; it
+keeps the theme background (`kColorNewTabPageBackground` = `base`, dark and
+light) and makes no requests. The centred "Search or enter address" hint is
+omnibox/0001.
+
+**Address bar.** Lucide lock / triangle-alert in `location_bar_model_util.cc`;
+in-bar reload/stop use rotate-cw / x. Private windows add a 14 px
+hat-glasses `ImageView` (`dim`) 6 px before the lock, part of the centred
+group; it hides during the glide and returns at rest. Centring: the group is
+centred on the whole bar (omnibox/0001 already did this), so live/status
+icons, the adblock shield and reload on the right do not move the domain
+until it would run into them. "Esc blurs and re-centres": Chromium 159
+already does it (`OmniboxEditModel::OnEscapeKeyPressed()` focuses the page
+when nothing is left to revert; the blur runs the glide back), so no patch.
+"Full address": the existing pref `omnibox.prevent_url_elisions` (the
+omnibox menu item, renamed "Always show full address") also drives a new
+Settings, Appearance radio group "Address bar: Centred / Full address";
+`OrbverseShouldCenter()` is false while it is on, and a pref change re-runs
+`OnChanged()`. The pref is allowlisted for settingsPrivate. Popup radius 18
+via `kOmniboxExpandedRadius`.
+
+**Motion.** `OrbverseAnimateShow()` (one copy each in `menu_host.cc` and
+`bubble_dialog_delegate_view.cc`): opacity 0 and a 6 px offset on the widget
+layer, animated to rest in 150 ms `EASE_OUT` with `views::AnimationBuilder`.
+Menus slide down, submenus only fade, bubbles slide away from their anchor.
+Skipped when `ShouldRenderRichAnimation()` is false, or when the layer is
+already animating or not fully opaque (bubbles with their own fade, such as
+the hover card). Hiding is still instant.
+
+**Error pages.** One CSS block at the end of `interstitial_common.css`
+(loaded by `neterror.html` and `interstitial_large.html`), with
+`body:not(#orbverse-error-page)` to beat the per-page sheets: Orbverse
+palette (light/dark), max 480, 150 top padding, no illustrations, 24 px
+caution triangle on certificate / clock / https-only / lookalike / safety
+warnings (CSS mask with an inline Lucide SVG), 28/34 title, 15/23 `dim` body,
+36 px `fill` pill buttons, Geist Mono 12 error code.
+
+**JS dialogs.** 320 wide, 18 padding; corners/colours already from round 1.
+
+### Animations added
+
+| Where | Animation | Duration / easing | Source |
+|---|---|---|---|
+| Menus (app menu, context menus) | fade in + 6 px slide down; submenus fade | 150 ms ease-out | `ui/0007` |
+| Bubbles (page info, permission, zoom, adblock panel, ...) | fade in + 6 px slide from the anchor | 150 ms ease-out | `ui/0007` |
+| Error page buttons | hover background fade | 120 ms ease-out (none with reduced motion) | `webui/0003` |
+
+### Still not done (after round 2)
+
+* Tab strip icons: new-tab button `plus` and tab close `x` (14 px) still use
+  Chromium icons (the icon is passed in from tab-strip code spread over
+  several files); default favicon `globe`.
+* Omnibox popup as a detached card 42 px under the bar top (needs
+  `RoundedOmniboxResultsFrame` to stop drawing the bar cut-out); the 14 px
+  `search` icon before the empty-bar hint.
+* Menu/bubble hide animation (closing would have to wait), omnibox popup
+  fade.
+* JS dialogs: page-only scrim (`rgba(0,0,0,.45)` / `.16`) and the y = 220
+  position (web-modal dialog host, `browser_view.cc`); HTTP auth and
+  "Unresponsive" cards; equal permission-prompt buttons.
+* Window tint (Settings, Appearance, Colour; `tones()` in
+  `design/source/src/more.js`).
+* Sad tab / out of memory (`sad_tab_view.cc`, ErrMemory) is Views, not
+  covered by the error-page CSS.
+* "Private" wording in strings outside the seven files above (components
+  strings, extension and WebUI-only strings) and in translations.
+* Bookmark row label "Remove bookmark" when the tab is bookmarked (static
+  "Bookmark this tab" for now).
+
+### Compile-risk hotspots (round 2)
+
+* `app_menu_model.cc`: large new function; uses
+  `tabs::VerticalTabStripStateController`, `media_router::MediaRouterEnabled`,
+  `chrome::CanOpenTaskManager` exactly as elsewhere in the file. Upstream
+  unit/interactive tests that expect Chromium's rows (`app_menu_model_unittest`,
+  `app_menu_interactive_uitest`) will fail if built; the classic menu flag
+  exists for them.
+* `components/vector_icons`: 35 new `.icon` files; checked with the real
+  `aggregate_vector_icons.py` at 159 (all parse). `third_party/orbverse_lucide`
+  dep from a `static_library` to a `group()` (GN only).
+* `menu_host.cc` / `bubble_dialog_delegate_view.cc`: `views::AnimationBuilder`
+  on `Widget::GetLayer()`; on Windows that is the content window layer of
+  `DesktopNativeWidgetAura` (behaviour to confirm on a real build: bubbles
+  with shadows draw inside their translucent HWND).
+* `location_bar_view.cc`: `views::ImageView` (new include), profile pref read
+  in `OrbverseShouldCenter()`.
+* `appearance_page.html.ts`: `settings-radio-group` / `controlled-radio-button`
+  bound to a boolean pref by `pref-key`, as the home-page radio group does.
+* Error-page CSS: the caution triangle is a `data:` SVG mask; if an
+  interstitial's CSP blocks `data:` images it just does not show.
