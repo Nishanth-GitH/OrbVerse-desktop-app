@@ -38,3 +38,4 @@ orbverse/adblock/0001-rust-deps-for-adblock.patch
 orbverse/adblock/0002-build-wiring.patch
 orbverse/adblock/0003-browser-hooks.patch
 orbverse/adblock/0004-renderer-cosmetic-observer.patch
+orbverse/adblock/0005-address-bar-shield.patch

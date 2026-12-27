@@ -1,0 +1,33 @@
+# Copyright 2026 The Orbverse Project. All rights reserved.
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# Address-bar shield and panel of the built-in ad blocker
+# (docs/ADBLOCK-PLAN.md 4.2-4.4). Used by
+# //chrome/browser/ui/views/location_bar:impl (patch adblock/0005).
+source_set("adblock") {
+  sources = [
+    "adblock_bubble_view.cc",
+    "adblock_bubble_view.h",
+    "adblock_shield_view.cc",
+    "adblock_shield_view.h",
+  ]
+  deps = [
+    "//base",
+    "//base:i18n",
+    "//chrome/browser/content_settings:content_settings_factory",
+    "//chrome/browser/orbverse/adblock",
+    "//chrome/browser/orbverse/protections",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/ui/color:color_headers",
+    "//chrome/browser/ui/views/location_bar",
+    "//components/content_settings/core/browser",
+    "//components/content_settings/core/common",
+    "//components/vector_icons",
+    "//content/public/browser",
+    "//ui/base",
+    "//ui/gfx",
+    "//ui/views",
+    "//url",
+  ]
+}

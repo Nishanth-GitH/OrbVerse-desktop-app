@@ -1,0 +1,112 @@
+Orbverse adblock: shield with the blocked count in the address bar.
+
+Adds AdblockShieldView (src-overlay chrome/browser/ui/views/orbverse/adblock)
+to LocationBarView as a trailing decoration just left of the in-bar reload
+button from omnibox/0001 (docs/ADBLOCK-PLAN.md 4.2). Hidden while the
+address bar is edited, like reload. Applies after orbverse/omnibox/0001.
+
+--- a/chrome/browser/ui/views/location_bar/location_bar_view.h
++++ b/chrome/browser/ui/views/location_bar/location_bar_view.h
+@@ -69,6 +69,10 @@
+ class SelectedKeywordView;
+ class PrefChangeRegistrar;
+ 
++namespace orbverse_adblock {
++class AdblockShieldView;
++}  // namespace orbverse_adblock
++
+ namespace page_actions {
+ class PageActionContainerView;
+ class PageActionController;
+@@ -669,6 +673,9 @@
+   raw_ptr<views::Label> orbverse_domain_label_ = nullptr;
+   raw_ptr<views::Label> orbverse_path_label_ = nullptr;
+   raw_ptr<views::ImageButton> orbverse_reload_button_ = nullptr;
++  // Orbverse: ad blocker shield and count, left of reload.
++  raw_ptr<orbverse_adblock::AdblockShieldView> orbverse_adblock_shield_ =
++      nullptr;
+   // Target state: true = centred, false = left-aligned full address.
+   bool orbverse_centered_ = false;
+   // A glide starts at the next Layout(), once the target positions are known.
+--- a/chrome/browser/ui/views/location_bar/location_bar_view.cc
++++ b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+@@ -67,6 +67,7 @@
+ #include "chrome/browser/ui/views/location_bar/location_bar_layout.h"
+ #include "chrome/browser/ui/views/location_bar/location_icon_state_helper.h"
+ #include "chrome/browser/ui/views/location_bar/location_icon_view.h"
++#include "chrome/browser/ui/views/orbverse/adblock/adblock_shield_view.h"  // nogncheck
+ #include "chrome/browser/ui/views/location_bar/omnibox_popup_file_selector.h"
+ #include "chrome/browser/ui/views/location_bar/selected_keyword_view.h"
+ #include "chrome/browser/ui/views/omnibox/omnibox_context_menu.h"
+@@ -578,6 +579,15 @@
+   OrbverseRefreshReloadButton();
+   orbverse_reload_button_->SetVisible(!is_popup_mode_);
+ 
++  // Orbverse: ad blocker shield with the blocked count, right of the domain
++  // and before reload (docs/ADBLOCK-PLAN.md 4.2).
++  if (!is_popup_mode_) {
++    orbverse_adblock_shield_ =
++        AddChildView(std::make_unique<orbverse_adblock::AdblockShieldView>(
++            base::BindRepeating(&LocationBarView::GetWebContents,
++                                base::Unretained(this))));
++  }
++
+   auto make_orbverse_label = [&](ui::ColorId color_id) {
+     auto label = std::make_unique<views::Label>(
+         std::u16string(), views::Label::CustomFont{font_list});
+@@ -979,6 +989,15 @@
+         /*intra_item_padding=*/0, trailing_decorations_edge_padding,
+         orbverse_reload_button_);
+   }
++  // Orbverse: the ad blocker shield sits just left of reload.
++  if (orbverse_adblock_shield_ && orbverse_adblock_shield_->GetVisible()) {
++    const int shield_height = 26;
++    trailing_decorations.AddDecoration(
++        std::max((height() - shield_height) / 2, 0), shield_height,
++        /*auto_collapse=*/false, /*max_fraction=*/0,
++        /*intra_item_padding=*/0, trailing_decorations_edge_padding,
++        orbverse_adblock_shield_);
++  }
+ 
+   if (features::IsPageActionsElevatedToolbarEnabled()) {
+     if (page_action_container_ && page_action_container_->GetVisible()) {
+@@ -1147,6 +1166,14 @@
+ void LocationBarView::Update(WebContents* contents) {
+   TRACE_EVENT("omnibox", "LocationBarView::Update");
+ 
++  // Orbverse: follow the active tab with the ad blocker shield.
++  if (orbverse_adblock_shield_) {
++    orbverse_adblock_shield_->Update();
++    orbverse_adblock_shield_->SetVisible(
++        orbverse_adblock_shield_->ShouldShow() && omnibox_view_ &&
++        !omnibox_view_->HasFocus());
++  }
++
+   const bool skip_redundant_updates = base::FeatureList::IsEnabled(
+       omnibox::kOmniboxSkipRedundantLocationBarUpdates);
+   if (skip_redundant_updates && !is_initialized_ && browser_ && !contents &&
+@@ -2820,6 +2847,12 @@
+       GetOmniboxController()->edit_model()->user_input_in_progress();
+   orbverse_reload_button_->SetVisible(
+       !is_popup_mode_ && !omnibox_view_->HasFocus() && !user_input);
++  // Orbverse: the ad blocker shield follows the same rule.
++  if (orbverse_adblock_shield_) {
++    orbverse_adblock_shield_->SetVisible(
++        orbverse_adblock_shield_->ShouldShow() &&
++        !omnibox_view_->HasFocus() && !user_input);
++  }
+ 
+   if (center == orbverse_centered_) {
+     if (orbverse_gliding_ && user_input) {
+--- a/chrome/browser/ui/views/location_bar/BUILD.gn
++++ b/chrome/browser/ui/views/location_bar/BUILD.gn
+@@ -83,6 +83,9 @@
+   ]
+ 
+   if (toolkit_views) {
++    # ORBVERSE: ad blocker shield in the address bar.
++    deps += [ "//chrome/browser/ui/views/orbverse/adblock" ]
++
+     public += [ "zoom_bubble_manager_views.h" ]
+     sources += [
+       "content_setting_image_view.cc",
