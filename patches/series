@@ -9,9 +9,13 @@ orbverse/theme/0001-color-mixer.patch
 orbverse/ui/0001-layout-metrics.patch
 orbverse/ui/0002-pill-tabs.patch
 orbverse/ui/0003-menus.patch
+orbverse/ui/0004-lucide-icons.patch
+orbverse/ui/0005-app-menu.patch
+orbverse/ui/0006-private-wording.patch
 orbverse/omnibox/0001-centred-address-bar.patch
 orbverse/omnibox/0002-lock-icon.patch
 orbverse/webui/0001-shared-styles.patch
+orbverse/webui/0002-empty-new-tab-page.patch
 # orbverse/speed (docs/SPEED-PLAN.md)
 orbverse/speed/0001-feature-defaults.patch
 orbverse/speed/0002-feature-param-defaults.patch

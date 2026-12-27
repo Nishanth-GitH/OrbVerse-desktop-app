@@ -1,0 +1,69 @@
+Orbverse new tab page: always the local, empty page (NewTab.png).
+
+design/pictures/NewTab.png and pictures-new/NewTabLight.png: the new tab page
+is an empty `base` page; the omnibox shows the centred "Search or enter
+address" hint (omnibox/0001).
+  * search.cc: on desktop the new tab URL is always
+    chrome://new-tab-page-third-party, whatever the default search engine:
+    never the Google NTP (chrome://new-tab-page: doodles, OneGoogle bar,
+    modules, network) and never a remote NTP from the search engine.
+  * new_tab_page_third_party: the most-visited tiles are removed, so the
+    page makes no requests; the background comes from the theme
+    (kColorNewTabPageBackground = base in the Orbverse mixer, dark and
+    light), as before.
+Private windows keep their own page.
+
+--- a/chrome/browser/search/search.cc
++++ b/chrome/browser/search/search.cc
+@@ -176,6 +176,16 @@
+       return NewTabURLDetails(GURL(), NEW_TAB_URL_INCOGNITO);
+     }
+ 
++#if !BUILDFLAG(IS_ANDROID)
++    // Orbverse: the new tab page is always the local, empty page
++    // (design/pictures/NewTab.png): never the Google NTP and never a page
++    // from the search engine, whatever the default search engine is.
++    if (profile) {
++      return NewTabURLDetails(GURL(chrome::kChromeUINewTabPageThirdPartyURL),
++                              NEW_TAB_URL_VALID);
++    }
++#endif
++
+     const bool default_is_google = DefaultSearchProviderIsGoogle(profile);
+ 
+ #if BUILDFLAG(IS_ANDROID)
+--- a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
++++ b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
+@@ -50,7 +50,8 @@
+   </head>
+   <body>
+     <script type="module" src="strings.m.js"></script>
+-    <cr-most-visited></cr-most-visited>
++    <!-- Orbverse: the new tab page is empty (design/pictures/NewTab.png,
++         pictures-new/NewTabLight.png): no shortcut tiles. -->
+     <script type="module" src="new_tab_page_third_party.js"></script>
+     <link rel="stylesheet" href="chrome://resources/css/text_defaults_md.css">
+   </body>
+--- a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.ts
+@@ -4,7 +4,6 @@
+ 
+ import 'chrome://resources/cr_components/most_visited/most_visited.js';
+ 
+-import {assert} from 'chrome://resources/js/assert.js';
+ import {skColorToRgba} from 'chrome://resources/js/color_utils.js';
+ 
+ import {browserProxyFactory} from './new_tab_page_third_party.mojom-webui.js';
+@@ -25,8 +24,10 @@
+   style.backgroundPosition = theme.backgroundPosition;
+   style.setProperty('--ntp-theme-text-color', skColorToRgba(theme.textColor));
+ 
++  // Orbverse: the page has no shortcut tiles (see the HTML).
+   const mostVisitedElement = document.querySelector('cr-most-visited');
+-  assert(mostVisitedElement);
+-  mostVisitedElement.theme = theme.mostVisited;
++  if (mostVisitedElement) {
++    mostVisitedElement.theme = theme.mostVisited;
++  }
+ });
+ handler.updateTheme();
