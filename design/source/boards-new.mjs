@@ -11,6 +11,7 @@ const gg = { g1: { name: 'Trip', hue: 'Blue' }, g2: { name: 'Kitchen', hue: 'Ora
 const err = (f) => ({ main: T(['tide', 'e:' + f + '|ferry'], 1), groups: {} });
 const selectAll = `document.querySelector('input[aria-label="Address and search"]').focus();document.querySelector('input[aria-label="Address and search"]').select();`;
 const selectMoon = `(()=>{const p=[...document.querySelectorAll('p')].find(x=>x.textContent.startsWith('The reason'));const t=p.firstChild.firstChild||p.firstChild;const walk=document.createTreeWalker(p,NodeFilter.SHOW_TEXT);let n;while((n=walk.nextNode())){const i=n.data.indexOf('the moon');if(i>=0){const r=document.createRange();r.setStart(n,i);r.setEnd(n,i+8);const s=getSelection();s.removeAllRanges();s.addRange(r);break}}})()`;
+const abPanel = (o = {}) => ({ at: 'barRight', w: 340, title: o.host || 'tidelines.example', text: 'Ads and trackers are blocked', headToggle: true, stats: [[(o.n || [])[0] || '14', 'Ads'], [(o.n || [])[1] || '8', 'Trackers'], [(o.n || [])[2] || '1', ((o.n || [])[2] || '1') === '1' ? 'Cookie notice' : 'Cookie notices']], sub: o.sub || '', note: o.note || '', rows: [{ ic: 'shield', t: 'Blocking', opts: ['Standard', 'Aggressive'], pick: o.mode || 'Standard' }, { ic: 'code', t: 'Block scripts', toggle: false }, 0, { ic: 'shield-check', t: 'Blocked so far', k: '7,932', go: true }, { ic: 'wrench', t: 'Something not working?', go: true }, { ic: 'settings', t: 'Ad blocker settings', go: true }] });
 const hoverBar = `(async()=>{})()`;
 
 export default [
@@ -84,6 +85,19 @@ export default [
   // Optional AI, off by default
   { file: 'AiModeSuggest', title: 'AI Mode in the suggestions, when turned on', start: { main: four, groups: g, focus: true, typed: true, q: 'why do tides lag the moon', aimode: true } },
   { file: 'AiPanel', title: 'AI panel, when turned on', start: { main: four, groups: g, ai: 'panel', aiPick: 0 } },
+
+  // The built-in ad blocker (docs/ADBLOCK-PLAN.md): shield and count in the centred bar, its panel, settings
+  { file: 'AdblockBar', title: 'Ad blocker: shield and count in the centred bar', start: { main: four, groups: g, ab: { n: 23 } } },
+  { file: 'AdblockPanel', title: 'Ad blocker panel, on for this site', start: { main: four, groups: g, ab: { n: 23, open: true }, pops: [abPanel()] } },
+  { file: 'AdblockPanelOff', title: 'Ad blocker panel, turned off for this site', start: { main: four, groups: g, ab: { off: true, open: true }, pops: [{ at: 'barRight', w: 340, title: 'tidelines.example', text: 'Ads and trackers are allowed here', headToggle: false, sub: 'Turned off for this site. Your other sites are still protected.', rows: [0, { ic: 'shield-check', t: 'Blocked so far', k: '7,932', go: true }, { ic: 'settings', t: 'Ad blocker settings', go: true }] }] } },
+  { file: 'AdblockSnapshot', title: 'Ad blocker: blocked so far, on this device', start: { main: four, groups: g, ab: { n: 23, open: true }, pops: [{ at: 'barRight', w: 340, back: true, title: 'Blocked so far', text: 'Counted on this device since 3 Dec. Nothing is sent anywhere.', stats: [['4,812', 'Ads'], ['2,906', 'Trackers'], ['214', 'Cookie notices']], sub: 'This week: 612 ads, 398 trackers, 31 cookie notices', rows: [{ h: 'Most blocked' }, { ic: 'globe', t: 'ads.adnet.example', k: '1,204' }, { ic: 'globe', t: 'pixel.trackco.example', k: '861' }, { ic: 'globe', t: 'cdn.bannerhub.example', k: '540' }, { h: 'On this page' }, { ic: 'globe', t: 'ads.adnet.example', k: '9' }, { ic: 'globe', t: 'consent.cmp.example', k: '1' }], btns: ['Reset counts'] }] } },
+  { file: 'AdblockFix', title: 'Ad blocker: something not working?', start: { main: four, groups: g, ab: { n: 31, open: true }, pops: [{ at: 'barRight', w: 340, back: true, title: 'Something not working?', text: 'Try one at a time. Each one reloads the page.', rows: [{ ic: 'shield', t: 'Use Standard blocking here', d: 'Aggressive can break pages', b: 'Try' }, { ic: 'code', t: 'Let scripts run', d: 'Scripts are blocked on this site', b: 'Try' }, { ic: 'shield-off', t: 'Turn off for this site', b: 'Turn off' }, { ic: 'refresh-cw', t: 'Update lists now', d: 'Updated 3 hours ago', b: 'Update' }], note: 'The people who keep the lists fix most sites within a day.' }] } },
+  { file: 'AdblockPanelLight', title: 'Ad blocker panel, light', theme: 'light', start: { main: four, groups: g, ab: { n: 23, open: true }, pops: [abPanel()] } },
+  { file: 'AdblockPrivate', title: 'Ad blocker in a private window', start: { win: 'priv', priv: T(['wave'], 0), ab: { n: 12, open: true }, pops: [abPanel({ host: 'longwave.example', n: ['7', '5', '0'], sub: 'Counts from private windows aren’t kept.' })] } },
+  { file: 'AdblockOtherBlocker', title: 'Ad blocker panel when another blocker extension is on', start: { main: four, groups: g, ab: { n: 23, open: true }, pops: [abPanel({ note: 'uBlock Origin is blocking too. If a page breaks, try turning one of them off.' })] } },
+  { file: 'AdblockPrivacy', title: 'Settings, privacy, light, with the Ad blocker row', theme: 'light', start: own('settings/privacy') },
+  { file: 'AdblockSettings', title: 'Settings, privacy, ad blocker', h: 1400, start: own('settings/adblock') },
+  { file: 'AdblockRules', title: 'Settings, ad blocker, your rules', start: own('settings/adblockrules') },
 
   // Empty states, light theme, laptop size
   { file: 'HistoryEmpty', title: 'History with nothing in it', start: { ...own('history'), hist: [] } },

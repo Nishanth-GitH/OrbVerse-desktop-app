@@ -119,3 +119,48 @@ Object.assign(MORE, {
     return v;
   }
 });
+
+// The built-in ad blocker (docs/ADBLOCK-PLAN.md). A shield with the blocked count sits in the centred bar,
+// right of the domain and before reload. Its panel, "Blocked so far" and "Something not working?" are prompt cards.
+// Settings, Privacy, Ad blocker holds modes, lists, allowed sites and your own rules.
+Object.assign(DEFAULTS, { ab: true, abmode: 'Standard', abauto: true, 'l:ads': true, 'l:trk': true, 'l:cookie': true, 'l:bad': true, 'l:ann': false, 'l:param': false });
+SETTINGS.privacy[1][0].rows.unshift(G('Ad blocker', 'On, Standard', 'settings/adblock'));
+Object.assign(SETTINGS, {
+  adblock: ['Ad blocker', [
+    S('', [T('Ad blocker', 'ab', 'Blocks ads, trackers and cookie notices on every site'), P('Blocking', 'abmode', ['Standard', 'Aggressive'], 'Aggressive also blocks ads that come from the site itself. A few more pages may break.')]),
+    S('Blocked so far', [B('4,812 ads, 2,906 trackers, 214 cookie notices', 'Reset', 'Counted on this device since 3 Dec. Private windows aren’t counted.')]),
+    S('Lists', [T('Ads', 'l:ads', 'EasyList, uBlock filters. Updated 2 hours ago'), T('Trackers', 'l:trk', 'EasyPrivacy, uBlock Privacy. Updated 2 hours ago'), T('Cookie notices', 'l:cookie', 'EasyList Cookie, uBlock Cookie notices. Updated 2 hours ago'), T('Harmful sites', 'l:bad', 'uBlock Badware risks, URLhaus. Updated 5 hours ago'), T('Annoyances', 'l:ann', 'Newsletter boxes, chat bubbles, social buttons'), T('Tracking in links', 'l:param', 'Takes tracking parts out of addresses'), G('Regional', 'None needed for English'), T('Update lists automatically', 'abauto'), B('', 'Update now')], 'Lists come from EasyList, uBlock Origin and other open projects. Orbverse fetches them from their sites about once a day.'),
+    S('Allowed sites', [I('globe', 'ferry.example', 'Off since 12 Dec', ''), I('globe', 'rye.example', 'Off since 2 Dec', ''), B('', 'Add a site')]),
+    S('', [G('Your rules', '3 rules', 'settings/adblockrules'), B('A list by its address', 'Add', 'Updates like the lists above')], 'Blocking runs in private windows too.')]],
+  adblockrules: ['Your rules', [
+    S('', [I('code', 'tidelines.example##.promo-strip', 'Hides one part of a page', ''), I('code', '||cdn.adnet.example^', 'Blocks a server everywhere', ''), I('code', '@@||maps.example^$script', 'Lets one site’s scripts through', ''), B('', 'Add a rule')]),
+    S('', [B('Import', 'Choose file', 'A .txt file of rules, such as uBlock Origin’s My filters'), B('Export', 'Export', 'Saves your rules as a .txt file')], 'Rules use the same syntax as uBlock Origin and Adblock Plus.')]]
+});
+Object.assign(UNDER, { adblock: 'privacy', adblockrules: 'privacy' });
+
+const AB_EXTEND = MORE.extend, AB_CARD = MORE.card;
+Object.assign(MORE, {
+  card(c, d, geo) {
+    const o = AB_CARD.call(this, c, d, geo), on = !!c.headToggle;
+    return Object.assign(o, {
+      back: !!c.back, headToggle: c.headToggle !== undefined, htTrack: on ? 'var(--ink)' : 'var(--off)', htKnob: on ? 'var(--base)' : 'var(--pop)', htAt: on ? 'flex-end' : 'flex-start',
+      hasStats: !!c.stats, stats: (c.stats || []).map((s) => ({ n: s[0], t: s[1], ink: 'var(--ink)' })), statPad: o.pad === '8px' ? '6px 12px 10px' : '0', sub: c.sub || ''
+    });
+  },
+  extend(v) {
+    v = AB_EXTEND.call(this, v);
+    const st = this.state, ab = st.ab, s = this.site(this.at(this.cur()));
+    const show = !!ab && v.centred && !s.own && this.at(this.cur()) !== 'new';
+    const n = ab && !ab.off && ab.n ? String(ab.n) : '';
+    Object.assign(v, {
+      cShield: show, cShieldOn: show && !ab.off, cShieldOff: show && !!ab.off, cShieldN: n,
+      cShieldBg: ab && ab.open ? 'var(--sel)' : 'transparent',
+      cShieldLabel: !ab ? '' : ab.off ? 'Ad blocker, off for this site' : 'Ad blocker, ' + (ab.n || 0) + ' blocked on this page'
+    });
+    // The shield is one more live icon: the left spacer grows by its width so the domain stays centred.
+    if (show) v.cSide = (parseInt(v.cSide, 10) + 27 + (n ? 4 + 7 * n.length : 0) + 2) + 'px';
+    // Rules are technical values, so they use Geist Mono.
+    v.panes.forEach((p) => { if (p.isKit && p.title === 'Your rules') p.sections.forEach((x) => x.rows.forEach((r) => { if (r.isItem) r.face = 'Geist Mono, monospace'; })); });
+    return v;
+  }
+});

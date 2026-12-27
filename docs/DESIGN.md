@@ -417,3 +417,27 @@ node addressbar.mjs  # renders ../pictures-new/AddressBar.png from those picture
 ```
 
 `node shoot.mjs AddrCentred Zoom` renders only the named screens. The original pictures in `design/pictures/` were made by the designer's own renderer, so small text spacing can differ from the Playwright pictures. `design-files/` (the Claude Design canvas artboards) was not copied or regenerated.
+
+## 9. Built-in ad blocker screens (added 2026-12-27)
+
+Engineering plan: `docs/ADBLOCK-PLAN.md`. Eleven screens in `design/pictures-new/`, 1200 × 760 unless noted, drawn with the same template, kit and sample sites:
+
+| File | What it shows |
+|---|---|
+| `AdblockBar` | Centred bar with the shield and blocked count (14 px `shield` + count in Geist 12, `dim`), right of the domain, before reload. The left spacer grows so the domain stays centred. |
+| `AdblockPanel` | Shield panel, site on: site switch, three counts (ads, trackers, cookie notices), Standard \| Aggressive per site, Block scripts, Blocked so far, Something not working?, settings. Anchored under the bar's right end; the shield shows its pressed fill (`sel`). |
+| `AdblockPanelOff` | Panel with the site turned off; the bar shows `shield-off` and no count. |
+| `AdblockSnapshot` | "Blocked so far" sub-view (our equivalent of a privacy snapshot): totals on this device, this week, most blocked hosts, this page, Reset counts. |
+| `AdblockFix` | "Something not working?" sub-view: Standard here, let scripts run, turn off, update lists. |
+| `AdblockPanelLight` | The panel in light mode. |
+| `AdblockPrivate` | Panel in a private window: blocking on, "Counts from private windows aren’t kept." |
+| `AdblockOtherBlocker` | Panel with the one-time note when another blocker extension is on. |
+| `AdblockPrivacy` | Settings, Privacy (light) with the new "Ad blocker" row. |
+| `AdblockSettings` | Settings, Privacy, Ad blocker (1200 × 1400): switch, mode, blocked-so-far line, lists with status, update, allowed sites, your rules, add a list. |
+| `AdblockRules` | Your rules: one rule per row in Geist Mono, add, import, export. |
+
+No new-tab counter: the new tab page is empty by design, so a widget would not fit.
+
+Motion (D5): shield fades in 150 ms on the first block; count cross-fades 120 ms; on/off cross-fades shield ↔ shield-off 160 ms; panel sub-views glide horizontally 180 ms ease-out; none under reduced motion.
+
+Source changes: `src/extra.js` (settings pages, the shield in the centred bar, card additions: back arrow, title switch, a row of large counts, a sub line), `src/main.html` (the shield slot and those card blocks), seven icon names appended to `ICONS` in `src/app.js` and `NAMES` in `build.mjs` (`shield-off`, `shield-check`, `arrow-left`, `cookie`, `eye-off`, `list-filter`, `wrench`), and the boards in `boards-new.mjs`. Other screens re-render pixel-identical. Note: `node standalone.mjs` imports `build.mjs`, which rewrites `design-files/`; those files were restored with `git checkout` and are not part of this change.

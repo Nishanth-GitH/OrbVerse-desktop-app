@@ -1,0 +1,683 @@
+# Orbverse built-in ad blocker: implementation plan
+
+> Status: planning document, v1 (2026-12-27). Nothing here is built or compiled yet.
+> Base: ungoogled-chromium 159.0.8154.112-1 (Chromium 159.0.8154.112), Windows x64, built only in GitHub Actions.
+> Notation, as in `docs/PLAN.md`: **[V]** = verified during planning against the Chromium 159.0.8154.112 tree (path list from the `159.0.8154.112` tag), against the cloned source of adblock-rust or brave-core, or against this repo. **[U]** = unverified; check it in the first milestone that touches it.
+> Licence statements in §8 are an engineering reading of the licences. **They are not legal advice.** Have a lawyer confirm them before the Store release.
+> Design: `design/pictures-new/Adblock*.png` (listed in `docs/DESIGN.md` §9).
+
+References read for this plan:
+
+| Source | Version |
+|---|---|
+| `brave/adblock-rust` | commit `e164df5` (2026-12-22), crate `adblock` 0.14.0, MPL-2.0 [V] |
+| `brave/brave-core` | commit `ae3cd85` (2026-12-25), version 1.104.28, on Chromium 160.0.8195.60 [V] |
+| `brave/adblock-resources` | `master` at planning time, MPL-2.0 [V] |
+| Chromium | `159.0.8154.112` tag [V] |
+| Perplexity Comet | public help-centre article "Adblock", the "Introducing Privacy Snapshot" post, and press coverage of the iOS 26.34 update. The perplexity.ai pages could not be fetched from this session, so the behaviour below comes from search snippets and press articles [U]. |
+
+---
+
+## 0. Summary
+
+**What we build.** A native ad and tracker blocker inside Orbverse. It uses Brave's open-source engine **adblock-rust** (the same engine Comet credits on its About page), community filter lists that update themselves, and Orbverse's own UI. It is **on by default**. A shield icon with a blocked count sits in the address bar, right of the domain and before reload. One click opens a panel: the site on/off switch, counts, mode, the "Blocked so far" summary (our equivalent of Comet's Privacy Snapshot), and a "Something not working?" view.
+
+**How.** Our own thin integration, modelled on Brave's architecture, not a port of `brave_shields`:
+
+1. **Network blocking** in the browser process: a proxying `URLLoaderFactory` installed from `ChromeContentBrowserClient::WillCreateURLLoaderFactory()` [V], the same hook Chrome uses for extensions' webRequest. The engine runs on one dedicated sequence. Blocked image and frame requests complete with `ERR_BLOCKED_BY_CLIENT` and `should_collapse_initiator = true` [V], so Blink collapses the empty ad slot.
+2. **Cosmetic filtering and scriptlets** in the renderer: a `RenderFrameObserver` asks the browser for the page's cosmetic resources over mojo before page scripts run. It injects a user-origin stylesheet and the scriptlets, and runs a content script for generic and procedural hiding.
+3. **Filter lists** are downloaded straight from their public sources over HTTPS. There is no Orbverse server. A compiled engine is cached on disk. A permissively licensed snapshot ships in the package so blocking works on first run and offline.
+4. **UI**: a page action in Chromium 159's page-action framework [V], a WebUI bubble panel, a Settings page, with D5 motion (100–220 ms, reduced motion respected).
+
+**Effort.** 12 small Chromium patches plus about 70 new files, one Rust bridge crate, and adblock-rust with 9 vendored dependency crates. Roughly 9–10 developer-weeks. With about 2 days per CI build, that is 2–3 months of calendar time, in 6 phases. The first phase (network blocking, no UI) is useful on its own.
+
+**Biggest risks.** YouTube is an arms race that no blocker wins permanently. Compiling Rust into Chromium is new for this repo. The current patch tooling cannot add new files (fix in §6.1). Scriptlet resources run code in every page, so their supply chain must be signed. The GPL licence on uBlock Origin's lists and scriptlets limits what we may bundle. CI cannot run Chromium unit tests.
+
+---
+
+## 1. What Comet does, and what Orbverse matches
+
+Comet's public material says [U where noted; see the source row above]:
+
+| Comet behaviour | Source | Orbverse |
+|---|---|---|
+| Built-in blocker, on by default, credits adblock-rust | Help centre "Adblock"; About page per press | Same engine, on by default |
+| "Community-driven, open-source filter lists that are automatically updated" | Help centre snippet | Same lists family, auto-update (§3) |
+| Setting under Privacy and security; exclude specific sites | Privacy Snapshot post, reviews | Settings → Privacy → Ad blocker; per-site switch in the panel; allowed-sites list |
+| Privacy Snapshot: a home-page widget showing protection and privacy controls; one report says it shows ads and trackers blocked | Perplexity blog (31 Oct 2025), press | **"Blocked so far"** view in the shield panel, plus totals on the Settings page. The Orbverse new tab page is empty by design, so it gets no widget (§4.6). We do not reuse the name "Privacy Snapshot". |
+| iOS 26.34 (Sep 2026): "new engine", blocks more ads, **hides leftover ad slots**, **gets past "disable your ad blocker" walls**, **stops cookie consent banners**; an **aggressive** mode and a **block scripts** option work best | PiunikaWeb, 9to5Mac | Collapse of blocked elements + cosmetic rules; anti-adblock defusing through uBO scriptlets and lists; cookie-notice lists on by default; Standard / Aggressive modes; per-site "Block scripts" |
+| Ad blocking off in incognito (one review) | Press [U] | **We differ:** the blocker stays on in private windows. A private-browsing user expects more protection, not less. Nothing from a private window is counted or saved. |
+
+What we do **not** copy: Perplexity's name, logo, icons, colours, wording or the "Privacy Snapshot" name. The UI follows the Orbverse design (monochrome, Geist, Lucide, soft fills, 18 px panel corners).
+
+---
+
+## 2. Architecture
+
+### 2.1 How Brave does it (reference, read from brave-core `ae3cd85` [V])
+
+| Part | Brave files | What it does |
+|---|---|---|
+| Rust engine | `adblock-rust` crate 0.14 (`default-features = false`, features `full-regex-handling`, `debug-info`, `css-validation`, `single-thread`) | Parses ABP/uBO syntax and matches requests. Serialises to a flatbuffer. |
+| Rust↔C++ bridge | `components/brave_shields/core/common/adblock/rs/` (`adblock-cxx`, `#[cxx::bridge(namespace = adblock)]`) built with `rust_static_library` + `cxx_bindings` | `FilterSet`, `Engine::matches()`, `get_csp_directives()`, `url_cosmetic_resources()`, `hidden_class_id_selectors()`, `serialize()`/`deserialize()`, resource storage. The domain resolver calls back into Chromium's `net::registry_controlled_domains`, so the `addr`/`psl` crates are not needed. |
+| Engine service | `core/browser/ad_block_service.{h,cc}`, `ad_block_engine_wrapper.{h,cc}` | Global service (not per profile). Two engines: default lists and "additional" (custom and subscription) lists. Everything runs on one `SequencedTaskRunner`; the wrapper has a `SEQUENCE_CHECKER`. |
+| Lists | `ad_block_component_*`, `ad_block_subscription_*`, `ad_block_custom_filters_provider`, `ad_block_dat_cache_manager`, `ad_block_filter_list_catalog_provider` | Default lists arrive as CRX components from Brave's update server. Custom subscriptions are downloaded directly. The compiled engine ("DAT") is cached on disk. |
+| Network | `browser/net/brave_proxying_url_loader_factory.cc` (installed via a `chromium_src` override of `ChromeContentBrowserClient`), `brave_ad_block_tp_network_delegate_helper.cc`, `brave_ad_block_csp_network_delegate_helper.cc` | Proxies each URLLoaderFactory. For each request, the UI thread posts to the adblock sequence, gets a result back, then blocks, redirects (`$redirect` → mock data URL), rewrites (`$removeparam`) or continues. CNAME uncloaking runs a second check on the canonical name. YouTube is forced into aggressive mode. Blocked requests set `should_collapse_initiator`. Adds CSP for `$csp` rules. |
+| Cosmetic | `components/cosmetic_filters/` (renderer observer, JS handler, `content_cosmetic.ts`, `procedural_filters.ts`, mojom `CosmeticFiltersResources` with a `[Sync] UrlCosmeticResources`) | At `DidCreateScriptContext` the renderer makes a sync call for the URL's resources, injects scriptlets into the main world before page scripts, inserts hide CSS, and runs a content script that collects classes/ids and asks for generic selectors. |
+| Document blocking | `content/browser/domain_block_navigation_throttle.cc` | Interstitial for `$document` rules. |
+| UI | `browser/brave_shields/`, `components/brave_shields/resources/panel_new/` (React WebUI) | Shields icon with count, WebUI panel, settings. |
+
+### 2.2 Recommendation: our own integration, reuse only what is cheap and clean
+
+Porting `brave_shields` is not realistic. It depends on Brave's CRX component server, P3A metrics, `chromium_src` overrides, Brave prefs and Brave UI. Its licence (MPL-2.0) would also put every ported file under publication duty (§8). We write a thin integration with the same architecture:
+
+| Piece | Decision |
+|---|---|
+| adblock-rust | **Use unmodified** (vendored crate 0.14.0). Features: `full-regex-handling`, `debug-info` (needed to know which list matched, for categories), `single-thread`. `css-validation` in phase A5 (adds `cssparser`, `selectors` and their deps; protects against malformed cosmetic rules). No `embedded-domain-resolver`. |
+| Bridge crate | **Write our own** `orbverse_adblock_cxx` (about 400 lines), modelled on Brave's `adblock-cxx` API shape. Writing it is quicker than auditing MPL obligations on a copy. If code is copied from Brave, that file stays MPL-2.0 and must be published (§8). |
+| Engine service, list manager, network proxy, renderer observer | **Write our own** C++, modelled on Brave's design (one sequence, two engines, DAT cache, proxying factory). |
+| `content_cosmetic.ts`, `procedural_filters.ts` | **Reuse from brave-core as MPL-2.0 files** (they handle generic hiding, MutationObserver throttling and uBO procedural operators: `:has-text`, `:upward`, `:matches-css`, `:remove`, …). Writing our own is weeks of work and a source of bugs. We keep them as separate files with their MPL header and publish any change (§8). |
+| uBO scriptlets and redirect resources | **Download at runtime**, assembled and signed by a small public companion repo (§3.4). Never bundled in the closed package. |
+
+### 2.3 Components and where they live
+
+All new code lives in new files under `src/orbverse/` in the Chromium tree (needs the tooling change in §6.1). Layout:
+
+```
+src/orbverse/
+├── BUILD.gn                              # group("orbverse_browser"), group("orbverse_renderer")
+├── third_party/rust/                     # vendored crates not in Chromium 159 (§2.4)
+│   └── <crate>/<epoch>/BUILD.gn + vendor/<crate>-<ver>/...
+├── components/adblock/
+│   ├── rs/            Cargo.toml, BUILD.gn (rust_static_library + cxx_bindings), src/lib.rs, src/*.rs, tests/
+│   ├── core/          engine.{h,cc} (C++ wrapper over rust::Box<Engine>), engine_set.{h,cc} (default + custom),
+│   │                  request_type.h, domain_resolver.{h,cc}, filter_list_catalog.{h,cc}, list_catalog.json,
+│   │                  list_store.{h,cc} (disk), list_updater.{h,cc} (download), dat_cache.{h,cc},
+│   │                  resources_verifier.{h,cc} (Ed25519), stats_store.{h,cc}, pref_names.h, features.{h,cc}
+│   ├── content/browser/  adblock_service.{h,cc}, adblock_proxying_url_loader_factory.{h,cc},
+│   │                  adblock_tab_helper.{h,cc} (per-tab counts), cosmetic_resources_host.{h,cc},
+│   │                  site_settings.{h,cc} (allowlist, mode, per profile), adblock_main_extra_parts.{h,cc}
+│   ├── content/renderer/ cosmetic_frame_observer.{h,cc}, cosmetic_js_handler.{h,cc}
+│   ├── common/        adblock.mojom (CosmeticResources, PanelPageHandler), constants
+│   └── resources/     adblock_resources.grd, content_cosmetic.ts + procedural_filters.ts (MPL-2.0),
+│                      default_lists/ (bundled snapshot, §3.3)
+└── browser/ui/adblock/
+    ├── adblock_page_action_controller.{h,cc}   # TabFeature driving the page action
+    ├── adblock_panel_ui.{h,cc}                 # TopChromeWebUIConfig, chrome://adblock-panel.top-chrome
+    ├── adblock_settings_handler.{h,cc}         # settings WebUI message handler
+    └── resources/panel/ (Lit + cr_elements TS), resources/settings/ (settings subpage TS)
+```
+
+### 2.4 Rust in the Chromium 159 build
+
+Chromium 159 already builds Rust (`enable_rust = true` in ungoogled's Windows flags [V, PLAN §1]). The tools exist: `build/rust/rust_static_library.gni` [V], `build/rust/cargo_crate.gni` [V], `third_party/rust/cxx/v1` [V], `tools/crates/gnrt` [V]. ungoogled-chromium-windows downloads a Rust nightly toolchain (2026-09-09) [V, `downloads.ini`], so `cargo` is on the runner too [U: confirm `cargo.exe` is in that tarball].
+
+adblock-rust's dependencies against Chromium 159's `third_party/rust/chromium_crates_io/vendor` [V, 333 crates listed]:
+
+| Crate (version adblock-rust locks) | In Chromium 159? | Action |
+|---|---|---|
+| regex 1, memchr 2, itertools 0.14, serde 1, serde_json 1, base64 0.23, smallvec 1, icu_* 2.x, utf8_iter 1, cxx 1 | Yes | Reuse |
+| bitflags 2 **with feature `serde`** | Yes, but built **without** `serde` [V: `third_party/rust/bitflags/v2/BUILD.gn` has no features; the vendored Cargo.toml offers optional `serde_core`] | Patch `adblock/0001`: add `features = ["serde"]` and a dep on `serde_core` |
+| thiserror **1.0** | Only v2 | Vendor thiserror 1.0.69 + thiserror-impl 1.0.69 (or carry a 2-line patch in our copy of adblock moving it to v2) |
+| flatbuffers 25.12.19 | No | Vendor (Apache-2.0) |
+| idna 1.1, idna_adapter 1.2 | No (their icu4x deps are present) | Vendor; point `idna_adapter` at Chromium's icu_normalizer/icu_properties 2.x [U: version compatibility with Chromium's icu 2.4] |
+| percent-encoding 2.3, seahash 4.1, rustc-hash 2.1, arrayvec 0.7 | No | Vendor |
+| addr, psl, psl-types | No | **Not needed** (embedded resolver off) |
+
+How to make the BUILD.gn files: run Chromium's `gnrt` offline on a small Cargo workspace (`orbverse/third_party/rust/chromium_crates_io/{Cargo.toml,gnrt_config.toml}`), the way brave-core keeps its own crate tree. The generated `BUILD.gn` files and vendored sources are committed to our repo under the new-file overlay. A script `scripts/vendor_rust.py` (new, phase A0) re-runs it when a crate version changes. If `gnrt` cannot be run outside a full checkout, write the 9 `cargo_crate()` targets by hand; they are short.
+
+Bridge crate (`orbverse/components/adblock/rs/BUILD.gn`):
+
+```gn
+import("//build/rust/rust_static_library.gni")
+rust_static_library("rust_lib") {
+  crate_root = "src/lib.rs"
+  allow_unsafe = true            # cxx bridge
+  edition = "2021"
+  sources = [ "src/lib.rs", "src/engine.rs", "src/filter_set.rs", "src/resources.rs", "src/convert.rs" ]
+  cxx_bindings = [ "src/lib.rs" ]
+  deps = [ "//orbverse/third_party/rust/adblock/v0_14:lib",
+           "//third_party/rust/serde_json/v1:lib" ]
+  visibility = [ "//orbverse/components/adblock/*" ]
+}
+```
+
+Bridge API (first version):
+
+```rust
+#[cxx::bridge(namespace = orbverse_adblock)]
+mod ffi {
+    struct MatchResult { matched: bool, important: bool, exception: bool,
+                         redirect: String, rewritten_url: String,
+                         list_index: i32 /* -1 = unknown */ }
+    struct DomainPosition { start: u32, end: u32 }
+    extern "Rust" {
+        type FilterSet;  type Engine;  type Resources;
+        fn new_filter_set() -> Box<FilterSet>;
+        fn add_list(self: &mut FilterSet, text: &[u8], list_index: i32, trusted: bool) -> usize; // rules added
+        fn engine_from_filter_set(set: Box<FilterSet>) -> Box<Engine>;
+        fn engine_deserialize(bytes: &[u8]) -> Result<Box<Engine>>;
+        fn serialize(self: &Engine) -> Vec<u8>;
+        fn check(self: &Engine, url: &str, host: &str, source_host: &str, req_type: &str,
+                 third_party: bool, aggressive: bool) -> MatchResult;
+        fn csp(self: &Engine, url: &str, host: &str, source_host: &str, req_type: &str, third_party: bool) -> String;
+        fn cosmetic_json(self: &Engine, url: &str, aggressive: bool) -> String;
+        fn hidden_selectors_json(self: &Engine, classes: &[String], ids: &[String], exceptions: &[String]) -> String;
+        fn resources_from_json(json: &str) -> Result<Box<Resources>>;
+        fn use_resources(self: &mut Engine, res: &Resources);
+        fn list_metadata_expires_hours(text: &[u8]) -> u16; // 0 = none
+        fn set_domain_resolver() -> bool;
+    }
+    unsafe extern "C++" {
+        include!("orbverse/components/adblock/core/domain_resolver.h");
+        fn resolve_domain_position(host: &CxxString) -> DomainPosition; // net::registry_controlled_domains
+    }
+}
+```
+
+Because the bridge is plain Rust, **its tests and benchmarks run on an Ubuntu runner with `cargo test` / `cargo bench`, without building Chromium** (§7.1). This is the main reason to keep logic such as list parsing, categorisation and the correctness tests on the Rust side.
+
+### 2.5 Network blocking
+
+**Hook.** `ChromeContentBrowserClient::WillCreateURLLoaderFactory()` [V, `chrome_content_browser_client.cc` line ~6980 in 159] already calls several `…ProxyingURLLoaderFactory::MaybeProxyRequest(…, factory_builder)` helpers. Patch `adblock/0003` adds one line:
+
+```cpp
+orbverse_adblock::AdblockProxyingURLLoaderFactory::MaybeProxyRequest(
+    browser_context, frame, render_process_id, type, request_initiator,
+    navigation_response_task_runner, factory_builder);
+```
+
+It goes **before** the extensions `WebRequestAPI` proxy, so our blocker decides before extensions see the request [U: confirm `URLLoaderFactoryBuilder::Append()` order semantics in 159]. It covers document subresources, workers, service workers and navigations. WebSockets: `WillInterceptWebSocket()` / `CreateWebSocket()` [V, lines ~7166/7201] in phase A2 (uBO lists block some tracking sockets).
+
+**Per request** (`AdblockProxyingURLLoaderFactory::InProgressRequest`, modelled on Brave's):
+
+1. Skip at once (no engine call) when: blocking is off globally, the top-level site is on the allowlist, the scheme is not http(s)/ws(s), the request comes from the browser itself (no frame, or WebUI, or `chrome-extension://`), or it is the main-frame navigation (main-frame `$document` blocking is phase A5).
+2. Build the query: URL, host, source host (top-frame origin from `IsolationInfo` / `request_initiator`), request type (from `network::ResourceRequest::destination`, mapped to ABP types: `script`, `image`, `stylesheet`, `xmlhttprequest`, `sub_frame`, `media`, `font`, `websocket`, `ping`, `other`), third-party flag (`net::registry_controlled_domains::SameDomainOrHost`), mode (Standard / Aggressive / forced Aggressive on youtube.com, as Brave does).
+3. Post to the **adblock sequence** with `PostTaskAndReplyWithResult`. Result:
+   * block → `OnComplete(URLLoaderCompletionStatus(net::ERR_BLOCKED_BY_CLIENT))` with `should_collapse_initiator = true` for images and sub-frames [V field in `url_loader_completion_status.mojom`]. Blink then collapses the element (`HTMLImageElement::EnsureCollapsedOrFallbackContent()` uses `ShouldCollapseInitiator()` [V]). This is how "leftover ad slots" disappear without cosmetic rules.
+   * `$redirect` → answer with the resource from the signed resource set as a `data:` URL (Brave serves `adblock_stub_response`; we do the same).
+   * `$removeparam` → restart with the rewritten URL (GET/HEAD/OPTIONS only).
+   * `$csp` → add the CSP header in `OnReceiveResponse` (phase A2).
+   * allow → continue to the target factory.
+4. Count: the reply on the UI thread updates `AdblockTabHelper` (per-tab counts and list of blocked hosts) and the page action.
+
+**CNAME uncloaking** (Brave resolves the canonical name and checks again) is phase A5. It costs a DNS round trip on unmatched third-party requests and needs care with Secure DNS.
+
+**Requests before the engine is ready.** At start the engine loads from the DAT cache in the background (§2.7). Subresource requests that arrive before it is ready wait in a queue for up to 400 ms, then continue unblocked (a counter records how often this happens). A first-run user therefore sees blocking from the first page.
+
+### 2.6 Cosmetic filtering, scriptlets, anti-adblock
+
+**Renderer side** (`CosmeticFrameObserver`, a `content::RenderFrameObserver`, created in `ChromeContentRendererClient::RenderFrameCreated()` [V line ~653], patch `adblock/0004`):
+
+1. `DidCreateScriptContext(context, world_id == main world)` for http(s) frames: make a **sync mojo call** `CosmeticResources.GetForUrl(url, aggressive) => (CosmeticPayload)` on a frame-associated interface (Brave uses `[Sync]` for the same reason: scriptlets must run before the page's own scripts). Budget: p95 under 2 ms; the browser side answers from the adblock sequence. If the browser returns "off" (allowlisted site), nothing is injected.
+2. Inject **scriptlets** with `WebLocalFrame::ExecuteScript(WebScriptSource)` in the main world, wrapped in a try/catch IIFE.
+3. Insert **hide CSS** (specific selectors + `display: none !important`) with `WebDocument::InsertStyleSheet(…, WebCssOrigin::kUser)` [U: exact 159 signature] so page CSS cannot override it.
+4. Run `content_cosmetic.ts` in an **isolated world** (as Chrome extensions do): it collects new classes/ids with a throttled MutationObserver, asks the browser for generic selectors (`HiddenClassIdSelectors`), applies procedural filters, and reports counts of hidden elements for the panel.
+
+**Browser side** (`CosmeticResourcesHost`, bound per frame in `chrome_browser_interface_binders.cc` [V], patch `adblock/0005`): checks the profile's site settings, then calls `cosmetic_json()` on the adblock sequence.
+
+**Anti-adblock walls** ("disable your ad blocker" overlays) are handled by the same parts: uBO's lists carry site-specific scriptlets (`set-constant`, `abort-on-property-read`, `json-prune`, `trusted-replace-*`, `no-fetch-if`, …) and cosmetic rules that defuse detection scripts. This is why the uBO lists and the scriptlet resources (§3.4) are part of the default set, and why their update interval matters.
+
+**Cookie notices**: EasyList Cookie and uBO "Cookie notices" lists hide banners, block consent-management scripts, or click "reject" through scriptlets where a site needs it. Hiding a banner is not consent; Orbverse already blocks third-party cookies by default (PLAN §8).
+
+**Trusted scriptlets.** adblock-rust supports permission masks per list (`add_filter_list_with_permissions`). Only our signed resource set and the user's own custom rules may use `trusted-*` scriptlets; downloaded third-party lists get the default mask. This limits damage if a list host is compromised.
+
+### 2.7 Threading, memory, startup, disk cache
+
+| Topic | Design |
+|---|---|
+| Engine thread | One `base::SequencedTaskRunner` (`base::ThreadPool::CreateSequencedTaskRunner({MayBlock(), TaskPriority::USER_BLOCKING, TaskShutdownBehavior::SKIP_ON_SHUTDOWN})`). The engine is `!Send` (`single-thread` feature), so it is created, used and dropped only there. Rebuilds happen on a second, `BEST_EFFORT` sequence that produces serialized bytes; the adblock sequence then deserializes them and swaps engines between requests (no locks on the hot path). |
+| UI thread | Never runs matching. It only posts and receives replies. |
+| Two engines | `default` (all catalog lists) and `custom` (user rules + user-added list URLs), as Brave does, so editing a custom rule rebuilds only the small engine. |
+| Memory | Target ≤ 60 MB resident for the default set in Standard, ≤ 90 MB with Aggressive lists [U: measure; adblock-rust's flatbuffer format was built to cut memory]. The regex manager discards unused compiled regexes (`set_regex_discard_policy`, Brave uses this). Renderers hold no engine. |
+| Startup | Engine load is posted after first paint (`AfterStartupTaskUtils`) [U], deserialize target ≤ 150 ms on the CI-class 4-core machine. Never blocks the UI thread. |
+| Disk | `<User Data>/OrbverseAdblock/` (global, shared by profiles, like Brave): `lists/<id>.txt` + `lists/<id>.json` (ETag, Last-Modified, fetched time, expires, sha256, rule count), `resources.json` + `.sig`, `engine-default-<v>.dat`, `engine-custom-<v>.dat` where `<v>` = hash of (adblock-rust version, list hashes, mode). A DAT that fails to load is deleted and rebuilt from the lists. |
+| Rebuild cost | Building from about 200k rules: 1–3 s on a background thread [U: measure in the cargo bench]. Done only when a list actually changed. |
+
+### 2.8 Performance targets
+
+| Metric | Target | How measured |
+|---|---|---|
+| Engine `check()` per request | median ≤ 5 µs, p99 ≤ 50 µs | `cargo bench` on Ubuntu CI with adblock-rust's `data/requests.json` corpus and our default list snapshot (§7.3) |
+| Added latency per subresource (thread hop + check) | median ≤ 0.3 ms, p99 ≤ 2 ms | UMA-free local histogram exported on `orbverse://adblock-internals` (phase A5); smoke test reads it |
+| Sync cosmetic call at document start | p95 ≤ 2 ms | same |
+| Engine load from DAT at startup | ≤ 150 ms, off the UI thread | same |
+| Full rebuild | ≤ 3 s, background | cargo bench + internals page |
+| Page load (top-20 test set) | **faster** than without the blocker on ad-heavy pages; no more than 2 % slower on ad-free pages | smoke test timing via CDP |
+
+---
+
+## 3. Filter lists
+
+### 3.1 Default set
+
+All lists are fetched from their public URLs (the same family of community lists Brave and Comet use). "Licence" decides whether a list may be bundled (§8).
+
+| Group | List | URL (source) | Licence | Standard | Aggressive | Bundled snapshot |
+|---|---|---|---|---|---|---|
+| Ads | EasyList | `https://easylist.to/easylist/easylist.txt` | GPLv3 **or** CC BY-SA 3.0 (dual) | On | On | **Yes** (under CC BY-SA 3.0) |
+| Trackers | EasyPrivacy | `https://easylist.to/easylist/easyprivacy.txt` | GPLv3 or CC BY-SA 3.0 | On | On | **Yes** |
+| Ads, anti-adblock, fixes | uBlock filters (`filters.txt`, `filters-2020…2026.txt`, `filters-general.txt`, `unbreak.txt`, `quick-fixes.txt`) | `https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/…` | GPLv3 | On | On | No (runtime only) |
+| Trackers | uBlock filters – Privacy | `…/uAssets/master/filters/privacy.txt` | GPLv3 | On | On | No |
+| Harmful sites | uBlock filters – Badware risks, Resource abuse; Online Malicious URL Blocklist | `…/filters/badware.txt`, `…/resource-abuse.txt`; `https://malware-filter.gitlab.io/malware-filter/urlhaus-filter-agh-online.txt` | GPLv3; URLhaus list CC0/MIT [U] | On | On | URLhaus: yes |
+| Cookie notices | EasyList Cookie; uBlock filters – Cookie notices | `https://secure.fanboy.co.nz/fanboy-cookiemonster_ubo.txt`; `…/filters/annoyances-cookies.txt` | GPLv3 or CC BY-SA 3.0; GPLv3 | On | On | EasyList Cookie: yes |
+| Orbverse fixes | Orbverse unbreak list (our own) | companion repo (§3.4) | ours | On | On | Yes |
+| Language | One regional list matching the UI language (catalog copied from the public list sources Brave's catalog points at, e.g. EasyList Germany, Liste FR, IndianList) | per list | per list (check each; AdGuard-sourced lists are GPLv3) | On for UI language | On | No |
+| Annoyances | Fanboy Annoyance, uBlock Annoyances, Newsletter, Social widgets | `https://secure.fanboy.co.nz/fanboy-annoyance_ubo.txt`, … | GPLv3 / CC BY-SA | Off | **On** | No |
+| URL tracking | AdGuard URL Tracking Protection (`$removeparam`) | `https://raw.githubusercontent.com/AdguardTeam/FiltersRegistry/master/filters/filter_17_TrackParam/filter.txt` | GPLv3 | Off | **On** | No |
+
+The catalog (`list_catalog.json`, our own file) holds id, title, description, group, URLs, default per mode, languages, licence and homepage. It ships in the package and can be refreshed from the companion repo (signed), so we can add or retire a list without a browser release.
+
+Not used: Peter Lowe's list (its terms restrict commercial use [U]), any list whose licence is unclear.
+
+### 3.2 Modes
+
+| | Standard (default) | Aggressive |
+|---|---|---|
+| Third-party network requests | Blocked by all enabled lists | Blocked |
+| First-party network requests | Blocked only by `$important` / explicit first-party rules (adblock-rust's non-aggressive behaviour, as Brave) | **Blocked by all rules** |
+| Cosmetic hiding | Specific + generic | Specific + generic, generic also on first-party ad hosts |
+| Extra lists | — | Annoyances, URL tracking |
+| YouTube | Always treated as Aggressive (as Brave does) | Aggressive |
+| Scripts | Allowed | Allowed. "Block scripts" is a separate per-site switch in the panel (§4.3), using Chromium's own JavaScript content setting, so no new engine work. |
+
+Mode is global (Settings) with a per-site override in the panel.
+
+### 3.3 Update mechanism (no accounts, no backend)
+
+* **Downloader**: `network::SimpleURLLoader` on the system network context (`SystemNetworkContextManager` [V]), `credentials_mode = kOmit`, no cookies, HTTPS only, certificate errors fail, 10 MB limit per list, 60 s timeout, max 3 parallel downloads.
+* **Conditional requests**: send `If-None-Match` (stored ETag) and `If-Modified-Since`. A 304 only refreshes the fetched time.
+* **Schedule**: each list's `! Expires:` header (adblock-rust reads it, `expires_hours`), clamped to 4 h … 5 days; default 1 day; uBO `quick-fixes` and `unbreak` at least every 6 h; ±15 % jitter. Checked by a timer every 30 min while Orbverse runs, and 60 s after start if any list is overdue. Battery saver: defer non-urgent lists.
+* **Sanity checks before use**: HTTP 200, content type text, parses with at least 50 % of the previous rule count and at least a per-list floor (e.g. 1,000 for EasyList), no NUL bytes. Otherwise keep the previous copy and retry with back-off (15 min → 6 h).
+* **Integrity**: the upstream lists are not signed, so integrity = TLS + sanity checks. Our own files (resources, catalog, unbreak list) are **signed with Ed25519** in the companion repo; the public key is compiled in; verified with BoringSSL `ED25519_verify` before use. Scriptlet resources without a valid signature are never loaded.
+* **Offline / first run**: the bundled snapshot (EasyList, EasyPrivacy, EasyList Cookie, URLhaus, Orbverse unbreak) plus a prebuilt DAT made in CI from exactly those files. uBO lists and scriptlets arrive with the first update a few seconds after first start. If the network never works, blocking still runs on the snapshot.
+* **Privacy**: list hosts see the user's IP and a fetch roughly once a day. No identifiers, no cookies, no user-agent extras. Settings says so in one line, and "Update lists automatically" can be turned off (then "Update now" is manual).
+* **Manual**: Settings → Ad blocker → "Update now" with per-list status ("Updated 2 hours ago", "Couldn't update. Using the copy from 3 Dec.").
+
+### 3.4 Scriptlet and redirect resources (the part that runs code in pages)
+
+Scriptlets (`##+js(...)`) and `$redirect` resources come from uBlock Origin (GPLv3) plus Brave's adblock-resources (MPL-2.0). adblock-rust needs them as one `resources.json` (its `Resource` format). Brave delivers them through its own component server, which we must not use.
+
+**Plan: a small public companion repo, `orbverse-adblock-resources`** (static files only, so still "no backend"):
+
+* A scheduled GitHub Action (Linux, daily) pulls uBO at its latest release tag and `brave/adblock-resources`, assembles `resources.json` (adblock-rust's `resource-assembler` feature reads uBO's `redirect-resources.js` / `scriptlets.js` [V API]; current uBO splits scriptlets into modules, so the assembler step may need Brave's packaging script [U]), runs adblock-rust's resource validation, and signs the result with Ed25519 (key in repo secrets).
+* It also hosts `list_catalog.json` and the Orbverse unbreak list, signed.
+* The repo carries the GPLv3 and MPL-2.0 texts and the upstream sources (it *is* source), which satisfies those licences for what it distributes (§8).
+* The browser fetches `https://raw.githubusercontent.com/<owner>/orbverse-adblock-resources/main/dist/resources.json` (+ `.sig`), with jsDelivr as a fallback mirror [U: availability of both from all regions].
+
+This also keeps working if the main Orbverse repo turns private (D9).
+
+### 3.5 YouTube: the honest picture
+
+* YouTube ads are blocked mostly by scriptlets (`json-prune`, `set-constant`, `trusted-replace-xhr-response`, `trusted-replace-fetch-response`) and by uBO's quick-fixes list, which changes several times a week, sometimes daily.
+* YouTube regularly tests countermeasures: anti-adblock walls, playback delays, and server-side ad insertion experiments, which no filter list can fully undo.
+* What we do: force Aggressive on youtube.com; refresh uBO quick-fixes and resources at least every 6 h; "Update now" in the panel's "Something not working?" view; keep adblock-rust current with Brave's releases (they fix scriptlet-engine gaps quickly); the Orbverse unbreak list as our own fast lane.
+* What we cannot promise: zero ads at every moment. When YouTube changes something, expect hours to a few days until uBO's maintainers publish a fix and our next update picks it up. Brave, Comet and uBO users see the same pattern.
+
+### 3.6 Breakage handling
+
+1. **Panel switch**: one click turns blocking off for the site (eTLD+1) and reloads.
+2. **"Something not working?" view** (`AdblockFix.png`): Reload with Standard blocking (if Aggressive), Allow scripts (if blocked), Turn off for this site, Update lists now. Each is one click, reversible from the same view.
+3. **Orbverse unbreak list** in the companion repo for widespread problems (fixed within a day, no browser release).
+4. **No crash loops**: if the renderer reports that the cosmetic script threw on a site three times, that site skips the content script until the next list update.
+5. No automatic breakage reporting (no backend). The view can copy a short plain-text report (URL host, mode, list versions) for the user to send by email or GitHub if they want.
+
+---
+
+## 4. Features and UX
+
+Pictures: `design/pictures-new/Adblock*.png`. Wording is short, plain, British spelling, as in the rest of the design.
+
+### 4.1 On by default
+
+* Local-state pref `orbverse.adblock.enabled` = true; mode `Standard`; lists per §3.1.
+* First run (Welcome page): one existing-style row, "Block ads and trackers", already on (phase A4, optional).
+
+### 4.2 Address bar: shield and count (`AdblockBar.png`)
+
+* A **page action** in Chromium 159's page-action framework [V: `chrome/browser/ui/page_action/` with `action_ids.h`, `page_action_controller.h`; `PageActionContainerView` is a child of `LocationBarView` [V]]. New `kActionOrbverseAdblock` in `chrome_action_id.h`, registered in `action_ids.h`, defined in `browser_actions.cc`, properties in `page_action_properties_provider.cc`, a new `PageActionIconType` [V files exist]. Driven by `AdblockPageActionController`, a TabFeature created in `tab_features.cc` [V].
+* In the centred bar (D4) it sits with the other live icons: **right of the domain, before reload**, and the left spacer grows by its width so the domain stays centred (DESIGN.md §2.1 rule). Hidden while the bar is focused, like the other live icons.
+* Look: 14 px Lucide `shield` in `dim`, followed by the count in Geist 12, `dim`, tabular figures, when > 0. No colour, no badge pill (monochrome rule). When the site is turned off: `shield-off`, no count. On pages where nothing applies (new tab, `orbverse://` pages, file URLs): hidden.
+* Count = network requests blocked + elements hidden on this page load; resets on cross-document navigation. Updates are coalesced to at most 4 per second.
+* Motion (D5): the icon fades in (150 ms) on the first block of a page; the number changes with a 120 ms cross-fade; switching off cross-fades shield → shield-off (160 ms). None under reduced motion.
+* Accessible name: "Ad blocker, 23 blocked on this page". Tooltip: "23 blocked".
+
+### 4.3 Shield panel (`AdblockPanel.png`, `AdblockPanelOff.png`, `AdblockPanelLight.png`)
+
+WebUI bubble (`TopChromeWebUIConfig` + `WebUIBubbleDialogView` [V both exist], URL `chrome://adblock-panel.top-chrome`, alias `orbverse://` per D1). Kept warm with `WebUIContentsWrapper` preloading [U] so it opens without a blank frame. Anchored under the bar's right end (DESIGN.md §2.2 "browser icons"). 340 wide, `pop`, radius 18, padding 18, one soft shadow.
+
+Contents (site on):
+
+1. Title row: the site (`tidelines.example`), second line "Ads and trackers are blocked" in `dim`, a 36 × 22 switch on the right.
+2. Three numbers in a row: **14 Ads**, **8 Trackers**, **1 Cookie notice** (24/32 weight 500 numbers, `dim` labels).
+3. Rows (32 high, radius 10): "Blocking" with a segmented pick *Standard | Aggressive* (per-site override); "Block scripts" switch; "Blocked so far" with chevron; "Something not working?" with chevron; "Ad blocker settings" with chevron.
+
+Site off: switch off, second line "Ads and trackers are allowed here", numbers replaced by one line "Turned off for this site. Your other sites are still protected.", the Blocking/Block scripts rows hidden. Turning it on or off reloads the page (as Brave and uBO do), with the reload button's normal feedback.
+
+Category rules: Ads = matched a list in group Ads; Trackers = Trackers or URL-tracking group; Cookie notices = cookie group (network blocks + hidden elements from cookie-list selectors, counted by the content script); harmful-site blocks count as Ads in the panel and show as "Harmful" in the tracker list. Categories are approximate because one rule can sit in several lists; we pick the first list by catalog order.
+
+Motion: panel uses the existing bubble fade (Chromium default) plus, in WebUI, 180 ms opacity + 6 px slide-in of the content; switching to a sub-view glides the views horizontally (180 ms, ease-out) with a cross-fade; numbers cross-fade on change. All transitions are `@media (prefers-reduced-motion: no-preference)` only.
+
+### 4.4 "Blocked so far" (our Privacy Snapshot equivalent) (`AdblockSnapshot.png`)
+
+A sub-view of the panel, opened from its row (back arrow returns):
+
+* Title "Blocked so far", second line "Counted on this device since 3 Dec. Nothing is sent anywhere."
+* Three totals (Ads, Trackers, Cookie notices) across all sites.
+* "This week" totals in one line.
+* "Most blocked" — top 5 blocked hosts (e.g. `ads.adnet.example 1,204`).
+* "This page" — the blocked hosts on the current page with counts (scrolls inside the panel past 6 rows).
+* Button "Reset counts".
+
+Data: per-profile `StatsStore` — daily buckets for 35 days and a capped map of the top 200 blocked hosts, in profile prefs, written at most every 30 s. Not recorded in private windows or guest. "Delete browsing data" with "History" also resets it [U: wire through `BrowsingDataRemover` delegate, phase A4].
+
+The same totals appear at the top of Settings → Ad blocker.
+
+### 4.5 Settings → Privacy → Ad blocker (`AdblockPrivacy.png`, `AdblockSettings.png`, `AdblockRules.png`)
+
+New settings subpage at `orbverse://settings/adblock`, linked from the Privacy page (patch `adblock/0009`; `chrome/browser/resources/settings/route.ts`, `privacy_page/privacy_page.html.ts` [V; ungoogled's `remove-uneeded-ui.patch` also edits the latter], a new `orbverse-adblock-page` element, `AdblockSettingsHandler`). Rows, in the design's settings layout (704 wide, 44 px rows, no cards):
+
+* **Ad blocker** switch, with "Blocks ads, trackers and cookie notices on every site".
+* **Blocking**: *Standard | Aggressive*, with the description of the picked mode.
+* **Blocked so far**: one line of totals and "Reset".
+* **Lists** section: one row per list group with a switch and its status in `dim` ("Updated 2 hours ago"); "Regional" row with the language list; "Update lists automatically" switch; "Update now" button; footnote: "Lists come from EasyList, uBlock Origin and other open projects. Orbverse downloads them from their sites about once a day."
+* **Allowed sites**: list of sites where the blocker is off, each with ×; "Add a site".
+* **Your rules** → subpage `orbverse://settings/adblock/rules`: your own filter rules, one per line, in Geist Mono, each removable; "Add a rule"; "Import" and "Export" (plain `.txt` in ABP syntax, so they move to and from uBO); "Add a list by address" (custom subscriptions, same updater; marked "untrusted": no trusted scriptlets).
+* Footer line: "Blocking runs in private windows too. Nothing from a private window is counted."
+
+Prefs (all new, `orbverse.adblock.*`):
+
+| Pref | Scope | Type | Default |
+|---|---|---|---|
+| `enabled` | local state | bool | true |
+| `mode` | local state | int (0 Standard, 1 Aggressive) | 0 |
+| `lists.enabled` | local state | dict id → bool | per catalog |
+| `lists.auto_update` | local state | bool | true |
+| `custom_rules` | local state | string | "" |
+| `custom_lists` | local state | list of URLs | [] |
+| `sites` | profile | dict eTLD+1 → {off: bool, mode: int, scripts: bool} | {} |
+| `stats` | profile | dict (daily buckets, top hosts, since) | {} |
+| `ext_notice_shown` | profile | bool | false |
+
+Per-site settings use our own pref dict rather than a new `ContentSettingsType`: adding a content-settings type touches the mojom enum, histograms, the settings site-details page and Incognito inheritance code in many files and would rot fast. "Block scripts" deliberately reuses the existing JavaScript content setting.
+
+### 4.6 New tab page
+
+The Orbverse new tab page is an empty `base` page with only the address bar (design `NewTab.png`). A counter widget would break that, so there is **no new-tab counter**. "Blocked so far" lives in the panel and in Settings instead. (Comet places its Privacy Snapshot on its home page; this is a deliberate difference.)
+
+### 4.7 Private windows (`AdblockPrivate.png`)
+
+* Blocking is on with the same lists and mode.
+* The per-site allowlist of the parent profile applies. Changes made in a private window last only for that private session (kept in memory).
+* Nothing is added to "Blocked so far". The panel shows "Counts from private windows aren't kept." under the numbers.
+
+### 4.8 Coexistence with extensions (`AdblockOtherBlocker.png`)
+
+ungoogled carries `extensions-manifestv2.patch` [V file exists], so users may install full uBlock Origin (MV2) as well as uBO Lite or AdGuard.
+
+* Both block; requests pass our proxy first (§2.5), then the extension's webRequest/DNR proxy. Double blocking is harmless; our count covers only our blocks.
+* On first detection of a known blocker extension (by extension id, checked via `ExtensionRegistry` [U]) the panel shows one dismissible line: "uBlock Origin is also blocking. If a page breaks, try turning one off." No automatic disabling either way.
+* Cosmetic stylesheets from both may apply; that is fine.
+
+### 4.9 Motion summary (D5)
+
+| Where | Animation | Duration / easing |
+|---|---|---|
+| Shield icon appears | fade in | 150 ms ease-out |
+| Count changes | cross-fade | 120 ms |
+| Site on/off | shield ↔ shield-off cross-fade; panel rows collapse/expand height + fade | 160 ms / 180 ms ease-out |
+| Panel open | bubble default + content 6 px slide-up and fade | 180 ms |
+| Panel sub-views | horizontal glide + cross-fade | 180 ms ease-out |
+| Segmented pick, switches | thumb glide, fill fade | 120–150 ms (cr_elements defaults, retuned by `webui/0001`) |
+| Settings list rows added/removed | height + fade | 150 ms |
+
+All Views animations check `gfx::Animation::ShouldRenderRichAnimation()`; all CSS uses `prefers-reduced-motion: no-preference`. Input during an animation acts at once.
+
+---
+
+## 5. Chromium changes in detail
+
+### 5.1 Files to add (new-file overlay, §6.1)
+
+Everything under `src/orbverse/` listed in §2.3, plus:
+
+* `src/orbverse/components/adblock/resources/default_lists/{easylist,easyprivacy,easylist-cookie,urlhaus,orbverse-unbreak}.txt` and `default.dat` (made in CI from the same files by the cargo job, §7.1), with `README.orbverse` naming source URLs, dates and licences.
+* `README.chromium`-style metadata for each vendored crate and for adblock-rust (so `tools/licenses` puts them into `chrome://credits` [U: the licenses script picks up new `README.chromium` files outside `third_party/` only if the path is listed; may need a `tools/licenses/licenses.py` patch]).
+
+### 5.2 Files to modify (patches)
+
+| # | Patch `patches/orbverse/adblock/…` | Files (all [V] exist in 159) | ungoogled also edits? | Effort | Risk |
+|---|---|---|---|---|---|
+| 0001 | `0001-rust-bitflags-serde.patch` | `third_party/rust/bitflags/v2/BUILD.gn` | no | S | L |
+| 0002 | `0002-build-wire-orbverse.patch`: deps on `//orbverse:orbverse_browser` / `:orbverse_renderer`, pak entry | `chrome/browser/BUILD.gn`, `chrome/renderer/BUILD.gn`, `chrome/chrome_paks.gni` | yes (`chrome/browser/BUILD.gn`: 5 patches; `chrome/renderer/BUILD.gn`: disable-ai) | S | M (context churn) |
+| 0003 | `0003-network-proxy-hook.patch`: one call in `WillCreateURLLoaderFactory`; WebSocket hook (A2); add `AdblockMainExtraParts` in `CreateBrowserMainParts` [U: where 159 adds extra parts] | `chrome/browser/chrome_content_browser_client.cc` | yes (6 patches; hunks must avoid their regions) | S | M |
+| 0004 | `0004-renderer-cosmetic-observer.patch` | `chrome/renderer/chrome_content_renderer_client.cc` (`RenderFrameCreated`) | yes (fix-building-without-safebrowsing) | S | L |
+| 0005 | `0005-interface-binders.patch`: frame binder for `CosmeticResources`, WebUI binder for the panel's `PageHandlerFactory` | `chrome/browser/chrome_browser_interface_binders.cc` | yes (disable-ai) | S | M |
+| 0006 | `0006-prefs.patch`: register local-state and profile prefs | `chrome/browser/prefs/browser_prefs.cc` | yes (2 patches) | S | M |
+| 0007 | `0007-page-action.patch` | `chrome/browser/ui/actions/chrome_action_id.h`, `chrome/browser/ui/page_action/action_ids.h`, `chrome/browser/ui/browser_actions.cc`, `chrome/browser/ui/page_action/page_action_properties_provider.cc`, `chrome/browser/ui/page_action/page_action_icon_type.h`, `chrome/browser/ui/tabs/tab_features.cc` (+ `.h` [U]) | `tab_features.cc` yes (2 patches) | M | M (page-action framework is under active migration) |
+| 0008 | `0008-panel-webui.patch`: register `AdblockPanelUIConfig`, URL constants | `chrome/browser/ui/webui/chrome_web_ui_configs.cc`, `chrome/common/webui_url_constants.{h,cc}` | yes (disable-ai, first-run-page; fix-building-without-safebrowsing) | S | M |
+| 0009 | `0009-settings-page.patch`: route, link row on Privacy, lazy-loaded subpage, handler registration | `chrome/browser/resources/settings/route.ts`, `router.ts` [U], `privacy_page/privacy_page.html.ts`, `privacy_page/privacy_page.ts`, `chrome/browser/resources/settings/BUILD.gn`, `chrome/browser/ui/webui/settings/settings_ui.cc` | yes (`privacy_page.html.ts`, `settings_ui.cc`) | M | M–H (WebUI churn) |
+| 0010 | `0010-centred-bar-live-icon.patch`: count the adblock page action as a live icon for the centring spacer | `chrome/browser/ui/views/location_bar/location_bar_view.cc` | no; **applies after `omnibox/0001`** | S | M |
+| 0011 | `0011-credits.patch` (only if needed): include `src/orbverse/` metadata in about:credits | `tools/licenses/licenses.py` [U] | no | S | L |
+| 0012 | `0012-clear-data-stats.patch` (A4): reset "Blocked so far" with history deletion | `chrome/browser/browsing_data/chrome_browsing_data_remover_delegate.cc` [U path] | [U] | S | L |
+
+Strings: our own `orbverse/components/adblock/resources/adblock_strings.grd` (English only in v1; the rest of Orbverse UI is English too), passed to WebUI via `loadTimeData` from C++ and to Views via `l10n_util` [U: a new grd needs registering in `tools/gritsettings/resource_ids.spec` — that is one more small patch, counted in 0002].
+
+Mojo (`orbverse/components/adblock/common/adblock.mojom`):
+
+```
+module orbverse_adblock.mojom;
+struct CosmeticPayload { bool enabled; string stylesheet; string scriptlets;
+                         array<string> generic_exceptions; bool generic_hide; array<string> procedural; };
+interface CosmeticResources {
+  [Sync] GetForUrl(url.mojom.Url url) => (CosmeticPayload payload);
+  HiddenSelectors(array<string> classes, array<string> ids, array<string> exceptions) => (array<string> selectors);
+  ReportHidden(uint32 count, uint32 cookie_count);
+};
+struct PanelState { string host; bool site_on; bool global_on; int32 mode; bool scripts_blocked;
+                    uint32 ads; uint32 trackers; uint32 cookies; array<BlockedHost> page_hosts; bool is_private;
+                    string other_blocker_name; };
+struct BlockedHost { string host; uint32 count; string category; };
+interface PanelPageHandlerFactory { CreatePageHandler(pending_remote<PanelPage> page, pending_receiver<PanelPageHandler> handler); };
+interface PanelPageHandler { GetState() => (PanelState s); SetSiteOn(bool on); SetSiteMode(int32 mode);
+                             SetScriptsBlocked(bool b); GetTotals() => (Totals t); ResetTotals(); UpdateListsNow(); OpenSettings(); Close(); };
+interface PanelPage { OnStateChanged(PanelState s); };
+```
+
+### 5.3 GN
+
+```gn
+# src/orbverse/BUILD.gn
+group("orbverse_browser") { public_deps = [ "//orbverse/components/adblock/content/browser",
+                                            "//orbverse/browser/ui/adblock" ] }
+group("orbverse_renderer") { public_deps = [ "//orbverse/components/adblock/content/renderer" ] }
+```
+
+`chrome/browser/BUILD.gn` gets `"//orbverse:orbverse_browser"` in the `deps` of `static_library("browser")` [U: exact target; the `ui` target may need it too for the page action — or move the page-action controller into `chrome/browser/ui` deps via a separate group to avoid a circular dep; `gn check` is not run by our build (M1 notes), so verify include rules by hand]. `DEPS` files with `include_rules` in each new directory.
+
+### 5.4 Interplay with ungoogled patches
+
+* Domain substitution does not touch our new files (not in `domain_substitution.list`). Edits to listed files must not add Google domains (`check_patches.py` already warns).
+* Filter lists contain Google ad domains (`doubleclick.net`, `googlesyndication.com`). They are downloaded at runtime, never substituted, and the bundled snapshot files are new files, so substitution does not mangle them [V: substitution only processes listed paths, PLAN §2.2].
+* ungoogled's `block-trk-and-subdomains.patch` blocks `trk:` URLs; no conflict.
+* No Safe Browsing in ungoogled: the badware/URLhaus lists give a partial, honest substitute for known-malicious hosts (§9).
+* No component updater from Google: we do not use it; our updater is separate.
+
+---
+
+## 6. Build tooling and CI
+
+### 6.1 Tooling change needed for new files (in `scripts/`, done by the owner of that area)
+
+Current limits [V]: `apply_orbverse.py` only overwrites existing files from `branding/overlay/` and fails if a target is missing; `check_patches.py` fetches every touched path from upstream and treats a 404 as fatal, so a patch section with `--- /dev/null` breaks it.
+
+Proposed change:
+
+1. **New directory `src-overlay/`** in this repo, mirroring Chromium paths (`src-overlay/orbverse/components/adblock/...`). Rule: every file there must be **new** — the opposite of `branding/overlay/`.
+2. `apply_orbverse.py`: after the branding overlay, copy `src-overlay/**` into the tree, creating directories; **fail if a target already exists** (catches upstream collisions). Then apply `patches/series`.
+3. `check_patches.py`:
+   * in `touched_files()`, skip sections whose old path is `/dev/null` (new files) — they need no download;
+   * copy `src-overlay/**` into the temp tree before applying the series, after checking with `fetch(required=False)` that none of those paths exists upstream (or in the pruning list);
+   * keep the domain-substitution warning for modified files.
+4. Optional: let quilt patches create new files instead (they already can: `--- /dev/null`), but keep big trees (vendored crates, TS, lists) in `src-overlay/` so patches stay small and reviewable.
+5. Workflow (`scripts/gen_workflow.py`): include `src-overlay/**` in the build-trigger paths.
+
+### 6.2 New CI job: `adblock-rust` (Ubuntu, ~5–10 min, runs on every change to the adblock crate or lists)
+
+* `cargo test --locked` for `src-overlay/orbverse/components/adblock/rs` against the vendored crates (`--offline` with a `.cargo/config.toml` pointing at the vendor dirs).
+* The filter correctness suite (§7.2) and `cargo bench` with a regression gate (§7.3).
+* Builds `default.dat` from the bundled snapshot so it always matches the adblock-rust version in the tree; fails if the committed `default.dat` hash differs (or generates it during the Windows stage 1 instead [decide in A1]).
+
+### 6.3 Companion repo CI (`orbverse-adblock-resources`)
+
+Daily: assemble + validate + sign `resources.json`; validate and sign `list_catalog.json` and the unbreak list; run a parse check of every catalog list with adblock-rust (catches upstream breakage early).
+
+---
+
+## 7. Testing
+
+### 7.1 In CI without compiling Chromium
+
+| Test | Where | What |
+|---|---|---|
+| Bridge unit tests | `adblock-rust` job | Engine build/serialize/deserialize round trip; `check()` for each request type; first-party vs third-party in both modes; `$important`, exceptions `@@`, `$redirect`, `$removeparam`, `$csp`; cosmetic JSON contents; trusted-scriptlet permission mask; list metadata (`Expires`). |
+| Catalog tests | same | Every catalog entry has licence, homepage, at least one HTTPS URL; ids unique; defaults per mode valid. |
+| Signature tests | same | Valid/invalid Ed25519 signatures for resources and catalog (same code path the C++ calls through BoringSSL is tested on the C++ side only in the smoke test). |
+| Patch apply | existing `patch-check` job | With the §6.1 change. |
+
+### 7.2 Filter correctness test set
+
+`src-overlay/orbverse/components/adblock/rs/tests/data/`:
+
+* `cases.json`: about 300 hand-written cases `{url, source_url, type, mode, expect: block|allow|redirect:<name>|rewrite:<url>}` covering ad networks, trackers, first-party analytics, CDN false positives (jsDelivr, cdnjs, Google Fonts, reCAPTCHA must be allowed), cookie-consent scripts, YouTube player requests, and payment/login hosts that must never be blocked (Stripe, PayPal, Microsoft login, bank examples).
+* `cosmetic.json`: `{url, expect_selectors_contain, expect_scriptlets_contain}`.
+* adblock-rust's own regression data (`data/regressions.tsv`, `ublock-matches.tsv`) run against our build of the crate.
+* Pinned list snapshots for repeatable results; a second, non-blocking run against live lists to spot upstream changes.
+
+### 7.3 Performance benchmarks
+
+* `cargo bench` (criterion): per-request match over adblock-rust's `data/requests.json` with our default list set, both modes; cosmetic lookup per URL; engine build; serialize/deserialize; memory via adblock-rust's `bench_memory`.
+* Gate: fail the job if median per-request time regresses more than 20 % from the stored baseline, or exceeds 5 µs median on the runner.
+* In the browser: `orbverse://adblock-internals` (A5) shows hop latency and sync-call histograms; the smoke test reads them.
+
+### 7.4 Smoke test on the Windows runner (extends PLAN §9.2)
+
+Launch the built `chrome.exe` with `--orbverse-adblock-test-list=<path>` (a test-only switch that adds a small list and disables updates), serve local test pages with `python -m http.server` on two ports (first- and third-party), and check through CDP:
+
+1. A third-party `ads.test` script fails with `net::ERR_BLOCKED_BY_CLIENT` (`Network.loadingFailed`); a first-party one loads in Standard and fails in Aggressive.
+2. A blocked `<img>` and `<iframe>` collapse (computed `display` is `none` or size 0).
+3. A cosmetic rule hides `#ad-box`; a generic rule hides `.ad-banner` added later by script.
+4. A scriptlet (`set-constant`) sets `window.adsBlocked = true` before an inline page script reads it.
+5. Allowlisting the site (via pref in a fresh profile) turns all of the above off.
+6. Private window: still blocked; stats pref unchanged.
+7. Engine loads from DAT on second start (internals timing < 150 ms).
+8. Screenshots of the bar with shield + count and of the panel.
+
+### 7.5 Manual checklist (added to `docs/TESTING.md`)
+
+* [ ] Fresh install, offline: blocking works from the first page (bundled snapshot).
+* [ ] Online: within a minute uBO lists and resources show "Updated just now".
+* [ ] YouTube: no pre-roll or mid-roll on 5 videos; no banner ads on the home page; no anti-adblock wall; Shorts play; logged in and logged out.
+* [ ] News sites with heavy ads and anti-adblock (e.g. a large US news site, a German publisher with a "please disable" wall, a UK tabloid): content readable, no leftover gaps, no wall.
+* [ ] Cookie banners: 5 EU sites (news, retail, government-adjacent) show no banner and still work; logins persist.
+* [ ] Breakage spot-check: banking login, Microsoft/Outlook, Google Docs/Drive, GitHub, Stripe checkout test page, a video-conference site, airline booking flow — all work in Standard.
+* [ ] Panel: switch off reloads and shows ads; switch on blocks again; Aggressive per site; Block scripts; counts match the page.
+* [ ] Blocked so far: totals grow; Reset works; private window adds nothing.
+* [ ] Settings: lists switches, Update now, custom rule (`##.example-promo`) applies on reload, import/export round trip with uBO's "My filters".
+* [ ] With uBO installed: one notice, both block, no crashes.
+* [ ] Reduced motion (Windows "Animation effects" off): no fades or glides.
+* [ ] Memory: Task Manager browser process growth after enabling Aggressive ≤ 90 MB.
+
+Avoid "test your ad blocker" sites as a pass/fail measure; their tests often do not match real ad delivery (Brave has written about this).
+
+### 7.6 Measuring "flawless"
+
+"Flawless" cannot be proven, so we track three numbers per release on a fixed corpus (top 200 sites of the target markets plus 30 known-difficult sites), run by a Windows CI job (non-blocking) and by hand for the difficult ones:
+
+| Metric | Definition | Target (Standard / Aggressive) |
+|---|---|---|
+| **Block rate** | Requests to hosts on a reference ad/tracker set (EasyList + EasyPrivacy matches evaluated by uBO-equivalent logic) that were blocked ÷ all such requests | ≥ 97 % / ≥ 99 % |
+| **Visible-ad rate** | Sites in the corpus with a visible ad or leftover ad gap in a screenshot review | ≤ 3 % / ≤ 1 % |
+| **Breakage rate** | Sites where a core task (play, log in, search, check out) fails with the blocker and works without | ≤ 1 % / ≤ 3 % |
+| **Fix latency** | Time from an upstream list fix to Orbverse users having it | ≤ 6 h for uBO quick-fixes, ≤ 24 h others |
+
+---
+
+## 8. Licences (not legal advice)
+
+Orbverse is closed source and sold via the Microsoft Store (D9). Each third-party part, and what it means:
+
+| Component | Licence | How we use it | Obligations / conclusion |
+|---|---|---|---|
+| **adblock-rust** (`adblock` crate) | MPL-2.0 | Compiled into `chrome.dll`, unmodified | MPL is **file-level** copyleft: it may be combined with closed code in a "Larger Work" (§3.3). We must keep its notices, state that the MPL files are available in source form, and make that source (and any change we make to those files) available at no more than distribution cost (§3.2). **Do:** mirror the exact crate version's source in a public repo (the companion repo works) and list it with the MPL text in `chrome://credits`. Our own files stay closed. |
+| Brave's `content_cosmetic.ts`, `procedural_filters.ts` | MPL-2.0 | Bundled (minified) in our resources | Same: keep the MPL header, publish these files and our changes to them. |
+| brave-core C++ (`brave_shields`, `adblock-cxx`) | MPL-2.0 | **Not reused** (we write our own) | If any file is copied later, that file becomes MPL and must be published. Do not mix copied Brave code into our own files, to keep the boundary clean. |
+| Vendored crates (idna, percent-encoding, flatbuffers, seahash, rustc-hash, arrayvec, thiserror v1) | MIT and/or Apache-2.0 | Compiled in | Notices in `chrome://credits`. Apache-2.0: include its NOTICE file if the crate has one. |
+| **EasyList, EasyPrivacy, EasyList Cookie, Fanboy lists** | dual GPLv3 / CC BY-SA 3.0 | Bundled snapshot + runtime download | Bundling: choose **CC BY-SA 3.0** for the bundled copies. Give attribution (list name, authors, URL, licence) in credits and in Settings' footnote; any modified version of the list itself must stay CC BY-SA. The browser is a separate work and is not affected. The compiled `default.dat` is a format conversion of the lists; treat it as covered by the same licence and ship the source `.txt` next to it. |
+| **uBlock Origin filter lists (uAssets)** | GPLv3 | **Runtime download only** (not bundled) | Downloading from GitHub at runtime is not distribution by us. Bundling them would likely be allowed as "aggregate" distribution (GPLv3 §5) if we ship the licence text and the list text (its own source), but the Store package then contains GPL content; **recommendation: do not bundle** in v1 to keep the closed package clean. |
+| **uBO scriptlets and redirect resources** | GPLv3 | Assembled and served by the **public companion repo**, downloaded at runtime | The companion repo distributes them: it must carry the GPLv3 text and corresponding source — it does, since the files are JavaScript source and the assembly script is in the repo. The browser binary does not link them; they run inside web pages. |
+| Brave adblock-resources | MPL-2.0 | Same as above | Companion repo keeps MPL notices. |
+| AdGuard-sourced lists (URL tracking, several regional) | GPLv3 | Runtime only | As uBO lists. |
+| URLhaus malicious URL list | CC0 / MIT [U: confirm on the project page] | Bundled + runtime | Notice in credits. |
+| Peter Lowe's list | Custom terms restricting commercial use [U] | **Not used** | — |
+| Trademarks | "Brave", "uBlock Origin", "EasyList", "Perplexity", "Comet" | Named only in credits/footnotes, factually | Do not use their logos or imply endorsement. Do not name our feature "Privacy Snapshot" or "Shields". |
+| Store policy | Microsoft Store allows ad-blocking apps (several are listed) [U: re-check current policy text before submission] | — | Describe the feature plainly in the listing. |
+| Ad blocking legality | Courts in key markets (e.g. Germany's BGH, 2018) have held ad blocking lawful [U]; anti-circumvention arguments still appear in some EU cases | — | Keep the user in control (per-site switch), no paid "acceptable ads" allowlisting. Ask a lawyer before launch in each market. |
+
+Summary: **closed source is compatible with this design** if (1) MPL files (adblock-rust, the two TS files) are published unmodified or with our changes, (2) GPL lists and scriptlets are never inside the Store package, (3) bundled lists use the CC BY-SA option with attribution, and (4) every component is in `chrome://credits`.
+
+---
+
+## 9. Risks and honest limitations
+
+| # | Risk | Likelihood | Impact | Mitigation |
+|---|---|---|---|---|
+| A1 | YouTube countermeasures (walls, SSAI) outpace lists | **High** | High (it is what users judge) | 6-hourly quick-fix updates, forced Aggressive, "Update now", Orbverse unbreak list, track adblock-rust releases. Be honest in copy: no promise of zero ads. |
+| A2 | Rust/cxx/vendored crates fail to build in our CI (first Rust code we add; gnrt output, edition, feature mismatches) | M | High (blocks the feature) | Phase A0 builds only the crate + one test call; cargo CI catches Rust errors in minutes; keep crate set minimal (no css-validation until A5). |
+| A3 | New-file tooling not in place | Certain until done | Blocker | §6.1 first, before any adblock patch. |
+| A4 | Scriptlet supply chain compromise (resources are code run on every page) | L | **Critical** | Ed25519 signature on resources/catalog/unbreak list; trusted-scriptlet mask; pin uBO to release tags in the companion repo; review diffs of resources in the Action. |
+| A5 | List host compromise (malicious rules) | L | M | Lists cannot run code except through signed scriptlets; sanity checks; CSS validation (A5). |
+| A6 | Breakage on important sites erodes trust | M | High | Standard mode does not block first-party; one-click site off; unbreak list; breakage corpus per release. |
+| A7 | Performance regressions (UI-thread hop per request; sync IPC at document start) | M | M | Targets in §2.8, benchmark gate, internals histograms; if the hop cost is too high, move matching to the IO-side `navigation_response_task_runner` path the 159 API offers [V parameter exists]. |
+| A8 | Page-action framework and settings WebUI churn on each Chromium rebase | H | M | Small patches; most code in new files; patch-check job. |
+| A9 | Requests before engine ready on cold start | M | L | Prebuilt DAT, 400 ms hold queue. |
+| A10 | Memory growth with many lists | M | M | Default set is moderate; regex discard; measure each release. |
+| A11 | Licence mistake in bundling | L | High | §8 rules; legal review before Store submission. |
+| A12 | No Chromium unit tests in CI | Certain | M | Logic in Rust (cargo tests), thin C++, Windows smoke test, manual checklist. |
+| A13 | Extensions' blockers interfere | L | L | Proxy order; notice; no auto-disable. |
+
+Honest limitations:
+
+1. Not every ad on every site will be blocked at all times; YouTube especially changes faster than any list.
+2. Server-side inserted ads (same host, same stream as the content) cannot be blocked by URL rules.
+3. Anti-adblock bypass depends on community lists; a new wall may show until lists catch up.
+4. Categories (Ads / Trackers / Cookie notices) are approximate.
+5. Counts are per page load and local only; nothing is uploaded, so there is no cross-user breakage telemetry — we learn about breakage from users or our own corpus.
+6. List hosts see the user's IP about once a day per list (no cookies or IDs).
+7. The badware lists are a partial substitute for Safe Browsing, not equal to it.
+8. Blocking inside other extensions' pages, the PDF viewer and `orbverse://` pages is out of scope.
+9. Each fix that needs a browser change waits for a full CI build (about 2 days, PLAN §1); list and resource fixes do not.
+
+---
+
+## 10. Phases
+
+| Phase | Content | Patches | Exit criteria | Effort |
+|---|---|---|---|---|
+| **A0** Tooling | §6.1 new-file overlay; vendored crates + gnrt output; bridge crate with tests; cargo CI job; bitflags patch; build wiring that compiles an empty `orbverse_browser` group calling `set_domain_resolver()` | 0001, 0002 | CI build links with Rust bridge; cargo job green | 1–1.5 wk |
+| **A1** Network blocking MVP | Engine service, sequence, DAT cache, bundled snapshot, updater + catalog, proxy hook, collapse, prefs (global on/off only) | 0003, 0006 | Smoke tests 1, 2, 5, 7 pass; ads visibly reduced | 2 wk |
+| **A2** Cosmetic + scriptlets | Renderer observer, mojo, user stylesheet, isolated-world content script (Brave MPL TS), companion repo + signed resources, `$redirect`, `$removeparam`, `$csp`, WebSockets | 0004, 0005 | Smoke tests 3, 4; YouTube checklist passes on the day of test | 2 wk |
+| **A3** Address bar + panel | Page action with count, centred-bar spacer, panel WebUI with sub-views and motion, per-site on/off + mode + scripts, stats store, "Blocked so far" | 0007, 0008, 0010 | Design screens matched; manual panel checklist | 1.5–2 wk |
+| **A4** Settings | Settings page and rules subpage, allowed sites, lists UI, import/export, custom lists, clear-data hook, Welcome row | 0009, 0012 | Settings checklist | 1–1.5 wk |
+| **A5** Hardening | Aggressive extras, CNAME uncloaking, css-validation, `$document` interstitial, `orbverse://adblock-internals`, extension notice, crash-loop guard, credits patch, corpus job | 0011 | Flawless metrics (§7.6) at target for two consecutive releases | 1.5 wk |
+| Later | Element picker ("Hide something on this page"), per-list rule counts, list update over Secure DNS only | — | — | — |
+
+Total ≈ 9–10 developer-weeks of patch work, 12 Chromium patches. Calendar time is longer because each Windows build takes about 2 days.
+
+## 11. Open questions for the owner
+
+1. **Private windows:** keep the blocker on in private windows (recommended, differs from one report about Comet)?
+2. **Bundling:** OK to ship only the CC BY-SA lists in the package and fetch uBO's GPL lists at first start (recommended), or ask a lawyer about bundling GPL lists too?
+3. **Companion repo:** OK to create a small public repo `orbverse-adblock-resources` for the signed scriptlets/catalog (needed even after the main repo goes private)?
+4. **Regional list:** turn on the list for the UI language automatically (recommended), or leave all regional lists off?
+5. **Name in the UI:** "Ad blocker" (recommended, plain) or a brand name?
