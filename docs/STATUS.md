@@ -12,6 +12,7 @@
 - Menu: Exit added (Lucide log-out); Translate left out by owner decision.
 - Scriptlet signing key created; bundle signed and published (dist/resources.signed).
 - Widevine: component download on by default (Settings > Site settings > Protected content); licence + VMP signing pending (docs/WIDEVINE.md).
+- Default browser: one-time offer, MSIX detection fix, chrome://welcome first-run page.
 - Owner steps pending:
   Microsoft Partner Center identity values (docs/PACKAGING.md), lawyer
   review of licences before sale.
