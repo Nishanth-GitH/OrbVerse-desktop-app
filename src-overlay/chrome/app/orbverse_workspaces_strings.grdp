@@ -87,6 +87,21 @@
     Stayed in <ph name="NAME">$1<ex>Home</ex></ph>
   </message>
 
+  <!-- Workspaces: browser message after a crash mid-switch, under the menu
+       button (docs/WORKSPACES-PROFILES-PLAN.md 10.1) -->
+  <message name="IDS_ORB_WORKSPACES_RECOVERED_TITLE" desc="Title of the message shown under the app-menu button when Orbverse starts again after it closed while switching a window from one workspace (a named set of tabs) to another.">
+    Orbverse closed while switching workspaces
+  </message>
+  <message name="IDS_ORB_WORKSPACES_RECOVERED_BODY" desc="Text of the message shown after Orbverse closed while switching workspaces. The placeholders are the names of the two workspaces. Example: 'Home and Work are saved.'">
+    <ph name="FROM">$1<ex>Home</ex></ph> and <ph name="TO">$2<ex>Work</ex></ph> are saved.
+  </message>
+  <message name="IDS_ORB_WORKSPACES_RECOVERED_BODY_ONE" desc="Text of the message shown after Orbverse closed while switching workspaces, when only one workspace was involved (the window was not part of a workspace before). Example: 'Work is saved.'">
+    <ph name="NAME">$1<ex>Work</ex></ph> is saved.
+  </message>
+  <message name="IDS_ORB_WORKSPACES_RECOVERED_OK" desc="Button that closes the message shown after Orbverse closed while switching workspaces.">
+    OK
+  </message>
+
   <!-- Workspaces: orbverse://workspaces page (Workspaces.png) -->
   <message name="IDS_ORB_WORKSPACES_IMPORT" desc="Button on the workspaces page that imports workspaces from a file.">
     Import
@@ -243,5 +258,17 @@
   </message>
   <message name="IDS_ORB_PROFILE_PICKER_ASK_ON_STARTUP" desc="Switch in the profile picker window: show the picker when Orbverse starts.">
     Show this when Orbverse starts
+  </message>
+  <message name="IDS_ORB_PROFILE_PICKER_LAST_USED_TODAY" desc="Second line of a profile row in the profile picker window, for a profile used today.">
+    Last used today
+  </message>
+  <message name="IDS_ORB_PROFILE_PICKER_LAST_USED_YESTERDAY" desc="Second line of a profile row in the profile picker window, for a profile last used yesterday.">
+    Last used yesterday
+  </message>
+  <message name="IDS_ORB_PROFILE_PICKER_LAST_USED_DAYS" desc="Second line of a profile row in the profile picker window: how many days ago the profile was last used (always 2 or more).">
+    {COUNT, plural, =1 {Last used 1 day ago} other {Last used # days ago}}
+  </message>
+  <message name="IDS_ORB_PROFILE_PICKER_LAST_USED_DATE" desc="Second line of a profile row in the profile picker window, for a profile last used more than a month ago. The placeholder is a short date.">
+    Last used <ph name="DATE">$1<ex>2 Nov 2026</ex></ph>
   </message>
 </grit-part>
