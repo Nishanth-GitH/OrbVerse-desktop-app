@@ -109,3 +109,4 @@ orbverse/adblock/0009-clear-data-stats.patch
 # prefs) and security/0020 (settingsPrivate allowlist, Orbverse strings).
 orbverse/media/0001-component-updater-widevine-only.patch
 orbverse/media/0002-widevine-registration-pref.patch
+orbverse/media/0003-protected-content-setting.patch

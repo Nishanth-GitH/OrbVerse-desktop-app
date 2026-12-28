@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+     Use of this source code is governed by a BSD-style license that can be
+     found in the LICENSE file. -->
+<!-- Orbverse protected video (Widevine) strings (included from
+     generated_resources.grd, docs/WIDEVINE.md). British spelling, short
+     plain sentences (docs/DESIGN.md 1.2). -->
+<grit-part>
+  <message name="IDS_ORBVERSE_SETTINGS_WIDEVINE" desc="Label of the switch on Settings > Privacy and security > Site settings > Protected content that lets Orbverse download Google's Widevine module, which streaming sites such as Netflix and Prime Video need to play their videos. Netflix and Prime Video are brand names.">
+    Play protected video (Netflix, Prime Video…)
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_WIDEVINE_SUB" desc="Line under the 'Play protected video' switch. Widevine is the brand name of Google's video protection module; Google is the company.">
+    Downloads Widevine from Google and keeps it up to date. Turn off to stop contacting Google for it and remove it; video already playing keeps working until you restart Orbverse.
+  </message>
+</grit-part>

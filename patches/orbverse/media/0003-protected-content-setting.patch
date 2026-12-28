@@ -1,0 +1,100 @@
+# ORBVERSE media (docs/WIDEVINE.md): "Play protected video (Netflix, Prime
+# Video…)" switch at the top of Settings > Privacy and security > Site
+# settings > Protected content, above Chromium's own "Sites can play
+# protected content" choice (kept: it still blocks EME per profile). The
+# switch is the Local State pref orbverse.media.widevine_enabled: allowlisted
+# for chrome.settingsPrivate; strings in src-overlay
+# chrome/app/orbverse_media_strings.grdp.
+diff --git a/chrome/browser/extensions/api/settings_private/prefs_util.cc b/chrome/browser/extensions/api/settings_private/prefs_util.cc
+--- a/chrome/browser/extensions/api/settings_private/prefs_util.cc
++++ b/chrome/browser/extensions/api/settings_private/prefs_util.cc
+@@ -36,6 +36,7 @@
+ #include "chrome/browser/ui/tabs/tab_strip_prefs.h"
+ #include "chrome/browser/ui/toolbar/toolbar_pref_names.h"
+ #include "chrome/common/extensions/api/settings_private.h"
++#include "chrome/browser/orbverse/media/widevine_prefs.h"  // nogncheck
+ #include "chrome/browser/orbverse/protections/orbverse_protections.h"  // nogncheck
+ #include "chrome/browser/orbverse/security/orbverse_security_prefs.h"  // nogncheck
+ #include "chrome/common/pref_names.h"
+@@ -463,6 +464,10 @@
+   // own UI goes through generated.javascript_optimizer).
+   (*s_allowlist)[::prefs::kJavascriptOptimizerBlockedForUnfamiliarSites] =
+       settings_api::PrefType::kBoolean;
++  // ORBVERSE: Site settings > Protected content, "Play protected video"
++  // (Local State, docs/WIDEVINE.md).
++  (*s_allowlist)[orbverse::media::kWidevineEnabledPref] =
++      settings_api::PrefType::kBoolean;
+ #if BUILDFLAG(IS_CHROMEOS)
+   (*s_allowlist)[ash::prefs::kDnsOverHttpsSalt] =
+       settings_api::PrefType::kString;
+diff --git a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+--- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
++++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+@@ -4611,6 +4611,17 @@
+   html_source->AddLocalizedStrings(kLocalizedStrings);
+ }
+ 
++// ORBVERSE: Site settings > Protected content, "Play protected video"
++// (Widevine, docs/WIDEVINE.md). Strings in
++// chrome/app/orbverse_media_strings.grdp.
++void AddOrbverseMediaStrings(content::WebUIDataSource* html_source) {
++  static constexpr webui::LocalizedString kLocalizedStrings[] = {
++      {"orbverseWidevine", IDS_ORBVERSE_SETTINGS_WIDEVINE},
++      {"orbverseWidevineSub", IDS_ORBVERSE_SETTINGS_WIDEVINE_SUB},
++  };
++  html_source->AddLocalizedStrings(kLocalizedStrings);
++}
++
+ }  // namespace
+ 
+ extern void AddPrivacySandboxStrings(content::WebUIDataSource* html_source,
+@@ -4652,6 +4663,7 @@
+   AddPrivacyGuideStrings(html_source, profile);
+   AddPrivacyStrings(html_source, profile);
+   AddOrbverseSecurityStrings(html_source);  // ORBVERSE
++  AddOrbverseMediaStrings(html_source);     // ORBVERSE
+   AddSafetyHubStrings(html_source);
+   AddShortcutInputStrings(html_source);
+   AddResetStrings(html_source, profile);
+diff --git a/chrome/browser/resources/settings/site_settings/protected_content_page.ts b/chrome/browser/resources/settings/site_settings/protected_content_page.ts
+--- a/chrome/browser/resources/settings/site_settings/protected_content_page.ts
++++ b/chrome/browser/resources/settings/site_settings/protected_content_page.ts
+@@ -5,6 +5,7 @@
+ import 'chrome://resources/cr_elements/cr_shared_style.css.js';
+ import 'chrome://resources/cr_elements/icons.html.js';
+ import '../controls/collapse_radio_button.js';
++import '../controls/settings_toggle_button.js';
+ import '../controls/settings_radio_group.js';
+ import '../privacy_icons.html.js';
+ import '../settings_page/settings_subpage.js';
+diff --git a/chrome/browser/resources/settings/site_settings/protected_content_page.html b/chrome/browser/resources/settings/site_settings/protected_content_page.html
+--- a/chrome/browser/resources/settings/site_settings/protected_content_page.html
++++ b/chrome/browser/resources/settings/site_settings/protected_content_page.html
+@@ -9,6 +9,14 @@
+     search-icon="settings20:filter-list"
+     search-term="{{searchTerm}}" route-path$="[[routePath]]">
+ </if>
++  <!-- ORBVERSE: download Google's Widevine module (Local State pref
++       orbverse.media.widevine_enabled, docs/WIDEVINE.md). -->
++  <settings-toggle-button id="orbverseWidevine"
++      pref-key="orbverse.media.widevine_enabled"
++      label="$i18n{orbverseWidevine}"
++      sub-label="$i18n{orbverseWidevineSub}"
++      disabled$="[[isGuest_]]">
++  </settings-toggle-button>
+   <div class="radio-group">
+     <div id="description" class="secondary">
+       $i18n{siteSettingsProtectedContentDescription}
+diff --git a/chrome/app/generated_resources.grd b/chrome/app/generated_resources.grd
+--- a/chrome/app/generated_resources.grd
++++ b/chrome/app/generated_resources.grd
+@@ -377,6 +377,9 @@
+       <!-- ORBVERSE: speed strings (src-overlay, docs/SPEED-PLAN.md) -->
+       <part file="orbverse_speed_strings.grdp" />
+ 
++      <!-- ORBVERSE: protected video (Widevine) strings (docs/WIDEVINE.md) -->
++      <part file="orbverse_media_strings.grdp" />
++
+       <!-- Strings that are only used when VR devices are supported -->
+       <if expr="enable_vr">
+         <part file="vr_strings.grdp" />
