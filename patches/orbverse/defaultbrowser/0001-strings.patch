@@ -1,0 +1,20 @@
+Orbverse default browser: strings.
+
+Wires src-overlay/chrome/app/orbverse_default_browser_strings.grdp into
+generated_resources.grd: the one-time startup bubble
+(design/pictures-new/DefaultBrowser.png), the Welcome page
+(design/pictures/Welcome.png) and the Settings row. See
+docs/M1-IMPLEMENTATION.md, "Default browser".
+
+--- a/chrome/app/generated_resources.grd
++++ b/chrome/app/generated_resources.grd
+@@ -312,6 +312,9 @@
+       <!-- Shortcut Input specific strings -->
+       <part file="shortcut_input_strings.grdp" />
+ 
++      <!-- ORBVERSE: default browser strings (src-overlay) -->
++      <part file="orbverse_default_browser_strings.grdp" />
++
+       <!-- Chrome-OS-specific strings -->
+       <if expr="is_chromeos">
+         <part file="chromeos_shared_strings.grdp" />

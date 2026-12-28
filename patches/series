@@ -104,3 +104,9 @@ orbverse/security/0020-privacy-settings-ui.patch
 orbverse/adblock/0007-websocket-blocking.patch
 orbverse/adblock/0008-settings-page.patch
 orbverse/adblock/0009-clear-data-stats.patch
+# orbverse/defaultbrowser (docs/M1-IMPLEMENTATION.md "Default browser"):
+# one-time default-browser offer, MSIX default detection, chrome://welcome.
+# After everything else: 0004 applies on top of install/0001 (shell_util.cc),
+# 0006 next to the WebUI registrations of workspaces/profiles/speed/adblock.
+orbverse/defaultbrowser/0001-strings.patch
+orbverse/defaultbrowser/0002-one-time-prompt-policy.patch

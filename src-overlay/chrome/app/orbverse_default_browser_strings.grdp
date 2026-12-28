@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+     Use of this source code is governed by a BSD-style license that can be
+     found in the LICENSE file. -->
+<!-- Orbverse "default browser" strings: the one-time startup bubble
+     (design/pictures-new/DefaultBrowser.png), the Welcome page
+     (design/pictures/Welcome.png) and the Settings row. Included from
+     generated_resources.grd by patch defaultbrowser/0001. British spelling,
+     short plain sentences (docs/DESIGN.md 1.2). -->
+<grit-part>
+  <!-- Startup bubble (defaultbrowser/0003) -->
+  <message name="IDS_ORB_DEFAULT_BROWSER_BUBBLE_TITLE" desc="Title of the one-time bubble under the address bar that offers to make Orbverse the default browser, so links opened in other apps open in Orbverse.">
+    Open links in Orbverse?
+  </message>
+  <message name="IDS_ORB_DEFAULT_BROWSER_BUBBLE_BODY" desc="Second line of the default-browser bubble. Explains that the button opens the Windows Settings app, where the user picks the default browser themself; the browser cannot change it on its own.">
+    Windows asks you to pick it in its own settings.
+  </message>
+  <message name="IDS_ORB_DEFAULT_BROWSER_NOT_NOW" desc="Button in the default-browser bubble that closes it. The bubble is never shown again.">
+    Not now
+  </message>
+  <message name="IDS_ORB_DEFAULT_BROWSER_MAKE_DEFAULT" desc="Button that opens the Windows Settings page where the user can make Orbverse the default browser. Used in the startup bubble, on the Welcome page and in Settings.">
+    Make default
+  </message>
+
+  <!-- Welcome page, chrome://welcome (defaultbrowser/0006) -->
+  <message name="IDS_ORB_WELCOME_TITLE" desc="Title of the Welcome page shown in the first tab when Orbverse runs for the first time, and the tab title.">
+    Welcome to Orbverse
+  </message>
+  <message name="IDS_ORB_WELCOME_MAKE_IT_YOURS" desc="Heading of the Welcome page section with first choices, such as the default browser.">
+    Make it yours
+  </message>
+  <message name="IDS_ORB_WELCOME_DEFAULT_BROWSER" desc="Label of the Welcome page row that offers to make Orbverse the default browser.">
+    Default browser
+  </message>
+  <message name="IDS_ORB_WELCOME_IS_DEFAULT" desc="Shown at the end of the Welcome page 'Default browser' row, next to a check mark, when Orbverse already is the default browser.">
+    Orbverse is default
+  </message>
+  <message name="IDS_ORB_WELCOME_SETTINGS_OPENED" desc="Second line of the Welcome page 'Default browser' row after the user pressed 'Make default' and the Windows Settings app opened.">
+    Windows Settings is open. Choose Orbverse there.
+  </message>
+  <message name="IDS_ORB_WELCOME_START_BROWSING" desc="Main button at the bottom of the Welcome page. Opens a new tab page in place of the Welcome page.">
+    Start browsing
+  </message>
+
+  <!-- Settings > Default browser (defaultbrowser/0005) -->
+  <message name="IDS_ORB_SETTINGS_DEFAULT_BROWSER_SUBLABEL" desc="Second line of the 'Default browser' row in Settings, shown while Orbverse is not the default browser, next to the 'Make default' button.">
+    Links in other apps open in Orbverse
+  </message>
+  <message name="IDS_ORB_SETTINGS_DEFAULT_BROWSER_IS_DEFAULT" desc="Settings 'Default browser' row text when Orbverse is the default browser.">
+    Orbverse is your default browser
+  </message>
+</grit-part>

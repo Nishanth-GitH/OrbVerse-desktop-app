@@ -1,0 +1,30 @@
+# Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# Orbverse "make Orbverse the default browser" policy
+# (docs/M1-IMPLEMENTATION.md, "Default browser"): when the one-time startup
+# bubble may show, and the local-state prefs that remember it. Only //base and //components/prefs, so
+# the startup prompt (//chrome/browser/ui/startup/default_browser_prompt:impl,
+# patch defaultbrowser/0002) and the Welcome page
+# (//chrome/browser/ui/webui/orbverse/welcome, patch defaultbrowser/0006) can
+# both depend on it without cycles.
+source_set("default_browser") {
+  sources = [
+    "prompt_policy.cc",
+    "prompt_policy.h",
+  ]
+  public_deps = [ "//base" ]
+  deps = [ "//components/prefs" ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "prompt_policy_unittest.cc" ]
+  deps = [
+    ":default_browser",
+    "//base",
+    "//components/prefs:test_support",
+    "//testing/gtest",
+  ]
+}
