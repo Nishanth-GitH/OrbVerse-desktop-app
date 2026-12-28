@@ -68,6 +68,12 @@ git submodule update --init
 python3 scripts/check_patches.py
 ```
 
+Files that live in a DEPS repository rather than in the github mirror (so
+far only `third_party/search_engines_data/resources/definitions/prepopulated_engines.json`,
+patched by `search/0001`) are fetched from `chromium.googlesource.com` at the
+revision pinned in Chromium's `DEPS`. Where that host is blocked, pass local
+copies with `--subrepo-dir DIR` (paths relative to the Chromium `src` root).
+
 ## Changing the Chromium tree: patches, new files, skipped upstream patches
 
 Order in the build: ungoogled-chromium patches, then ungoogled-chromium-windows
