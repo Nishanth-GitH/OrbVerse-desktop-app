@@ -581,3 +581,108 @@ rules stay untouched:
 * Upstream tests that check the old behaviour (sad tab view tests, tab
   close button size, omnibox popup bounds tests, app menu tests) will fail
   if built; CI does not build tests.
+
+## Default browser
+
+Patches `defaultbrowser/0001`-`0006`, new files in
+`src-overlay/chrome/browser/orbverse/default_browser/` (policy),
+`src-overlay/chrome/browser/ui/webui/orbverse/welcome/` and
+`src-overlay/chrome/browser/resources/orbverse/welcome/` (Welcome page),
+strings in `src-overlay/chrome/app/orbverse_default_browser_strings.grdp`.
+Pictures: `design/pictures-new/DefaultBrowser.png`,
+`design/pictures/Welcome.png`, Settings row from `design/source/src/kit.js`.
+
+### When Orbverse asks (owner-approved: "never repeated or nagging")
+
+| Where | When | What |
+|---|---|---|
+| Welcome page (`chrome://welcome`, first tab on first run) | first run | "Default browser" row with "Make default"; a check and "Orbverse is default" once it is |
+| Startup bubble under the address bar | **at most once per install**, at the first start at least 2 days after the first check | "Open links in Orbverse?" / "Not now", "Make default" |
+| Settings > Default browser | always, never pushed | "Links in other apps open in Orbverse", "Make default" |
+
+The bubble only shows if, at that start, Orbverse is not the default, it was
+never seen as the default (someone who switched away made a choice), and
+"Make default" was not pressed on the Welcome page. Showing it uses it up,
+whatever the answer (Not now, Make default, Esc, closing the window). There
+is no reminder, so there is no "Don't ask again" button either. Chromium's
+own rules (five prompts, every 14-21 days) are not used. Policy and
+`--no-default-browser-check` / `--no-first-run` /
+`suppress_default_browser_prompt_for_version` still switch it off as in
+Chromium. State: local-state prefs `orbverse.default_browser.prompt_done`
+and `orbverse.default_browser.first_check_time`
+(`prompt_policy.{h,cc}`, unit test `prompt_policy_unittest.cc`).
+
+Also off: the "Set as default" app-menu row, the taskbar-pin step that
+Chromium bundles with "Make default" (bubble and Settings: "Make default"
+only opens Windows Settings, nothing is pinned) and the Windows
+notification Chromium sends when the user picks another default browser
+(`kDefaultBrowserChangedOsNotification`). Always the bubble surface, never
+the infobar or the Windows 11 modal dialog.
+
+### How "Make default" works on Windows
+
+Windows does not let an app make itself the default browser; the button
+opens Settings and the user picks Orbverse there.
+
+| Build | Windows 11 | Windows 10 |
+|---|---|---|
+| Installer, portable | `ms-settings:defaultapps?registeredAppUser=<RegisteredApplications name>` (Chromium's own code; the portable build registers itself in HKCU first) | Default apps page scrolled to "Web browser" (`page=SettingsPageAppsDefaults&target=SystemSettings_DefaultApps_Browser`) |
+| MSIX (Store) | `ms-settings:defaultapps?registeredAUMID=<PackageFamilyName>!Orbverse` (`defaultbrowser/0004`) [U: confirm on the first MSIX test that this opens the package's page; otherwise Settings shows the Default apps page] | same as above |
+
+Chromium watches the `http` UserChoice key and re-checks when it changes;
+the Welcome page also re-checks when its window is focused again.
+
+**MSIX detection** (docs/PACKAGING.md 4.3). Windows associates a packaged
+app's manifest protocols and file types with generated ProgIDs
+(`AppX<hash>`), never with Chromium's `OrbverseHTM…`, so Chromium said "not
+default" even when it was. `defaultbrowser/0004`: a default ProgID that
+starts with `AppX` and whose `HKCR\<ProgID>\Application\AppUserModelID`
+equals the process's package AUMID (from `install/0001`) counts as
+Orbverse. In the package, "Make default" also skips Chromium's own ProgID
+registration (it would only land in the package's private hive). Without
+package identity nothing changes. [U: verify on a test-signed MSIX: set
+Orbverse as default in Settings, then `chrome://settings/defaultBrowser`
+must say "Orbverse is your default browser".]
+
+### Design
+
+Bubble: 320 wide, 18 corners and the 150 ms fade/slide from the shared
+bubble styling (ui/0001, ui/0007; skipped when Windows animations are off),
+title 13/20 medium, one dim line, tonal "Not now" and prominent (white)
+"Make default" side by side at the end, anchored under the start of the
+address bar. Welcome page: one 640 column, title 24/32, dim section
+heading, 44 high row, round buttons, main button at the end, Lucide
+`check` (16, stroke 1.5), 150 ms fades turned off by
+`prefers-reduced-motion`.
+
+### Still not done
+
+* Welcome page rows for import, mode and search engine (design) belong to
+  their lanes; the page is a plain Lit page they can add rows to.
+* The Dice first-run window (`chrome://intro`, if this build ever shows it)
+  has its own default-browser step; not touched.
+* Chromium's separate "Pin to taskbar" infobar (shown at a later start once
+  Orbverse is default, with its own limits) is unchanged.
+* The Settings sidebar placement of "Default browser" (design: inside "On
+  startup") is left to the Settings layout lane.
+
+### Compile-risk hotspots
+
+* `default_browser_bubble_dialog.cc`: `views::style::STYLE_BODY_3_MEDIUM`,
+  `BoxLayout::MainAxisAlignment::kEnd`, `DialogDelegate::set_fixed_width`
+  on `BubbleDialogModelHost` (checked at 159); Chromium's builders stay
+  compiled behind a constant `orbverse_style` branch.
+* `default_browser_bubble_dialog_manager.cc`:
+  `ToolbarButtonProvider::GetBubbleAnchor(std::nullopt)`.
+* `default_browser_prompt_manager.cc`: `if ((true))` keeps the upstream code
+  and its helpers referenced (no -Wunused-function).
+* `shell_util.cc` (also built into setup.exe): new include
+  `base/strings/escape.h` (`//base`), `base::win::RegKey` on `HKCR`,
+  `::ShellExecute`; uses `GetPackageAppUserModelId()` from install/0001, so
+  0004 must stay after install/0001.
+* Welcome WebUI: grit ids 5420 (+10) between ttc and workspaces; config,
+  URL constant and `ChromeURLHosts()` entry inside the win/mac/linux blocks;
+  ESLint type-aware checks off (chrome.send), tsc and Stylelint still run.
+* Upstream tests that check Chromium's prompt counters or surfaces
+  (`default_browser_prompt_manager_unittest.cc`, bubble interactive tests)
+  would fail if built; CI does not build tests.

@@ -1,0 +1,134 @@
+Orbverse default browser: one gentle, one-time offer; no nagging.
+
+Owner-approved policy (chrome/browser/orbverse/default_browser/
+prompt_policy.h, docs/M1-IMPLEMENTATION.md "Default browser"):
+  * first run: only the Welcome page row (defaultbrowser/0006); Chromium
+    already skips the startup prompt on first run;
+  * later: at most ONE startup bubble per install, at the first start at
+    least 2 days after the first check, only if Orbverse is not the default,
+    was never seen as the default and "Make default" was not pressed on the
+    Welcome page. Shown = used up, whatever the answer. No reminder.
+  * Settings > Default browser is always there.
+Changes:
+  * default_browser_prompt.cc: Orbverse's policy gates the prompt
+    (replaces Chromium's 5 prompts every 14-21 days) and its two local-state
+    prefs are registered with the existing default-browser prompt prefs;
+  * default_browser_prompt_manager.cc: always the bubble surface (not the
+    infobar or the Windows 11 modal dialog), never the taskbar-pin step
+    ("Make default" must not pin anything), no "Make default" app-menu row;
+  * default_browser_features.cc: kDefaultBrowserChangedOsNotification off
+    (no Windows notification asking to switch back after the user picked
+    another browser);
+  * BUILD.gn: deps on //chrome/browser/orbverse/default_browser and its
+    unit tests (in unit_tests through :unit_tests of this directory).
+
+--- a/chrome/browser/default_browser/default_browser_features.cc
++++ b/chrome/browser/default_browser/default_browser_features.cc
+@@ -193,8 +193,11 @@
+ BASE_FEATURE(kPerformDefaultBrowserCheckValidations,
+              base::FEATURE_ENABLED_BY_DEFAULT);
+ 
++// ORBVERSE: off. When the user picks another default browser, Orbverse does
++// not send a Windows notification asking them to switch back; that choice is
++// theirs (docs/M1-IMPLEMENTATION.md, "Default browser").
+ BASE_FEATURE(kDefaultBrowserChangedOsNotification,
+-             base::FEATURE_ENABLED_BY_DEFAULT);
++             base::FEATURE_DISABLED_BY_DEFAULT);
+ 
+ BASE_FEATURE(kDefaultBrowserSetterSelection, base::FEATURE_DISABLED_BY_DEFAULT);
+ 
+--- a/chrome/browser/ui/startup/default_browser_prompt/BUILD.gn
++++ b/chrome/browser/ui/startup/default_browser_prompt/BUILD.gn
+@@ -70,6 +70,7 @@
+     "//chrome/browser:shell_integration",
+     "//chrome/browser/default_browser",
+     "//chrome/browser/infobars",
++    "//chrome/browser/orbverse/default_browser",  # ORBVERSE
+     "//chrome/browser/profiles:profile_manager",
+     "//chrome/browser/ui:browser_actions",
+     "//chrome/browser/ui:browser_tab_strip_tracker",
+@@ -115,6 +116,7 @@
+   deps = [
+     ":default_browser_prompt",
+     "//base",
++    "//chrome/browser/orbverse/default_browser:unit_tests",  # ORBVERSE
+     "//chrome/browser:browser_process",
+     "//chrome/browser/default_browser",
+     "//chrome/common:constants",
+--- a/chrome/browser/ui/startup/default_browser_prompt/default_browser_prompt.cc
++++ b/chrome/browser/ui/startup/default_browser_prompt/default_browser_prompt.cc
+@@ -20,6 +20,7 @@
+ #include "chrome/browser/browser_process.h"
+ #include "chrome/browser/default_browser/default_browser_manager.h"
+ #include "chrome/browser/global_features.h"
++#include "chrome/browser/orbverse/default_browser/prompt_policy.h"
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/profiles/profile_manager.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+@@ -56,13 +57,24 @@
+     base::OnceCallback<void(bool)> done_callback,
+     shell_integration::DefaultWebClientState state) {
+   bool did_show_prompt = false;
++  PrefService* local_state = g_browser_process->local_state();
+   if (state == shell_integration::IS_DEFAULT) {
+     // Notify the user in the future if Chrome ceases to be the user's chosen
+     // default browser.
+     chrome::startup::default_prompt::ResetPromptPrefs(profile);
++    // ORBVERSE: Orbverse was the default; a later switch to another browser
++    // is the user's choice, so the one-time bubble is used up
++    // (chrome/browser/orbverse/default_browser/prompt_policy.h).
++    orbverse::default_browser::OnSeenAsDefault(local_state, base::Time::Now());
+   } else if (state == shell_integration::NOT_DEFAULT &&
+              shell_integration::CanSetAsDefaultBrowser() &&
+-             ShouldShowDefaultBrowserPromptForCurrentVersion()) {
++             ShouldShowDefaultBrowserPromptForCurrentVersion() &&
++             // ORBVERSE: at most one bubble per install, two days after the
++             // first check at the earliest, never after the Welcome page's
++             // "Make default" (prompt_policy.h). Replaces Chromium's
++             // decline counters (5 prompts, every 14-21 days).
++             orbverse::default_browser::ShouldShowStartupPromptAndConsume(
++                 local_state, base::Time::Now())) {
+     // Only show the prompt if some other program is the user's default browser.
+     // In particular, don't show it if another install mode is default (e.g.,
+     // don't prompt for Chrome Beta if stable Chrome is the default).
+@@ -77,6 +89,8 @@
+ void RegisterDefaultBrowserPromptPrefs(PrefRegistrySimple* registry) {
+   registry->RegisterStringPref(prefs::kBrowserSuppressDefaultBrowserPrompt,
+                                std::string());
++  // ORBVERSE: local-state prefs of the one-time default-browser offer.
++  orbverse::default_browser::RegisterLocalStatePrefs(registry);
+ }
+ 
+ void ShowDefaultBrowserPrompt(Profile* profile,
+--- a/chrome/browser/ui/startup/default_browser_prompt/default_browser_prompt_manager.cc
++++ b/chrome/browser/ui/startup/default_browser_prompt/default_browser_prompt_manager.cc
+@@ -144,6 +144,18 @@
+ }
+ 
+ bool DefaultBrowserPromptManager::MaybeShowPrompt() {
++  // ORBVERSE: the caller (default_browser_prompt.cc) already applied
++  // Orbverse's one-time policy (chrome/browser/orbverse/default_browser/
++  // prompt_policy.h), so Chromium's decline counters are not consulted. No
++  // "Make default" row in the app menu (Settings has the row) and no
++  // taskbar-pin step: "Make default" only opens Windows Settings, nothing is
++  // pinned behind the user's back. The upstream code below is kept so its
++  // helpers stay used and the hunk stays small.
++  if ((true)) {
++    ShowPrompts(/*can_pin_to_taskbar=*/false);
++    return true;
++  }
++
+   SetAppMenuItemVisibility(true);
+ 
+   if (!ShouldShowPrompts()) {
+@@ -181,6 +193,10 @@
+ 
+ void DefaultBrowserPromptManager::ShowPrompts(bool can_pin_to_taskbar) {
+   DefaultBrowserPromptSurface prompt_surface = GetPromptSurface();
++  // ORBVERSE: always the small bubble under the address bar
++  // (design/pictures-new/DefaultBrowser.png, patch defaultbrowser/0003),
++  // never the infobar or the modal dialog, on Windows 10 and 11 alike.
++  prompt_surface = DefaultBrowserPromptSurface::kBubbleDialog;
+ 
+   switch (prompt_surface) {
+     case DefaultBrowserPromptSurface::kInfobar:

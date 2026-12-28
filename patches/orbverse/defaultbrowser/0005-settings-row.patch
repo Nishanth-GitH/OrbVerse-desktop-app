@@ -1,0 +1,54 @@
+Orbverse default browser: Settings row in the Orbverse wording.
+
+Settings > Default browser (design/source/src/kit.js): "Default browser",
+"Links in other apps open in Orbverse", "Make default"; when Orbverse is
+the default, "Orbverse is your default browser". The row never offers
+"Make default and pin to taskbar": canPin is forced false in the page, so
+the button only opens the system settings. Layout comes from the shared
+settings styling (webui/0005, webui/0006).
+
+--- a/chrome/browser/resources/settings/default_browser_page/default_browser_page.ts
++++ b/chrome/browser/resources/settings/default_browser_page/default_browser_page.ts
+@@ -93,7 +93,11 @@
+   }
+ 
+   private updateDefaultBrowserState_(defaultBrowserState: DefaultBrowserInfo) {
+-    this.canPin_ = defaultBrowserState.canPin;
++    // ORBVERSE: "Make default" only opens the system settings; it never pins
++    // Orbverse to the taskbar as a side effect, so the "and pin" wording and
++    // behaviour are not offered (docs/M1-IMPLEMENTATION.md, "Default
++    // browser").
++    this.canPin_ = false;
+     this.isDefault_ = false;
+     this.isSecondaryInstall_ = false;
+     this.isUnknownError_ = false;
+--- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
++++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+@@ -801,19 +801,21 @@
+ void AddDefaultBrowserStrings(content::WebUIDataSource* html_source) {
+   static constexpr webui::LocalizedString kLocalizedStrings[] = {
+       {"defaultBrowser", IDS_SETTINGS_DEFAULT_BROWSER},
+-      {"defaultBrowserDefault", IDS_SETTINGS_DEFAULT_BROWSER_DEFAULT},
++      // ORBVERSE: the Settings row of the design (design/source/src/kit.js
++      // "Default browser" / "Links in other apps open in Orbverse" /
++      // "Make default"); strings in orbverse_default_browser_strings.grdp.
++      {"defaultBrowserDefault", IDS_ORB_SETTINGS_DEFAULT_BROWSER_IS_DEFAULT},
+ 
+       {"defaultBrowserDefaultThankYou",
+-       IDS_SETTINGS_DEFAULT_BROWSER_DEFAULT_THANK_YOU},
+-      {"defaultBrowserMakeDefault", IDS_SETTINGS_DEFAULT_BROWSER_MAKE_DEFAULT},
++       IDS_ORB_SETTINGS_DEFAULT_BROWSER_IS_DEFAULT},
++      {"defaultBrowserMakeDefault", IDS_ORB_SETTINGS_DEFAULT_BROWSER_SUBLABEL},
+       {"defaultBrowserMakeDefaultUserValue",
+-       IDS_SETTINGS_DEFAULT_BROWSER_MAKE_DEFAULT_USER_VALUE},
++       IDS_ORB_SETTINGS_DEFAULT_BROWSER_SUBLABEL},
+       {"defaultBrowserMakeDefaultAndPin",
+        IDS_SETTINGS_DEFAULT_BROWSER_MAKE_DEFAULT_AND_PIN},
+       {"defaultBrowserMakeDefaultAndPinUserValue",
+        IDS_SETTINGS_DEFAULT_BROWSER_MAKE_DEFAULT_AND_PIN_USER_VALUE},
+-      {"defaultBrowserMakeDefaultButton",
+-       IDS_SETTINGS_DEFAULT_BROWSER_MAKE_DEFAULT_BUTTON},
++      {"defaultBrowserMakeDefaultButton", IDS_ORB_DEFAULT_BROWSER_MAKE_DEFAULT},
+       {"defaultBrowserError", IDS_SETTINGS_DEFAULT_BROWSER_ERROR},
+       {"defaultBrowserSecondary", IDS_SETTINGS_DEFAULT_BROWSER_SECONDARY},
+   };

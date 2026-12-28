@@ -1,0 +1,157 @@
+Orbverse default browser: the bubble of DefaultBrowser.png.
+
+design/pictures-new/DefaultBrowser.png: a 320 wide card under the start of
+the address bar, "Open links in Orbverse?", one dim line "Windows asks you
+to pick it in its own settings.", then "Not now" (tonal) and "Make default"
+(prominent) side by side at the end. Chromium's product image, numbered
+steps and pin wording are gone; its builders stay compiled (unused branch).
+Element identifiers are unchanged, so Chromium's interactive tests still
+find the buttons. The bubble is anchored to the location bar
+(ToolbarButtonProvider::GetBubbleAnchor(std::nullopt)) with a TOP_LEFT
+arrow instead of the app menu button. Corners, fill, button colours and
+the 150 ms fade/slide (skipped for reduced motion) come from the shared
+Orbverse bubble styling (ui/0001, ui/0007). Strings from
+orbverse_default_browser_strings.grdp.
+
+--- a/chrome/browser/ui/startup/default_browser_prompt/default_browser_bubble_dialog.cc
++++ b/chrome/browser/ui/startup/default_browser_prompt/default_browser_bubble_dialog.cc
+@@ -153,6 +153,64 @@
+   return container;
+ }
+ 
++// ORBVERSE: design/pictures-new/DefaultBrowser.png. A 320 wide card under
++// the address bar: "Open links in Orbverse?" (13/20, medium), one dim line
++// saying that Windows asks in its own settings, then "Not now" and "Make
++// default" side by side at the end. No product image, no numbered steps, no
++// taskbar-pin step. Corners (18), fill and the 150 ms fade/slide with
++// reduced-motion support come from the shared Orbverse bubble styling
++// (ui/0001, ui/0007).
++constexpr int kOrbverseBubbleWidth = 320;
++
++std::unique_ptr<views::BoxLayoutView> CreateOrbverseDialogBody() {
++  auto container = std::make_unique<views::BoxLayoutView>();
++  container->SetOrientation(views::BoxLayout::Orientation::kVertical);
++  container->SetCrossAxisAlignment(
++      views::BoxLayout::CrossAxisAlignment::kStretch);
++
++  auto* title_label = container->AddChildView(std::make_unique<views::Label>(
++      l10n_util::GetStringUTF16(IDS_ORB_DEFAULT_BROWSER_BUBBLE_TITLE),
++      views::style::CONTEXT_DIALOG_BODY_TEXT,
++      views::style::STYLE_BODY_3_MEDIUM));
++  title_label->SetHorizontalAlignment(gfx::ALIGN_LEFT);
++  title_label->SetMultiLine(true);
++
++  auto* body_label = container->AddChildView(std::make_unique<views::Label>(
++      l10n_util::GetStringUTF16(IDS_ORB_DEFAULT_BROWSER_BUBBLE_BODY),
++      views::style::CONTEXT_DIALOG_BODY_TEXT, views::style::STYLE_SECONDARY));
++  body_label->SetHorizontalAlignment(gfx::ALIGN_LEFT);
++  body_label->SetMultiLine(true);
++
++  return container;
++}
++
++std::unique_ptr<views::BoxLayoutView> CreateOrbverseButtonRow(
++    base::OnceClosure open_settings_callback,
++    base::OnceClosure close_dialog_callback) {
++  auto container = std::make_unique<views::BoxLayoutView>();
++  container->SetOrientation(views::BoxLayout::Orientation::kHorizontal);
++  container->SetMainAxisAlignment(views::BoxLayout::MainAxisAlignment::kEnd);
++  container->SetBetweenChildSpacing(8);
++
++  auto* btn_later =
++      container->AddChildView(std::make_unique<views::MdTextButton>(
++          std::move(close_dialog_callback),
++          l10n_util::GetStringUTF16(IDS_ORB_DEFAULT_BROWSER_NOT_NOW)));
++  btn_later->SetStyle(ui::ButtonStyle::kTonal);
++  btn_later->SetProperty(views::kElementIdentifierKey,
++                         default_browser::kBubbleDialogSetLaterButtonId);
++
++  auto* btn_open =
++      container->AddChildView(std::make_unique<views::MdTextButton>(
++          std::move(open_settings_callback),
++          l10n_util::GetStringUTF16(IDS_ORB_DEFAULT_BROWSER_MAKE_DEFAULT)));
++  btn_open->SetStyle(ui::ButtonStyle::kProminent);
++  btn_open->SetProperty(views::kElementIdentifierKey,
++                        default_browser::kBubbleDialogOpenSettingsButtonId);
++
++  return container;
++}
++
+ }  // namespace
+ 
+ namespace default_browser {
+@@ -167,27 +225,50 @@
+     bool can_pin_to_taskbar,
+     base::OnceClosure on_accept,
+     base::OnceClosure on_dismiss) {
++  // ORBVERSE: Orbverse's body and button row; Chromium's
++  // CreateDialogBody()/CreateButtonStack() stay compiled for the classic
++  // look (referenced below so they do not become unused).
++  const bool orbverse_style = true;
++  std::unique_ptr<views::View> body;
++  std::unique_ptr<views::View> buttons;
++  if (orbverse_style) {
++    body = CreateOrbverseDialogBody();
++    buttons = CreateOrbverseButtonRow(
++        /*open_settings_callback=*/std::move(on_accept),
++        /*close_dialog_callback=*/std::move(on_dismiss));
++  } else {
++    body = CreateDialogBody(can_pin_to_taskbar);
++    buttons = CreateButtonStack(
++        /*open_settings_callback=*/std::move(on_accept),
++        /*close_dialog_callback=*/std::move(on_dismiss));
++  }
+   std::unique_ptr<ui::DialogModel> dialog_model =
+       ui::DialogModel::Builder()
+           .AddCustomField(
+               std::make_unique<views::BubbleDialogModelHost::CustomView>(
+-                  CreateDialogBody(can_pin_to_taskbar),
++                  std::move(body),
+                   views::BubbleDialogModelHost::FieldType::kText))
+           .AddCustomField(
+               std::make_unique<views::BubbleDialogModelHost::CustomView>(
+-                  CreateButtonStack(
+-                      /*open_settings_callback=*/std::move(on_accept),
+-                      /*close_dialog_callback=*/std::move(on_dismiss)),
++                  std::move(buttons),
+                   views::BubbleDialogModelHost::FieldType::kControl))
+           .SetElementIdentifier(kBubbleDialogId)
+           .SetAccessibleTitle(l10n_util::GetStringUTF16(
+-              IDS_DEFAULT_BROWSER_BUBBLE_DIALOG_TITLE))
++              orbverse_style ? IDS_ORB_DEFAULT_BROWSER_BUBBLE_TITLE
++                             : IDS_DEFAULT_BROWSER_BUBBLE_DIALOG_TITLE))
+           .OverrideShowCloseButton(/*show_close_button=*/false)
+           .DisableCloseOnDeactivate()
+           .Build();
+ 
++  // ORBVERSE: under the start of the address bar (the manager passes the
++  // location bar as `anchor`, defaultbrowser/0003), left edges aligned.
+   auto bubble = std::make_unique<views::BubbleDialogModelHost>(
+-      std::move(dialog_model), anchor, views::BubbleBorder::TOP_RIGHT);
++      std::move(dialog_model), anchor,
++      orbverse_style ? views::BubbleBorder::TOP_LEFT
++                     : views::BubbleBorder::TOP_RIGHT);
++  if (orbverse_style) {
++    bubble->set_fixed_width(kOrbverseBubbleWidth);
++  }
+ 
+   std::unique_ptr<views::Widget> widget =
+       views::BubbleDialogDelegate::CreateBubble(std::move(bubble).release());
+--- a/chrome/browser/ui/startup/default_browser_prompt/default_browser_bubble_dialog_manager.cc
++++ b/chrome/browser/ui/startup/default_browser_prompt/default_browser_bubble_dialog_manager.cc
+@@ -38,6 +38,15 @@
+   auto* control = browser_view->toolbar_button_provider()->GetAppMenuControl();
+   views::BubbleAnchor anchor =
+       control ? control->GetAnchor() : views::BubbleAnchor();
++  // ORBVERSE: anchor under the address bar, not the app menu button
++  // (design/pictures-new/DefaultBrowser.png). GetBubbleAnchor(nullopt) is the
++  // location bar, or a drawn fallback in windows without one.
++  if (views::BubbleAnchor location_bar_anchor =
++          browser_view->toolbar_button_provider()->GetBubbleAnchor(
++              std::nullopt);
++      !location_bar_anchor.IsNull()) {
++    anchor = location_bar_anchor;
++  }
+ 
+   std::unique_ptr<views::Widget> dialog_widget =
+       default_browser::ShowDefaultBrowserBubbleDialog(
