@@ -4,6 +4,7 @@
 
 #include "chrome/browser/orbverse/protections/orbverse_protections.h"
 
+#include <algorithm>
 #include <optional>
 #include <string_view>
 
@@ -90,9 +91,11 @@ bool IsEnabled(const PrefService& prefs,
   if (!GetStored(prefs, site, Feature::kAll).value_or(true)) {
     return false;
   }
-  if (feature == Feature::kAll || feature == Feature::kSafetyLists) {
+  if (feature == Feature::kAll) {
     return true;
   }
+  // kSafetyLists only reads its own key (and the master switch above), never
+  // another feature's: allowing ads on a site keeps phishing protection on.
   return GetStored(prefs, site, feature).value_or(true);
 }
 
@@ -142,6 +145,28 @@ std::vector<std::string> GetSitesWithExceptions(const PrefService& prefs) {
       sites.push_back(site);
     }
   }
+  return sites;
+}
+
+std::vector<std::string> GetSitesWithFeatureOff(const PrefService& prefs,
+                                                Feature feature) {
+  std::vector<std::string> sites;
+  for (const auto [site, value] : prefs.GetDict(kSitesPref)) {
+    if (!value.is_dict()) {
+      continue;
+    }
+    const base::DictValue& site_dict = value.GetDict();
+    const bool all_off =
+        !site_dict.FindBool(GetFeatureKey(Feature::kAll)).value_or(true);
+    const bool feature_off =
+        feature != Feature::kAll &&
+        !site_dict.FindBool(GetFeatureKey(feature)).value_or(true);
+    if (all_off || feature_off) {
+      sites.push_back(site);
+    }
+  }
+  // DictValue iterates in key order already; keep the promise explicit.
+  std::sort(sites.begin(), sites.end());
   return sites;
 }
 

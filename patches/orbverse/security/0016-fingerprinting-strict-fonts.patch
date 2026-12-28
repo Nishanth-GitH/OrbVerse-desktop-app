@@ -1,0 +1,84 @@
+# ORBVERSE security SEC-FP4 (docs/SECURITY-SPEED-PLAN.md §7.3), written from
+# scratch: fingerprinting protection "Strict" fonts allowlist. With
+# orbverse.security.fingerprinting_level = 2 (Strict) pages only see system
+# fonts every Windows 10/11 install has, including every script font (Nirmala
+# UI and the per-script Indic fonts, CJK, Arabic, Hebrew, Thai, Ethiopic...;
+# list in core/orbverse/orbverse_farbling.cc), for CSS font-family (documents
+# and OffscreenCanvas in workers) and @font-face local(). Generic families
+# (the user's font settings) and web fonts are not affected.
+
+diff --git a/third_party/blink/renderer/core/css/css_font_selector.cc b/third_party/blink/renderer/core/css/css_font_selector.cc
+--- a/third_party/blink/renderer/core/css/css_font_selector.cc
++++ b/third_party/blink/renderer/core/css/css_font_selector.cc
+@@ -39,6 +39,7 @@
+ #include "third_party/blink/renderer/core/dom/document.h"
+ #include "third_party/blink/renderer/core/frame/local_frame.h"
+ #include "third_party/blink/renderer/core/frame/settings.h"
++#include "third_party/blink/renderer/core/orbverse/orbverse_farbling.h"  // ORBVERSE
+ #include "third_party/blink/renderer/platform/fonts/font_cache.h"
+ #include "third_party/blink/renderer/platform/fonts/font_selector_client.h"
+ #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
+@@ -252,6 +253,15 @@
+     return nullptr;
+   }
+ 
++  // ORBVERSE: fingerprinting protection Strict (docs/SECURITY-SPEED-PLAN.md
++  // 7.3): pages only see system fonts every Windows 10/11 install has.
++  // Generic families (the user's font settings) are always allowed.
++  if (!font_family.FamilyIsGeneric() &&
++      !OrbverseFarbling::IsLocalFontAllowed(document.GetExecutionContext(),
++                                            settings_family_name)) {
++    return nullptr;
++  }
++
+   const SimpleFontData* font_data =
+       FontCache::Get().GetFontData(request_description, settings_family_name);
+   if (font_data && request_description.HasSizeAdjust()) {
+diff --git a/third_party/blink/renderer/core/css/offscreen_font_selector.cc b/third_party/blink/renderer/core/css/offscreen_font_selector.cc
+--- a/third_party/blink/renderer/core/css/offscreen_font_selector.cc
++++ b/third_party/blink/renderer/core/css/offscreen_font_selector.cc
+@@ -6,6 +6,7 @@
+ 
+ #include "build/build_config.h"
+ #include "third_party/blink/renderer/core/frame/settings.h"
++#include "third_party/blink/renderer/core/orbverse/orbverse_farbling.h"  // ORBVERSE
+ #include "third_party/blink/renderer/platform/fonts/font_cache.h"
+ #include "third_party/blink/renderer/platform/fonts/font_selector_client.h"
+ 
+@@ -52,6 +53,13 @@
+     return nullptr;
+   }
+ 
++  // ORBVERSE: fingerprinting protection Strict (see CSSFontSelector).
++  if (!font_family.FamilyIsGeneric() &&
++      !OrbverseFarbling::IsLocalFontAllowed(GetExecutionContext(),
++                                            settings_family_name)) {
++    return nullptr;
++  }
++
+   return FontCache::Get().GetFontData(font_description, settings_family_name);
+ }
+ 
+diff --git a/third_party/blink/renderer/core/css/font_face.cc b/third_party/blink/renderer/core/css/font_face.cc
+--- a/third_party/blink/renderer/core/css/font_face.cc
++++ b/third_party/blink/renderer/core/css/font_face.cc
+@@ -68,6 +68,7 @@
+ #include "third_party/blink/renderer/core/frame/local_dom_window.h"
+ #include "third_party/blink/renderer/core/frame/local_frame.h"
+ #include "third_party/blink/renderer/core/frame/settings.h"
++#include "third_party/blink/renderer/core/orbverse/orbverse_farbling.h"  // ORBVERSE
+ #include "third_party/blink/renderer/core/inspector/console_message.h"
+ #include "third_party/blink/renderer/core/loader/render_blocking_resource_manager.h"
+ #include "third_party/blink/renderer/core/typed_arrays/dom_array_buffer.h"
+@@ -1052,7 +1053,10 @@
+         item.Fetch(context, source);
+         css_font_face_->AddSource(source);
+       }
+-    } else {
++    } else if (OrbverseFarbling::IsLocalFontAllowed(context,
++                                                    item.LocalResource())) {
++      // ORBVERSE: fingerprinting protection Strict limits local() to fonts
++      // every Windows 10/11 install has (docs/SECURITY-SPEED-PLAN.md 7.3).
+       css_font_face_->AddSource(MakeGarbageCollected<LocalFontFaceSource>(
+           css_font_face_, font_selector, item.LocalResource()));
+     }
