@@ -1,0 +1,98 @@
+Orbverse link preview 4/5: "Preview link" in the link context menu.
+
+docs/M1-IMPLEMENTATION.md, "Link preview". Windows has no long-press link
+trigger of its own: a long press on a touch screen opens the context menu,
+so the menu item is the long-press (and mouse) way to the same preview.
+Shown under "Open link in split view" in normal windows, for http(s)
+links, while previews are on. Command id 55800 (Orbverse link preview range
+55800-55899). It reuses the "open link in new tab" UMA bucket so
+RecordUsedItem() does not hit its NOTREACHED() for unknown ids.
+
+--- a/chrome/app/chrome_command_ids.h
++++ b/chrome/app/chrome_command_ids.h
+@@ -590,6 +590,10 @@
+ #define IDC_ORB_PROFILE_LAST             55179
+ #define IDC_ORB_RANGE_LAST               55199
+ 
++// ORBVERSE: link preview (55800-55899, docs/M1-IMPLEMENTATION.md "Link
++// preview").
++#define IDC_CONTENT_CONTEXT_ORBVERSE_PREVIEW_LINK 55800
++
+ 
+ // NOTE: The last valid command value is 57343 (0xDFFF)
+ // See http://msdn.microsoft.com/en-us/library/t2zechd4(VS.71).aspx
+--- a/chrome/browser/renderer_context_menu/render_view_context_menu.cc
++++ b/chrome/browser/renderer_context_menu/render_view_context_menu.cc
+@@ -91,6 +91,8 @@
+ #include "chrome/browser/predictors/loading_predictor.h"
+ #include "chrome/browser/predictors/loading_predictor_factory.h"
+ #include "chrome/browser/prefs/incognito_mode_prefs.h"
++#include "chrome/browser/orbverse/link_preview/link_preview_hooks.h"
++#include "chrome/browser/orbverse/link_preview/link_preview_prefs.h"
+ #include "chrome/browser/preloading/preloading_prefs.h"
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/profiles/profile_attributes_entry.h"
+@@ -810,6 +812,12 @@
+     return IDC_OPEN_LINK_IN_PROFILE_FIRST;
+   }
+ 
++  // ORBVERSE: "Preview link" has no UMA bucket of its own (and Orbverse sends
++  // no metrics); count it as opening a link so RecordUsedItem() finds it.
++  if (id == IDC_CONTENT_CONTEXT_ORBVERSE_PREVIEW_LINK) {
++    return IDC_CONTENT_CONTEXT_OPENLINKNEWTAB;
++  }
++
+   return id;
+ }
+ 
+@@ -2096,6 +2104,17 @@
+                 .value();
+         menu_model_.SetElementIdentifierAt(command_index,
+                                            kOpenLinkInSplitMenuItem);
++
++        // ORBVERSE: "Preview link" (docs/M1-IMPLEMENTATION.md, "Link
++        // preview"): the same preview as Alt+click, for mouse users who
++        // prefer the menu and for touch, where a long press opens this menu.
++        if (params_.link_url.SchemeIsHTTPOrHTTPS() &&
++            orbverse::link_preview::IsLinkPreviewEnabled(
++                GetProfile()->GetPrefs())) {
++          menu_model_.AddItemWithStringId(
++              IDC_CONTENT_CONTEXT_ORBVERSE_PREVIEW_LINK,
++              IDS_ORBVERSE_CONTEXT_PREVIEW_LINK);
++        }
+       }
+     }
+ #endif
+@@ -3699,6 +3718,10 @@
+              params_.link_url.IsStandard() &&
+              IsOpenLinkAllowedByDlp(params_.link_url);
+ 
++    case IDC_CONTENT_CONTEXT_ORBVERSE_PREVIEW_LINK:
++      return navigation_allowed && params_.link_url.SchemeIsHTTPOrHTTPS() &&
++             IsOpenLinkAllowedByDlp(params_.link_url);
++
+     case IDC_CONTENT_CONTEXT_COPYLINKLOCATION:
+       return params_.unfiltered_link_url.is_valid();
+ 
+@@ -4057,6 +4080,11 @@
+       break;
+     }
+ 
++    case IDC_CONTENT_CONTEXT_ORBVERSE_PREVIEW_LINK:
++      orbverse::link_preview::ShowLinkPreview(source_web_contents_,
++                                              params_.link_url);
++      break;
++
+     case IDC_CONTENT_CONTEXT_OPENLINKNEWWINDOW:
+       CHECK(!IsInProgressiveWebApp(), base::NotFatalUntil::M163);
+       OpenURLWithExtraHeaders(
+--- a/chrome/browser/renderer_context_menu/BUILD.gn
++++ b/chrome/browser/renderer_context_menu/BUILD.gn
+@@ -115,6 +115,7 @@
+     deps += [
+       "//chrome/app:command_ids",
+       "//chrome/app:generated_resources",
++      "//chrome/browser/orbverse/link_preview",  # ORBVERSE: link preview
+       "//chrome/browser:browser_features",
+       "//chrome/browser:browser_process",
+       "//chrome/browser/accessibility",

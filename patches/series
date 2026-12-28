@@ -144,3 +144,13 @@ orbverse/ui/0021-download-rows-no-illustrations.patch
 orbverse/ui/0022-autofill-dropdown.patch
 orbverse/ui/0023-unresponsive-card.patch
 orbverse/ui/0024-side-panel-header.patch
+# orbverse/linkpreview (docs/M1-IMPLEMENTATION.md "Link preview"): Alt+click /
+# "Preview link" opens a page in a card over the current page. Kept last:
+# 0003 edits lines next to adblock/media (browser_prefs.cc, prefs/BUILD.gn),
+# 0004 next to workspaces (chrome_command_ids.h), 0005 next to omnibox/0004
+# and media/0003 (settings strings, settingsPrivate allowlist).
+orbverse/linkpreview/0001-blink-alt-click-trigger.patch
+orbverse/linkpreview/0002-content-show-link-preview.patch
+orbverse/linkpreview/0003-browser-preview-card.patch
+orbverse/linkpreview/0004-context-menu-item.patch
+orbverse/linkpreview/0005-settings-toggle.patch

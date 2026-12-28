@@ -1,0 +1,124 @@
+Orbverse link preview 1/5: Alt+click asks the browser for a preview (Blink).
+
+docs/M1-IMPLEMENTATION.md, "Link preview". Chromium 159 no longer has a Link
+Preview of its own (upstream removed kLinkPreview, PreviewManager/PreviewTab
+and the prerender preview mode; only a dead WebContents::CreateParams::
+preview_mode field is left), so Orbverse adds a small one.
+
+Alt+click (and Alt+Enter, which Blink turns into a click with the same
+modifiers) on a link gives kNavigationPolicyDownload. For a trusted event on
+an http(s) link, HTMLAnchorElementBase::HandleClick() now sends the new
+LocalFrameHost.OrbverseShowLinkPreview(url) first and only starts Chromium's
+download (with the same double-click delay as before) if the browser answers
+false: previews off in Settings, not a tab of a normal window, kill switch.
+Synthetic clicks are already downgraded to kNavigationPolicyCurrentTab by
+NavigationPolicyFromEvent(), so a page cannot open a preview by itself; the
+browser also requires transient user activation (linkpreview/0002).
+Plain hover never opens anything.
+
+FakeLocalFrameHost (Blink tests only) answers false.
+
+--- a/third_party/blink/public/mojom/frame/frame.mojom
++++ b/third_party/blink/public/mojom/frame/frame.mojom
+@@ -530,6 +530,12 @@
+   // Initiates a download based on user actions like 'ALT+click'.
+   DownloadURL(DownloadURLParams params);
+ 
++  // ORBVERSE: link preview (docs/M1-IMPLEMENTATION.md, "Link preview").
++  // Sent instead of starting the Alt+click download of an http(s) link, from
++  // a trusted click or Enter key. `shown` is true if the browser opened `url`
++  // in a preview; otherwise the renderer continues with the download.
++  OrbverseShowLinkPreview(url.mojom.Url url) => (bool shown);
++
+   // Requests that the browser open the operating system's caption style
+   // settings.
+   ShowCaptionSettings();
+--- a/third_party/blink/renderer/core/html/html_anchor_element.cc
++++ b/third_party/blink/renderer/core/html/html_anchor_element.cc
+@@ -34,6 +34,7 @@
+ #include "third_party/blink/public/common/switches.h"
+ #include "third_party/blink/public/mojom/devtools/inspector_issue.mojom-blink.h"
+ #include "third_party/blink/public/mojom/fetch/fetch_api_request.mojom-blink.h"
++#include "third_party/blink/public/mojom/frame/frame.mojom-blink.h"
+ #include "third_party/blink/public/mojom/input/focus_type.mojom-blink.h"
+ #include "third_party/blink/public/platform/platform.h"
+ #include "third_party/blink/renderer/core/ad_tracker/ad_tracker.h"
+@@ -475,6 +476,32 @@
+   return IsLink();
+ }
+ 
++namespace {
++
++// ORBVERSE: link preview (docs/M1-IMPLEMENTATION.md, "Link preview"). Runs
++// when the browser has answered OrbverseShowLinkPreview: nothing more to do
++// if the preview is shown, otherwise Chromium's Alt+click download, delayed
++// as below so that a double click can still cancel it.
++void OrbverseContinueAfterLinkPreview(HTMLAnchorElementBase* anchor,
++                                      base::OnceClosure navigate,
++                                      bool shown) {
++  if (shown || !anchor) {
++    return;
++  }
++  LocalDOMWindow* window = anchor->GetDocument().domWindow();
++  LocalFrame* frame = window ? window->GetFrame() : nullptr;
++  if (!frame) {
++    return;
++  }
++  auto task_handle = PostDelayedCancellableTask(
++      *base::SingleThreadTaskRunner::GetCurrentDefault(), FROM_HERE,
++      std::move(navigate), base::Milliseconds(ui::kDoubleClickTimeMs));
++  frame->GetEventHandler().SetDelayedNavigationTaskHandle(
++      std::move(task_handle));
++}
++
++}  // namespace
++
+ void HTMLAnchorElementBase::HandleClick(MouseEvent& event) {
+   event.SetDefaultHandled();
+ 
+@@ -551,6 +578,18 @@
+       std::move(request), navigation_policy, event.isTrusted(),
+       event.PlatformTimeStamp(), std::move(completed_url));
+ 
++  if (navigation_policy == kNavigationPolicyDownload && event.isTrusted() &&
++      completed_url.ProtocolIsInHTTPFamily()) {
++    // ORBVERSE: Alt+click (or Alt+Enter) on an http(s) link asks the browser
++    // for a link preview first; the download only follows if it declines
++    // (previews turned off in Settings, not a tab of a normal window).
++    frame->GetLocalFrameHostRemote().OrbverseShowLinkPreview(
++        completed_url,
++        blink::BindOnce(&OrbverseContinueAfterLinkPreview,
++                        WrapWeakPersistent(this), std::move(navigate_closure)));
++    return;
++  }
++
+   if (navigation_policy == kNavigationPolicyDownload) {
+     // We distinguish single/double click with some modifiers.
+     // See the comment of `EventHandler.delayed_navigation_task_handle_`.
+--- a/third_party/blink/renderer/core/testing/fake_local_frame_host.h
++++ b/third_party/blink/renderer/core/testing/fake_local_frame_host.h
+@@ -114,6 +114,9 @@
+       Vector<blink::mojom::blink::FaviconURLPtr> favicon_urls,
+       blink::mojom::blink::FaviconUpdateReason reason) override;
+   void DownloadURL(mojom::blink::DownloadURLParamsPtr params) override;
++  void OrbverseShowLinkPreview(
++      const KURL& url,
++      OrbverseShowLinkPreviewCallback callback) override;
+   void ShowCaptionSettings() override;
+   void UpdateToVideoAdFrame() override;
+   void FocusedElementChanged(bool is_editable_element,
+--- a/third_party/blink/renderer/core/testing/fake_local_frame_host.cc
++++ b/third_party/blink/renderer/core/testing/fake_local_frame_host.cc
+@@ -158,6 +158,12 @@
+ void FakeLocalFrameHost::DownloadURL(
+     mojom::blink::DownloadURLParamsPtr params) {}
+ 
++void FakeLocalFrameHost::OrbverseShowLinkPreview(
++    const KURL& url,
++    OrbverseShowLinkPreviewCallback callback) {
++  std::move(callback).Run(false);
++}
++
+ void FakeLocalFrameHost::ShowCaptionSettings() {}
+ 
+ void FakeLocalFrameHost::UpdateToVideoAdFrame() {}

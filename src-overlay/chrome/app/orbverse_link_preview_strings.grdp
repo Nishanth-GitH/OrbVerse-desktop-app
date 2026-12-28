@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+     Use of this source code is governed by a BSD-style license that can be
+     found in the LICENSE file. -->
+<!-- Orbverse link preview strings (included from generated_resources.grd):
+     the preview card, the "Preview link" context menu item and the Settings
+     toggle (docs/M1-IMPLEMENTATION.md, "Link preview"). British spelling,
+     short plain sentences (docs/DESIGN.md 1.2). -->
+<grit-part>
+  <!-- Preview card header -->
+  <message name="IDS_ORBVERSE_LINK_PREVIEW_OPEN_IN_TAB" desc="Button in the header of a link preview (a page shown in a card over the current page). Opens the previewed page in a new tab, keeping it as it is.">
+    Open in tab
+  </message>
+  <message name="IDS_ORBVERSE_LINK_PREVIEW_CLOSE" desc="Tooltip and accessible name of the close button in the header of a link preview.">
+    Close preview
+  </message>
+  <message name="IDS_ORBVERSE_LINK_PREVIEW_ACCESSIBLE_NAME" desc="Accessible name of the link preview card, read by screen readers.">
+    Preview of <ph name="SITE">$1<ex>example.com</ex></ph>
+  </message>
+
+  <!-- Context menu (right-click or long-press on a link) -->
+  <message name="IDS_ORBVERSE_CONTEXT_PREVIEW_LINK" desc="Context menu item on a link. Shows the linked page in a preview card over the current page.">
+    Preview link
+  </message>
+
+  <!-- Settings > Appearance -->
+  <message name="IDS_ORBVERSE_SETTINGS_LINK_PREVIEW" desc="Label of the Settings switch that turns link previews on or off.">
+    Preview links with Alt+click
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_LINK_PREVIEW_SUBLABEL" desc="Second line under the 'Preview links with Alt+click' switch in Settings.">
+    Shows the page over the one you're on. Open it in a tab, or press Esc to close it.
+  </message>
+</grit-part>

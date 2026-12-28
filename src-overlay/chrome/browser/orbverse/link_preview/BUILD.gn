@@ -1,0 +1,28 @@
+# Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# Orbverse link preview (docs/M1-IMPLEMENTATION.md, "Link preview"): Alt+click
+# on a link opens the page in a preview window over the current page.
+#
+# This target has no dependency on //chrome/browser, so the low-level targets
+# that trigger a preview can depend on it without a cycle:
+#   * //chrome/browser/prefs:impl registers the pref (linkpreview/0003);
+#   * //chrome/browser/ui/browser_web_contents_delegate forwards Alt+click
+#     (linkpreview/0003);
+#   * //chrome/browser/renderer_context_menu adds "Preview link"
+#     (linkpreview/0004).
+# ShowLinkPreview() (link_preview_hooks.h) is defined by
+# //chrome/browser/ui/views/orbverse/link_preview, which //chrome/browser
+# links (linkpreview/0003).
+source_set("link_preview") {
+  sources = [
+    "link_preview_hooks.h",
+    "link_preview_prefs.cc",
+    "link_preview_prefs.h",
+  ]
+  deps = [
+    "//base",
+    "//components/prefs",
+  ]
+}
