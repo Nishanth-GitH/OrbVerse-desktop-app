@@ -18,7 +18,7 @@ icons in ui/0005; the address bar in omnibox/0003.
 
 --- a/components/vector_icons/BUILD.gn
 +++ b/components/vector_icons/BUILD.gn
-@@ -529,6 +529,46 @@
+@@ -529,6 +529,47 @@
        "work_old.icon",
      ]
  
@@ -44,6 +44,7 @@ icons in ui/0005; the address bar in omnibox/0003.
 +      "orbverse/orbverse_layers.icon",
 +      "orbverse/orbverse_list_tree.icon",
 +      "orbverse/orbverse_lock.icon",
++      "orbverse/orbverse_log_out.icon",
 +      "orbverse/orbverse_maximize.icon",
 +      "orbverse/orbverse_minus.icon",
 +      "orbverse/orbverse_panel_left.icon",
@@ -65,7 +66,7 @@ icons in ui/0005; the address bar in omnibox/0003.
      if (is_chromeos) {
        sources += [ "notification_download_old.icon" ]
      }
-@@ -595,6 +635,7 @@
+@@ -595,6 +636,7 @@
      ":components_vector_icons",
      "//base",
      "//skia",

@@ -8,7 +8,7 @@ AppMenuModel::OrbverseBuild() builds, after Chromium's update/error rows:
 and "More" (design/pictures/More.png): Bookmark this tab, Reading list,
 Search tabs, Split view, Tabs on the side | Save page as, Install as an app,
 Reading mode, Copy link or QR code, Cast | Delete browsing data, Task
-manager, Developer tools, About Orbverse. Translate is left out (needs
+manager, Developer tools, About Orbverse; then Settings and Exit. Translate is left out (needs
 Google). Lucide icons (ui/0004), strings in
 src-overlay/chrome/app/orbverse_ui_strings.grdp (wired into
 generated_resources.grd here). Shortcuts come from the accelerator table.
@@ -89,7 +89,7 @@ keeps the ungoogled-chromium app_menu_model.cc hunks (it applies on top).
    int new_tab_string_id = IDS_NEW_TAB;
    if (browser_->GetProfile()->IsEnterpriseIsolatedModeProfile() &&
        !browser_->GetProfile()->IsGuestSession()) {
-@@ -2395,6 +2402,150 @@
+@@ -2395,6 +2402,152 @@
    uma_action_recorded_ = false;
  }
  
@@ -234,6 +234,8 @@ keeps the ungoogled-chromium app_menu_model.cc hunks (it applies on top).
 +
 +  AddItemWithStringIdAndVectorIcon(this, IDC_OPTIONS, IDS_ORBVERSE_MENU_SETTINGS,
 +                  vector_icons::kOrbverseSettingsIcon);
++  AddItemWithStringIdAndVectorIcon(this, IDC_EXIT, IDS_EXIT,
++                  vector_icons::kOrbverseLogOutIcon);
 +  return true;
 +}
 +
