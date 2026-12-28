@@ -1,0 +1,21 @@
+ORBVERSE: let build_webui() pages turn off type-aware ESLint on Windows
+
+The Orbverse workspaces, profiles, adblock and speed-report pages set
+enable_type_aware_eslint_checks = false (docs/COMPILE-REVIEW.md part 2).
+On non-ChromeOS builds that leaves is_ash_webui unused for Lit-only pages,
+which gn gen rejects ("Assignment had no effect"). Mark it not_needed.
+
+--- a/ui/webui/resources/tools/build_webui.gni
++++ b/ui/webui/resources/tools/build_webui.gni
+@@ -328,6 +328,11 @@
+     }
+   }
+ 
++  # ORBVERSE: only read by the type-aware ESLint block and ChromeOS paths; a
++  # build_webui() that sets enable_type_aware_eslint_checks = false on Windows
++  # would otherwise fail gn gen with "Assignment had no effect".
++  not_needed([ "is_ash_webui" ])
++
+   # Determine if there is a Lit and/or Polymer dependency. This information is
+   # used for determining the default template for html_to_wrapper() as well as
+   # the default tsconfig file for ts_library().

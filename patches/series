@@ -34,6 +34,7 @@ orbverse/webui/0001-shared-styles.patch
 orbverse/webui/0002-empty-new-tab-page.patch
 orbverse/webui/0003-error-pages.patch
 orbverse/webui/0004-lit-visibility.patch
+orbverse/webui/0012-build-webui-eslint-optional.patch
 orbverse/webui/0005-shared-controls.patch
 orbverse/webui/0006-settings-layout.patch
 orbverse/webui/0007-history-layout.patch
