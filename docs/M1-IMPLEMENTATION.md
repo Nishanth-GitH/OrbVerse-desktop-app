@@ -686,3 +686,131 @@ heading, 44 high row, round buttons, main button at the end, Lucide
 * Upstream tests that check Chromium's prompt counters or surfaces
   (`default_browser_prompt_manager_unittest.cc`, bubble interactive tests)
   would fail if built; CI does not build tests.
+
+## Link preview
+
+Owner decision 2026-12-28: "yes add link preview in our style", on by
+default. Patches `linkpreview/0001`-`0005`, new files in
+`src-overlay/chrome/browser/orbverse/link_preview/` (pref, kill switch,
+hook) and `src-overlay/chrome/browser/ui/views/orbverse/link_preview/` (the
+card), strings in `src-overlay/chrome/app/orbverse_link_preview_strings.grdp`,
+command id 55800 (range 55800-55899).
+
+### What Chromium 159 has: nothing to switch on
+
+Chromium's Link Preview experiment (Blink `kLinkPreview` with its
+alt-click / alt-hover / long-press trigger param, `PreviewManager` /
+`PreviewTab` in `chrome/browser/preloading/preview/`, the prerender "preview
+mode" with capability restrictions in `content/browser/preloading/prerender/`,
+`LinkPreviewTriggerer` in Blink) was removed upstream before 159. At
+159.0.8154.112 none of those files exist (404 on the mirror), no
+`kLinkPreview` feature is defined, `chrome://flags` has no entry, and only
+two traces remain: the obsolete `LinkPreview:enabled/disabled` labels in
+`tools/metrics/histograms/enums.xml` and a dead
+`WebContents::CreateParams::preview_mode` field that nothing reads. There
+was never a Google-only server part, and ungoogled-chromium does not touch
+it. So the speed lane's compiled-in overrides (`speed/0001`) have nothing to
+enable; Orbverse ships its own, smaller preview instead, behind its own
+feature `OrbverseLinkPreview` (enabled in code, so no override entry is
+needed; `--disable-features=OrbverseLinkPreview` is the kill switch).
+
+### How it works
+
+| Step | Where |
+|---|---|
+| Alt+click (or Alt+Enter) on a link gives `kNavigationPolicyDownload`. For a trusted event on an http(s) link, `HTMLAnchorElementBase::HandleClick()` sends `LocalFrameHost.OrbverseShowLinkPreview(url)` instead of starting the download; if the answer is false the download follows, with the same double-click delay as before. | `linkpreview/0001` (Blink, mojom) |
+| `RenderFrameHostImpl` accepts it only from an active, user-activated frame outside fenced frames, for http(s), and asks `WebContentsDelegate::ShowOrbverseLinkPreview()` (default false). | `linkpreview/0002` (content) |
+| `BrowserWebContentsDelegate` (tabs) calls `orbverse::link_preview::ShowLinkPreview()`, which checks the pref and the kill switch, that the source is a tab of a normal window, and opens the card. | `linkpreview/0003`, `link_preview_window.cc` |
+| Right-click or long press (touch) on a link: "Preview link", under "Open link in split view", while previews are on. | `linkpreview/0004` |
+| Settings > Appearance: "Preview links with Alt+click" (`orbverse.ui.link_preview_enabled`, default on). Off: Alt+click downloads again, the menu item is hidden. | `linkpreview/0005` |
+
+Plain hover never opens a preview. Alt+click with previews off, in popups,
+app windows, devtools or on non-http(s) links (blob:, data:, file:) keeps
+Chromium's download.
+
+**The card** (`LinkPreviewWindow`): a `views::BubbleDialogDelegate` with
+the FLOAT arrow, centred over the tab's contents area (the split-view half
+it was opened from), about 80 % of it (at least 360 x 280, at most
+1200 x 1000). One soft shadow (bubble DIALOG_SHADOW), `pop` background from
+the colour mixer, 18 px corners (the page's native view is clipped to the
+lower corners with `NativeViewHost::SetNativeViewCornerRadii`), no lines.
+Header row 44 high: site (bright, head-elided) and page title (dim), then a
+tonal "Open in tab" pill with a new Lucide `external-link` icon and a round
+32 px close button with Lucide `x`. Below it the live, scrollable page.
+Opens with a fade and scale from 96 % in 150 ms ease-out (the generic
+ui/0007 slide steps aside because the layer starts transparent); under
+reduced motion (Windows animation effects off) it appears at once. Closing
+is instant. Focus goes into the page, so scrolling keys work at once.
+
+**Closing:** Esc (when the page does not use it), the close button, a click
+outside (bubble close-on-deactivate), a tab switch, `window.close()` in the
+page. Opening another preview replaces the open one.
+
+**"Open in tab":** the same WebContents moves into the tab strip right
+after the opener tab, active, with the opener set (closing it returns to the
+opener). Scroll position, form input and playing media are kept: no reload.
+Tab features (password manager, permission prompts, find, zoom, ...) attach
+then, as for any WebContents inserted into a tab strip. The page is added to
+History at that moment (not in private windows); pages only previewed are
+not recorded.
+
+**Restrictions while previewed** (the preview is not a tab yet): no new
+windows or popups (`window.open`, `target=_blank` do nothing), no
+fullscreen, JavaScript dialogs are suppressed, no permission prompt can
+show (the prompt UI is a tab feature), file choosers are cancelled, and
+Chrome shortcuts do not act on the tab underneath. Ctrl/Shift/middle click on a link inside the preview opens it
+in a tab or window as usual; Alt+click inside the preview shows that link in
+the same card.
+
+### Privacy and speed
+
+A preview loads the page exactly as opening it would: same profile,
+cookies and site settings, the ad blocker and the Orbverse protections that
+work per request, navigation or renderer (not per tab), the clicking page's
+origin as initiator.
+It sends **no referrer** and gives the page **no opener**, so it tells the
+site at most what a normal click does. There is no request to any other
+party (no "preview service"). Speculation (docs/SPEED-PLAN.md): a prefetch
+or prerender that the page underneath made for the same link is not reused,
+because the preview is a separate WebContents (upstream reused prerendering
+through its preview mode), so such a link loads a second time; the HTTP
+cache still helps. Nothing is loaded before the click, and the previewed
+page cannot prerender (its delegate keeps content's default
+`kPreloadingUnsupportedByWebContents`); its own speculation-rules prefetches
+follow the usual Preload setting.
+
+### Still not done
+
+* Zoomed-out preview (upstream scaled the page down): pages show at 100 %.
+* Loading indicator in the header, favicon.
+* Keyboard shortcut for "Open in tab" (e.g. Ctrl+Enter); only the button.
+* A fade-out on close (the widget is hidden before it is destroyed).
+* Design picture: there is no Link preview screen in `design/`; the card
+  follows the bubble and menu rules of design/DESIGN-GUIDE.md. Add
+  `external-link` to the guide's icon table if the owner keeps it.
+
+### Compile-risk hotspots
+
+* `frame.mojom`: new `LocalFrameHost` method. Every implementer must
+  override it: `RenderFrameHostImpl` and Blink's `FakeLocalFrameHost`
+  (tests) are patched; any other implementer in the tree (none found in the
+  files read) would fail to compile.
+* `html_anchor_element.cc`: `blink::BindOnce` with a free function and
+  `WrapWeakPersistent(this)` (unwrapped to a raw pointer, may be null),
+  `frame->GetLocalFrameHostRemote().OrbverseShowLinkPreview(KURL, cb)`.
+* `link_preview_window.cc`: `views::BubbleDialogDelegate` used directly
+  (not a `BubbleDialogDelegateView` subclass, whose constructor is
+  friend-only) with `CreateBubble(delegate, on_close)` (CLIENT_OWNS_WIDGET,
+  `MakeCloseSynchronous`: the callback hides the widget and deletes the
+  card on the next task); `BrowserView::GetContentsContainerViewFor()`,
+  `TabStripModel::InsertWebContentsAt()`, `HistoryService::AddPage(url,
+  time, SOURCE_BROWSED)`, `ui::ButtonStyle::kTonal`,
+  `CreateVectorImageButtonWithNativeTheme`, `AnimationBuilder` (checked
+  against 159 headers, not compiled).
+* GN: `//chrome/browser/orbverse/link_preview` depends on `//base` and
+  `//components/prefs` only (used by prefs:impl,
+  browser_web_contents_delegate and renderer_context_menu); the views target
+  is linked from `//chrome/browser` next to workspaces. `prefs_util.cc`
+  includes the pref header with `// nogncheck` like the other Orbverse prefs.
+* Context menu: `RecordUsedItem()` has a `NOTREACHED()` for unknown ids;
+  `CollapseCommandsForUMA()` maps "Preview link" to the new-tab bucket.
