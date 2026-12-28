@@ -158,6 +158,28 @@ CheckResult EnginePair::Check(const RequestInfo& request,
   out.redirect = ToString(r.redirect);
   out.rewritten_url = ToString(r.rewritten_url);
   FillListInfo(r.list_index, r.from_custom, out);
+  // CNAME uncloaking: a request that matched nothing at all (no block, no
+  // exception, no redirect or removeparam) is checked again under each name
+  // its host is an alias of, as a third-party request. Only a plain block is
+  // taken from an alias (no `$redirect`, `$removeparam` or `$csp`), as uBO
+  // does. An exception for the visible host always wins.
+  if (!out.block && !out.matched && !r.exception && out.redirect.empty() &&
+      out.rewritten_url.empty()) {
+    for (const CnameAlias& alias : request.cname_aliases) {
+      MatchResult a = check_engines(
+          *default_engine_, *custom_engine_, alias.url, alias.host,
+          request.source_host, request.request_type, /*third_party=*/true,
+          request.method, aggressive);
+      if (a.block) {
+        out.block = true;
+        out.matched = true;
+        out.important = a.important;
+        out.cname = true;
+        FillListInfo(a.list_index, a.from_custom, out);
+        return out;
+      }
+    }
+  }
   // `$csp` only applies to documents and frames.
   if (!out.block && out.redirect.empty() &&
       (request.request_type == "sub_frame" ||

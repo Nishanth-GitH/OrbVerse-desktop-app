@@ -1,0 +1,129 @@
+// Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+// chrome://speed-report (docs/SPEED-PLAN.md 8). Everything is read in the
+// browser process from data already on this PC; nothing is sent anywhere.
+module orbverse.speed_report.mojom;
+
+// A time from a local histogram. `measured` is false when there is no
+// sample in this session yet (the page shows "Not measured").
+struct Timing {
+  bool measured;
+  double ms;
+};
+
+struct Startup {
+  // Startup.BrowserWindow.FirstPaint.
+  Timing window_first_paint;
+  // Startup.FirstWebContents.NonEmptyPaint3.
+  Timing first_page_paint;
+};
+
+// Means of every page load since the browser started.
+struct PageLoads {
+  Timing first_contentful_paint;
+  Timing largest_contentful_paint;
+  int32 count;
+};
+
+// One tab (page title and host only, never the full address).
+struct TabRow {
+  string title;
+  string host;
+  double bytes;
+  // For sleeping tabs: the site can be put on the "Keep these sites awake"
+  // list (regular window, http/https), and whether it already is.
+  bool can_keep_awake;
+  bool kept_awake;
+};
+
+struct Memory {
+  int32 tab_count;
+  int32 awake_tab_count;
+  int32 measured_tab_count;
+  double awake_bytes;
+  // Up to 8 awake tabs, most memory first.
+  array<TabRow> top_tabs;
+  // Private memory of the browser process, the GPU process and the other
+  // helper processes (network, audio, storage...), from the performance
+  // manager. 0 while not measured yet.
+  double browser_bytes;
+  double gpu_bytes;
+  double helpers_bytes;
+};
+
+struct Sleeping {
+  int32 count;
+  double freed_bytes;
+  bool memory_saver_on;
+  array<TabRow> tabs;
+  // Sites on the "Keep these sites awake" list.
+  array<string> kept_awake_sites;
+};
+
+// "Blocked so far" of the built-in ad blocker (local counts).
+struct Adblock {
+  // False in private and guest windows (nothing is counted there).
+  bool available;
+  double week;
+  double ads;
+  double trackers;
+  double cookie_notices;
+};
+
+// How soon memory saver puts tabs to sleep (Settings > Performance).
+enum MemorySaverTiming {
+  kOff,
+  kLater,
+  kBalanced,
+  kSooner,
+};
+
+// When energy saver turns on (performance_manager BatterySaverModeState).
+enum EnergySaver {
+  kOff,
+  kBatteryLow,
+  kUnplugged,
+  kAlways,
+};
+
+enum Preload {
+  kOff,
+  kStandard,
+  kExtended,
+};
+
+// "Settings that affect speed".
+struct SpeedSettings {
+  MemorySaverTiming memory_saver;
+  EnergySaver energy_saver;
+  Preload preload;
+  int32 kept_awake_count;
+  // Settings are controlled by a policy (shown, cannot be changed).
+  bool managed;
+};
+
+struct Report {
+  Startup startup;
+  PageLoads page_loads;
+  Memory memory;
+  Sleeping sleeping;
+  Adblock adblock;
+  SpeedSettings settings;
+};
+
+// Used by the page to create its handler.
+interface PageHandlerFactory {
+  CreatePageHandler(pending_receiver<PageHandler> handler);
+};
+
+// Browser side of the page. Only tabs of the page's own profile are listed.
+interface PageHandler {
+  GetReport() => (Report report);
+  // Asks for fresh per-tab and process memory numbers; the page reads the
+  // report again a moment later (the measurement is asynchronous).
+  RefreshMemory();
+  // Edits the "Keep these sites awake" list (orbverse/speed/keep_awake.h).
+  SetKeepAwake(string host, bool keep_awake) => ();
+};

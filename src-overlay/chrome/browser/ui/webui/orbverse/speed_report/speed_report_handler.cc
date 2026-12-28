@@ -14,24 +14,30 @@
 #include <vector>
 
 #include "base/byte_size.h"
-#include "base/functional/bind.h"
 #include "base/metrics/histogram_base.h"
 #include "base/metrics/histogram_samples.h"
 #include "base/metrics/statistics_recorder.h"
+#include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
+#include "chrome/browser/browser_process.h"
 #include "chrome/browser/orbverse/adblock/adblock_stats.h"
 #include "chrome/browser/orbverse/speed/keep_awake.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/preloading/preloading_prefs.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
 #include "chrome/browser/ui/performance_controls/memory_saver_utils.h"
 #include "chrome/browser/ui/performance_controls/tab_resource_usage_collector.h"
 #include "chrome/browser/ui/performance_controls/tab_resource_usage_tab_helper.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "components/performance_manager/public/graph/graph.h"
+#include "components/performance_manager/public/graph/process_node.h"
+#include "components/performance_manager/public/performance_manager.h"
 #include "components/performance_manager/public/user_tuning/prefs.h"
+#include "components/prefs/pref_service.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents.h"
-#include "content/public/browser/web_ui.h"
+#include "content/public/common/process_type.h"
 #include "url/gurl.h"
 
 namespace orbverse::speed_report {
@@ -78,14 +84,6 @@ std::optional<HistogramMean> GetHistogramMean(std::string_view name) {
   return HistogramMean{static_cast<double>(samples->sum()) / count, count};
 }
 
-base::Value MeanOrNone(const std::optional<HistogramMean>& mean) {
-  return mean ? base::Value(mean->mean_ms) : base::Value();
-}
-
-double ToDouble(base::ByteSize size) {
-  return static_cast<double>(size.InBytes());
-}
-
 struct TabEntry {
   std::u16string title;
   std::string host;
@@ -93,81 +91,171 @@ struct TabEntry {
   double bytes = 0;
 };
 
+mojom::TimingPtr ToTiming(const std::optional<HistogramMean>& mean) {
+  auto timing = mojom::Timing::New();
+  timing->measured = mean.has_value();
+  timing->ms = mean ? mean->mean_ms : 0;
+  return timing;
+}
+
+mojom::MemorySaverTiming GetMemorySaverTiming(PrefService* local_state) {
+  if (pm_prefs::GetCurrentMemorySaverModeState(local_state) ==
+      pm_prefs::MemorySaverModeState::kDisabled) {
+    return mojom::MemorySaverTiming::kOff;
+  }
+  // speed/0004: Later = 4 h, Balanced = 1 h, Sooner = 15 min.
+  switch (pm_prefs::GetCurrentMemorySaverMode(local_state)) {
+    case pm_prefs::MemorySaverModeAggressiveness::kConservative:
+      return mojom::MemorySaverTiming::kLater;
+    case pm_prefs::MemorySaverModeAggressiveness::kMedium:
+      return mojom::MemorySaverTiming::kBalanced;
+    case pm_prefs::MemorySaverModeAggressiveness::kAggressive:
+      return mojom::MemorySaverTiming::kSooner;
+  }
+  return mojom::MemorySaverTiming::kBalanced;
+}
+
+mojom::EnergySaver GetEnergySaver(PrefService* local_state) {
+  switch (pm_prefs::GetCurrentBatterySaverModeState(local_state)) {
+    case pm_prefs::BatterySaverModeState::kDisabled:
+      return mojom::EnergySaver::kOff;
+    case pm_prefs::BatterySaverModeState::kEnabledBelowThreshold:
+      return mojom::EnergySaver::kBatteryLow;
+    case pm_prefs::BatterySaverModeState::kEnabledOnBattery:
+      return mojom::EnergySaver::kUnplugged;
+    case pm_prefs::BatterySaverModeState::kEnabled:
+      return mojom::EnergySaver::kAlways;
+  }
+  return mojom::EnergySaver::kOff;
+}
+
+mojom::Preload GetPreload(const PrefService& prefs) {
+  switch (prefetch::GetPreloadPagesState(prefs)) {
+    case prefetch::PreloadPagesState::kNoPreloading:
+      return mojom::Preload::kOff;
+    case prefetch::PreloadPagesState::kStandardPreloading:
+      return mojom::Preload::kStandard;
+    case prefetch::PreloadPagesState::kExtendedPreloading:
+      return mojom::Preload::kExtended;
+  }
+  return mojom::Preload::kStandard;
+}
+
+struct ProcessMemory {
+  double browser = 0;
+  double gpu = 0;
+  double helpers = 0;
+};
+
+// Private memory of the non-renderer processes, from the performance
+// manager graph (UI thread). Renderer memory is in the tab rows.
+ProcessMemory GetProcessMemory() {
+  ProcessMemory memory;
+  if (!performance_manager::PerformanceManager::IsAvailable()) {
+    return memory;
+  }
+  performance_manager::Graph* graph =
+      performance_manager::PerformanceManager::GetGraph();
+  if (!graph) {
+    return memory;
+  }
+  for (const performance_manager::ProcessNode* node :
+       graph->GetAllProcessNodes()) {
+    const double bytes =
+        static_cast<double>(node->GetPrivateFootprint().InBytes());
+    switch (node->GetProcessType()) {
+      case content::PROCESS_TYPE_BROWSER:
+        memory.browser += bytes;
+        break;
+      case content::PROCESS_TYPE_GPU:
+        memory.gpu += bytes;
+        break;
+      case content::PROCESS_TYPE_RENDERER:
+        break;
+      default:
+        memory.helpers += bytes;
+        break;
+    }
+  }
+  return memory;
+}
+
+mojom::TabRowPtr ToRow(const TabEntry& entry) {
+  auto row = mojom::TabRow::New();
+  row->title = base::UTF16ToUTF8(entry.title);
+  row->host = entry.host;
+  row->bytes = entry.bytes;
+  return row;
+}
+
+double ToDouble(base::ByteSize size) {
+  return static_cast<double>(size.InBytes());
+}
+
 }  // namespace
 
-SpeedReportHandler::SpeedReportHandler(Profile* profile) : profile_(profile) {}
-
-SpeedReportHandler::~SpeedReportHandler() = default;
-
-void SpeedReportHandler::RegisterMessages() {
-  web_ui()->RegisterMessageCallback(
-      "getSpeedReport",
-      base::BindRepeating(&SpeedReportHandler::HandleGetSpeedReport,
-                          base::Unretained(this)));
-  web_ui()->RegisterMessageCallback(
-      "refreshTabMemory",
-      base::BindRepeating(&SpeedReportHandler::HandleRefreshTabMemory,
-                          base::Unretained(this)));
-  web_ui()->RegisterMessageCallback(
-      "setKeepAwake",
-      base::BindRepeating(&SpeedReportHandler::HandleSetKeepAwake,
-                          base::Unretained(this)));
+SpeedReportPageHandler::SpeedReportPageHandler(
+    mojo::PendingReceiver<mojom::PageHandler> receiver,
+    Profile* profile)
+    : profile_(profile), receiver_(this, std::move(receiver)) {
+  if (performance_manager::PerformanceManager::IsAvailable()) {
+    if (performance_manager::Graph* graph =
+            performance_manager::PerformanceManager::GetGraph()) {
+      metrics_interest_ = performance_manager::ProcessMetricsDecorator::
+          RegisterInterestForProcessMetrics(graph);
+    }
+  }
 }
 
-void SpeedReportHandler::HandleGetSpeedReport(const base::ListValue& args) {
-  if (args.empty()) {
-    return;
-  }
-  AllowJavascript();
-  ResolveJavascriptCallback(args[0], BuildReport());
+SpeedReportPageHandler::~SpeedReportPageHandler() = default;
+
+void SpeedReportPageHandler::GetReport(GetReportCallback callback) {
+  std::move(callback).Run(BuildReport());
 }
 
-void SpeedReportHandler::HandleRefreshTabMemory(const base::ListValue& args) {
-  if (args.empty()) {
-    return;
-  }
-  AllowJavascript();
+void SpeedReportPageHandler::RefreshMemory() {
   // Per-tab memory is measured by the same collector as the tab hover card
-  // memory line; the page asks for the report again a moment later.
+  // memory line.
   if (TabResourceUsageCollector* collector = TabResourceUsageCollector::Get()) {
     collector->ImmediatelyRefreshMetricsForAllTabs();
   }
-  ResolveJavascriptCallback(args[0], base::Value());
-}
-
-void SpeedReportHandler::HandleSetKeepAwake(const base::ListValue& args) {
-  // [callbackId, host, keepAwake]
-  if (args.size() < 3 || !args[1].is_string() || !args[2].is_bool()) {
-    return;
+  // Browser, GPU and helper processes.
+  if (performance_manager::PerformanceManager::IsAvailable()) {
+    if (auto* decorator =
+            performance_manager::ProcessMetricsDecorator::GetFromGraph(
+                performance_manager::PerformanceManager::GetGraph())) {
+      decorator->RequestImmediateMetrics();
+    }
   }
-  AllowJavascript();
-  orbverse::speed::SetHostKeptAwake(profile_, args[1].GetString(),
-                                    args[2].GetBool());
-  ResolveJavascriptCallback(args[0], base::Value());
 }
 
-base::DictValue SpeedReportHandler::BuildReport() {
-  base::DictValue report;
+void SpeedReportPageHandler::SetKeepAwake(const std::string& host,
+                                          bool keep_awake,
+                                          SetKeepAwakeCallback callback) {
+  orbverse::speed::SetHostKeptAwake(profile_, host, keep_awake);
+  std::move(callback).Run();
+}
+
+mojom::ReportPtr SpeedReportPageHandler::BuildReport() {
+  auto report = mojom::Report::New();
+  PrefService* const local_state = g_browser_process->local_state();
+  PrefService* const prefs = profile_->GetPrefs();
 
   // --- Startup ---------------------------------------------------------
-  base::DictValue startup;
-  startup.Set("windowFirstPaintMs",
-              MeanOrNone(GetHistogramMean(kWindowFirstPaint)));
-  startup.Set("firstPageNonEmptyPaintMs",
-              MeanOrNone(GetHistogramMean(kFirstPageNonEmptyPaint)));
-  report.Set("startup", std::move(startup));
+  report->startup = mojom::Startup::New();
+  report->startup->window_first_paint =
+      ToTiming(GetHistogramMean(kWindowFirstPaint));
+  report->startup->first_page_paint =
+      ToTiming(GetHistogramMean(kFirstPageNonEmptyPaint));
 
   // --- Page loads (this session) ---------------------------------------
-  base::DictValue page_loads;
   const std::optional<HistogramMean> fcp =
       GetHistogramMean(kFirstContentfulPaint);
-  const std::optional<HistogramMean> lcp =
-      GetHistogramMean(kLargestContentfulPaint);
-  page_loads.Set("fcpMeanMs", MeanOrNone(fcp));
-  page_loads.Set("lcpMeanMs", MeanOrNone(lcp));
-  page_loads.Set("count",
-                 static_cast<double>(fcp ? fcp->count : int64_t{0}));
-  report.Set("pageLoads", std::move(page_loads));
+  report->page_loads = mojom::PageLoads::New();
+  report->page_loads->first_contentful_paint = ToTiming(fcp);
+  report->page_loads->largest_contentful_paint =
+      ToTiming(GetHistogramMean(kLargestContentfulPaint));
+  report->page_loads->count = static_cast<int32_t>(fcp ? fcp->count : 0);
 
   // --- Tabs: memory and sleeping ---------------------------------------
   std::vector<TabEntry> awake_tabs;
@@ -223,71 +311,67 @@ base::DictValue SpeedReportHandler::BuildReport() {
   std::sort(awake_tabs.begin(), awake_tabs.end(), by_bytes);
   std::sort(sleeping_tabs.begin(), sleeping_tabs.end(), by_bytes);
 
-  base::DictValue memory;
-  memory.Set("tabCount", tab_count);
-  memory.Set("awakeTabCount", static_cast<int>(awake_tabs.size()));
-  memory.Set("measuredTabCount", measured_tabs);
-  memory.Set("awakeBytes", awake_bytes);
-  base::ListValue top;
+  report->memory = mojom::Memory::New();
+  report->memory->tab_count = tab_count;
+  report->memory->awake_tab_count = static_cast<int32_t>(awake_tabs.size());
+  report->memory->measured_tab_count = measured_tabs;
+  report->memory->awake_bytes = awake_bytes;
   for (size_t i = 0; i < awake_tabs.size() && i < kTopTabs; ++i) {
     if (awake_tabs[i].bytes <= 0) {
       break;
     }
-    base::DictValue row;
-    row.Set("title", awake_tabs[i].title);
-    row.Set("host", awake_tabs[i].host);
-    row.Set("bytes", awake_tabs[i].bytes);
-    top.Append(std::move(row));
+    report->memory->top_tabs.push_back(ToRow(awake_tabs[i]));
   }
-  memory.Set("topTabs", std::move(top));
-  report.Set("memory", std::move(memory));
+  const ProcessMemory process_memory = GetProcessMemory();
+  report->memory->browser_bytes = process_memory.browser;
+  report->memory->gpu_bytes = process_memory.gpu;
+  report->memory->helpers_bytes = process_memory.helpers;
 
-  base::DictValue sleeping;
-  sleeping.Set("count", static_cast<int>(sleeping_tabs.size()));
-  sleeping.Set("freedBytes", freed_bytes);
-  PrefService* const prefs = profile_->GetPrefs();
-  sleeping.Set("memorySaverOn",
-               pm_prefs::GetCurrentMemorySaverModeState(prefs) !=
-                   pm_prefs::MemorySaverModeState::kDisabled);
-  base::ListValue sleeping_rows;
+  // Memory saver prefs are local state (performance_manager
+  // RegisterLocalStatePrefs), not profile prefs.
+  report->sleeping = mojom::Sleeping::New();
+  report->sleeping->count = static_cast<int32_t>(sleeping_tabs.size());
+  report->sleeping->freed_bytes = freed_bytes;
+  report->sleeping->memory_saver_on =
+      pm_prefs::GetCurrentMemorySaverModeState(local_state) !=
+      pm_prefs::MemorySaverModeState::kDisabled;
   for (const TabEntry& tab : sleeping_tabs) {
-    base::DictValue row;
-    row.Set("title", tab.title);
-    row.Set("host", tab.host);
-    row.Set("bytes", tab.bytes);
-    row.Set("canKeepAwake",
-            orbverse::speed::CanKeepSiteAwake(profile_, tab.url));
-    row.Set("keptAwake", orbverse::speed::IsSiteKeptAwake(profile_, tab.url));
-    sleeping_rows.Append(std::move(row));
+    mojom::TabRowPtr row = ToRow(tab);
+    row->can_keep_awake = orbverse::speed::CanKeepSiteAwake(profile_, tab.url);
+    row->kept_awake = orbverse::speed::IsSiteKeptAwake(profile_, tab.url);
+    report->sleeping->tabs.push_back(std::move(row));
   }
-  sleeping.Set("tabs", std::move(sleeping_rows));
-  // Sites on the "Keep these sites awake" list.
-  base::ListValue kept_awake;
+  // Sites on the "Keep these sites awake" list (profile pref).
   if (profile_->IsRegularProfile()) {
     for (const auto [host, unused_time] :
          prefs->GetDict(pm_prefs::kTabDiscardingExceptionsWithTime)) {
-      kept_awake.Append(host);
+      report->sleeping->kept_awake_sites.push_back(host);
     }
   }
-  sleeping.Set("keptAwakeSites", std::move(kept_awake));
-  report.Set("sleeping", std::move(sleeping));
 
   // --- Ad blocker (local counts, docs/ADBLOCK-PLAN.md 4.4) -------------
-  base::DictValue adblock;
+  report->adblock = mojom::Adblock::New();
   if (orbverse_adblock::AdblockStats* stats =
           orbverse_adblock::AdblockStats::Get(profile_)) {
     const orbverse_adblock::AdblockStats::Totals totals = stats->GetTotals();
-    adblock.Set("available", true);
-    adblock.Set("week", static_cast<double>(totals.week));
-    adblock.Set("ads", static_cast<double>(totals.ads));
-    adblock.Set("trackers", static_cast<double>(totals.trackers));
-    adblock.Set("cookieNotices", static_cast<double>(totals.cookie_notices));
-    adblock.Set("sinceMs",
-                totals.since.InMillisecondsFSinceUnixEpochIgnoringNull());
-  } else {
-    adblock.Set("available", false);
+    report->adblock->available = true;
+    report->adblock->week = static_cast<double>(totals.week);
+    report->adblock->ads = static_cast<double>(totals.ads);
+    report->adblock->trackers = static_cast<double>(totals.trackers);
+    report->adblock->cookie_notices =
+        static_cast<double>(totals.cookie_notices);
   }
-  report.Set("adblock", std::move(adblock));
+
+  // --- Settings that affect speed --------------------------------------
+  report->settings = mojom::SpeedSettings::New();
+  report->settings->memory_saver = GetMemorySaverTiming(local_state);
+  report->settings->energy_saver = GetEnergySaver(local_state);
+  report->settings->preload = GetPreload(*prefs);
+  report->settings->kept_awake_count =
+      static_cast<int32_t>(report->sleeping->kept_awake_sites.size());
+  report->settings->managed =
+      local_state->IsManagedPreference(pm_prefs::kMemorySaverModeState) ||
+      local_state->IsManagedPreference(pm_prefs::kBatterySaverModeState);
 
   return report;
 }

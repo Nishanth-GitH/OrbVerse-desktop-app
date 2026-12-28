@@ -1,0 +1,52 @@
+Orbverse speed: chrome://speed-report talks Mojo instead of chrome.send.
+
+docs/SPEED-PLAN.md 8 (speed round 3). The page's data now comes from
+speed_report.mojom (PageHandlerFactory / PageHandler: GetReport,
+RefreshMemory, SetKeepAwake), like chrome://adblock and the workspaces and
+profiles pages, so the build's type-aware ESLint (no chrome.send, Lit
+template rules) runs for this page again. SpeedReportUI is now a
+MojoWebUIController with chrome.send turned off; this patch registers its
+PageHandlerFactory binder and links the mojom target, next to adblock's
+(adblock/0008). The page also gains the plan's extras: browser, GPU and
+helper process memory (performance manager, measured only while the page
+is open) and "Settings that affect speed" (memory saver timing, energy
+saver, preload, sites kept awake). Code in
+src-overlay/chrome/browser/ui/webui/orbverse/speed_report and
+src-overlay/chrome/browser/resources/orbverse/speed_report.
+
+diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
+--- a/chrome/browser/BUILD.gn
++++ b/chrome/browser/BUILD.gn
+@@ -545,6 +545,8 @@
+       "//chrome/browser/ui/webui/orbverse/profiles:mojo_bindings",  # ORBVERSE
+       "//chrome/browser/ui/webui/orbverse/adblock",  # ORBVERSE
+       "//chrome/browser/ui/webui/orbverse/adblock:mojo_bindings",  # ORBVERSE
++      "//chrome/browser/ui/webui/orbverse/speed_report",  # ORBVERSE
++      "//chrome/browser/ui/webui/orbverse/speed_report:mojo_bindings",  # ORBVERSE
+       "//chrome/browser/ui/webui/drive_picker_host",
+       "//chrome/browser/ui/webui/drive_picker_host:mojo_bindings",
+       "//chrome/browser/ui/webui/drive_picker_host/untrusted",
+diff --git a/chrome/browser/chrome_browser_interface_binders_webui_parts_desktop.cc b/chrome/browser/chrome_browser_interface_binders_webui_parts_desktop.cc
+--- a/chrome/browser/chrome_browser_interface_binders_webui_parts_desktop.cc
++++ b/chrome/browser/chrome_browser_interface_binders_webui_parts_desktop.cc
+@@ -42,6 +42,8 @@
+ #include "chrome/browser/ui/webui/orbverse/workspaces/workspaces_ui.h"  // ORBVERSE
+ #include "chrome/browser/ui/webui/orbverse/adblock/adblock_settings.mojom.h"  // ORBVERSE
+ #include "chrome/browser/ui/webui/orbverse/adblock/adblock_ui.h"  // ORBVERSE
++#include "chrome/browser/ui/webui/orbverse/speed_report/speed_report.mojom.h"  // ORBVERSE
++#include "chrome/browser/ui/webui/orbverse/speed_report/speed_report_ui.h"  // ORBVERSE
+ #include "chrome/browser/ui/webui/orbverse/profiles/profiles.mojom.h"  // ORBVERSE
+ #include "chrome/browser/ui/webui/orbverse/profiles/profiles_ui.h"  // ORBVERSE
+ #include "chrome/browser/ui/webui/drive_picker_host/drive_picker_host.mojom.h"
+@@ -238,6 +240,11 @@
+       orbverse_adblock::settings::mojom::PageHandlerFactory,
+       orbverse_adblock::AdblockUI>(map);
+ 
++  // ORBVERSE: chrome://speed-report (speed/0013).
++  RegisterWebUIControllerInterfaceBinder<
++      orbverse::speed_report::mojom::PageHandlerFactory,
++      orbverse::speed_report::SpeedReportUI>(map);
++
+   // ORBVERSE: chrome://profiles.
+   RegisterWebUIControllerInterfaceBinder<orbverse::profiles::mojom::PageHandlerFactory,
+                                          orbverse::profiles::ProfilesUI>(map);

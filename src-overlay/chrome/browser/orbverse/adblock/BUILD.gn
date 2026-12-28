@@ -21,6 +21,8 @@ source_set("prefs") {
 
 source_set("adblock") {
   sources = [
+    "adblock_cname_resolver.cc",
+    "adblock_cname_resolver.h",
     "adblock_document_throttle.cc",
     "adblock_document_throttle.h",
     "adblock_list_updater.cc",

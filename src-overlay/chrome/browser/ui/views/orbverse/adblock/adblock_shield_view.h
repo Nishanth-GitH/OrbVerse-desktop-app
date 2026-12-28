@@ -5,6 +5,8 @@
 #ifndef CHROME_BROWSER_UI_VIEWS_ORBVERSE_ADBLOCK_ADBLOCK_SHIELD_VIEW_H_
 #define CHROME_BROWSER_UI_VIEWS_ORBVERSE_ADBLOCK_ADBLOCK_SHIELD_VIEW_H_
 
+#include <cstdint>
+
 #include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
@@ -15,6 +17,10 @@
 
 namespace content {
 class WebContents;
+}
+
+namespace views {
+class View;
 }
 
 namespace orbverse_adblock {
@@ -47,10 +53,19 @@ class AdblockShieldView : public views::LabelButton,
 
  private:
   void OnPressed();
-  void Refresh();
+  // `animate` is false when the tab or page changed (the state jumps).
+  void Refresh(bool animate);
+  // Motion (docs/DESIGN.md 9, D5): `view` fades from `from` to fully opaque
+  // over `duration` on a temporary layer, dropped again at rest. Nothing
+  // happens when Windows animations are off (reduced motion).
+  void FadeIn(views::View* view, float from, base::TimeDelta duration);
+  void DropLayerIfIdle(views::View* view);
 
   WebContentsGetter web_contents_getter_;
   bool should_show_ = false;
+  // What the last Refresh() showed, to pick the animation.
+  uint32_t shown_count_ = 0;
+  bool shown_site_on_ = true;
   base::ScopedObservation<AdblockTabHelper, AdblockTabHelper::Observer>
       tab_observation_{this};
   // Count updates are coalesced to at most 4 per second (plan 4.2).

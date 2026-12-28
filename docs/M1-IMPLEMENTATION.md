@@ -1014,6 +1014,10 @@ heading, 44 high row, round buttons, main button at the end, Lucide
 
 * Welcome page rows for import, mode and search engine (design) belong to
   their lanes; the page is a plain Lit page they can add rows to.
+* Ad blocker round 3 added "Block ads and trackers" (switch, on) under
+  "Make it yours"; the section now always shows and only the Default
+  browser row hides when Orbverse cannot be the default
+  (docs/ADBLOCK-PLAN.md "Round 3").
 * The Dice first-run window (`chrome://intro`, if this build ever shows it)
   has its own default-browser step; not touched.
 * Chromium's separate "Pin to taskbar" infobar (shown at a later start once

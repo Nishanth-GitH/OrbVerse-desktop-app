@@ -1,0 +1,50 @@
+Orbverse speed: "Keep this site awake" switch in the lock-icon bubble.
+
+docs/SPEED-PLAN.md 4.3.3, the page-info part of plan item speed/0006 (the
+tab menu part is speed/0008). A row with the Lucide moon, "Keep this site
+awake", a second line ("Its tabs never sleep" / "Its tabs can sleep when
+you don't use them") and a switch, under security's "Protections for this
+site" and "Forget this site when I close it" rows. It edits the same list
+as the tab menu, Settings > Performance > "Keep these sites awake" and the
+Speed report (Chromium's tab discarding exception list, through
+orbverse/speed/keep_awake.h); no reload is needed. Not shown in private or
+guest windows or on non-http(s) pages. The row view is
+src-overlay/chrome/browser/ui/views/orbverse/speed/keep_awake_row_view.*;
+strings in orbverse_speed_strings.grdp. After security/0025 (anchors on its
+rows).
+
+diff --git a/chrome/browser/ui/views/page_info/BUILD.gn b/chrome/browser/ui/views/page_info/BUILD.gn
+--- a/chrome/browser/ui/views/page_info/BUILD.gn
++++ b/chrome/browser/ui/views/page_info/BUILD.gn
+@@ -103,6 +103,7 @@
+     "//chrome/browser/ui/views/file_system_access",
+     "//chrome/browser/ui/views/frame:browser_view_header",
+     "//chrome/browser/ui/views/orbverse:protections_row",  # ORBVERSE
++    "//chrome/browser/ui/views/orbverse/speed:keep_awake_row",  # ORBVERSE
+     "//chrome/browser/vr",
+     "//components/content_settings/browser/ui",
+     "//components/omnibox/browser:vector_icons",
+diff --git a/chrome/browser/ui/views/page_info/page_info_main_view.cc b/chrome/browser/ui/views/page_info/page_info_main_view.cc
+--- a/chrome/browser/ui/views/page_info/page_info_main_view.cc
++++ b/chrome/browser/ui/views/page_info/page_info_main_view.cc
+@@ -23,6 +23,7 @@
+ #include "chrome/browser/ui/views/chrome_typography.h"
+ #include "chrome/browser/ui/views/orbverse/orbverse_forget_site_row_view.h"
+ #include "chrome/browser/ui/views/orbverse/orbverse_protections_row_view.h"
++#include "chrome/browser/ui/views/orbverse/speed/keep_awake_row_view.h"
+ #include "chrome/browser/ui/views/controls/rich_hover_button.h"
+ #include "chrome/browser/ui/views/page_info/chosen_object_view.h"
+ #include "chrome/browser/ui/views/page_info/page_info_navigation_handler.h"
+@@ -181,6 +182,12 @@
+           ui_delegate_->GetWebContents())) {
+     AddChildView(std::move(forget_row));
+   }
++  // ORBVERSE: "Keep this site awake" (docs/SPEED-PLAN.md 4.3.3, speed/0012).
++  if (auto keep_awake_row =
++          orbverse::speed::KeepAwakeRowView::CreateForWebContents(
++              ui_delegate_->GetWebContents())) {
++    AddChildView(std::move(keep_awake_row));
++  }
+ 
+ #if BUILDFLAG(IS_WIN) && BUILDFLAG(ENABLE_VR)
+   page_feature_info_view_ = AddChildView(std::make_unique<views::View>());

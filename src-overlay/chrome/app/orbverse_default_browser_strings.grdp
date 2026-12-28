@@ -38,6 +38,12 @@
   <message name="IDS_ORB_WELCOME_SETTINGS_OPENED" desc="Second line of the Welcome page 'Default browser' row after the user pressed 'Make default' and the Windows Settings app opened.">
     Windows Settings is open. Choose Orbverse there.
   </message>
+  <message name="IDS_ORB_WELCOME_ADBLOCK" desc="Label of the Welcome page row with a switch for Orbverse's built-in ad blocker. The switch is already on.">
+    Block ads and trackers
+  </message>
+  <message name="IDS_ORB_WELCOME_ADBLOCK_SUBLABEL" desc="Second line of the Welcome page 'Block ads and trackers' row.">
+    Pages load faster. Change it any time in Settings, Privacy.
+  </message>
   <message name="IDS_ORB_WELCOME_START_BROWSING" desc="Main button at the bottom of the Welcome page. Opens a new tab page in place of the Welcome page.">
     Start browsing
   </message>

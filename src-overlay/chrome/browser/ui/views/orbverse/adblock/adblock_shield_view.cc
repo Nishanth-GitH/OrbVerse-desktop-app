@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "base/functional/bind.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/orbverse/adblock/adblock_service.h"
@@ -20,8 +21,13 @@
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/base/models/image_model.h"
 #include "ui/color/color_variant.h"
+#include "ui/compositor/layer.h"
+#include "ui/compositor/layer_animator.h"
+#include "ui/gfx/animation/animation.h"
+#include "ui/gfx/animation/tween.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/views/accessibility/view_accessibility.h"
+#include "ui/views/animation/animation_builder.h"
 #include "ui/views/border.h"
 #include "url/gurl.h"
 
@@ -30,6 +36,13 @@ namespace orbverse_adblock {
 namespace {
 constexpr int kIconSize = 14;
 constexpr base::TimeDelta kCoalesce = base::Milliseconds(250);
+// docs/DESIGN.md 9 (D5): the shield fades in on the first block of a page,
+// the count changes with a short cross-fade (the new number fades up from
+// 35 %), site on/off cross-fades the shield and shield-off icons.
+constexpr base::TimeDelta kFirstBlockFade = base::Milliseconds(150);
+constexpr base::TimeDelta kCountFade = base::Milliseconds(120);
+constexpr base::TimeDelta kSiteToggleFade = base::Milliseconds(160);
+constexpr float kCountFadeFrom = 0.35f;
 }  // namespace
 
 AdblockShieldView::AdblockShieldView(WebContentsGetter web_contents_getter)
@@ -57,21 +70,24 @@ void AdblockShieldView::Update() {
     AdblockTabHelper::CreateForWebContents(contents);
     tab_observation_.Observe(AdblockTabHelper::FromWebContents(contents));
   }
-  Refresh();
+  Refresh(/*animate=*/false);
 }
 
 void AdblockShieldView::OnAdblockCountsChanged(AdblockTabHelper* helper) {
   if (!coalesce_timer_.IsRunning()) {
     coalesce_timer_.Start(FROM_HERE, kCoalesce,
                           base::BindOnce(&AdblockShieldView::Refresh,
-                                         weak_factory_.GetWeakPtr()));
+                                         weak_factory_.GetWeakPtr(),
+                                         /*animate=*/true));
   }
 }
 
-void AdblockShieldView::Refresh() {
+void AdblockShieldView::Refresh(bool animate) {
   content::WebContents* contents = web_contents_getter_.Run();
   if (!should_show_ || !contents) {
     SetText(std::u16string());
+    shown_count_ = 0;
+    shown_site_on_ = true;
     return;
   }
   const bool site_on = orbverse::protections::IsEnabled(
@@ -101,6 +117,53 @@ void AdblockShieldView::Refresh() {
   }
   GetViewAccessibility().SetName(name);
   PreferredSizeChanged();
+
+  if (animate) {
+    if (site_on != shown_site_on_) {
+      FadeIn(image_container_view(), 0.0f, kSiteToggleFade);
+    } else if (shown_count_ == 0 && count > 0) {
+      FadeIn(this, 0.0f, kFirstBlockFade);
+    } else if (count != shown_count_ && count > 0) {
+      FadeIn(label(), kCountFadeFrom, kCountFade);
+    }
+  }
+  shown_count_ = count;
+  shown_site_on_ = site_on;
+}
+
+void AdblockShieldView::FadeIn(views::View* view,
+                               float from,
+                               base::TimeDelta duration) {
+  if (!view || !GetWidget() || !GetVisible() ||
+      !gfx::Animation::ShouldRenderRichAnimation()) {
+    return;
+  }
+  if (!view->layer()) {
+    view->SetPaintToLayer();
+    view->layer()->SetFillsBoundsOpaquely(false);
+  }
+  view->layer()->SetOpacity(from);
+  views::AnimationBuilder()
+      .SetPreemptionStrategy(
+          ui::LayerAnimator::IMMEDIATELY_ANIMATE_TO_NEW_TARGET)
+      .OnEnded(base::BindOnce(
+          [](base::WeakPtr<AdblockShieldView> self, views::View* view) {
+            // Posted: the animator is still reporting the end here.
+            base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+                FROM_HERE, base::BindOnce(&AdblockShieldView::DropLayerIfIdle,
+                                          self, view));
+          },
+          weak_factory_.GetWeakPtr(), view))
+      .Once()
+      .SetDuration(duration)
+      .SetOpacity(view, 1.0f, gfx::Tween::EASE_OUT);
+}
+
+void AdblockShieldView::DropLayerIfIdle(views::View* view) {
+  // `view` is this button or one of its own children, alive while it is.
+  if (view && view->layer() && !view->layer()->GetAnimator()->is_animating()) {
+    view->DestroyLayer();
+  }
 }
 
 void AdblockShieldView::OnPressed() {

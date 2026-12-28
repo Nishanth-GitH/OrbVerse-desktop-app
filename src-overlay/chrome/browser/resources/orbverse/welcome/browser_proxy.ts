@@ -21,6 +21,9 @@ export interface WelcomeBrowserProxy {
   makeDefault(): Promise<DefaultBrowserState|null>;
   // Replaces this page with a new tab page.
   startBrowsing(): Promise<void>;
+  // The ad blocker's global switch (on by default).
+  getAdblockEnabled(): Promise<boolean>;
+  setAdblockEnabled(enabled: boolean): Promise<void>;
 }
 
 export class WelcomeBrowserProxyImpl implements WelcomeBrowserProxy {
@@ -34,6 +37,14 @@ export class WelcomeBrowserProxyImpl implements WelcomeBrowserProxy {
 
   startBrowsing(): Promise<void> {
     return sendWithPromise('startBrowsing');
+  }
+
+  getAdblockEnabled(): Promise<boolean> {
+    return sendWithPromise('getAdblockEnabled');
+  }
+
+  setAdblockEnabled(enabled: boolean): Promise<void> {
+    return sendWithPromise('setAdblockEnabled', enabled);
   }
 
   static getInstance(): WelcomeBrowserProxy {

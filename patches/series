@@ -179,3 +179,10 @@ orbverse/security/0023-password-strength-warning.patch
 orbverse/security/0024-fingerprinting-gaps.patch
 orbverse/security/0025-forget-site-on-close.patch
 orbverse/security/0026-site-protections-shortcut.patch
+# orbverse/speed round 3 (docs/SPEED-PLAN.md "Round 3"): "Keep this site
+# awake" in the lock-icon bubble (after security/0025, whose rows it follows)
+# and chrome://speed-report on Mojo (after adblock/0008, whose binder and
+# BUILD.gn lines it follows). Ad blocker round 3 (CNAME uncloaking, shield
+# motion, Welcome row) is src-overlay only and has no patch.
+orbverse/speed/0012-page-info-keep-awake.patch
+orbverse/speed/0013-speed-report-mojo.patch

@@ -1,0 +1,29 @@
+# Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# "Keep this site awake" switch in the lock-icon bubble (page info),
+# docs/SPEED-PLAN.md 4.3.3 / speed/0006. Used by
+# //chrome/browser/ui/views/page_info:impl (patch speed/0012). Same deps
+# shape as //chrome/browser/ui/views/orbverse:protections_row.
+source_set("keep_awake_row") {
+  sources = [
+    "keep_awake_row_view.cc",
+    "keep_awake_row_view.h",
+  ]
+  deps = [
+    "//base",
+    "//chrome/app:generated_resources",
+    "//chrome/app/vector_icons",
+    "//chrome/browser/orbverse/speed:keep_awake",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/ui/views:layout_provider",
+    "//chrome/browser/ui/views/controls",
+    "//chrome/browser/ui/views/page_info",
+    "//content/public/browser",
+    "//ui/base",
+    "//ui/gfx",
+    "//ui/views",
+    "//url",
+  ]
+}

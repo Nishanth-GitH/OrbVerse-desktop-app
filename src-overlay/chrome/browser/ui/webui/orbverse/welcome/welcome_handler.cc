@@ -14,6 +14,7 @@
 #include "chrome/browser/orbverse/default_browser/prompt_policy.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/common/webui_url_constants.h"
+#include "components/orbverse_adblock/core/pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/web_contents.h"
@@ -52,6 +53,14 @@ void WelcomeHandler::RegisterMessages() {
   web_ui()->RegisterMessageCallback(
       "startBrowsing",
       base::BindRepeating(&WelcomeHandler::HandleStartBrowsing,
+                          base::Unretained(this)));
+  web_ui()->RegisterMessageCallback(
+      "getAdblockEnabled",
+      base::BindRepeating(&WelcomeHandler::HandleGetAdblockEnabled,
+                          base::Unretained(this)));
+  web_ui()->RegisterMessageCallback(
+      "setAdblockEnabled",
+      base::BindRepeating(&WelcomeHandler::HandleSetAdblockEnabled,
                           base::Unretained(this)));
 }
 
@@ -106,6 +115,26 @@ void WelcomeHandler::HandleStartBrowsing(const base::ListValue& args) {
   web_contents->GetController().LoadURL(
       GURL(chrome::kChromeUINewTabURL), content::Referrer(),
       ui::PAGE_TRANSITION_AUTO_TOPLEVEL, std::string());
+}
+
+void WelcomeHandler::HandleGetAdblockEnabled(const base::ListValue& args) {
+  AllowJavascript();
+  CHECK_EQ(args.size(), 1U);
+  ResolveJavascriptCallback(
+      args[0], base::Value(g_browser_process->local_state()->GetBoolean(
+                   orbverse_adblock::prefs::kEnabled)));
+}
+
+void WelcomeHandler::HandleSetAdblockEnabled(const base::ListValue& args) {
+  // [callbackId, enabled]
+  AllowJavascript();
+  CHECK_EQ(args.size(), 2U);
+  if (args[1].is_bool()) {
+    // AdblockService watches the pref and applies it at once.
+    g_browser_process->local_state()->SetBoolean(
+        orbverse_adblock::prefs::kEnabled, args[1].GetBool());
+  }
+  ResolveJavascriptCallback(args[0], base::Value());
 }
 
 void WelcomeHandler::OnDefaultBrowserState(
