@@ -18,7 +18,7 @@ for(const b of B.boards){const k=b.file.replace('.dc.html','');if(b.src)T[k]=tre
 const font=(f,p,w)=>`@font-face{font-family:'${f}';font-weight:${w};font-display:swap;src:url(data:font/woff2;base64,${fs.readFileSync(`node_modules/@fontsource/${p}/files/${p}-latin-${w}-normal.woff2`).toString('base64')}) format('woff2')}`;
 const fonts=[font('Geist','geist',400),font('Geist','geist',500),font('Geist','geist',600),font('Geist Mono','geist-mono',400),font('Newsreader','newsreader',400)].join('\n');
 const safe=s=>s.replace(/<\/script/gi,'<\\/script');
-const js=rd('data.js')+rd('qr.js')+rd('kit.js')+rd('app.js').replace('class Component',()=>rd('more.js')+rd('extra.js')+'\nclass Component');
+const js=rd('data.js')+rd('qr.js')+rd('kit.js')+rd('app.js').replace('class Component',()=>rd('more.js')+rd('newtab.js')+rd('results.js')+rd('ai.js')+rd('extra.js')+'\nclass Component');
 const run=`
 const h=React.createElement;
 class DCLogic{constructor(p){this.props=p||{};this.state={}}setState(o,f){this.state={...this.state,...(typeof o==='function'?o(this.state):o)};if(this.host)this.host.setState(x=>({n:x.n+1}),f)}componentDidMount(){}componentWillUnmount(){}renderVals(){return{}}}

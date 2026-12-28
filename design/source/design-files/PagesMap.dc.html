@@ -29,14 +29,28 @@ a{color:inherit}a:hover{color:inherit}
 .strip{scrollbar-width:none}
 .strip .shut{width:0;margin:0}
 .strip .tab:hover .shut,.strip .tab[data-on=true] .shut,.strip .tab:focus-within .shut{width:24px;margin-right:4px}
+.cut .dots{opacity:0;box-shadow:0 2px 10px rgba(0,0,0,.3)}
+.cut:hover .dots,.cut .dots:focus-visible,.dots[data-on=true]{opacity:1}
+.cut .tile{transition:transform .16s ease-out}
+.cut:hover .tile{transform:translateY(-2px)}
+.veil:hover{background:rgba(255,255,255,.12)}
+.orbverse .pale::placeholder{color:#E3E5E8}
 .hov:hover{background:var(--sel)}
 .lit:hover{color:var(--ink)}
 .bar{animation:bar .9s ease-out}
 @keyframes bar{from{transform:scaleX(0)}}
-@media (prefers-reduced-motion:reduce){.bar{animation:none}}
 .ico2{color:var(--dim)}
 .ico2:hover{color:var(--ink);background:var(--sel)}
-.orbverse input::selection{background:color-mix(in srgb,var(--ink) 26%,transparent)}
+.hit{transition:background .12s}
+.hit:hover{background:color-mix(in srgb,var(--fill) 55%,var(--base))}
+.hit button:hover .name{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
+.pic img{transition:transform .24s ease-out}
+.pic:hover img,button:hover>.pic img{transform:scale(1.03)}
+.rise{animation:rise .22s ease-out}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}}
+.bone{animation:bone 1.2s ease-in-out infinite alternate}
+@keyframes bone{from{opacity:.55}}
+@media (prefers-reduced-motion:reduce){.rise,.bone{animation:none}.pic img,.hit{transition:none}.pic:hover img,button:hover>.pic img{transform:none}.bar{animation:none}.cut .tile{transition:none}.cut:hover .tile{transform:none}}
 </style>
 </helmet>
 <div data-theme="dark" style="box-sizing: border-box; width: 1280px; height: 1120px; padding: 64px 80px; background: #191919; color: #F2F2F2; font-family: Geist, 'Segoe UI', Arial, sans-serif; font-size: 14px; line-height: 20px; display: flex; flex-direction: column; gap: 44px">

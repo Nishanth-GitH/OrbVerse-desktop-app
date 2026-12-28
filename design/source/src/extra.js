@@ -8,7 +8,7 @@ DEFAULTS.addr = 'Centred';
 DEFAULTS.pickstart = true;
 DEFAULTS.wslazy = true;
 DEFAULTS.wsask = false;
-SETTINGS.appearance[1][0].rows.splice(3, 0, P('Address bar', 'addr', ['Centred', 'Full address']));
+// The "Address bar" row (Centred or Full address) is in kit.js since the 2026-12-28 design update.
 
 Object.assign(FAULTS, {
   dns: { title: 'This site can’t be found', text: 'ferry.example has no address right now. Check it for a typo, or try again in a moment.', code: 'DNS_PROBE_FINISHED_NXDOMAIN', acts: [['Try again', 'retry']] },

@@ -4,9 +4,11 @@ const T=(ids,cur)=>({tabs:ids.map((s,i)=>Array.isArray(s)?at(s[0],{k:'t'+i,...s[
 const own=(...n)=>({main:T(['tide',...n.map(x=>'o:'+x)],1)});
 const g={g1:{name:'Trip',hue:'Blue'},g2:{name:'Kitchen',hue:'Orange'},g3:{name:'Work',hue:'Green',shut:true}};
 const many=T([['wave',{pin:true,mute:true}],['grid',{pin:true}],['north',{g:'g1'}],['ferry',{g:'g1'}],['tide',{g:'g1'}],['rye',{g:'g2'}],['kiln',{g:'g2'}],['s:tide tables',{g:'g3'}],['s:rail passes',{g:'g3'}],'maps'],4);
+const saved=[{id:'g1',name:'Trip',hue:'Blue',ids:['north','ferry','tide']},{id:'g9',name:'Recipes',hue:'Pink',ids:['rye']}];
+const nt=(o={})=>({main:T(['tide','new'],1),groups:{},closed:['north','rye','maps'],kept:saved,...o});
 let i=0;const grid=(page,list)=>{const out=list.map((o,n)=>({x:(n%4)*(S+80),y:Math.floor(n/4)*(H+120),w:S,h:H,page,...o}));return out};
 const win=grid('window',[
-{file:'NewTab.dc.html',title:'New tab',start:{main:T(['new'],0),focus:true,groups:{}}},
+{file:'NewTab.dc.html',title:'New tab',start:nt({focus:true})},
 {file:'Groups.dc.html',title:'Tab groups, pinned and muted tabs',start:{main:many,groups:g}},
 {file:'GroupEdit.dc.html',title:'Naming a group',start:{main:many,groups:g,panel:'group',of:'g1',x:86}},
 {file:'TabMenu.dc.html',title:'Right-click a tab',start:{main:many,groups:g,panel:'ctx',of:'t9',x:820,y:34}},
@@ -29,7 +31,7 @@ const win=grid('window',[
 {file:'MoveTab.dc.html',title:'Move a tab to another window, light',theme:'light',start:{main:T(['tide','north','kiln','maps'],0),groups:{},wins:[{name:'Work',main:T(['grid','wave','ferry'],0)},{name:'',main:T(['rye'],0)}],panel:'wins',of:'t2',x:420,y:44}},
 {file:'NameWindow.dc.html',title:'Name a window',start:{panel:'name',wname:'Work',x:600}},
 {file:'FullScreen.dc.html',title:'Full screen',start:{full:true,hint:true,main:T(['north'],0),groups:{}}},
-{file:'SiteSearch.dc.html',title:'Search one site from the address bar',start:{focus:true,typed:true,q:'harbour',scope:{key:'map',name:'Old maps',host:'oldmaps.example'},main:T(['tide','new'],1),groups:{}}},
+{file:'SiteSearch.dc.html',title:'Search one site from the address bar',start:{focus:true,typed:true,q:'harbour',up:true,scope:{key:'map',name:'Old maps',host:'oldmaps.example'},main:T(['tide','new'],1),groups:{}}},
 {file:'Share.dc.html',title:'Copy link or QR code',start:{panel:'share'}},
 {file:'Playing.dc.html',title:'Playing now',start:{main:T(['tide','film'],1),groups:{},play:{on:true,s:754,heard:true},panel:'media'}},
 {file:'SmallPlayer.dc.html',title:'Small video window, light',theme:'light',start:{main:T(['tide','film'],0),groups:{},play:{on:true,s:754,heard:true},pip:true}},
@@ -37,7 +39,49 @@ const win=grid('window',[
 {file:'Spelling.dc.html',title:'Fix a spelling, light',theme:'light',start:{main:T(['tide','film'],1),groups:{},panel:'ctx',of:'words',x:420,y:310}},
 {file:'AppWindow.dc.html',title:'A site as an app',start:{app:true,main:T(['wave'],0),groups:{}}},
 {file:'ExtensionOpen.dc.html',title:'An extension on the address row',start:{set:{'keep:ruler':true},panel:'ext'}},
+{file:'NewTabFirst.dc.html',title:'New tab, first use',start:nt({main:T(['new'],0),focus:true,links:[],closed:[],kept:[]})},
+{file:'NewTabTyping.dc.html',title:'New tab, typing in the middle',start:nt({focus:true,typed:true,q:'ti',hist:['tide','north','film','kiln']})},
+{file:'ShortcutAdd.dc.html',title:'Add a shortcut',start:nt({panel:'link',form:{at:-1,name:'Old maps',host:'oldmaps.example'}})},
+{file:'ShortcutMenu.dc.html',title:'Change a shortcut',start:nt({panel:'ctx',of:'c1',x:470,y:336})},
+{file:'NewTabCustomise.dc.html',title:'Customise the new tab page',start:nt({panel:'tune'})},
+{file:'NewTabPicture.dc.html',title:'New tab, Dusk',start:nt({focus:true,set:{nback:'Dusk'}})},
+{file:'NewTabWinter.dc.html',title:'New tab, Winter',start:nt({focus:true,set:{nback:'Winter'}})},
+{file:'NewTabPines.dc.html',title:'New tab, Pines',start:nt({focus:true,set:{nback:'Pines'}})},
+{file:'NewTabLight.dc.html',title:'New tab, light, ten shortcuts',theme:'light',start:nt({links:[{name:'Tidelines',id:'tide'},{name:'Kiln',id:'kiln'},{name:'Ferry',id:'ferry'},{name:'Night radio',id:'wave'},{name:'Quiet grid',id:'grid'},{name:'Winter',id:'north'},{name:'Rye',id:'rye'},{name:'Old maps',id:'maps'},{name:'Slow boat',id:'film'},{name:'Weather',host:'weather.example'}]})},
+{file:'NewTabNarrow.dc.html',title:'New tab, small window',w:560,start:nt({focus:true})},
+{file:'NewTabOwn.dc.html',title:'New tab, your own picture',start:nt({focus:true,nimg:'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 12 7%22%3E%3Crect width=%2212%22 height=%227%22 fill=%22%23F3EFE6%22/%3E%3Ccircle cx=%229%22 cy=%222%22 r=%221.2%22 fill=%22%23F2B705%22/%3E%3Cpath d=%22M0 5 Q3 4 6 5 T12 5 V7 H0Z%22 fill=%22%238FC1D4%22/%3E%3C/svg%3E',set:{nback:'Yours'}})},
+{file:'PrivateNewTab.dc.html',title:'New tab in a private window',start:{win:'priv',priv:T(['new'],0),focus:true}},
 ]).map(b=>({...b,y:b.y+1180}));
+const rs=(q,o={},t=['tide'])=>({addr:'Centred',main:T([...t,'s:'+q],t.length),groups:{},kept:saved,...o});
+const res=grid('results',[
+{file:'Results.dc.html',title:'Search results',start:rs('harbour tides')},
+{file:'ResultsLight.dc.html',title:'Search results, light',theme:'light',start:rs('harbour tides')},
+{file:'ResultsNarrow.dc.html',title:'Small window, 560 wide',w:560,start:rs('harbour tides')},
+{file:'ResultsMedium.dc.html',title:'Half a screen, 860 wide',w:860,start:rs('harbour tides',{},[])},
+{file:'ResultsAI.dc.html',title:'AI',start:rs('harbour tides~~ai')},
+{file:'ResultsAILight.dc.html',title:'AI, light',theme:'light',start:rs('harbour tides~~ai')},
+{file:'ResultsAINarrow.dc.html',title:'AI, small window',w:560,start:rs('harbour tides~~ai')},
+{file:'ResultsAIReading.dc.html',title:'AI, reading the sources',start:rs('harbour tides~~ai',{loading:true})},
+{file:'ResultsAIWriting.dc.html',title:'AI, writing',start:rs('harbour tides~~ai',{told:{id:'s:harbour tides~~ai',n:24}})},
+{file:'ResultsAIDown.dc.html',title:'AI isn’t answering, light',theme:'light',start:rs('harbour tides~~ai',{down:'busy'})},
+{file:'ResultsAIFollow.dc.html',title:'AI, with follow-ups',h:2400,start:rs('harbour tides~~ai~~What is a neap tide?~~When can I leave the harbour tomorrow?')},
+{file:'ResultsImages.dc.html',title:'Images',start:rs('harbour tides~~images')},
+{file:'ResultsImage.dc.html',title:'One image open, light',theme:'light',start:rs('harbour tides~~images',{shot:4})},
+{file:'ResultsVideos.dc.html',title:'Videos',start:rs('harbour tides~~videos')},
+{file:'ResultsNews.dc.html',title:'News, light',theme:'light',start:rs('harbour tides~~news')},
+{file:'ResultsSum.dc.html',title:'A sum',start:rs('48 * 1.2 + 36')},
+{file:'ResultsWeather.dc.html',title:'Weather',start:rs('weather northaven')},
+{file:'ResultsPlaces.dc.html',title:'Places nearby, light',theme:'light',start:rs('boat repair northaven')},
+{file:'ResultsTyping.dc.html',title:'Searching again',start:rs('harbour tides',{focus:true,typed:true,q:'tide'},['north'])},
+{file:'ResultsFilters.dc.html',title:'Filters',start:rs('harbour tides',{panel:'sift',x:520,set:{stime:'Past month'}})},
+{file:'ResultsMenu.dc.html',title:'More about one result',start:rs('harbour tides',{panel:'ctx',of:'res:table',x:560,y:388,mark:1})},
+{file:'ResultsFixed.dc.html',title:'A spelling, put right',start:rs('harbour tieds')},
+{file:'ResultsNone.dc.html',title:'Nothing found',start:rs('qwrtpsdf')},
+{file:'ResultsLoading.dc.html',title:'While it searches',start:rs('harbour tides',{loading:true})},
+{file:'ResultsDown.dc.html',title:'Search isn’t answering',start:rs('harbour tides',{down:'busy'})},
+{file:'ResultsPrivate.dc.html',title:'In a private window',start:{addr:'Centred',win:'priv',priv:T(['s:rye bread'],0)}},
+{file:'ResultsWhole.dc.html',title:'The whole page',h:1860,start:rs('harbour tides',{ask:0,more2:true})},
+]);
 const pg=grid('pages',[
 {file:'Settings.dc.html',title:'Settings',start:own('settings/appearance')},
 {file:'SettingsPrivacy.dc.html',title:'Settings, privacy, light',theme:'light',start:own('settings/privacy')},
@@ -73,12 +117,14 @@ const pg=grid('pages',[
 {file:'SettingsWords.dc.html',title:'Settings, your words',start:own('settings/words')},
 {file:'ExtensionPage.dc.html',title:'One extension',h:900,start:own('extensions/ruler')},
 {file:'ExtensionKeys.dc.html',title:'Extension shortcuts',start:own('extensions/keys')},
+{file:'SettingsNewTab.dc.html',title:'Settings, new tab page',start:own('settings/newtab')},
 ]);
 // rows with a tall frame push the next row down
 {let y=0;for(let r=0;r<pg.length;r+=4){const row=pg.slice(r,r+4);row.forEach(b=>b.y=y);y+=Math.max(...row.map(b=>b.h))+120}}
-export default {pages:[{id:'window',name:'The window'},{id:'pages',name:'Orbverse pages'},{id:'build',name:'Build from this'}],
-boards:[{file:'Main.dc.html',title:'Orbverse, click through it',page:'window',x:0,y:0,w:1280,h:800,start:{}},...win,...pg,
-{file:'Foundations.dc.html',title:'Colour, type and size',src:'found.html',page:'build',x:0,y:0,w:1280,h:1840},
+export default {pages:[{id:'window',name:'The window'},{id:'results',name:'Search results'},{id:'pages',name:'Orbverse pages'},{id:'build',name:'Build from this'}],
+boards:[{file:'Main.dc.html',title:'Orbverse, click through it',page:'window',x:0,y:0,w:1280,h:800,start:{addr:'Centred',kept:saved}},...win,...res,...pg,
+{file:'Logo.dc.html',title:'Logo',src:'logo.html',page:'build',x:-1360,y:0,w:1280,h:1500},
+{file:'Foundations.dc.html',title:'Colour, type and size',src:'found.html',page:'build',x:0,y:0,w:1280,h:1880},
 {file:'Icons.dc.html',title:'Icons',src:'icons.html',page:'build',x:0,y:1960,w:1280,h:1120},
 {file:'Menus.dc.html',title:'Right-click menus',src:'menus.html',page:'build',x:1360,y:0,w:1280,h:1460},
 {file:'Dialogs.dc.html',title:'Prompts',src:'dialogs.html',page:'build',x:1360,y:1580,w:1280,h:1110},

@@ -441,3 +441,24 @@ No new-tab counter: the new tab page is empty by design, so a widget would not f
 Motion (D5): shield fades in 150 ms on the first block; count cross-fades 120 ms; on/off cross-fades shield ↔ shield-off 160 ms; panel sub-views glide horizontally 180 ms ease-out; none under reduced motion.
 
 Source changes: `src/extra.js` (settings pages, the shield in the centred bar, card additions: back arrow, title switch, a row of large counts, a sub line), `src/main.html` (the shield slot and those card blocks), seven icon names appended to `ICONS` in `src/app.js` and `NAMES` in `build.mjs` (`shield-off`, `shield-check`, `arrow-left`, `cookie`, `eye-off`, `list-filter`, `wrench`), and the boards in `boards-new.mjs`. Other screens re-render pixel-identical. Note: `node standalone.mjs` imports `build.mjs`, which rewrites `design-files/`; those files were restored with `git checkout` and are not part of this change.
+
+## 10. Design update 2026-12-28
+
+The owner sent an updated design package. What changed in the repository:
+
+- `design/DESIGN-GUIDE.md` is replaced by the new guide (it supersedes the first one; the first is in git history). `design/pictures/` gains the new screens (113 in all): the new tab page (`NewTab*`, `ShortcutAdd`, `ShortcutMenu`), `PrivateNewTab`, `Logo`, `SettingsNewTab` and the `Results*` set; 11 existing pictures were redrawn. `design/All screens.html` is the designer's index.
+- `design/logo/` holds the owner's official logo files byte for byte: wordmark (dark and light, SVG and transparent PNG), icon SVG, PNG sizes 16 to 512 and `orbverse.ico`. Ring `#0E7AFF` (only in the logo), dot `#858585`, letters `#D4D4D4` on dark and `#1E1E1E` on light.
+- `design/source/` takes the new readable source (new `newtab.js`, `searchbar.html`, `results.js`, `ai.js`, the backgrounds `dusk.svg`, `frost.svg`, `pines.svg`, `src/logo/` and others). The repository's own additions were merged in, not lost: `src/extra.js` still loads after `more.js` (now after `ai.js`) in both `build.mjs` and `standalone.mjs`; `boards-new.mjs` is still pushed onto the boards; the extra icon names stay appended to `ICONS` (`src/app.js`) and `NAMES` (`build.mjs`); the address-bar block in `src/main.html` keeps the repository's version (centred bar with the slide and the ad-blocker shield, driven by `extra.js`), and the gesture and card blocks sit next to the new Customise panel, shortcut dialog and toast. `extra.js` no longer adds its own "Address bar" row, because the new `kit.js` has one. `design/Orbverse.html` was regenerated (`node standalone.mjs node_modules ../Orbverse.html`) and every screen loads without script errors. `design-files/` is the designer's copy from the package. `design/pictures-new/` is unchanged.
+
+Owner decisions that override the new guide:
+
+| Topic | Guide says | Decided |
+|---|---|---|
+| Default search engine | Not decided; DuckDuckGo placeholder | Google. A search opens Google's own results page. |
+| Orbverse's own results page (`Results*`) | Designed in full | Deferred to a future "Orbverse Search" (v2). Not implemented in v1. |
+| Accounts | None | Skipped for v1. |
+| Address bar | Centred or full, not decided | Centred (Safari style) with the lock icon. |
+| Translate | Menu, More | Not in the menu. |
+| Exit | Not drawn | In the menu. |
+
+The new tab search box still says "Search Orbverse" and names no engine, but it searches with the default engine (Google). Implementation notes are in `docs/M1-IMPLEMENTATION.md`, "Round 4 (WebUI)".

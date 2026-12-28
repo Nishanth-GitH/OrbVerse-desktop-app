@@ -5,9 +5,10 @@ This guide stands alone. It explains the design of Orbverse, a desktop web brows
 ## Start here
 
 1. Read this guide.
-2. Look through `pictures/`. There is one PNG for each of the 72 screens, named as in the screen list below.
+2. Look through `pictures/`. There is one PNG for each of the 113 screens, named as in the screen list below.
 3. Open `Orbverse.html` in a browser to click through the design. It needs no internet connection. Add a screen's file name after a `#` to open that screen, such as `Orbverse.html#Cast`. `All screens.html` links to every one.
-4. To read or change the code, use `readable-source/`. The folder `design-files/` holds the same design as separate artboards for Claude's Design canvas, the tool that it was made in. They need that tool's own script, so they stay blank if you open them alone.
+4. The logo is in `logo/`, as the owner sent it: a wordmark and an icon, in SVG, PNG and ICO.
+5. To read or change the code, use `readable-source/`. The folder `design-files/` holds the same design as separate artboards for Claude's Design canvas, the tool that it was made in. They need that tool's own script, so they stay blank if you open them alone.
 
 **How it was checked.** The clicks were tested with scripts, and the screens were checked in pictures drawn by a script. `Orbverse.html` was tested in a simulated page and not looked at in a real browser. The pictures come from a separate renderer, so small text spacing can differ from a browser.
 
@@ -32,26 +33,43 @@ These come from the owner's own words. Don't change them without asking.
 | Tab groups, and all of Chromium's features | "tab grouping and also all features of chromium" |
 | The current look stays, and the remaining screens follow it | Picked "Draw the rest" |
 | The address bar stays as it is | "nah i think the existing is fine" |
+| The new tab page matches the rest of the design and has features like shortcuts | "make the design matching the current ui of the orbverse for the new tab cuz its lacking some features like shortcuts" |
+| The search bar on the new tab page says "Search Orbverse" and names no search engine | "y duckduckgo!!!!!!!!!!! search orbvwerse!" |
+| Orbverse has its own results page, in the same style. The owner calls it the most important page | "can u design how the results page should be matching the current ui style of orbverse it is the most important one it should be stunning" |
+| The results page has a tab called just "AI", with an AI answer | "where is the ai tab which has the ai mode like google just say ai" |
+| Orbverse is its own browser, built on top of Chromium | "btw we are a seperate browser built on top of chromium" |
+| The official logo is on the home page | "this is the logo implement it in the home apge", with the files in `logo/` |
 
 ## What the owner turned down
 
-- **The first design, with orbs.** One small dot stood for the browser, and each tab was an orb. The answer was "i do not like it !". Don't bring orbs back.
+- **The first design, with orbs.** One small dot stood for the browser, and each tab was an orb. The answer was "i do not like it !". Don't bring orbs back as tabs or buttons. The logo is a ring with a dot, and it's the owner's own, so it stays.
 - **Tabs hidden until you click.** They chose tabs that always show.
 - **Tabs and address on one row.** The second design had this. They asked for the address below the tabs.
 - **A centered address bar.** They described one where the domain moves to the center after Enter and slides left into the full link on a click. They then decided that the existing bar is fine.
+- **The empty new tab page.** The first one held nothing but an address bar with the cursor in it. They called it "looking very extremely simple" and asked for features like shortcuts.
+- **DuckDuckGo's name in the search bar.** It was only a stand-in.
+
+## Not decided yet
+
+- **The default search engine.** The owner has been asked and hasn't picked one. The prototype has DuckDuckGo selected where people choose their engine (Settings, Search, and the first-run page), and that is only a placeholder. Don't treat it as the choice.
+- **Who supplies the search results.** See "The search results page" below.
+- **The address bar, centered or full.** The owner turned a centered bar down at first, but their newest preview has one, with the domain in the middle. So the search results screens and the click-through (`Main`) use it, and the other screens still show the full address. Settings, Appearance, Address bar switches between them. Ask which one to keep.
+- **The details of the new tab page.** The owner asked for it, for the "Search Orbverse" wording and for the logo on it. They haven't said whether the rest of it, such as recent tabs and backgrounds, stays as it is.
 
 ## What the designer chose
 
 These are defaults that the owner has seen but hasn't confirmed one by one. They can change.
 
 - Dark comes first, and light matches it. There's a System setting too.
-- There is no accent color. White, or black in light mode, marks the main button.
+- There is no accent color. White, or black in light mode, marks the main button. The blue #0E7AFF is only ever in the logo.
 - Text is Geist, with Geist Mono for technical values.
 - Window buttons are in the Windows and Linux style.
 - Orbverse's own pages use `orbverse://` addresses. A typed `chrome://` address opens the same page.
 - Separate local profiles, the guest window and supervised users are left out, because they were counted as accounts. The owner was told this and hasn't said either way.
 - With no account, nothing syncs. Bookmarks and passwords can be imported and exported as files.
-- The search choices (DuckDuckGo, Google, Kagi) and the DuckDuckGo default are placeholders.
+- The search choices in the list (DuckDuckGo, Google, Kagi) are placeholders.
+- Everything on the search results page and its AI tab, from the kinds of results to its size and wording. The owner asked for the AI tab and its name.
+- The new tab page's recent tabs, tab groups, Customise panel and three backgrounds. So are the size and place of the logo, its clear space and its smallest sizes.
 - The wording is short and plain, with British spelling in the interface, such as "Colour".
 - The websites, passwords, addresses, cards and extensions in the design are invented. Values in square brackets, like `[VERSION]`, are to be filled in.
 
@@ -81,10 +99,112 @@ Menus and prompts are soft rounded panels that open under what was clicked. The 
 - Full screen (F11) hides both rows. Pointing at the top edge brings them back.
 - An installed site opens in its own window with one row, holding its name and a menu.
 
+## The new tab page
+
+From top to bottom, in a column 648 px wide:
+
+1. **Logo.** The wordmark, 28 px high and centered, 40 px above the search bar.
+2. **Search bar, 56 px high.** It says "Search Orbverse". The cursor starts here in a new tab, and moves to the address bar when that is clicked. Suggestions open right below it.
+3. **Shortcuts.** Up to 10 of people's own, or up to 8 most visited sites. They can be added, renamed, removed, moved by dragging and brought back with Undo. A site's icon sits on a soft tint.
+4. **Recently closed tabs** and **saved tab groups**, side by side.
+
+"Customise" in the bottom corner hides any of these, including the logo, and sets the background: none, one of three drawn pictures, or the person's own. The same switches are in Settings, Appearance, New tab page. A picture is darkened a little, and the lists sit on a dark panel.
+
+A private window has its own page: the logo, a short explanation, the same search bar and a switch for cookies from other sites. It shows no shortcuts or recent tabs. In a small window the shortcuts go four to a row and the lists stack.
+
+## The search results page
+
+It opens for any search, from the new tab page, the address bar or the page itself. The screens are under "Search results" in the screen list.
+
+**Layout.** The page uses Orbverse's own background. The logo is at the left, 20 px high, and it goes back to the new tab page. The search field and the results share one column, 648 px wide. From a window 1040 px wide, facts about the subject sit in a column at the right. In a narrower window they move into the results, and below 700 px the logo sits beside the field.
+
+**One result.** The site's icon on a soft tint, then the title, the site and its age, and two lines of text in which the words asked for stand out. The first result has a larger title and links to pages inside the site. A site that's already open has an "Open tab" button, and one that was visited says so.
+
+**Kinds.** AI, All, Images, Videos and News. A search lands on All. An image opens beside the others with its source, and the arrows move to the next one.
+
+**Quick answers.** Sums, units, temperatures and weather come before the results, and so do places nearby.
+
+**Filters.** Time, region, safe search, and whether results open in a new tab. A chosen time shows beside the button, with a cross to clear it.
+
+**The menu on a result.** Open in a new tab, copy the link, more from this site, and hide this site, which can be undone.
+
+**States.** Searching, a spelling that was put right, nothing found, and a service that isn't answering, which offers another try and matching pages from history. In a private window nothing says what was open or visited before.
+
+**Keys.** Up and down walk the results, Enter opens one, `/` starts a new search and Escape closes an open image.
+
+### The AI tab
+
+It answers in Orbverse's own style, from the same sites that the search finds.
+
+- **The answer.** The question is the heading, and the first paragraph answers it. A small number after a fact opens its source, and the sources sit at the right, or under the answer in a window narrower than 1040 px. A chart or a picture appears only where it explains something.
+- **Writing.** It first says how many sites it's reading, then writes word by word. The button in the field stops it. With reduced motion set on the computer, the answer appears at once.
+- **After it.** Copy, read aloud and answer again, then two or three questions to ask next.
+- **Follow-ups.** The field stays at the bottom of the window. Each follow-up is added below the last answer and is part of the address, so Back removes one at a time.
+- **If it fails.** The page says that AI isn't answering, and offers another try or the search results.
+
+"AI can be wrong, so check the sources" always shows under the field, beside "[AI SERVICE]", which is to be filled in. In the prototype no AI is connected. It has a few written answers about tides, and says so for anything else.
+
+The AI tab needs a service of its own. Brave sells answers with sources for $4 per 1,000 questions, plus $5 per million tokens in and out (December 2026). It takes one question at a time, so a follow-up has to carry the earlier ones inside it. The same question to Brave about a public browser applies.
+
+### Where the results come from
+
+The design only shows what a results service can supply. Every result in it is invented. "[SEARCH SERVICE]" at the foot of the page is to be filled in. There are two ways to build it:
+
+| | Orbverse's own page | The search engine's own page |
+|---|---|---|
+| What people see | This design | That company's page, inside Orbverse |
+| Cost | Paid per search | None |
+| What it needs | A results service, and a small server that keeps its key out of the browser | Only a default engine |
+
+What the services said on their own pages in December 2026. Read their terms again before choosing:
+
+| Service | What it offers | What to know |
+|---|---|---|
+| Brave Search API | Web, images, videos, news, places, facts and quick answers. $5 per 1,000 searches | Its terms bar reselling the results and replacing Brave's own search. Ask Brave whether a public browser's results page is allowed |
+| Mojeek API | Web results only. £2 or £3 per 1,000 searches | Its terms allow search pages |
+| Google Custom Search JSON API | | Closed to new customers, and ends on January 1, 2027 |
+| Bing Search APIs | | Ended on August 11, 2025 |
+
+With Mojeek alone, Images, Videos, News, places and the facts would need another source or have to go. Sums and units can be worked out in the browser.
+
+## The logo
+
+Use the files in `logo/` as they are. Don't redraw, recolor or respace them. In "dark" and "light", the name says which background the file is for.
+
+### Which file
+
+| File | Use it for |
+|---|---|
+| orbverse-wordmark-dark.svg | The name, on dark backgrounds and on pictures |
+| orbverse-wordmark-light.svg | The name, on light backgrounds |
+| orbverse-icon.svg | Tabs, Welcome and About, on any background |
+| orbverse.ico and the PNG sizes, 16 to 512 | The app icon, shortcuts and installers |
+
+### Its colors
+
+| Part | Colour | Rule |
+|---|---|---|
+| Ring | #0E7AFF | Only in the logo. Buttons, links and switches stay black, white and gray |
+| Dot | #858585 | The same on dark and light |
+| Letters, on dark | #D4D4D4 | Part of the file |
+| Letters, on light | #1E1E1E | Part of the file |
+
+### Where it shows
+
+| Place | Which | Detail |
+|---|---|---|
+| New tab page | Wordmark, 28 high | Centred over the search bar. People can turn it off in Customise |
+| Private new tab | Wordmark, 28 high | Above “Private window” |
+| On your own picture | Wordmark, dark | On a dark plate, so any picture works |
+| A new tab, Welcome and shared pages | Icon, 16 | In the tab |
+| Welcome and About | Icon, 48 | Above the title |
+
+Keep half the logo's height empty on every side. The smallest size is 20 px high for the wordmark and 16 px for the icon. On the person's own picture the wordmark sits on a dark plate, because the blue is hard to see on mid gray.
+
 ## How the address bar behaves
 
-- At rest it shows a site button, the domain and the path. A click selects the whole address for editing.
-- Suggestions open below it: open tabs, bookmarks, history, Orbverse pages and a web search.
+- At rest the full bar shows a site button, the domain and the path. The centered bar shows a lock and the domain in the middle, with reload at its right end. On a results page it shows the words that were searched for. A click selects the whole address for editing.
+- At rest on a new tab it says "Search or enter address". Suggestions open below it: open tabs, bookmarks, history, Orbverse pages and a web search.
 - A site that isn't encrypted shows an amber "Not secure". A site that uses your location shows a red pin.
 - A short word and then Tab searches one site. `@tabs`, `@bookmarks` and `@history` search your own things.
 
@@ -137,6 +257,7 @@ Menus and prompts are soft rounded panels that open under what was clicked. The 
 | Buttons | 32 × 32, round | Window buttons 46 × 40 |
 | Icons | 16, stroke 1.5 | 14 inside the address bar and on close buttons |
 | Menus | 272 wide, 18 corners | Lines 32 high. A gap of 8 separates sets, never a line |
+| New tab page | 648 wide | Logo 28 high, 40 above the search bar. Search 56 high. Shortcuts 60 with 22 corners, 10 at most, 6 to a row or 5 past that |
 | Pages | 704 wide | 960 with a list of sections. Rows 44 high, 28 between sets |
 | Switch | 36 × 22 |  |
 | Loading | 2 high | Runs under the address row |
@@ -159,7 +280,7 @@ Three more rules:
 
 ## Icons
 
-All icons are Lucide, 16 px with a 1.5 stroke, or 14 px inside the address bar and on close buttons.
+All icons are Lucide, apart from the Orbverse icon on a new tab, Welcome and the shared pages. They are drawn at 16 px with a 1.5 stroke, or 14 px inside the address bar and on close buttons.
 
 | Lucide name | Used for |
 |---|---|
@@ -210,8 +331,7 @@ All icons are Lucide, 16 px with a 1.5 stroke, or 14 px inside the address bar a
 | shield | Policies |
 | badge-check | Certificates |
 | cpu | Graphics |
-| sparkles | Welcome |
-| volume-2 | Playing sound |
+| volume-2 | Playing sound, read aloud |
 | play | Play |
 | pause | Pause |
 | rotate-ccw | Back 10 seconds |
@@ -225,6 +345,15 @@ All icons are Lucide, 16 px with a 1.5 stroke, or 14 px inside the address bar a
 | code | Source |
 | credit-card | A card |
 | film | Video |
+| lock | A secure site |
+| pencil | Edit or customize |
+| image-up | Your own picture |
+| ruler | An invented extension |
+| cloud-sun | Weather |
+| arrow-up | Ask |
+| square | Stop |
+| corner-down-right | A question to ask next |
+| anchor, sailboat, moon | Invented sites in the results |
 
 ## Every screen
 
@@ -264,6 +393,50 @@ All icons are Lucide, 16 px with a 1.5 stroke, or 14 px inside the address bar a
 | Fix a spelling, light | Spelling | light | 1200 × 760 |
 | A site as an app | AppWindow | dark | 1200 × 760 |
 | An extension on the address row | ExtensionOpen | dark | 1200 × 760 |
+| New tab, first use | NewTabFirst | dark | 1200 × 760 |
+| New tab, typing in the middle | NewTabTyping | dark | 1200 × 760 |
+| Add a shortcut | ShortcutAdd | dark | 1200 × 760 |
+| Change a shortcut | ShortcutMenu | dark | 1200 × 760 |
+| Customise the new tab page | NewTabCustomise | dark | 1200 × 760 |
+| New tab, Dusk | NewTabPicture | dark | 1200 × 760 |
+| New tab, Winter | NewTabWinter | dark | 1200 × 760 |
+| New tab, Pines | NewTabPines | dark | 1200 × 760 |
+| New tab, light, ten shortcuts | NewTabLight | light | 1200 × 760 |
+| New tab, small window | NewTabNarrow | dark | 560 × 760 |
+| New tab, your own picture | NewTabOwn | dark | 1200 × 760 |
+| New tab in a private window | PrivateNewTab | dark | 1200 × 760 |
+
+### Search results
+
+| Screen | File name | Mode | Size |
+|---|---|---|---|
+| Search results | Results | dark | 1200 × 760 |
+| Search results, light | ResultsLight | light | 1200 × 760 |
+| Small window, 560 wide | ResultsNarrow | dark | 560 × 760 |
+| Half a screen, 860 wide | ResultsMedium | dark | 860 × 760 |
+| AI | ResultsAI | dark | 1200 × 760 |
+| AI, light | ResultsAILight | light | 1200 × 760 |
+| AI, small window | ResultsAINarrow | dark | 560 × 760 |
+| AI, reading the sources | ResultsAIReading | dark | 1200 × 760 |
+| AI, writing | ResultsAIWriting | dark | 1200 × 760 |
+| AI isn’t answering, light | ResultsAIDown | light | 1200 × 760 |
+| AI, with follow-ups | ResultsAIFollow | dark | 1200 × 2400 |
+| Images | ResultsImages | dark | 1200 × 760 |
+| One image open, light | ResultsImage | light | 1200 × 760 |
+| Videos | ResultsVideos | dark | 1200 × 760 |
+| News, light | ResultsNews | light | 1200 × 760 |
+| A sum | ResultsSum | dark | 1200 × 760 |
+| Weather | ResultsWeather | dark | 1200 × 760 |
+| Places nearby, light | ResultsPlaces | light | 1200 × 760 |
+| Searching again | ResultsTyping | dark | 1200 × 760 |
+| Filters | ResultsFilters | dark | 1200 × 760 |
+| More about one result | ResultsMenu | dark | 1200 × 760 |
+| A spelling, put right | ResultsFixed | dark | 1200 × 760 |
+| Nothing found | ResultsNone | dark | 1200 × 760 |
+| While it searches | ResultsLoading | dark | 1200 × 760 |
+| Search isn’t answering | ResultsDown | dark | 1200 × 760 |
+| In a private window | ResultsPrivate | dark | 1200 × 760 |
+| The whole page | ResultsWhole | dark | 1200 × 1860 |
 
 ### Orbverse pages
 
@@ -303,12 +476,14 @@ All icons are Lucide, 16 px with a 1.5 stroke, or 14 px inside the address bar a
 | Settings, your words | SettingsWords | dark | 1200 × 760 |
 | One extension | ExtensionPage | dark | 1200 × 900 |
 | Extension shortcuts | ExtensionKeys | dark | 1200 × 760 |
+| Settings, new tab page | SettingsNewTab | dark | 1200 × 760 |
 
 ### Build from this
 
 | Screen | File name | Mode | Size |
 |---|---|---|---|
-| Colour, type and size | Foundations | dark | 1280 × 1840 |
+| Logo | Logo | dark | 1280 × 1500 |
+| Colour, type and size | Foundations | dark | 1280 × 1880 |
 | Icons | Icons | dark | 1280 × 1120 |
 | Right-click menus | Menus | dark | 1280 × 1460 |
 | Prompts | Dialogs | dark | 1280 × 1110 |
@@ -341,6 +516,7 @@ The lists were made on Dec 27, 2026 from Chromium's own source files and help pa
 
 | Feature | Where it is | State |
 |---|---|---|
+| New tab page: logo, search, shortcuts, recent tabs, background | A new tab. Customise, or Settings, Appearance | Drawn |
 | Search, suggestions, open tabs, history | Address bar | Drawn |
 | Site shortcuts | Address bar with Tab. Settings, Search | Drawn |
 | Bookmarks and the bookmarks bar | Menu. Ctrl Shift B | Drawn |
@@ -451,12 +627,12 @@ The lists were made on Dec 27, 2026 from Chromium's own source files and help pa
 | H.264 video and AAC sound | Chrome adds these, and plain Chromium doesn't |
 | Casting | Not confirmed to work in a plain Chromium build. Test it early |
 
-Open questions for the owner: whether to have separate profiles without accounts, which search engine comes first, and whether a Mac version is planned.
+Open questions for the owner: whether to have separate profiles without accounts, which search engine is the default, who supplies the search results, whether the address bar is centered, and whether a Mac version is planned.
 
 ## The code
 
-- `readable-source/src/main.html` is the template of the window and every Orbverse page. `{{ name }}` marks a value, `<sc-if>` a condition and `<sc-for>` a list. `[[icon size]]` becomes a Lucide icon when it's built.
-- `src/app.js` holds the state and behavior. `src/more.js` holds windows, saved groups, video, PDF, casting and forms.
+- `readable-source/src/main.html` is the template of the window and every Orbverse page. `{{ name }}` marks a value, `<sc-if>` a condition and `<sc-for>` a list. `[[icon size]]` becomes a Lucide icon when it's built, and `[[logo file size]]` a logo file from `src/logo/`.
+- `src/app.js` holds the state and behavior. `src/more.js` holds windows, saved groups, video, PDF, casting and forms. `src/newtab.js` holds the new tab page, and `src/searchbar.html` its search bar. `src/results.js` holds the results page and its invented results, with `results.html`, `hit.html`, `shot.html` and `sift.html` for its parts. `src/ai.js` holds the AI tab and its written answers, with `ai.html` and `line.html`.
 - `src/kit.js` describes every Orbverse page as data: settings, history, flags, error pages and the rest.
 - `src/data.js` holds the invented sample sites, and `src/style.css` the color tokens.
 - `boards.mjs` lists every screen with its starting state. `build.mjs` makes the files in `design-files/`. `standalone.mjs` makes `Orbverse.html`.

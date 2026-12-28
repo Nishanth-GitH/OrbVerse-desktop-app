@@ -1,13 +1,13 @@
-const ICONS = ['waves', 'mountain-snow', 'amphora', 'grid-2x2', 'wheat', 'radio', 'ship', 'map', 'globe', 'search', 'arrow-right', 'file', 'settings', 'history', 'download', 'bookmark', 'key-round', 'puzzle', 'flask-conical', 'printer', 'info', 'list-tree', 'cpu', 'shield', 'activity', 'badge-check', 'app-window', 'sparkles', 'trash-2', 'terminal', 'film', 'tv', 'speaker', 'house', 'credit-card', 'languages', 'code', 'lock', 'camera', 'mic', 'bell', 'clipboard', 'user', 'users', 'layers', 'check', 'folder', 'triangle-alert', 'map-pin', 'moon', 'monitor', 'upload', 'external-link', 'zoom-in', 'hourglass', 'wifi-off', 'ban', 'plus', 'hat-glasses', 'panel-right', 'refresh-cw', 'leaf', 'timer', 'file-warning', 'circle-alert', 'log-in', 'shield-off', 'shield-check', 'arrow-left', 'cookie', 'eye-off', 'list-filter', 'wrench'];
-const NEW = { icon: 'globe', host: '', path: '', title: 'New tab', kind: 'new', bg: ['var(--base)', 'var(--base)'], ink: ['var(--ink)', 'var(--ink)'] };
-const KINDS = ['article', 'photo', 'shop', 'plain', 'note', 'search', 'missing', 'video', 'pdf', 'source'];
+const ICONS = ['waves', 'mountain-snow', 'amphora', 'grid-2x2', 'wheat', 'radio', 'ship', 'map', 'globe', 'search', 'arrow-right', 'file', 'settings', 'history', 'download', 'bookmark', 'key-round', 'puzzle', 'flask-conical', 'printer', 'info', 'list-tree', 'cpu', 'shield', 'activity', 'badge-check', 'app-window', 'trash-2', 'film', 'tv', 'speaker', 'house', 'credit-card', 'languages', 'code', 'anchor', 'moon', 'book-open', 'sailboat', 'sparkles', 'terminal', 'lock', 'camera', 'mic', 'bell', 'clipboard', 'user', 'users', 'layers', 'check', 'folder', 'triangle-alert', 'map-pin', 'monitor', 'upload', 'external-link', 'zoom-in', 'hourglass', 'wifi-off', 'ban', 'plus', 'hat-glasses', 'panel-right', 'refresh-cw', 'leaf', 'timer', 'file-warning', 'circle-alert', 'log-in', 'shield-off', 'shield-check', 'arrow-left', 'cookie', 'eye-off', 'list-filter', 'wrench', 'orbverse'];
+const NEW = { icon: 'orbverse', host: '', path: '', title: 'New tab', kind: 'new', bg: ['var(--base)', 'var(--base)'], ink: ['var(--ink)', 'var(--ink)'] };
+const KINDS = ['results', 'article', 'photo', 'shop', 'plain', 'note', 'search', 'missing', 'video', 'pdf', 'source', 'new'];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const icon = (name) => { const o = {}; ICONS.forEach((n) => { o[n.replace(/-/g, '_')] = n === name; }); return o; };
 
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    Object.assign(this, MORE);
+    Object.assign(this, MORE, TAB, RES, AIS);
     this.n = 90;
     this.state = Object.assign({
       theme: null, w: WIDTH, win: 'main',
@@ -18,6 +18,7 @@ class Component extends DCLogic {
       marks: ['tide', 'kiln', 'ferry', 'grid'], read: ['wave', 'rye'], hist: ['tide', 'north', 'ferry', 'kiln', 'grid', 'rye', 'wave', 'maps'],
       dls: [{ name: 'winter-64n.zip', size: '48 MB', p: 1 }, { name: 'sheet-2-salt-road.tif', size: '12 MB', p: 1 }],
       perms: {}, finding: false, fq: '', fi: 0,
+      told: null, more3: '', cite: '', voice: -1, links: LINKS, hush: [], lift: -1, nimg: '', mark: -1, ask: -1, shot: -1, asIs: false, more2: false, down: '', barred: [], toast: '', back: {}, wrong: '', up: false,
       hover: null, many: [], kept: [], wins: [], wname: '', app: false, full: false, peek: false, hint: false, scope: null, cuts: CUTS, form: {}, copied: false, cast: '', word: '', words: ['Tidelines'],
       addrs: [{ name: 'Home', street: '4 Quay Street', town: 'Northaven', code: 'NH1 2AB', country: 'United Kingdom' }, { name: 'Studio', street: '19 Salt Road', town: 'Northaven', code: 'NH3 7CD', country: 'United Kingdom' }],
       cards: [{ name: 'Everyday card', last: '', until: '08/29' }], play: { on: false, s: 754, heard: false }, pip: false, pdf: { page: 0, zoom: 100, turn: 0, list: true }
@@ -28,6 +29,7 @@ class Component extends DCLogic {
     this.rootRef = (el) => { this.root = el; };
     this.inputRef = (el) => { this.input = el; if (el && this.byUser) { el.focus(); el.select(); } };
     this.findRef = (el) => { this.findEl = el; if (el && this.byUser) el.focus(); };
+    this.askRef = (el) => { this.askEl = el; };
     this.measure = () => { const w = this.root && this.root.clientWidth; if (w && w !== this.state.w) this.setState({ w }); };
   }
   componentDidMount() { this.measure(); if (typeof window !== 'undefined') window.addEventListener('resize', this.measure); }
@@ -44,7 +46,7 @@ class Component extends DCLogic {
     return typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
   }
   vert() { return (this.state.vert === null ? !!this.props.tabsOnSide : this.state.vert) && this.state.w >= 640; }
-  opt(k) { const v = this.state.set[k]; return v === undefined ? DEFAULTS[k] : v; }
+  opt(k) { const v = this.state.set[k]; return v === undefined ? (k === 'addr' && START.addr) || DEFAULTS[k] : v; }
   win() { return this.state[this.state.win]; }
   cur() { const w = this.win(); return w.tabs.find((t) => t.k === w.cur); }
   at(t) { return t ? t.stack[t.i] : 'new'; }
@@ -54,16 +56,16 @@ class Component extends DCLogic {
     const q = id.slice(2), base = { bg: ['#FFFFFF', '#141414'], ink: ['#1A1A1A', '#E4E4E4'], dim: ['#5E5E5E', '#A0A0A0'] };
     if (id[0] === 'o') {
       const own = Object.assign({}, base, { bg: NEW.bg, ink: NEW.ink, kind: 'kit', own: true }), bits = q.split('/');
-      const p = bits[0] === 'settings' ? { icon: 'settings', title: 'Settings' } : bits[0] === 'pages' ? { icon: 'list-tree', title: 'Internal pages' } : PAGES[bits[0]] || { icon: 'terminal', title: bits[0] };
+      const p = bits[0] === 'settings' ? { icon: 'settings', title: 'Settings' } : bits[0] === 'pages' ? { icon: 'list-tree', title: 'Internal pages' } : PAGES[bits[0]] || { icon: 'orbverse', title: bits[0] };
       return Object.assign(own, { icon: p.icon, title: p.title, host: 'orbverse://' + bits[0], path: bits[1] ? '/' + bits[1] : '' });
     }
     if (id[0] === 'd') return Object.assign(base, { bg: NEW.bg, ink: NEW.ink, icon: 'file', host: q, path: '', title: q, kind: 'pdf', own: true });
     if (id[0] === 'v') return Object.assign(base, { bg: NEW.bg, ink: NEW.ink, icon: 'code', host: 'view-source:' + SITES[q].host, path: SITES[q].path, title: 'Source of ' + SITES[q].host, kind: 'source', own: true, of: q });
     if (id[0] === 'w') { const [host, t] = q.split('|'); return Object.assign(base, { icon: 'search', host, path: '/search?q=' + encodeURIComponent(t), title: t, kind: 'search' }); }
     if (id[0] === 'e') { const s = this.site(q.split('|')[1] || 'ferry'); return Object.assign({}, s, base, { bg: NEW.bg, ink: NEW.ink, kind: 'fault', fault: q.split('|')[0], paras: null, title: s.host }); }
-    return id[0] === 's'
-      ? Object.assign(base, { icon: 'search', host: 'search.example', path: '/?q=' + encodeURIComponent(q), title: q, kind: 'search' })
-      : Object.assign(base, { icon: 'globe', host: q, path: '', title: q + ' can’t be found', kind: 'missing' });
+    if (id[0] === 'r') return Object.assign(base, { icon: 'globe', kind: 'note' }, this.leaf(q), { icon: (this.spot(q) || {}).icon || 'globe' });
+    if (id[0] === 's') { const a = this.asked(id); return Object.assign(base, { bg: NEW.bg, ink: NEW.ink, icon: 'search', host: 'orbverse://search', path: '?q=' + encodeURIComponent(a.q).replace(/%20/g, '+') + (a.kind ? '&show=' + a.kind : ''), title: a.q, kind: 'results', own: true, asks: a.q }); }
+    return Object.assign(base, { icon: 'globe', host: q, path: '', title: q + ' can’t be found', kind: 'missing' });
   }
   url(s) { return (s.http ? 'http://' : '') + s.host + s.path; }
 
@@ -83,7 +85,7 @@ class Component extends DCLogic {
   }
 
   put(win, extra) { this.setState(Object.assign({ [this.state.win]: win }, extra)); }
-  calm(extra) { return Object.assign({ focus: false, typed: false, panel: null, asking: false, finding: false, fq: '', tq: '', pq: '', more: false, plainly: false, hover: null, many: [], scope: null }, extra); }
+  calm(extra) { return Object.assign({ focus: false, typed: false, panel: null, asking: false, finding: false, fq: '', tq: '', pq: '', more: false, plainly: false, hover: null, many: [], scope: null, up: false }, extra); }
   tidy(tabs) { // pinned first, and a group's tabs stay together
     const out = [], seen = {};
     tabs.filter((t) => t.pin).concat(tabs.filter((t) => !t.pin)).forEach((t) => {
@@ -94,18 +96,20 @@ class Component extends DCLogic {
     });
     return out;
   }
-  settle() {
+  settle(ms) {
     if (this.pageEl) this.pageEl.scrollTop = 0;
     clearTimeout(this.loadT);
-    this.loadT = setTimeout(() => this.setState({ loading: false }), 900);
+    this.loadT = setTimeout(() => { this.setState({ loading: false }); this.tell(); }, ms || 900);
     this.timers.push(this.loadT);
   }
   go(id) {
     const w = this.win(), c = this.cur();
     const hist = this.state.win === 'priv' || !SITES[id] ? this.state.hist : [id].concat(this.state.hist.filter((h) => h !== id));
     const tabs = w.tabs.map((t) => (t.k !== c.k ? t : Object.assign({}, t, this.at(t) === 'new' ? { stack: [id], i: 0 } : { stack: t.stack.slice(0, t.i + 1).concat(id), i: t.i + 1 })));
-    this.put({ cur: w.cur, tabs }, this.calm({ loading: id[0] !== 'o' || !!SITES[id], hist }));
-    this.settle();
+    this.put({ cur: w.cur, tabs }, this.calm({ loading: id[0] !== 'o' || !!SITES[id], hist, mark: -1, ask: -1, shot: -1, asIs: false, more2: false }));
+    this.hush2(id[0] === 's' && this.asked(id).kind === 'ai' ? { id, n: 0 } : null);
+    this.settle(id[0] === 's' ? 450 : 0);
+    if (id[0] === 's' && this.asked(id).then.length) this.later(() => { const p = this.pageEl, m = p && p.querySelector && p.querySelector('[data-turn="true"]'); if (m && m.scrollIntoView) m.scrollIntoView({ block: 'start' }); }, 0);
   }
   visit(name) { // an Orbverse page: reuse its tab, else this one if it's an Orbverse page or empty, else a new tab
     const id = 'o:' + name, w = this.win(), at = this.at(this.cur());
@@ -158,8 +162,9 @@ class Component extends DCLogic {
   step(d) {
     const c = this.cur(); if (!c.stack[c.i + d]) return;
     const w = this.win();
-    this.put({ cur: w.cur, tabs: w.tabs.map((t) => (t.k === c.k ? Object.assign({}, t, { i: t.i + d }) : t)) }, this.calm({ loading: true }));
-    this.settle();
+    this.put({ cur: w.cur, tabs: w.tabs.map((t) => (t.k === c.k ? Object.assign({}, t, { i: t.i + d }) : t)) }, this.calm({ loading: true, mark: -1, ask: -1, shot: -1, asIs: false, more2: false }));
+    this.hush2(null);
+    this.settle(c.stack[c.i + d][0] === 's' ? 300 : 0);
   }
   priv() {
     const k = 't' + (++this.n);
@@ -167,7 +172,7 @@ class Component extends DCLogic {
     if (this.state.win === 'priv') this.setState(this.calm({ win: 'main', priv: { tabs: [], cur: null }, loading: false, split: null }));
     else this.setState(this.calm({ win: 'priv', priv: { tabs: [{ k, stack: ['new'], i: 0 }], cur: k }, focus: true, q: '', loading: false, split: null }));
   }
-  edit() { this.byUser = true; this.setState(this.calm({ focus: true, q: this.url(this.site(this.at(this.cur()))), sel: 0 })); }
+  edit() { const s = this.site(this.at(this.cur())); this.byUser = true; this.setState(this.calm({ focus: true, up: true, q: s.asks || this.url(s), sel: 0 })); }
   show(panel, extra) { this.byUser = true; this.setState(this.calm(Object.assign({ panel }, extra))); }
   find() { this.byUser = true; this.setState(this.calm({ finding: true, fi: 0 })); }
   star() {
@@ -236,7 +241,7 @@ class Component extends DCLogic {
     let p, sections, nav = null;
     if (name === 'settings') {
       const at = SETTINGS[bits[1]] ? bits[1] : 'appearance', all = Object.keys(SETTINGS);
-      p = { title: ql ? 'Settings' : SETTINGS[at][0], find: 'Search settings' };
+      p = { title: ql ? 'Settings' : SETTINGS[at][0], find: 'Search settings', brand: !ql && at === 'about' };
       const mine = this.listed(at);
       sections = ql ? all.map((k) => S(SETTINGS[k][0], [].concat(...SETTINGS[k][1].map((s) => s.rows)))) : (mine.length ? [S('', mine)] : []).concat(SETTINGS[at][1]);
       nav = NAV.map((k) => { const on = !ql && (k === at || UNDER[at] === k); return { name: SETTINGS[k][0], on: on ? 'true' : 'false', ink: on ? 'var(--ink)' : 'var(--dim)', weight: on ? '500' : '400', run: () => this.visit('settings/' + k) }; });
@@ -256,7 +261,7 @@ class Component extends DCLogic {
     }
     sections = sections.map((s) => ({ h: s.h, d: ql ? '' : s.d || '', rows: s.rows.filter((r) => r.kind === 'cols' || hit(r)).map((r, i) => Object.assign(this.row(s.cols ? Object.assign({ head: i === 0 }, r) : r), p.mono ? { face: 'Geist Mono, monospace' } : {})) })).filter((s) => s.rows.length);
     const thin = w < 760;
-    return { isKit: true, title: p.title, find: p.find || '', fq: st.pq, onFind: (e) => this.setState({ pq: e.target.value }), acts: (p.acts || []).map((a) => ({ name: a[0], run: () => this.act(a[1]) })), sections, none: sections.length ? '' : ql ? 'Nothing matches' : 'Nothing here yet', hasNav: !!nav, nav: nav || [], navW: thin ? '100%' : '170px', navDir: thin ? 'row' : 'column', isPrint: !!p.print, maxW: nav ? '960px' : p.print ? '900px' : '704px', colW: thin ? '260px' : p.print ? '360px' : '480px' };
+    return { isKit: true, brand: !!p.brand, title: p.title, find: p.find || '', fq: st.pq, onFind: (e) => this.setState({ pq: e.target.value }), acts: (p.acts || []).map((a) => ({ name: a[0], run: () => this.act(a[1]) })), sections, none: sections.length ? '' : ql ? 'Nothing matches' : 'Nothing here yet', hasNav: !!nav, nav: nav || [], navW: thin ? '100%' : '170px', navDir: thin ? 'row' : 'column', isPrint: !!p.print, maxW: nav ? '960px' : p.print ? '900px' : '704px', colW: thin ? '260px' : p.print ? '360px' : '480px' };
   }
 
   matches() {
@@ -287,7 +292,7 @@ class Component extends DCLogic {
       const host = bare.split('/')[0].toLowerCase(), id = Object.keys(SITES).find((k) => SITES[k].host === host);
       return [{ ic: icon('arrow-right'), title: host, host: '', kind: 'Go', run: () => this.go(id || 'x:' + host) }].concat(out.filter((r) => r.host !== host));
     }
-    const search = { ic: icon('search'), title: q, host: '', kind: this.opt('engine'), run: () => this.go('s:' + q) };
+    const search = { ic: icon('search'), title: q, host: '', kind: 'Search', run: () => { const at = this.at(this.cur()); this.seek2(q, this.mid() && at[0] === 's' ? this.asked(at).kind : ''); } };
     const strong = out[0] && (out[0].host.startsWith(ql) || out[0].title.toLowerCase().startsWith(ql));
     const cut = this.cut(ql), list = strong ? out.concat(search) : [search].concat(out);
     if (cut) list.splice(1, 0, { ic: icon('search'), title: 'Search ' + cut.name, host: cut.host, kind: 'Tab', run: () => this.enter(cut) });
@@ -320,7 +325,7 @@ class Component extends DCLogic {
   menuAt(e, of) {
     e.preventDefault(); e.stopPropagation && e.stopPropagation();
     const r = this.root && this.root.getBoundingClientRect ? this.root.getBoundingClientRect() : { left: 0, top: 0, height: 760 };
-    const tall = of === 'page' ? 430 : of === 'words' ? 420 : of === 'video' ? 330 : of === 'row' ? 230 : of[0] === 'g' ? 230 : of[0] === 'k' ? 130 : 470;
+    const tall = of === 'page' ? 430 : of === 'words' ? 420 : of === 'video' ? 330 : of === 'row' ? 230 : of[0] === 'g' ? 230 : of[0] === 'k' ? 130 : /^c\d+$/.test(of) ? 230 : /^res:/.test(of) ? 170 : 470;
     clearTimeout(this.hovT);
     this.show('ctx', { of, many: this.state.many.includes(of) ? this.state.many : [], x: clamp(e.clientX - r.left, 8, this.state.w - 280), y: Math.max(8, Math.min(e.clientY - r.top, r.height - tall)) });
   }
@@ -330,6 +335,8 @@ class Component extends DCLogic {
     if (of === 'row') return this.rowMenu().map((r) => this.line(r, done));
     if (of === 'video') return this.filmMenu().map((r) => this.line(r, done));
     if (of === 'words') return this.wordMenu().map((r) => this.line(r, done));
+    if (/^c\d+$/.test(of)) return this.cutMenu(+of.slice(1)).map((r) => this.line(r, done));
+    if (/^res:/.test(of)) return this.resultMenu(of.slice(4)).map((r) => this.line(r, done));
     if (of[0] === 'k') return this.keptMenu(of.slice(1)).map((r) => this.line(r, done));
     if (st.many.includes(of)) return this.manyMenu().map((r) => this.line(r, done));
     if (of[0] === 'g') {
@@ -363,8 +370,10 @@ class Component extends DCLogic {
     if (e.altKey && k === 'arrowleft') return act(() => this.step(-1));
     if (e.altKey && k === 'arrowright') return act(() => this.step(1));
     if (e.shiftKey && k === 'escape') return act(() => this.visit('tasks'));
-    if (k === 'escape') return act(() => this.setState(this.calm(st.panel === 'more' ? { panel: 'menu' } : {})));
+    if (k === 'escape') return act(() => this.setState(this.calm(st.panel === 'more' ? { panel: 'menu' } : st.panel || st.focus || st.finding ? {} : { shot: -1 })));
     if (st.finding && e.target === this.findEl && k === 'enter') return act(() => this.hop(e.shiftKey ? -1 : 1));
+    if (this.askEl && e.target === this.askEl && k === 'enter') return act(() => { if (!e.isComposing) this.askMore(st.more3); });
+    if (st.panel === 'link' && k === 'enter' && e.target && e.target.tagName === 'INPUT') return act(() => this.keepLink());
     if ((st.panel === 'group' || st.panel === 'name') && k === 'enter') return act(() => this.setState({ panel: null }));
     if (st.focus && e.target === this.input) {
       const cut = k === 'tab' && !st.scope && this.cut(st.q.trim().toLowerCase());
@@ -374,19 +383,23 @@ class Component extends DCLogic {
       if (k === 'arrowdown') return act(() => this.setState({ sel: (st.sel + 1) % n }));
       if (k === 'arrowup') return act(() => this.setState({ sel: (st.sel - 1 + n) % n }));
       if (k === 'enter') return act(() => rows[Math.min(st.sel, n - 1)].run());
+      return;
     }
+    this.steer(k, e, act);
   }
 
   pane(id, d, w, tick, first) {
     let s = this.site(id);
     if (this.state.plainly && first && s.paras) s = Object.assign({}, s, { kind: 'note', bg: NEW.bg });
-    const page = { bg: s.bg[d], ink: s.ink[d], dim: (s.dim || s.ink)[d], rule: (s.rule || s.ink)[d], title: s.title, isKit: false, isFault: false, isPrint: false, hasNav: false, nav: [], acts: [], sections: [], find: '', fq: '', none: '', warn: false, more: '', code: '', text: '', maxW: '704px', navW: '170px', navDir: 'column', colW: '480px', onFind: () => {}, ref: first ? this.pageRef : () => {}, round: '0', menu: (e) => this.menuAt(e, 'page'), results: [], paras: (s.paras || []).map((t) => ({ segs: this.segs(t, tick) })) };
+    const page = { bg: s.bg[d], ink: s.ink[d], dim: (s.dim || s.ink)[d], rule: (s.rule || s.ink)[d], title: s.title, isKit: false, isHush: false, isFault: false, isPrint: false, hasNav: false, nav: [], acts: [], sections: [], find: '', fq: '', none: '', warn: false, more: '', code: '', text: '', maxW: '704px', navW: '170px', navDir: 'column', colW: '480px', onFind: () => {}, ref: first ? this.pageRef : () => {}, round: '0', menu: (e) => this.menuAt(e, 'page'), results: [], paras: (s.paras || []).map((t) => ({ segs: this.segs(t, tick) })) };
     KINDS.forEach((k) => { page['is' + k[0].toUpperCase() + k.slice(1)] = s.kind === k; });
     if (page.isSearch) {
       const words = s.title.toLowerCase().split(/\s+/).filter((x) => x.length > 1);
       const score = (x) => words.filter((v) => (x.title + ' ' + x.host + ' ' + (x.paras || []).join(' ')).toLowerCase().includes(v)).length;
       page.results = Object.keys(SITES).sort((a, b) => score(SITES[b]) - score(SITES[a])).slice(0, 5).map((k) => ({ title: SITES[k].title, host: SITES[k].host, run: () => this.go(k) }));
     }
+    page.n = {}; page.r = page.isResults ? this.results(id, d, w, first) : { kinds: [], ai: { turns: [] }, bones: [], mine: [], days: [], hours: [], spots: [], head: [], rest: [], strip: [], asks: [], lines: [], cards: [], news: [], kn: { facts: [] }, sh: {}, top: {} };
+    if (page.isNew) { page.n = this.fresh(d, w, first); page.isHush = this.state.win === 'priv'; page.isNew = !page.isHush; if (page.isHush) Object.assign(page.n, { field: page.n.on ? 'var(--sel)' : 'var(--fill)', ink: 'var(--ink)', dim: 'var(--dim)', chip: 'var(--base)', mark: '', logoDark: !!this.opt('nlogo') && !!d, logoLight: !!this.opt('nlogo') && !d }); }
     this.extra(id, s, w, page);
     if (s.kind === 'kit') Object.assign(page, this.kit(id, w));
     if (s.kind === 'fault') {
@@ -420,20 +433,21 @@ class Component extends DCLogic {
     });
     segs.forEach((x) => { if (x.closed) x.count = String(x.all); });
     const dl = st.dls.find((x) => x.p < 1), loc = this.perm('Location'), starred = st.marks.includes(id), of = st.groups[st.of];
+    const top = st.focus && !this.mid(), mid = this.opt('addr') === 'Centred';
     const link = (i) => ({ ic: icon(SITES[i].icon), title: SITES[i].title, host: SITES[i].host, run: () => this.go(i) });
     const tq = st.tq.trim().toLowerCase(), sees = (r) => !tq || (r.title + ' ' + r.host).toLowerCase().includes(tq);
     const side = { reading: st.read, marks: st.marks, hist: st.hist }[st.side] || [];
-    return Object.assign(this.moreVals(d, id), {
+    return Object.assign(this.moreVals(d, id), this.tabVals(), this.siftVals(), {
       theme: th, panes, pots: POTS, segs, paneGap: two ? '8px' : '0', rootRef: this.rootRef, stripRef: this.stripRef, inputRef: this.inputRef, findRef: this.findRef,
       onKey: (e) => this.onKey(e), onTop: !vert && !(st.app && !priv), onSide: vert && !(st.app && !priv), stripW: L.room + 'px',
       noBack: c.i === 0, noFwd: c.i >= c.stack.length - 1, back: () => this.step(-1), forward: () => this.step(1),
       loading: st.loading, idle: !st.loading, reloadLabel: st.loading ? 'Stop' : 'Reload',
       reload: () => { if (st.loading) this.setState({ loading: false }); else if (real) { this.setState({ loading: true }); this.settle(); } },
-      fieldBg: st.focus ? 'var(--sel)' : 'var(--fill)', focus: st.focus, rest: !st.focus, blank: !real, host: s.host, path: s.path, addrLabel: real ? 'Address: ' + this.url(s) : 'Search or enter address',
-      tune: real && !s.http && !s.own && !st.focus && !priv && s.kind !== 'fault', inset: real && !s.own && !st.focus && s.kind !== 'fault' ? '2px' : '10px',
+      fieldBg: top ? 'var(--sel)' : 'var(--fill)', focus: top, rest: !top && !mid, blank: !real, centred: !top && mid, reloadOut: !mid, fieldPad: !top && mid ? '0 5px' : '0 14px 0 6px', cText: s.asks || (real ? s.host.replace(/^www\./, '') : 'Search or enter address'), cInk: real ? 'var(--ink)' : 'var(--dim)', cLock: real && !s.own && !s.http && s.kind !== 'fault', cWarn: real && (!!s.http || (s.kind === 'fault' && s.fault === 'cert')), cPriv: priv, cFind: !real || !!s.asks, cLoc: ['Allow', 'Once'].includes(loc), cSide: (['Allow', 'Once'].includes(loc) ? 56 : 26) + 'px', siteX: mid ? 'calc(50% - 174px)' : '120px', askX: mid ? 'calc(50% - 160px)' : '0', host: s.host, path: s.path, addrLabel: real ? 'Address: ' + this.url(s) : 'Search or enter address',
+      tune: !mid && real && !s.http && !s.own && !st.focus && !priv && s.kind !== 'fault', inset: real && !s.own && !st.focus && s.kind !== 'fault' ? '2px' : '10px',
       q: st.q, onType: (e) => this.setState({ q: e.target.value, typed: true, sel: 0 }), focusField: () => this.edit(), onBlur: () => this.setState({ focus: false, typed: false }), hold: (e) => e.preventDefault(),
-      isPriv: priv, insecure: !!s.http && !st.focus, secure: real && !s.http, usesLoc: !st.focus && ['Allow', 'Once'].includes(loc), siteName: s.host,
-      suggest: st.focus && rows.length > 0, rows,
+      isPriv: priv && (top || !mid), insecure: !mid && !!s.http && !st.focus, secure: real && !s.http, usesLoc: !mid && !st.focus && ['Allow', 'Once'].includes(loc), siteName: s.host,
+      suggest: top && rows.length > 0, rows,
       asking: st.asking, answers: [['Block', 'Block'], ['This time', 'Once'], ['Always', 'Allow']].map((a) => ({ name: a[0], run: () => { if (Date.now() - (this.askedAt || 0) > 500) this.setPerm('Location', a[1]); } })),
       newTab: () => this.open(), togglePriv: () => this.priv(), closeWindow: () => this.closeWin(), privLabel: priv ? 'Close private window' : 'Private window',
       hasDl: !!dl || !!st.saved, dlW: (dl ? Math.max(2, Math.round(dl.p * 16)) : 16) + 'px', dlLabel: dl ? 'Downloading ' + dl.name : 'Saved ' + st.saved,
