@@ -6,7 +6,10 @@
 
 #include <algorithm>
 #include <functional>
+#include <limits>
 #include <memory>
+#include <string>
+#include <vector>
 
 #include "base/functional/bind.h"
 #include "base/json/values_util.h"
@@ -183,6 +186,44 @@ void AdblockStats::Reset() {
   pending_days_.clear();
   pending_hosts_.clear();
   profile_->GetPrefs()->ClearPref(prefs::kStats);
+}
+
+void AdblockStats::ClearRange(base::Time begin, base::Time end) {
+  Flush();
+  const base::DictValue& stats = profile_->GetPrefs()->GetDict(prefs::kStats);
+  const base::Time since =
+      base::ValueToTime(stats.Find(kSince)).value_or(base::Time());
+  if (begin.is_null() || since.is_null() || begin <= since) {
+    Reset();
+    return;
+  }
+  const int first = (begin - base::Time::UnixEpoch()).InDays();
+  const int last = end.is_null() || end.is_max()
+                       ? std::numeric_limits<int>::max()
+                       : (end - base::Time::UnixEpoch()).InDays();
+  ScopedDictPrefUpdate update(profile_->GetPrefs(), prefs::kStats);
+  if (base::DictValue* days = update->FindDict(kDays)) {
+    std::vector<std::string> remove;
+    for (const auto [key, value] : *days) {
+      int day = 0;
+      if (base::StringToInt(key, &day) && day >= first && day <= last) {
+        remove.push_back(key);
+      }
+    }
+    for (const std::string& key : remove) {
+      days->Remove(key);
+    }
+  }
+  update->Remove(kHosts);
+}
+
+// static
+void AdblockStats::OnHistoryDeleted(Profile* profile,
+                                    base::Time begin,
+                                    base::Time end) {
+  if (AdblockStats* stats = Get(profile)) {
+    stats->ClearRange(begin, end);
+  }
 }
 
 }  // namespace orbverse_adblock

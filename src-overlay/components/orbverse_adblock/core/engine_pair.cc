@@ -158,7 +158,22 @@ CheckResult EnginePair::Check(const RequestInfo& request,
   out.redirect = ToString(r.redirect);
   out.rewritten_url = ToString(r.rewritten_url);
   FillListInfo(r.list_index, r.from_custom, out);
+  // `$csp` only applies to documents and frames.
+  if (!out.block && out.redirect.empty() &&
+      (request.request_type == "sub_frame" ||
+       request.request_type == "document")) {
+    out.csp = Csp(request);
+  }
   return out;
+}
+
+EnginePair::Stats EnginePair::GetStats() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  Stats stats;
+  stats.has_default = has_default_;
+  stats.default_dat_size = default_dat_size_;
+  stats.resources_size = resources_json_.size();
+  return stats;
 }
 
 std::string EnginePair::Csp(const RequestInfo& request) const {

@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_ORBVERSE_ADBLOCK_ADBLOCK_SERVICE_H_
 #define CHROME_BROWSER_ORBVERSE_ADBLOCK_ADBLOCK_SERVICE_H_
 
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -66,6 +67,31 @@ class AdblockService {
     std::string error;
   };
 
+  // A list the user added by its address.
+  struct CustomListStatus {
+    CustomListStatus();
+    CustomListStatus(const CustomListStatus&);
+    CustomListStatus& operator=(const CustomListStatus&);
+    ~CustomListStatus();
+
+    std::string url;
+    base::Time updated;
+    int rule_lines = 0;
+    std::string error;
+  };
+
+  // Engine facts for chrome://adblock-internals.
+  struct Internals {
+    bool engine_ready = false;
+    bool has_default_engine = false;
+    size_t default_dat_size = 0;
+    size_t resources_size = 0;
+    int cold_start_pass_through = 0;
+    size_t suspended_sites = 0;
+    std::string engine_version;
+    std::string dir;
+  };
+
   // nullptr before PreProfileInit and after shutdown started.
   static AdblockService* Get();
 
@@ -98,6 +124,10 @@ class AdblockService {
   // engine is not loaded yet the result is empty (never blocks).
   void CheckDocument(const GURL& url,
                      base::OnceCallback<void(CheckResult)> callback);
+  // `$csp` directives for a document or sub-frame response (empty if none,
+  // or if the engine is not loaded yet; never waits for it).
+  void GetCsp(const RequestInfo& request,
+              base::OnceCallback<void(std::string)> callback);
   void GetCosmetic(const std::string& url,
                    bool aggressive,
                    base::OnceCallback<void(CosmeticPayload)> callback);
@@ -112,6 +142,22 @@ class AdblockService {
   std::vector<ListStatus> GetListStatus() const;
   void SetListEnabled(const std::string& id, bool enabled);
   void UpdateListsNow();
+
+  // The user's own rules (one per line) and lists added by address.
+  void SetCustomRules(const std::string& rules);
+  std::vector<CustomListStatus> GetCustomListStatus() const;
+  // Returns an error message, or "" if the list was added (it downloads in
+  // the background).
+  std::string AddCustomList(const std::string& url);
+  void RemoveCustomList(const std::string& url);
+
+  // Crash-loop guard (docs/ADBLOCK-PLAN.md 3.6): after a few failures of
+  // the cosmetic scripts on a site (script errors, renderer crashes),
+  // cosmetic filtering is skipped there until the next list update.
+  void RecordCosmeticFailure(const GURL& top_url);
+  bool IsCosmeticSuspended(const GURL& top_url) const;
+
+  void GetInternals(base::OnceCallback<void(Internals)> callback);
 
   void AddObserver(Observer* observer);
   void RemoveObserver(Observer* observer);
@@ -158,6 +204,9 @@ class AdblockService {
 
   std::vector<std::unique_ptr<PendingQuery>> pending_;
   base::OneShotTimer pending_timeout_;
+
+  // Site -> number of cosmetic failures since the last list update.
+  std::map<std::string, int> cosmetic_failures_;
 
   base::ObserverList<Observer> observers_;
   base::WeakPtrFactory<AdblockService> weak_factory_{this};

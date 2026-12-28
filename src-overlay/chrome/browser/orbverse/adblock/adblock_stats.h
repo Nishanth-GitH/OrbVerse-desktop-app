@@ -47,6 +47,16 @@ class AdblockStats : public base::SupportsUserData::Data {
   Totals GetTotals();
   void Reset();
 
+  // "Delete browsing data" with History (patch adblock/0009). Removes the
+  // daily counts of the days that overlap [begin, end] (a null `begin` or a
+  // range reaching back past the oldest count resets everything). The most
+  // blocked hosts carry no dates, so any deletion clears them.
+  void ClearRange(base::Time begin, base::Time end);
+  // Same, for `profile`; no-op for off-the-record profiles.
+  static void OnHistoryDeleted(Profile* profile,
+                               base::Time begin,
+                               base::Time end);
+
  private:
   void ScheduleFlush();
   void Flush();

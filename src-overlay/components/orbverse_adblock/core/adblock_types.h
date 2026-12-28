@@ -68,6 +68,9 @@ struct CheckResult {
   std::string redirect;
   // URL without tracking parameters (`$removeparam`), or empty.
   std::string rewritten_url;
+  // Extra Content-Security-Policy for a document or frame response (`$csp`
+  // rules), or empty. Only filled for "document" / "sub_frame" requests.
+  std::string csp;
   // Id of the catalog list the rule came from, or empty (custom rules, or
   // unknown).
   std::string list_id;

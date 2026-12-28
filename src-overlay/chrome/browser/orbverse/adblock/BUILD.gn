@@ -37,6 +37,8 @@ source_set("adblock") {
     "adblock_stats.h",
     "adblock_tab_helper.cc",
     "adblock_tab_helper.h",
+    "adblock_websocket_gate.cc",
+    "adblock_websocket_gate.h",
     "cosmetic_resources_host.cc",
     "cosmetic_resources_host.h",
   ]

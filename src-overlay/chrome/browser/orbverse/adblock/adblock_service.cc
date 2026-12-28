@@ -12,6 +12,7 @@
 #include "base/check.h"
 #include "base/command_line.h"
 #include "base/files/file_util.h"
+#include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/hash/hash.h"
@@ -31,6 +32,7 @@
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "ui/base/resource/resource_bundle.h"
 #include "url/gurl.h"
+#include "url/url_constants.h"
 
 namespace orbverse_adblock {
 
@@ -44,6 +46,12 @@ constexpr char kDefaultMeta[] = "engine-default.json";
 constexpr char kResourcesFile[] = "resources.json";
 constexpr base::TimeDelta kColdStartHold = base::Milliseconds(400);
 constexpr base::TimeDelta kRebuildDebounce = base::Seconds(10);
+// Cosmetic failures on one site before the crash-loop guard switches
+// cosmetic filtering off there (docs/ADBLOCK-PLAN.md 3.6).
+constexpr int kMaxCosmeticFailures = 3;
+constexpr size_t kMaxCustomLists = 20;
+constexpr size_t kMaxCustomRulesBytes = 1024 * 1024;
+constexpr char kCustomStatePrefix[] = "custom:";
 
 // Test-only: a local list file added to the default engine; list downloads
 // are disabled (docs/ADBLOCK-PLAN.md 7.4).
@@ -193,6 +201,13 @@ AdblockService::ListStatus& AdblockService::ListStatus::operator=(
     const ListStatus&) = default;
 AdblockService::ListStatus::~ListStatus() = default;
 
+AdblockService::CustomListStatus::CustomListStatus() = default;
+AdblockService::CustomListStatus::CustomListStatus(const CustomListStatus&) =
+    default;
+AdblockService::CustomListStatus& AdblockService::CustomListStatus::operator=(
+    const CustomListStatus&) = default;
+AdblockService::CustomListStatus::~CustomListStatus() = default;
+
 // static
 AdblockService* AdblockService::Get() {
   return g_service;
@@ -319,6 +334,130 @@ void AdblockService::UpdateListsNow() {
   updater_->UpdateNow(/*force=*/true);
 }
 
+void AdblockService::SetCustomRules(const std::string& rules) {
+  // The pref observer rebuilds the custom engine.
+  local_state_->SetString(prefs::kCustomRules,
+                          rules.size() > kMaxCustomRulesBytes
+                              ? rules.substr(0, kMaxCustomRulesBytes)
+                              : rules);
+}
+
+std::vector<AdblockService::CustomListStatus>
+AdblockService::GetCustomListStatus() const {
+  const base::DictValue& state = local_state_->GetDict(prefs::kListsState);
+  std::vector<CustomListStatus> out;
+  for (const base::Value& url : local_state_->GetList(prefs::kCustomLists)) {
+    if (!url.is_string()) {
+      continue;
+    }
+    CustomListStatus status;
+    status.url = url.GetString();
+    if (const base::DictValue* s =
+            state.FindDict(kCustomStatePrefix + status.url)) {
+      status.updated =
+          base::ValueToTime(s->Find("fetched")).value_or(base::Time());
+      status.rule_lines = s->FindInt("rules").value_or(0);
+      if (const std::string* error = s->FindString("error")) {
+        status.error = *error;
+      }
+    }
+    out.push_back(std::move(status));
+  }
+  return out;
+}
+
+std::string AdblockService::AddCustomList(const std::string& url_text) {
+  const GURL url(url_text);
+  if (!url.is_valid() || !url.SchemeIs(url::kHttpsScheme) ||
+      url.host().empty()) {
+    return "Use an address that starts with https://";
+  }
+  const std::string spec = url.spec();
+  const base::ListValue& lists = local_state_->GetList(prefs::kCustomLists);
+  for (const base::Value& existing : lists) {
+    if (existing.is_string() && existing.GetString() == spec) {
+      return "This list is already added.";
+    }
+  }
+  if (lists.size() >= kMaxCustomLists) {
+    return "You can add up to 20 lists.";
+  }
+  {
+    ScopedListPrefUpdate update(local_state_, prefs::kCustomLists);
+    update->Append(spec);
+  }
+  updater_->UpdateNow(/*force=*/false);
+  NotifyObservers();
+  return std::string();
+}
+
+void AdblockService::RemoveCustomList(const std::string& url) {
+  {
+    ScopedListPrefUpdate update(local_state_, prefs::kCustomLists);
+    update->EraseIf([&](const base::Value& v) {
+      return v.is_string() && v.GetString() == url;
+    });
+  }
+  {
+    ScopedDictPrefUpdate update(local_state_, prefs::kListsState);
+    update->Remove(kCustomStatePrefix + url);
+  }
+  base::ThreadPool::PostTask(
+      FROM_HERE, {base::MayBlock(), base::TaskPriority::BEST_EFFORT},
+      base::GetDeleteFileCallback(dir_.AppendASCII(kListsDir).AppendASCII(
+          AdblockListUpdater::CustomListFileName(url))));
+  ReloadCustomEngine();
+}
+
+void AdblockService::RecordCosmeticFailure(const GURL& top_url) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!top_url.SchemeIsHTTPOrHTTPS()) {
+    return;
+  }
+  // Keyed by host: a failure on one subdomain says little about others.
+  const std::string host(top_url.host());
+  constexpr size_t kMaxTrackedSites = 1000;
+  if (cosmetic_failures_.size() >= kMaxTrackedSites &&
+      !cosmetic_failures_.contains(host)) {
+    return;
+  }
+  ++cosmetic_failures_[host];
+}
+
+bool AdblockService::IsCosmeticSuspended(const GURL& top_url) const {
+  if (!top_url.SchemeIsHTTPOrHTTPS()) {
+    return false;
+  }
+  auto it = cosmetic_failures_.find(std::string(top_url.host()));
+  return it != cosmetic_failures_.end() && it->second >= kMaxCosmeticFailures;
+}
+
+void AdblockService::GetInternals(
+    base::OnceCallback<void(Internals)> callback) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  Internals base_info;
+  base_info.engine_ready = engine_ready_;
+  base_info.cold_start_pass_through =
+      local_state_->GetInteger(prefs::kColdStartPassThrough);
+  base_info.engine_version = EngineVersion();
+  base_info.dir = dir_.AsUTF8Unsafe();
+  for (const auto& [site, failures] : cosmetic_failures_) {
+    if (failures >= kMaxCosmeticFailures) {
+      ++base_info.suspended_sites;
+    }
+  }
+  engine_.AsyncCall(&EnginePair::GetStats)
+      .Then(base::BindOnce(
+          [](Internals info, base::OnceCallback<void(Internals)> cb,
+             EnginePair::Stats stats) {
+            info.has_default_engine = stats.has_default;
+            info.default_dat_size = stats.default_dat_size;
+            info.resources_size = stats.resources_size;
+            std::move(cb).Run(std::move(info));
+          },
+          std::move(base_info), std::move(callback)));
+}
+
 void AdblockService::AddObserver(Observer* observer) {
   observers_.AddObserver(observer);
 }
@@ -328,6 +467,8 @@ void AdblockService::RemoveObserver(Observer* observer) {
 }
 
 void AdblockService::OnListsChanged(bool custom_only) {
+  // New lists may fix what made the cosmetic scripts fail.
+  cosmetic_failures_.clear();
   if (custom_only) {
     ReloadCustomEngine();
   } else {
@@ -341,6 +482,7 @@ void AdblockService::OnListsChanged(bool custom_only) {
 }
 
 void AdblockService::OnResourcesChanged() {
+  cosmetic_failures_.clear();
   ReloadResources();
 }
 
@@ -525,6 +667,18 @@ void AdblockService::CheckDocument(
   info.third_party = false;
   engine_.AsyncCall(&EnginePair::Check)
       .WithArgs(std::move(info), /*aggressive=*/true)
+      .Then(std::move(callback));
+}
+
+void AdblockService::GetCsp(const RequestInfo& request,
+                            base::OnceCallback<void(std::string)> callback) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!engine_ready_) {
+    std::move(callback).Run(std::string());
+    return;
+  }
+  engine_.AsyncCall(&EnginePair::Csp)
+      .WithArgs(request)
       .Then(std::move(callback));
 }
 

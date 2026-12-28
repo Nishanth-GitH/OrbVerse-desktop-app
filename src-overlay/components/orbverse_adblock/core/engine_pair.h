@@ -83,6 +83,13 @@ class EnginePair {
       const std::vector<std::string>& ids,
       const std::vector<std::string>& exceptions) const;
 
+  struct Stats {
+    bool has_default = false;
+    size_t default_dat_size = 0;
+    size_t resources_size = 0;
+  };
+  Stats GetStats() const;
+
   bool has_default() const { return has_default_; }
   size_t default_dat_size() const { return default_dat_size_; }
 

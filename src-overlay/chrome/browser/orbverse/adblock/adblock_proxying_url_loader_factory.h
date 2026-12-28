@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <string>
 
 #include "base/memory/self_deleting.h"
 #include "base/memory/weak_ptr.h"
@@ -38,10 +39,14 @@ namespace orbverse_adblock {
 //   block    -> completes with net::ERR_BLOCKED_BY_CLIENT; images and frames
 //               get should_collapse_initiator so Blink collapses the slot;
 //   redirect -> answered locally with the `$redirect` resource;
-//   allow    -> handed to the next factory unchanged.
+//   rewrite  -> `$removeparam`: an internal redirect to the URL without the
+//               tracking parameters (GET/HEAD/OPTIONS only);
+//   allow    -> handed to the next factory; document and frame responses get
+//               the extra Content-Security-Policy of `$csp` rules.
 // The decision is made before the request reaches the network, so the
-// proxy never has to sit in the middle of a running load. Top-level
-// navigations are not checked here (document-level rules: A5 throttle).
+// proxy only sits in the middle of a running load to add `$csp` headers.
+// Top-level navigations are never blocked here (document-level rules: the
+// navigation throttle); they only get `$csp` headers.
 // UI thread.
 class AdblockProxyingURLLoaderFactory
     : public network::SelfDeletingURLLoaderFactory {
@@ -83,6 +88,7 @@ class AdblockProxyingURLLoaderFactory
   ~AdblockProxyingURLLoaderFactory() override;
 
   void OnChecked(uint64_t id, bool ads_blocked_on_site, CheckResult result);
+  void OnCsp(uint64_t id, std::string csp);
   void Forward(std::unique_ptr<PendingRequest> pending);
   void OnTargetFactoryError();
 

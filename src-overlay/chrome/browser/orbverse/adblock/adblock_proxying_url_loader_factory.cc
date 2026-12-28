@@ -10,6 +10,8 @@
 #include <utility>
 
 #include "base/functional/bind.h"
+#include "base/memory/weak_ptr.h"
+#include "base/strings/stringprintf.h"
 #include "base/strings/string_util.h"
 #include "chrome/browser/orbverse/adblock/adblock_service.h"
 #include "chrome/browser/orbverse/adblock/adblock_site_settings.h"
@@ -17,17 +19,25 @@
 #include "chrome/browser/orbverse/protections/orbverse_protections.h"
 #include "chrome/browser/profiles/profile.h"
 #include "content/public/browser/browser_context.h"
+#include "content/public/browser/network_service_instance.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
+#include "mojo/public/cpp/bindings/receiver.h"
+#include "mojo/public/cpp/bindings/self_owned_receiver.h"
 #include "mojo/public/cpp/system/data_pipe.h"
 #include "net/base/data_url.h"
 #include "net/base/net_errors.h"
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
 #include "net/http/http_response_headers.h"
+#include "net/http/http_status_code.h"
 #include "net/http/http_util.h"
+#include "net/url_request/redirect_info.h"
+#include "services/network/public/cpp/http_request_headers_update_params.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/url_loader_completion_status.h"
 #include "services/network/public/mojom/fetch_api.mojom-shared.h"
+#include "services/network/public/mojom/network_service.mojom.h"
+#include "services/network/public/mojom/parsed_headers.mojom.h"
 #include "services/network/public/mojom/url_loader.mojom.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "url/gurl.h"
@@ -141,6 +151,234 @@ bool ServeDataUrl(const GURL& data_url,
   return true;
 }
 
+// `$removeparam` (docs/ADBLOCK-PLAN.md 2.5): answers the request with an
+// internal 307 redirect to the URL without the tracking parameters, the way
+// the extensions webRequest API redirects. When the client follows it, the
+// request for the new URL goes to the next factory unchanged. Self-owned by
+// its URLLoader receiver: it dies when the client drops the loader.
+class RemoveParamRedirectLoader : public network::mojom::URLLoader {
+ public:
+  static void Start(
+      mojo::PendingReceiver<network::mojom::URLLoader> loader_receiver,
+      mojo::PendingRemote<network::mojom::URLLoaderClient> client,
+      mojo::PendingRemote<network::mojom::URLLoaderFactory> target_factory,
+      int32_t request_id,
+      uint32_t options,
+      const network::ResourceRequest& request,
+      const net::MutableNetworkTrafficAnnotationTag& traffic_annotation,
+      const GURL& new_url) {
+    auto loader = std::make_unique<RemoveParamRedirectLoader>(
+        std::move(client), std::move(target_factory), request_id, options,
+        request, traffic_annotation);
+    RemoveParamRedirectLoader* raw = loader.get();
+    mojo::MakeSelfOwnedReceiver(std::move(loader), std::move(loader_receiver));
+    raw->SendRedirect(new_url);
+  }
+
+  RemoveParamRedirectLoader(
+      mojo::PendingRemote<network::mojom::URLLoaderClient> client,
+      mojo::PendingRemote<network::mojom::URLLoaderFactory> target_factory,
+      int32_t request_id,
+      uint32_t options,
+      const network::ResourceRequest& request,
+      const net::MutableNetworkTrafficAnnotationTag& traffic_annotation)
+      : client_(std::move(client)),
+        target_factory_(std::move(target_factory)),
+        request_id_(request_id),
+        options_(options),
+        request_(request),
+        traffic_annotation_(traffic_annotation) {}
+  RemoveParamRedirectLoader(const RemoveParamRedirectLoader&) = delete;
+  RemoveParamRedirectLoader& operator=(const RemoveParamRedirectLoader&) =
+      delete;
+  ~RemoveParamRedirectLoader() override = default;
+
+  // network::mojom::URLLoader:
+  void FollowRedirect(
+      network::HttpRequestHeadersUpdateParams headers_update_params,
+      const std::optional<GURL>& new_url) override {
+    if (target_loader_.is_bound()) {
+      // A redirect of the real request: pass it on.
+      target_loader_->FollowRedirect(std::move(headers_update_params),
+                                     new_url);
+      return;
+    }
+    if (!redirect_ || !client_.is_bound()) {
+      return;
+    }
+    headers_update_params.Apply(request_.headers,
+                                request_.cors_exempt_headers);
+    request_.url = redirect_->new_url;
+    request_.method = redirect_->new_method;
+    request_.site_for_cookies = redirect_->new_site_for_cookies;
+    request_.referrer = GURL(redirect_->new_referrer);
+    request_.referrer_policy = redirect_->new_referrer_policy;
+    redirect_.reset();
+    target_factory_->CreateLoaderAndStart(
+        target_loader_.BindNewPipeAndPassReceiver(), request_id_, options_,
+        request_, client_.Unbind(), traffic_annotation_);
+    if (priority_) {
+      target_loader_->SetPriority(*priority_, intra_priority_value_);
+    }
+  }
+  void SetPriority(net::RequestPriority priority,
+                   int32_t intra_priority_value) override {
+    if (target_loader_.is_bound()) {
+      target_loader_->SetPriority(priority, intra_priority_value);
+      return;
+    }
+    priority_ = priority;
+    intra_priority_value_ = intra_priority_value;
+  }
+
+ private:
+  void SendRedirect(const GURL& new_url) {
+    constexpr int kStatus = net::HTTP_TEMPORARY_REDIRECT;
+    redirect_ = net::RedirectInfo::ComputeRedirectInfo(
+        request_.method, request_.url, request_.site_for_cookies,
+        request_.update_first_party_url_on_redirect
+            ? net::RedirectInfo::FirstPartyURLPolicy::UPDATE_URL_ON_REDIRECT
+            : net::RedirectInfo::FirstPartyURLPolicy::NEVER_CHANGE_URL,
+        request_.referrer_policy, request_.referrer.spec(),
+        request_.request_initiator, kStatus, new_url,
+        /*referrer_policy_header=*/std::nullopt,
+        /*insecure_scheme_was_upgraded=*/false, /*copy_fragment=*/false,
+        /*is_signed_exchange_fallback_redirect=*/false);
+    auto head = network::mojom::URLResponseHead::New();
+    head->headers = base::MakeRefCounted<net::HttpResponseHeaders>(
+        net::HttpUtil::AssembleRawHeaders(base::StringPrintf(
+            "HTTP/1.1 %i Internal Redirect\n"
+            "Location: %s\n"
+            "Non-Authoritative-Reason: Orbverse ad blocker\n\n",
+            kStatus, new_url.spec().c_str())));
+    head->encoded_data_length = 0;
+    client_->OnReceiveRedirect(*redirect_, std::move(head));
+  }
+
+  mojo::Remote<network::mojom::URLLoaderClient> client_;
+  mojo::Remote<network::mojom::URLLoaderFactory> target_factory_;
+  mojo::Remote<network::mojom::URLLoader> target_loader_;
+  const int32_t request_id_;
+  const uint32_t options_;
+  network::ResourceRequest request_;
+  const net::MutableNetworkTrafficAnnotationTag traffic_annotation_;
+  std::optional<net::RedirectInfo> redirect_;
+  std::optional<net::RequestPriority> priority_;
+  int32_t intra_priority_value_ = 0;
+};
+
+// `$csp` (docs/ADBLOCK-PLAN.md 2.5): sits between the network and the
+// client of a document or frame load and adds a Content-Security-Policy
+// header to the response, re-parsed by the network service so the browser
+// enforces it. Everything else passes through unchanged. Deletes itself
+// when either side disconnects.
+class CspInjectingClient : public network::mojom::URLLoaderClient {
+ public:
+  // Returns the client end to give to the next factory.
+  static mojo::PendingRemote<network::mojom::URLLoaderClient> Wrap(
+      mojo::PendingRemote<network::mojom::URLLoaderClient> client,
+      const GURL& url,
+      std::string csp) {
+    mojo::PendingRemote<network::mojom::URLLoaderClient> remote;
+    new CspInjectingClient(std::move(client),
+                           remote.InitWithNewPipeAndPassReceiver(), url,
+                           std::move(csp));
+    return remote;
+  }
+
+  CspInjectingClient(const CspInjectingClient&) = delete;
+  CspInjectingClient& operator=(const CspInjectingClient&) = delete;
+
+  // network::mojom::URLLoaderClient:
+  void OnReceiveEarlyHints(network::mojom::EarlyHintsPtr early_hints) override {
+    client_->OnReceiveEarlyHints(std::move(early_hints));
+  }
+  void OnReceiveResponse(
+      network::mojom::URLResponseHeadPtr head,
+      mojo::ScopedDataPipeConsumerHandle body,
+      std::optional<mojo_base::BigBuffer> cached_metadata) override {
+    if (!head->headers || csp_.empty()) {
+      client_->OnReceiveResponse(std::move(head), std::move(body),
+                                 std::move(cached_metadata));
+      return;
+    }
+    auto headers = base::MakeRefCounted<net::HttpResponseHeaders>(
+        head->headers->raw_headers());
+    headers->AddHeader("Content-Security-Policy", csp_);
+    head->headers = headers;
+    // Hold later messages (OnComplete, ...) until the response is passed on.
+    receiver_.Pause();
+    content::GetNetworkService()->ParseHeaders(
+        url_, std::move(headers),
+        base::BindOnce(&CspInjectingClient::OnParsed,
+                       weak_factory_.GetWeakPtr(), std::move(head),
+                       std::move(body), std::move(cached_metadata)));
+  }
+  void OnReceiveRedirect(const net::RedirectInfo& redirect_info,
+                         network::mojom::URLResponseHeadPtr head) override {
+    url_ = redirect_info.new_url;
+    client_->OnReceiveRedirect(redirect_info, std::move(head));
+  }
+  void OnUploadProgress(int64_t current_position,
+                        int64_t total_size,
+                        OnUploadProgressCallback callback) override {
+    client_->OnUploadProgress(current_position, total_size,
+                              std::move(callback));
+  }
+  void OnTransferSizeUpdated(int32_t transfer_size_diff) override {
+    client_->OnTransferSizeUpdated(transfer_size_diff);
+  }
+  void OnComplete(const network::URLLoaderCompletionStatus& status) override {
+    client_->OnComplete(status);
+  }
+
+ private:
+  CspInjectingClient(
+      mojo::PendingRemote<network::mojom::URLLoaderClient> client,
+      mojo::PendingReceiver<network::mojom::URLLoaderClient> receiver,
+      const GURL& url,
+      std::string csp)
+      : client_(std::move(client)),
+        receiver_(this, std::move(receiver)),
+        url_(url),
+        csp_(std::move(csp)) {
+    client_.set_disconnect_handler(base::BindOnce(
+        &CspInjectingClient::Destroy, base::Unretained(this)));
+    receiver_.set_disconnect_handler(base::BindOnce(
+        &CspInjectingClient::Destroy, base::Unretained(this)));
+  }
+  ~CspInjectingClient() override = default;
+
+  void OnParsed(network::mojom::URLResponseHeadPtr head,
+                mojo::ScopedDataPipeConsumerHandle body,
+                std::optional<mojo_base::BigBuffer> cached_metadata,
+                network::mojom::ParsedHeadersPtr parsed_headers) {
+    head->parsed_headers = std::move(parsed_headers);
+    client_->OnReceiveResponse(std::move(head), std::move(body),
+                               std::move(cached_metadata));
+    receiver_.Resume();
+  }
+
+  void Destroy() { delete this; }
+
+  mojo::Remote<network::mojom::URLLoaderClient> client_;
+  mojo::Receiver<network::mojom::URLLoaderClient> receiver_;
+  GURL url_;
+  const std::string csp_;
+  base::WeakPtrFactory<CspInjectingClient> weak_factory_{this};
+};
+
+bool CanRewriteUrl(const network::ResourceRequest& request) {
+  const std::string method = base::ToUpperASCII(request.method);
+  if (method != "GET" && method != "HEAD" && method != "OPTIONS") {
+    return false;
+  }
+  // A page that asked not to follow redirects would see ours; navigations
+  // follow them through the navigation loader.
+  return request.mode == network::mojom::RequestMode::kNavigate ||
+         request.redirect_mode == network::mojom::RedirectMode::kFollow;
+}
+
 }  // namespace
 
 struct AdblockProxyingURLLoaderFactory::PendingRequest {
@@ -230,8 +468,32 @@ void AdblockProxyingURLLoaderFactory::CreateLoaderAndStart(
   const GURL& url = request.url;
   // Quick skips: no engine call (docs/ADBLOCK-PLAN.md 2.5 step 1).
   if (!service || !profile_ || !service->IsEnabled() ||
-      !IsBlockableScheme(url) || request.is_outermost_main_frame) {
+      !IsBlockableScheme(url)) {
     Forward(std::move(pending));
+    return;
+  }
+  if (request.is_outermost_main_frame) {
+    // Top-level pages are never blocked here (document rules run in the
+    // navigation throttle); only `$csp` rules apply. GetCsp() answers at
+    // once while the engine is still loading, so this never waits.
+    if (!service->engine_ready() || !url.SchemeIsHTTPOrHTTPS() ||
+        !orbverse::protections::IsEnabled(
+            profile_.get(), url,
+            orbverse::protections::Feature::kAdsAndTrackers)) {
+      Forward(std::move(pending));
+      return;
+    }
+    RequestInfo info;
+    info.url = url.spec();
+    info.host = std::string(url.host());
+    info.source_host = info.host;
+    info.request_type = "document";
+    info.method = base::ToLowerASCII(request.method);
+    const uint64_t id = next_id_++;
+    pending_[id] = std::move(pending);
+    service->GetCsp(info,
+                    base::BindOnce(&AdblockProxyingURLLoaderFactory::OnCsp,
+                                   weak_factory_.GetWeakPtr(), id));
     return;
   }
 
@@ -307,6 +569,27 @@ void AdblockProxyingURLLoaderFactory::OnChecked(uint64_t id,
   const bool redirect = applies && !result.redirect.empty();
   const bool block = applies && result.block;
   if (!block && !redirect) {
+    if (ads_blocked_on_site && !result.rewritten_url.empty() &&
+        CanRewriteUrl(pending->request)) {
+      const GURL rewritten(result.rewritten_url);
+      if (rewritten.is_valid() && rewritten != pending->request.url &&
+          rewritten.host() == pending->request.url.host() &&
+          rewritten.scheme() == pending->request.url.scheme() &&
+          target_factory_.is_bound() && target_factory_.is_connected()) {
+        mojo::PendingRemote<network::mojom::URLLoaderFactory> clone;
+        target_factory_->Clone(clone.InitWithNewPipeAndPassReceiver());
+        RemoveParamRedirectLoader::Start(
+            std::move(pending->loader_receiver), std::move(pending->client),
+            std::move(clone), pending->request_id, pending->options,
+            pending->request, pending->traffic_annotation, rewritten);
+        return;
+      }
+    }
+    if (ads_blocked_on_site && !result.csp.empty()) {
+      pending->client = CspInjectingClient::Wrap(
+          std::move(pending->client), pending->request.url,
+          std::move(result.csp));
+    }
     Forward(std::move(pending));
     return;
   }
@@ -334,6 +617,20 @@ void AdblockProxyingURLLoaderFactory::OnChecked(uint64_t id,
       ShouldCollapse(pending->request.destination);
   mojo::Remote<network::mojom::URLLoaderClient>(std::move(pending->client))
       ->OnComplete(status);
+}
+
+void AdblockProxyingURLLoaderFactory::OnCsp(uint64_t id, std::string csp) {
+  auto it = pending_.find(id);
+  if (it == pending_.end()) {
+    return;
+  }
+  std::unique_ptr<PendingRequest> pending = std::move(it->second);
+  pending_.erase(it);
+  if (!csp.empty()) {
+    pending->client = CspInjectingClient::Wrap(
+        std::move(pending->client), pending->request.url, std::move(csp));
+  }
+  Forward(std::move(pending));
 }
 
 void AdblockProxyingURLLoaderFactory::Forward(

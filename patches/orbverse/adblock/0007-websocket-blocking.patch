@@ -1,0 +1,63 @@
+Orbverse adblock: WebSocket blocking (docs/ADBLOCK-PLAN.md 2.5).
+
+WebSockets do not go through URLLoaderFactory, so the ad blocker's
+AdblockWebSocketGate (src-overlay chrome/browser/orbverse/adblock) is asked
+in WillInterceptWebSocket() / CreateWebSocket(). It checks the address on
+the engine sequence and either drops the connection (blocked) or re-enters
+CreateWebSocket(), which then proxies through the extensions webRequest API
+as before, or connects directly when no extension proxies the frame (the
+same call content makes when nothing intercepts).
+
+--- a/chrome/browser/chrome_content_browser_client.cc
++++ b/chrome/browser/chrome_content_browser_client.cc
+@@ -140,6 +140,7 @@
+ #include "chrome/browser/net/profile_network_context_service_factory.h"
+ #include "chrome/browser/net/system_network_context_manager.h"
+ #include "chrome/browser/orbverse/adblock/adblock_proxying_url_loader_factory.h"  // nogncheck
++#include "chrome/browser/orbverse/adblock/adblock_websocket_gate.h"  // nogncheck
+ #include "chrome/browser/optimization_guide/optimization_guide_keyed_service.h"
+ #include "chrome/browser/optimization_guide/optimization_guide_keyed_service_factory.h"
+ #include "chrome/browser/payments/payment_request_display_manager_factory.h"
+@@ -7173,6 +7174,11 @@
+ 
+ bool ChromeContentBrowserClient::WillInterceptWebSocket(
+     content::RenderFrameHost* frame) {
++  // ORBVERSE: the built-in ad blocker checks WebSockets too
++  // (docs/ADBLOCK-PLAN.md 2.5).
++  if (orbverse_adblock::AdblockWebSocketGate::WantsToIntercept(frame)) {
++    return true;
++  }
+ #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+   if (!frame) {
+     return false;
+@@ -7215,6 +7221,15 @@
+     mojo::PendingRemote<network::mojom::WebSocketHandshakeClient>
+         handshake_client,
+     content::ContentBrowserClient::WebSocketOptions options) {
++  // ORBVERSE: the built-in ad blocker checks the address first; if it allows
++  // the socket, it calls this function again and the code below runs.
++  if (orbverse_adblock::AdblockWebSocketGate::Defer(
++          frame, factory, url, site_for_cookies, user_agent, handshake_client,
++          options,
++          base::BindOnce(&ChromeContentBrowserClient::CreateWebSocket,
++                         base::Unretained(this)))) {
++    return;
++  }
+ #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+   // TODO(crbug.com/40195467): Request w/o a frame also should be proxied.
+   if (!frame) {
+@@ -7225,6 +7240,14 @@
+           frame->GetBrowserContext());
+ 
+   CHECK(web_request_api, base::NotFatalUntil::M163);
++  // ORBVERSE: intercepted only for the ad blocker (no extension proxies this
++  // frame): connect directly, as content does when nothing intercepts.
++  if (!web_request_api->MayHaveProxiesForFrame(frame)) {
++    std::move(factory).Run(url, {}, std::move(handshake_client),
++                           mojo::NullRemote(),
++                           std::move(options.header_client));
++    return;
++  }
+   web_request_api->ProxyWebSocket(
+       frame, std::move(factory), url, site_for_cookies, user_agent,
+       std::move(handshake_client), std::move(options.header_client));
