@@ -1,0 +1,36 @@
+# ORBVERSE search (docs/SEARCH.md), dark mode passthrough: websites (Google
+# included) get prefers-color-scheme from Settings > Appearance > Mode.
+# Normal windows already do upstream (web contents follow the browser color
+# mode). Private windows follow the device instead upstream, because their
+# frame is always dark; here they follow the Mode choice too (Light / Dark;
+# System keeps the device). No CSS or script is injected into any page.
+diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
+--- a/chrome/browser/chrome_content_browser_client.cc
++++ b/chrome/browser/chrome_content_browser_client.cc
+@@ -4143,6 +4143,26 @@ GetPreferredColorScheme(const WebPreferences& web_prefs,
+       // Incognito contents follow the device color mode by default.
+       preferred_color_scheme = ToBlinkPreferredColorScheme(
+           ui::NativeTheme::GetInstanceForWeb()->preferred_color_scheme());
++      // ORBVERSE (docs/SEARCH.md, dark mode passthrough): Private windows
++      // follow Settings > Appearance > Mode like normal windows. The private
++      // window frame is always dark, so its color mode cannot be used; read
++      // the choice instead (ThemeService redirects to the original
++      // profile). "System" keeps the device color mode above.
++      if (const ThemeService* theme_service =
++              ThemeServiceFactory::GetForProfile(
++                  Profile::FromBrowserContext(
++                      web_contents->GetBrowserContext()))) {
++        switch (theme_service->GetBrowserColorScheme()) {
++          case ThemeService::BrowserColorScheme::kLight:
++            preferred_color_scheme = blink::mojom::PreferredColorScheme::kLight;
++            break;
++          case ThemeService::BrowserColorScheme::kDark:
++            preferred_color_scheme = blink::mojom::PreferredColorScheme::kDark;
++            break;
++          case ThemeService::BrowserColorScheme::kSystem:
++            break;
++        }
++      }
+     } else {
+       // WebUI and regular pages follow the browser theme color mode, provided
+       // by the color provider.
