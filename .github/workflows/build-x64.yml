@@ -4,6 +4,12 @@
 name: build-x64
 on:
   workflow_dispatch:
+    inputs:
+      force_full_build:
+        description: 'Ignore the incremental build cache and build from scratch'
+        type: boolean
+        required: false
+        default: false
   push:
     branches:
       - 'claude/bold-heisenberg-64g1zy'
@@ -22,6 +28,7 @@ on:
       - 'branding/overlay/**'
       - 'src-overlay/**'
       - 'scripts/apply_orbverse.py'
+      - 'scripts/build_cache.py'
       - 'scripts/check_patches.py'
       - 'scripts/orbverse_patchlib.py'
       - 'scripts/test_patch_tooling.py'
@@ -32,6 +39,7 @@ on:
 
 permissions:
   contents: read
+  actions: read   # find and download the build cache of earlier runs
 
 concurrency:
   group: build-x64-${{ github.ref }}
@@ -71,6 +79,11 @@ jobs:
           ORBVERSE_MSIX_IDENTITY_NAME: ${{ vars.ORBVERSE_MSIX_IDENTITY_NAME }}
           ORBVERSE_MSIX_PUBLISHER: ${{ vars.ORBVERSE_MSIX_PUBLISHER }}
           ORBVERSE_MSIX_PUBLISHER_DISPLAY_NAME: ${{ vars.ORBVERSE_MSIX_PUBLISHER_DISPLAY_NAME }}
+          # Incremental build cache (docs/BUILD.md "Incremental builds"):
+          # force_full_build input or "[full build]" in the commit message
+          # bypasses it; repository variable ORBVERSE_BUILD_CACHE=off disables it.
+          ORBVERSE_FORCE_FULL_BUILD: ${{ inputs.force_full_build }}
+          ORBVERSE_BUILD_CACHE: ${{ vars.ORBVERSE_BUILD_CACHE }}
         with:
           finished: false
           from_artifact: false
@@ -95,6 +108,11 @@ jobs:
           ORBVERSE_MSIX_IDENTITY_NAME: ${{ vars.ORBVERSE_MSIX_IDENTITY_NAME }}
           ORBVERSE_MSIX_PUBLISHER: ${{ vars.ORBVERSE_MSIX_PUBLISHER }}
           ORBVERSE_MSIX_PUBLISHER_DISPLAY_NAME: ${{ vars.ORBVERSE_MSIX_PUBLISHER_DISPLAY_NAME }}
+          # Incremental build cache (docs/BUILD.md "Incremental builds"):
+          # force_full_build input or "[full build]" in the commit message
+          # bypasses it; repository variable ORBVERSE_BUILD_CACHE=off disables it.
+          ORBVERSE_FORCE_FULL_BUILD: ${{ inputs.force_full_build }}
+          ORBVERSE_BUILD_CACHE: ${{ vars.ORBVERSE_BUILD_CACHE }}
         with:
           finished: ${{ needs.build-1.outputs.finished }}
           from_artifact: true
@@ -119,6 +137,11 @@ jobs:
           ORBVERSE_MSIX_IDENTITY_NAME: ${{ vars.ORBVERSE_MSIX_IDENTITY_NAME }}
           ORBVERSE_MSIX_PUBLISHER: ${{ vars.ORBVERSE_MSIX_PUBLISHER }}
           ORBVERSE_MSIX_PUBLISHER_DISPLAY_NAME: ${{ vars.ORBVERSE_MSIX_PUBLISHER_DISPLAY_NAME }}
+          # Incremental build cache (docs/BUILD.md "Incremental builds"):
+          # force_full_build input or "[full build]" in the commit message
+          # bypasses it; repository variable ORBVERSE_BUILD_CACHE=off disables it.
+          ORBVERSE_FORCE_FULL_BUILD: ${{ inputs.force_full_build }}
+          ORBVERSE_BUILD_CACHE: ${{ vars.ORBVERSE_BUILD_CACHE }}
         with:
           finished: ${{ needs.build-2.outputs.finished }}
           from_artifact: true
@@ -143,6 +166,11 @@ jobs:
           ORBVERSE_MSIX_IDENTITY_NAME: ${{ vars.ORBVERSE_MSIX_IDENTITY_NAME }}
           ORBVERSE_MSIX_PUBLISHER: ${{ vars.ORBVERSE_MSIX_PUBLISHER }}
           ORBVERSE_MSIX_PUBLISHER_DISPLAY_NAME: ${{ vars.ORBVERSE_MSIX_PUBLISHER_DISPLAY_NAME }}
+          # Incremental build cache (docs/BUILD.md "Incremental builds"):
+          # force_full_build input or "[full build]" in the commit message
+          # bypasses it; repository variable ORBVERSE_BUILD_CACHE=off disables it.
+          ORBVERSE_FORCE_FULL_BUILD: ${{ inputs.force_full_build }}
+          ORBVERSE_BUILD_CACHE: ${{ vars.ORBVERSE_BUILD_CACHE }}
         with:
           finished: ${{ needs.build-3.outputs.finished }}
           from_artifact: true
@@ -167,6 +195,11 @@ jobs:
           ORBVERSE_MSIX_IDENTITY_NAME: ${{ vars.ORBVERSE_MSIX_IDENTITY_NAME }}
           ORBVERSE_MSIX_PUBLISHER: ${{ vars.ORBVERSE_MSIX_PUBLISHER }}
           ORBVERSE_MSIX_PUBLISHER_DISPLAY_NAME: ${{ vars.ORBVERSE_MSIX_PUBLISHER_DISPLAY_NAME }}
+          # Incremental build cache (docs/BUILD.md "Incremental builds"):
+          # force_full_build input or "[full build]" in the commit message
+          # bypasses it; repository variable ORBVERSE_BUILD_CACHE=off disables it.
+          ORBVERSE_FORCE_FULL_BUILD: ${{ inputs.force_full_build }}
+          ORBVERSE_BUILD_CACHE: ${{ vars.ORBVERSE_BUILD_CACHE }}
         with:
           finished: ${{ needs.build-4.outputs.finished }}
           from_artifact: true
@@ -191,6 +224,11 @@ jobs:
           ORBVERSE_MSIX_IDENTITY_NAME: ${{ vars.ORBVERSE_MSIX_IDENTITY_NAME }}
           ORBVERSE_MSIX_PUBLISHER: ${{ vars.ORBVERSE_MSIX_PUBLISHER }}
           ORBVERSE_MSIX_PUBLISHER_DISPLAY_NAME: ${{ vars.ORBVERSE_MSIX_PUBLISHER_DISPLAY_NAME }}
+          # Incremental build cache (docs/BUILD.md "Incremental builds"):
+          # force_full_build input or "[full build]" in the commit message
+          # bypasses it; repository variable ORBVERSE_BUILD_CACHE=off disables it.
+          ORBVERSE_FORCE_FULL_BUILD: ${{ inputs.force_full_build }}
+          ORBVERSE_BUILD_CACHE: ${{ vars.ORBVERSE_BUILD_CACHE }}
         with:
           finished: ${{ needs.build-5.outputs.finished }}
           from_artifact: true
@@ -215,6 +253,11 @@ jobs:
           ORBVERSE_MSIX_IDENTITY_NAME: ${{ vars.ORBVERSE_MSIX_IDENTITY_NAME }}
           ORBVERSE_MSIX_PUBLISHER: ${{ vars.ORBVERSE_MSIX_PUBLISHER }}
           ORBVERSE_MSIX_PUBLISHER_DISPLAY_NAME: ${{ vars.ORBVERSE_MSIX_PUBLISHER_DISPLAY_NAME }}
+          # Incremental build cache (docs/BUILD.md "Incremental builds"):
+          # force_full_build input or "[full build]" in the commit message
+          # bypasses it; repository variable ORBVERSE_BUILD_CACHE=off disables it.
+          ORBVERSE_FORCE_FULL_BUILD: ${{ inputs.force_full_build }}
+          ORBVERSE_BUILD_CACHE: ${{ vars.ORBVERSE_BUILD_CACHE }}
         with:
           finished: ${{ needs.build-6.outputs.finished }}
           from_artifact: true
@@ -239,6 +282,11 @@ jobs:
           ORBVERSE_MSIX_IDENTITY_NAME: ${{ vars.ORBVERSE_MSIX_IDENTITY_NAME }}
           ORBVERSE_MSIX_PUBLISHER: ${{ vars.ORBVERSE_MSIX_PUBLISHER }}
           ORBVERSE_MSIX_PUBLISHER_DISPLAY_NAME: ${{ vars.ORBVERSE_MSIX_PUBLISHER_DISPLAY_NAME }}
+          # Incremental build cache (docs/BUILD.md "Incremental builds"):
+          # force_full_build input or "[full build]" in the commit message
+          # bypasses it; repository variable ORBVERSE_BUILD_CACHE=off disables it.
+          ORBVERSE_FORCE_FULL_BUILD: ${{ inputs.force_full_build }}
+          ORBVERSE_BUILD_CACHE: ${{ vars.ORBVERSE_BUILD_CACHE }}
         with:
           finished: ${{ needs.build-7.outputs.finished }}
           from_artifact: true
@@ -263,6 +311,11 @@ jobs:
           ORBVERSE_MSIX_IDENTITY_NAME: ${{ vars.ORBVERSE_MSIX_IDENTITY_NAME }}
           ORBVERSE_MSIX_PUBLISHER: ${{ vars.ORBVERSE_MSIX_PUBLISHER }}
           ORBVERSE_MSIX_PUBLISHER_DISPLAY_NAME: ${{ vars.ORBVERSE_MSIX_PUBLISHER_DISPLAY_NAME }}
+          # Incremental build cache (docs/BUILD.md "Incremental builds"):
+          # force_full_build input or "[full build]" in the commit message
+          # bypasses it; repository variable ORBVERSE_BUILD_CACHE=off disables it.
+          ORBVERSE_FORCE_FULL_BUILD: ${{ inputs.force_full_build }}
+          ORBVERSE_BUILD_CACHE: ${{ vars.ORBVERSE_BUILD_CACHE }}
         with:
           finished: ${{ needs.build-8.outputs.finished }}
           from_artifact: true
@@ -287,6 +340,11 @@ jobs:
           ORBVERSE_MSIX_IDENTITY_NAME: ${{ vars.ORBVERSE_MSIX_IDENTITY_NAME }}
           ORBVERSE_MSIX_PUBLISHER: ${{ vars.ORBVERSE_MSIX_PUBLISHER }}
           ORBVERSE_MSIX_PUBLISHER_DISPLAY_NAME: ${{ vars.ORBVERSE_MSIX_PUBLISHER_DISPLAY_NAME }}
+          # Incremental build cache (docs/BUILD.md "Incremental builds"):
+          # force_full_build input or "[full build]" in the commit message
+          # bypasses it; repository variable ORBVERSE_BUILD_CACHE=off disables it.
+          ORBVERSE_FORCE_FULL_BUILD: ${{ inputs.force_full_build }}
+          ORBVERSE_BUILD_CACHE: ${{ vars.ORBVERSE_BUILD_CACHE }}
         with:
           finished: ${{ needs.build-9.outputs.finished }}
           from_artifact: true
@@ -311,6 +369,11 @@ jobs:
           ORBVERSE_MSIX_IDENTITY_NAME: ${{ vars.ORBVERSE_MSIX_IDENTITY_NAME }}
           ORBVERSE_MSIX_PUBLISHER: ${{ vars.ORBVERSE_MSIX_PUBLISHER }}
           ORBVERSE_MSIX_PUBLISHER_DISPLAY_NAME: ${{ vars.ORBVERSE_MSIX_PUBLISHER_DISPLAY_NAME }}
+          # Incremental build cache (docs/BUILD.md "Incremental builds"):
+          # force_full_build input or "[full build]" in the commit message
+          # bypasses it; repository variable ORBVERSE_BUILD_CACHE=off disables it.
+          ORBVERSE_FORCE_FULL_BUILD: ${{ inputs.force_full_build }}
+          ORBVERSE_BUILD_CACHE: ${{ vars.ORBVERSE_BUILD_CACHE }}
         with:
           finished: ${{ needs.build-10.outputs.finished }}
           from_artifact: true
@@ -335,6 +398,11 @@ jobs:
           ORBVERSE_MSIX_IDENTITY_NAME: ${{ vars.ORBVERSE_MSIX_IDENTITY_NAME }}
           ORBVERSE_MSIX_PUBLISHER: ${{ vars.ORBVERSE_MSIX_PUBLISHER }}
           ORBVERSE_MSIX_PUBLISHER_DISPLAY_NAME: ${{ vars.ORBVERSE_MSIX_PUBLISHER_DISPLAY_NAME }}
+          # Incremental build cache (docs/BUILD.md "Incremental builds"):
+          # force_full_build input or "[full build]" in the commit message
+          # bypasses it; repository variable ORBVERSE_BUILD_CACHE=off disables it.
+          ORBVERSE_FORCE_FULL_BUILD: ${{ inputs.force_full_build }}
+          ORBVERSE_BUILD_CACHE: ${{ vars.ORBVERSE_BUILD_CACHE }}
         with:
           finished: ${{ needs.build-11.outputs.finished }}
           from_artifact: true
@@ -359,6 +427,11 @@ jobs:
           ORBVERSE_MSIX_IDENTITY_NAME: ${{ vars.ORBVERSE_MSIX_IDENTITY_NAME }}
           ORBVERSE_MSIX_PUBLISHER: ${{ vars.ORBVERSE_MSIX_PUBLISHER }}
           ORBVERSE_MSIX_PUBLISHER_DISPLAY_NAME: ${{ vars.ORBVERSE_MSIX_PUBLISHER_DISPLAY_NAME }}
+          # Incremental build cache (docs/BUILD.md "Incremental builds"):
+          # force_full_build input or "[full build]" in the commit message
+          # bypasses it; repository variable ORBVERSE_BUILD_CACHE=off disables it.
+          ORBVERSE_FORCE_FULL_BUILD: ${{ inputs.force_full_build }}
+          ORBVERSE_BUILD_CACHE: ${{ vars.ORBVERSE_BUILD_CACHE }}
         with:
           finished: ${{ needs.build-12.outputs.finished }}
           from_artifact: true
@@ -383,6 +456,11 @@ jobs:
           ORBVERSE_MSIX_IDENTITY_NAME: ${{ vars.ORBVERSE_MSIX_IDENTITY_NAME }}
           ORBVERSE_MSIX_PUBLISHER: ${{ vars.ORBVERSE_MSIX_PUBLISHER }}
           ORBVERSE_MSIX_PUBLISHER_DISPLAY_NAME: ${{ vars.ORBVERSE_MSIX_PUBLISHER_DISPLAY_NAME }}
+          # Incremental build cache (docs/BUILD.md "Incremental builds"):
+          # force_full_build input or "[full build]" in the commit message
+          # bypasses it; repository variable ORBVERSE_BUILD_CACHE=off disables it.
+          ORBVERSE_FORCE_FULL_BUILD: ${{ inputs.force_full_build }}
+          ORBVERSE_BUILD_CACHE: ${{ vars.ORBVERSE_BUILD_CACHE }}
         with:
           finished: ${{ needs.build-13.outputs.finished }}
           from_artifact: true
@@ -407,6 +485,11 @@ jobs:
           ORBVERSE_MSIX_IDENTITY_NAME: ${{ vars.ORBVERSE_MSIX_IDENTITY_NAME }}
           ORBVERSE_MSIX_PUBLISHER: ${{ vars.ORBVERSE_MSIX_PUBLISHER }}
           ORBVERSE_MSIX_PUBLISHER_DISPLAY_NAME: ${{ vars.ORBVERSE_MSIX_PUBLISHER_DISPLAY_NAME }}
+          # Incremental build cache (docs/BUILD.md "Incremental builds"):
+          # force_full_build input or "[full build]" in the commit message
+          # bypasses it; repository variable ORBVERSE_BUILD_CACHE=off disables it.
+          ORBVERSE_FORCE_FULL_BUILD: ${{ inputs.force_full_build }}
+          ORBVERSE_BUILD_CACHE: ${{ vars.ORBVERSE_BUILD_CACHE }}
         with:
           finished: ${{ needs.build-14.outputs.finished }}
           from_artifact: true
@@ -431,6 +514,11 @@ jobs:
           ORBVERSE_MSIX_IDENTITY_NAME: ${{ vars.ORBVERSE_MSIX_IDENTITY_NAME }}
           ORBVERSE_MSIX_PUBLISHER: ${{ vars.ORBVERSE_MSIX_PUBLISHER }}
           ORBVERSE_MSIX_PUBLISHER_DISPLAY_NAME: ${{ vars.ORBVERSE_MSIX_PUBLISHER_DISPLAY_NAME }}
+          # Incremental build cache (docs/BUILD.md "Incremental builds"):
+          # force_full_build input or "[full build]" in the commit message
+          # bypasses it; repository variable ORBVERSE_BUILD_CACHE=off disables it.
+          ORBVERSE_FORCE_FULL_BUILD: ${{ inputs.force_full_build }}
+          ORBVERSE_BUILD_CACHE: ${{ vars.ORBVERSE_BUILD_CACHE }}
         with:
           finished: ${{ needs.build-15.outputs.finished }}
           from_artifact: true

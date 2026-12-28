@@ -10,6 +10,11 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: Record job start (stage time budget for the build cache)
+      shell: pwsh
+      run: |
+        "ORBVERSE_JOB_START_MS=$([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())" >> $env:GITHUB_ENV
+
     - name: Disk report (job start)
       shell: pwsh
       run: Get-PSDrive -PSProvider FileSystem | Format-Table Name, @{n='UsedGB';e={[math]::Round($_.Used/1GB,1)}}, @{n='FreeGB';e={[math]::Round($_.Free/1GB,1)}}, Root -AutoSize

@@ -9,6 +9,10 @@ inputs:
   from_artifact:
     description: If a previous stage already uploaded build artifacts, the stage will resume building
     required: true
+  github-token:
+    description: Token to find and download the build cache of earlier runs (needs actions read)
+    required: false
+    default: ${{ github.token }}
 outputs:
   finished:
     description: Whether the build has finished (installer and zip uploaded)

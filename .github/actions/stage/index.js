@@ -4,7 +4,13 @@
 //
 // Adapted for ORBVERSE from ungoogled-chromium-windows .github/actions/stage.
 // ORBVERSE changes: C:\orbverse root, orbverse_* artifact names, disk reports,
-// x64 only, intermediate artifact deleted once the build has finished.
+// x64 only, intermediate artifact deleted once the build has finished,
+// incremental build cache (scripts/build_cache.py, docs/BUILD.md
+// "Incremental builds"): stage 1 may restore the tree of an earlier build,
+// the finishing stage uploads its tree as the next cache.
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { spawn } from 'node:child_process';
 import * as core from '@actions/core';
 import * as io from '@actions/io';
 import * as exec from '@actions/exec';
@@ -15,6 +21,19 @@ const BUILD_TIMEOUT_EXIT_CODE = 124;
 const ROOT = 'C:\\orbverse';
 const STATE_ARTIFACT = 'build-artifact';
 const FINAL_ARTIFACT = 'orbverse-x64';
+const CACHE_DIR = `${ROOT}\\build\\orbverse-cache`;
+// GitHub allows 1-90 days for public repositories (upload-artifact docs);
+// a larger value is capped by the repository setting.
+const CACHE_RETENTION_DAYS = 90;
+// Split the cache archive into volumes (no single huge file in the artifact).
+const CACHE_VOLUME = '4g';
+// Job limit (timeout-minutes in build-x64.yml) and safety margin.
+const JOB_LIMIT_MIN = 360;
+const JOB_MARGIN_MIN = 15;
+// Do not start packing the cache with less time left than this.
+const CACHE_MIN_REMAINING_MIN = 75;
+const CACHE_MIN_FREE_GB = 60;
+const STAGE_START_MS = Date.now();
 
 async function diskReport(label) {
     await exec.exec('pwsh', ['-NoProfile', '-Command',
@@ -42,6 +61,234 @@ async function uploadWithRetry(artifact, name, files, rootDir) {
     throw new Error(`Upload of artifact ${name} failed 5 times`);
 }
 
+function jobStartMs() {
+    // Set by the prepare action (first step of the job).
+    const v = Number(process.env.ORBVERSE_JOB_START_MS);
+    return Number.isFinite(v) && v > 0 ? v : STAGE_START_MS;
+}
+
+function jobDeadlineMs() {
+    return jobStartMs() + (JOB_LIMIT_MIN - JOB_MARGIN_MIN) * 60 * 1000;
+}
+
+function minutesLeft() {
+    return Math.floor((jobDeadlineMs() - Date.now()) / 60000);
+}
+
+function freeGB(dir) {
+    try {
+        const st = fs.statfsSync(dir);
+        return (st.bavail * st.bsize) / 2 ** 30;
+    } catch (e) {
+        return -1;
+    }
+}
+
+// The drive (C: or D:) with the most free space, for large temporary archives.
+function roomiestDir(name) {
+    const candidates = [`C:\\${name}`];
+    if (fs.existsSync('D:\\')) {
+        candidates.push(`D:\\${name}`);
+    }
+    let best = candidates[0];
+    let bestFree = -1;
+    for (const dir of candidates) {
+        const free = freeGB(dir.slice(0, 3));
+        console.log(`[orbverse-cache] ${dir.slice(0, 2)} free: ${free.toFixed(1)} GiB`);
+        if (free > bestFree) {
+            best = dir;
+            bestFree = free;
+        }
+    }
+    return {dir: best, free: bestFree};
+}
+
+async function python(args, extra = {}) {
+    return await exec.getExecOutput('python', args, {cwd: ROOT, ignoreReturnCode: true, ...extra});
+}
+
+// Runs a command; kills its process tree at deadlineMs. Resolves the exit code.
+function runUntil(cmd, args, deadlineMs) {
+    return new Promise((resolve, reject) => {
+        const child = spawn(cmd, args, {stdio: 'inherit', windowsHide: true});
+        const timer = setTimeout(() => {
+            console.error(`[orbverse-cache] ${cmd} ran past the deadline; killing it`);
+            spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], {stdio: 'inherit'});
+        }, Math.max(0, deadlineMs - Date.now()));
+        child.on('error', e => { clearTimeout(timer); reject(e); });
+        child.on('exit', code => { clearTimeout(timer); resolve(code === null ? -1 : code); });
+    });
+}
+
+async function summary(line) {
+    console.log(line);
+    try {
+        await core.summary.addRaw(line + '\n\n').write();
+    } catch (e) {
+        // no step summary outside Actions
+    }
+}
+
+// Most recent unexpired cache artifact with exactly this name (the name holds
+// the cache key) from another run on the same branch.
+async function findCacheArtifact(name, token) {
+    const api = process.env.GITHUB_API_URL || 'https://api.github.com';
+    const repo = process.env.GITHUB_REPOSITORY;
+    const url = `${api}/repos/${repo}/actions/artifacts?per_page=100&name=${encodeURIComponent(name)}`;
+    const resp = await fetch(url, {headers: {
+        'Authorization': `Bearer ${token}`,
+        'Accept': 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+    }});
+    if (!resp.ok) {
+        throw new Error(`artifact list failed: HTTP ${resp.status}`);
+    }
+    const body = await resp.json();
+    const branch = process.env.GITHUB_REF_NAME;
+    const thisRun = String(process.env.GITHUB_RUN_ID);
+    const hits = (body.artifacts || []).filter(a => a.name === name && !a.expired &&
+        a.workflow_run && a.workflow_run.head_branch === branch &&
+        String(a.workflow_run.id) !== thisRun);
+    hits.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+    return hits.length ? {id: hits[0].id, runId: hits[0].workflow_run.id,
+        sha: hits[0].workflow_run.head_sha, size: hits[0].size_in_bytes} : null;
+}
+
+async function removeTree() {
+    await io.rmRF(`${ROOT}\\build\\src`);
+    await io.rmRF(CACHE_DIR);
+}
+
+// Stage 1: restore the cache of an earlier build if one fits exactly.
+// Returns 'incremental' or 'full'. Never throws: any problem = full build.
+async function tryRestoreCache(token) {
+    let dl = null;
+    try {
+        const decide = await python(['scripts/build_cache.py', 'decide']);
+        const dec = JSON.parse(decide.stdout.trim().split('\n').pop());
+        if (dec.mode !== 'try-cache') {
+            await summary(`**Build path: FULL** (${dec.reason})`);
+            return 'full';
+        }
+        const keyOut = await python(['scripts/build_cache.py', 'key'], {silent: true});
+        if (keyOut.exitCode !== 0) {
+            throw new Error(`cache key failed: ${keyOut.stderr}`);
+        }
+        const key = JSON.parse(keyOut.stdout.trim().split('\n').pop());
+        console.log(`[orbverse-cache] key ${key.key}: ${JSON.stringify(key.components)}`);
+        const found = await findCacheArtifact(key.name, token);
+        if (!found) {
+            await summary(`**Build path: FULL** (no cache artifact \`${key.name}\` on this branch)`);
+            return 'full';
+        }
+        console.log(`[orbverse-cache] using ${key.name} from run ${found.runId} ` +
+            `(commit ${found.sha}, ${(found.size / 2 ** 30).toFixed(1)} GiB)`);
+        dl = roomiestDir('orbverse-cache-dl').dir;
+        const dlCode = await exec.exec(process.execPath, [`${import.meta.dirname}\\download.js`,
+            key.name, dl, String(found.runId)], {ignoreReturnCode: true,
+            env: {...process.env, ORBVERSE_GH_TOKEN: token}});
+        if (dlCode !== 0) {
+            throw new Error('cache download failed');
+        }
+        await diskReport('after cache download');
+        const first = fs.readdirSync(dl).filter(f => /^build-cache\.zip\.001$/.test(f));
+        if (first.length !== 1) {
+            throw new Error(`cache artifact has no build-cache.zip.001: ${fs.readdirSync(dl)}`);
+        }
+        const x = await exec.exec('7z', ['x', path.join(dl, first[0]), `-o${ROOT}\\build`, '-y'],
+            {ignoreReturnCode: true, silent: true});
+        await io.rmRF(dl);
+        dl = null;
+        if (x !== 0) {
+            throw new Error(`7z extract failed (${x})`);
+        }
+        await diskReport('after cache unpack');
+        const restore = await python(['scripts/build_cache.py', 'restore', '--build', `${ROOT}\\build`]);
+        if (restore.exitCode !== 0) {
+            throw new Error(`build_cache.py restore failed (${restore.exitCode})`);
+        }
+        const stats = restore.stdout.split('\n').find(l => l.includes('[orbverse-cache] restored'));
+        await summary(`**Build path: INCREMENTAL** from run ${found.runId} (commit ${found.sha}). ` +
+            (stats || ''));
+        return 'incremental';
+    } catch (e) {
+        core.warning(`[orbverse-cache] cache not usable, falling back to a full build: ${e.message}`);
+        await removeTree();
+        if (dl) {
+            await io.rmRF(dl);
+        }
+        await summary(`**Build path: FULL** (cache restore failed: ${e.message})`);
+        return 'full';
+    }
+}
+
+// Finishing stage: upload build/src + build/orbverse-cache as the next cache.
+// Never throws and never runs past the job deadline.
+async function produceCache(artifact) {
+    let out = null;
+    try {
+        if (['off', 'false', '0'].includes(String(process.env.ORBVERSE_BUILD_CACHE || '').toLowerCase())) {
+            console.log('[orbverse-cache] ORBVERSE_BUILD_CACHE is off; not caching');
+            return;
+        }
+        if (!fs.existsSync(path.join(CACHE_DIR, 'manifest.json'))) {
+            await summary('Build cache: not saved (no manifest: tree not prepared for caching)');
+            return;
+        }
+        const nameOut = await python(['scripts/build_cache.py', 'name', '--build', `${ROOT}\\build`]);
+        if (nameOut.exitCode !== 0) {
+            await summary('Build cache: not saved (key changed during the relay, see log)');
+            return;
+        }
+        const name = nameOut.stdout.trim().split('\n').pop().trim();
+        const left = minutesLeft();
+        if (left < CACHE_MIN_REMAINING_MIN) {
+            await summary(`Build cache: not saved (only ${left} min left in this job; ` +
+                `next build of this version will be full)`);
+            return;
+        }
+        const room = roomiestDir('orbverse-cache-pack');
+        if (room.free < CACHE_MIN_FREE_GB) {
+            await summary(`Build cache: not saved (only ${room.free.toFixed(0)} GiB free)`);
+            return;
+        }
+        out = room.dir;
+        await io.mkdirP(out);
+        // Upload needs time too: give 7z at most 60 % of what is left.
+        const packDeadline = Date.now() + Math.floor((jobDeadlineMs() - Date.now()) * 0.6);
+        const code = await runUntil('7z', ['a', '-tzip', path.join(out, 'build-cache.zip'),
+            `${ROOT}\\build\\src`, CACHE_DIR, '-mx=3', '-mtc=on', `-v${CACHE_VOLUME}`, '-bd'],
+            packDeadline);
+        await diskReport('after cache archive');
+        if (code !== 0) {
+            throw new Error(`7z exited with ${code}`);
+        }
+        fs.copyFileSync(path.join(CACHE_DIR, 'manifest.json'), path.join(out, 'build-cache-manifest.json'));
+        const files = fs.readdirSync(out).map(f => path.join(out, f));
+        const deadline = jobDeadlineMs();
+        const timer = setTimeout(() => {
+            // An unfinished upload never becomes a usable artifact; outputs are
+            // already written, so end the step instead of hitting the job limit.
+            console.error('[orbverse-cache] cache upload ran past the deadline; giving up');
+            process.exit(0);
+        }, Math.max(0, deadline - Date.now()));
+        try {
+            await artifact.uploadArtifact(name, files, out,
+                {retentionDays: CACHE_RETENTION_DAYS, compressionLevel: 0});
+        } finally {
+            clearTimeout(timer);
+        }
+        await summary(`Build cache: saved as \`${name}\` (${files.length} files, ` +
+            `${CACHE_RETENTION_DAYS} days)`);
+    } catch (e) {
+        core.warning(`[orbverse-cache] build cache not saved: ${e.message}`);
+    } finally {
+        if (out) {
+            await io.rmRF(out);
+        }
+    }
+}
+
 async function run() {
     process.on('SIGINT', function() {
     })
@@ -54,7 +301,14 @@ async function run() {
     }
 
     const artifact = new DefaultArtifactClient();
+    const token = core.getInput('github-token');
     await diskReport('stage start');
+
+    // Before the cache key: it includes the pinned libclang bindings version.
+    await exec.exec('python', ['-m', 'pip', 'install', 'httplib2==0.22.0', 'clang==21.1.7'], {
+        cwd: ROOT,
+        ignoreReturnCode: true
+    });
 
     if (from_artifact) {
         await exec.exec(process.execPath, [`${import.meta.dirname}\\download.js`, STATE_ARTIFACT,
@@ -63,12 +317,10 @@ async function run() {
         await exec.exec('7z', ['x', `${ROOT}\\build\\artifacts.zip`, `-o${ROOT}\\build`, '-y']);
         await io.rmRF(`${ROOT}\\build\\artifacts.zip`);
         await diskReport('after unpack');
+    } else {
+        await tryRestoreCache(token);
     }
 
-    await exec.exec('python', ['-m', 'pip', 'install', 'httplib2==0.22.0', 'clang==21.1.7'], {
-        cwd: ROOT,
-        ignoreReturnCode: true
-    });
     const retCode = await exec.exec('python', ['build.py', '--ci', '-j', '2'], {
         cwd: ROOT,
         ignoreReturnCode: true
@@ -90,15 +342,32 @@ async function run() {
         } catch (e) {
             // ignored: stage 1 may finish without a state artifact
         }
+        await produceCache(artifact);
     } else if (retCode === BUILD_TIMEOUT_EXIT_CODE) {
         await new Promise(r => setTimeout(r, 5000));
+        // build/orbverse-cache (build cache metadata) travels with the tree.
+        const parts = [`${ROOT}\\build\\src`];
+        if (fs.existsSync(CACHE_DIR)) {
+            parts.push(CACHE_DIR);
+        }
         await exec.exec('7z', ['a', '-tzip', `${ROOT}\\artifacts.zip`,
-            `${ROOT}\\build\\src`, '-mx=3', '-mtc=on'], {ignoreReturnCode: true});
+            ...parts, '-mx=3', '-mtc=on'], {ignoreReturnCode: true});
         await diskReport('after 7z archive');
         await uploadWithRetry(artifact, STATE_ARTIFACT, [`${ROOT}\\artifacts.zip`], ROOT);
         core.setOutput('finished', false);
     } else {
-        throw new Error(`Build failed with exit code ${retCode}`);
+        let hint = '';
+        try {
+            const m = JSON.parse(fs.readFileSync(path.join(CACHE_DIR, 'manifest.json'), 'utf8'));
+            if (m.generation > 0) {
+                hint = ' (incremental build from the build cache: if this is not a real ' +
+                    'compile error, re-run with force_full_build or "[full build]" in the ' +
+                    'commit message)';
+            }
+        } catch (e) {
+            // no manifest
+        }
+        throw new Error(`Build failed with exit code ${retCode}${hint}`);
     }
 }
 

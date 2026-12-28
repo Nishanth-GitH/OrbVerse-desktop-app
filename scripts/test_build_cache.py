@@ -369,5 +369,30 @@ class PatchPathsTest(unittest.TestCase):
         self.assertTrue(set(check_patches.touched_files(series)) <= touched)
 
 
+class WorkflowTest(unittest.TestCase):
+    """The generated relay wires the build cache in (scripts/gen_workflow.py)."""
+
+    def setUp(self):
+        self.yml = (ROOT / '.github' / 'workflows' / 'build-x64.yml').read_text()
+        self.js = (ROOT / '.github' / 'actions' / 'stage' / 'index.js').read_text()
+
+    def test_force_input_and_permissions(self):
+        self.assertIn('force_full_build:', self.yml)
+        self.assertIn('actions: read', self.yml)
+        self.assertEqual(self.yml.count('ORBVERSE_FORCE_FULL_BUILD: ${{ inputs.force_full_build }}'),
+                         self.yml.count('uses: ./.github/actions/stage'))
+        self.assertIn("- 'scripts/build_cache.py'", self.yml)
+
+    def test_stage_action_uses_same_names_as_python(self):
+        self.assertIn("'build-cache.zip'", self.js)
+        self.assertIn('orbverse-cache', self.js)
+        self.assertEqual(build_cache.CACHE_DIR, 'orbverse-cache')
+        self.assertIn("'scripts/build_cache.py', 'decide'", self.js)
+        self.assertIn("'scripts/build_cache.py', 'restore'", self.js)
+        self.assertIn("'scripts/build_cache.py', 'name'", self.js)
+        # relay state archive carries the cache metadata to the next stage
+        self.assertIn('parts.push(CACHE_DIR)', self.js)
+
+
 if __name__ == '__main__':
     unittest.main()
