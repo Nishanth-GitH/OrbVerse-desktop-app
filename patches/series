@@ -129,3 +129,5 @@ orbverse/search/0001-google-engine.patch
 orbverse/search/0002-same-engines-everywhere.patch
 orbverse/search/0003-ai-mode-off.patch
 orbverse/search/0004-suggestions-on.patch
+orbverse/search/0005-google-params-clean-results.patch
+orbverse/search/0006-settings-search-rows.patch

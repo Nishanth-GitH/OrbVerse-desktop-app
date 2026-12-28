@@ -1,0 +1,129 @@
+# ORBVERSE search (docs/SEARCH.md): two switches on Settings > Search, under
+# the default engine row, standard settings-toggle-button (Orbverse switch
+# style from webui/0005):
+#  * "Show search suggestions" = search.suggest_enabled (already allowlisted
+#    upstream; upstream shows it only under You and Google);
+#  * "Clean results (Web view)" = orbverse.search.google_clean_results,
+#    shown only while the built-in Google engine is the default; allowlisted
+#    for chrome.settingsPrivate.
+# Strings in src-overlay chrome/app/orbverse_search_strings.grdp.
+diff --git a/chrome/app/generated_resources.grd b/chrome/app/generated_resources.grd
+--- a/chrome/app/generated_resources.grd
++++ b/chrome/app/generated_resources.grd
+@@ -383,6 +383,9 @@ are declared in tools/grit/grit_args.gni.
+       <!-- ORBVERSE: protected video (Widevine) strings (docs/WIDEVINE.md) -->
+       <part file="orbverse_media_strings.grdp" />
+ 
++      <!-- ORBVERSE: search strings (docs/SEARCH.md) -->
++      <part file="orbverse_search_strings.grdp" />
++
+       <!-- Strings that are only used when VR devices are supported -->
+       <if expr="enable_vr">
+         <part file="vr_strings.grdp" />
+diff --git a/chrome/browser/extensions/api/settings_private/prefs_util.cc b/chrome/browser/extensions/api/settings_private/prefs_util.cc
+--- a/chrome/browser/extensions/api/settings_private/prefs_util.cc
++++ b/chrome/browser/extensions/api/settings_private/prefs_util.cc
+@@ -67,6 +67,7 @@
+ #include "components/proxy_config/proxy_config_pref_names.h"
+ #include "components/saved_tab_groups/public/pref_names.h"
+ #include "components/search_engines/default_search_manager.h"
++#include "components/search_engines/search_engines_pref_names.h"  // ORBVERSE
+ #include "components/skills/public/skills_prefs.h"
+ #include "components/spellcheck/browser/pref_names.h"
+ #include "components/supervised_user/core/common/pref_names.h"
+@@ -468,6 +469,9 @@ const PrefsUtil::TypedPrefMap& PrefsUtil::GetAllowlistedKeys() {
+   // (Local State, docs/WIDEVINE.md).
+   (*s_allowlist)[orbverse::media::kWidevineEnabledPref] =
+       settings_api::PrefType::kBoolean;
++  // ORBVERSE: Settings > Search, "Clean results (Web view)" (docs/SEARCH.md).
++  (*s_allowlist)[::prefs::kOrbverseGoogleCleanResults] =
++      settings_api::PrefType::kBoolean;
+ #if BUILDFLAG(IS_CHROMEOS)
+   (*s_allowlist)[ash::prefs::kDnsOverHttpsSalt] =
+       settings_api::PrefType::kString;
+diff --git a/chrome/browser/resources/settings/search_page/search_page.html.ts b/chrome/browser/resources/settings/search_page/search_page.html.ts
+--- a/chrome/browser/resources/settings/search_page/search_page.html.ts
++++ b/chrome/browser/resources/settings/search_page/search_page.html.ts
+@@ -86,6 +86,21 @@ export function getHtml(this: SettingsSearchPageElement) {
+       `}
+     ` : ''}
+ 
++    <!-- ORBVERSE (docs/SEARCH.md): search suggestions switch (also under
++         You and Google upstream) and Google "Clean results (Web view)". -->
++    <settings-toggle-button id="orbverseSearchSuggest" class="hr"
++        pref-key="search.suggest_enabled"
++        label="$i18n{orbverseSearchSuggest}"
++        sub-label="$i18n{orbverseSearchSuggestSub}">
++    </settings-toggle-button>
++    ${this.isGoogleDefault_() ? html`
++      <settings-toggle-button id="orbverseGoogleCleanResults" class="hr"
++          pref-key="orbverse.search.google_clean_results"
++          label="$i18n{orbverseGoogleCleanResults}"
++          sub-label="$i18n{orbverseGoogleCleanResultsSub}">
++      </settings-toggle-button>
++    ` : ''}
++
+     ${!this.searchSettingsUpdateEnabled_ ? html`
+       <!-- Manage search engines -->
+       <cr-link-row class="hr" id="enginesSubpageTrigger"
+diff --git a/chrome/browser/resources/settings/search_page/search_page.ts b/chrome/browser/resources/settings/search_page/search_page.ts
+--- a/chrome/browser/resources/settings/search_page/search_page.ts
++++ b/chrome/browser/resources/settings/search_page/search_page.ts
+@@ -16,6 +16,7 @@ import './search_engine_icon.js';
+ import './search_engine_list_dialog.js';
+ import './search_engine_more_engines_dialog.js';
+ import '../settings_page/settings_section.js';
++import '../controls/settings_toggle_button.js';
+ 
+ import {PrefServiceObserverMixinLit} from '/shared/settings/prefs2/pref_service_observer_mixin_lit.js';
+ import type {CrToastElement} from 'chrome://resources/cr_elements/cr_toast/cr_toast.js';
+@@ -168,6 +169,17 @@ export class SettingsSearchPageElement extends SettingsSearchPageElementBase {
+         chrome.settingsPrivate.ControlledBy.USER_POLICY;
+   }
+ 
++  // ORBVERSE (docs/SEARCH.md): "Clean results (Web view)" only changes
++  // engines whose search URL has {orbverse:googleParams} (the built-in
++  // Google engine), so the row shows only while such an engine is the
++  // default. `url` is TemplateURLRef::DisplayURL(), which keeps that
++  // placeholder. (No domain literal here: settings files may be on
++  // domain_substitution.list.)
++  protected isGoogleDefault_(): boolean {
++    return !!this.defaultSearchEngine_ &&
++        this.defaultSearchEngine_.url.includes('{orbverse:googleParams}');
++  }
++
+   protected isDefaultSearchEngineEnforced_(): boolean {
+     return !!this.defaultSearchProviderDataPref_ &&
+         this.defaultSearchProviderDataPref_.enforcement ===
+diff --git a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+--- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
++++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+@@ -4624,6 +4624,20 @@ void AddOrbverseMediaStrings(content::WebUIDataSource* html_source) {
+   html_source->AddLocalizedStrings(kLocalizedStrings);
+ }
+ 
++// ORBVERSE: Settings > Search rows (docs/SEARCH.md). Strings in
++// chrome/app/orbverse_search_strings.grdp.
++void AddOrbverseSearchStrings(content::WebUIDataSource* html_source) {
++  static constexpr webui::LocalizedString kLocalizedStrings[] = {
++      {"orbverseSearchSuggest", IDS_ORBVERSE_SETTINGS_SEARCH_SUGGEST},
++      {"orbverseSearchSuggestSub", IDS_ORBVERSE_SETTINGS_SEARCH_SUGGEST_SUB},
++      {"orbverseGoogleCleanResults",
++       IDS_ORBVERSE_SETTINGS_GOOGLE_CLEAN_RESULTS},
++      {"orbverseGoogleCleanResultsSub",
++       IDS_ORBVERSE_SETTINGS_GOOGLE_CLEAN_RESULTS_SUB},
++  };
++  html_source->AddLocalizedStrings(kLocalizedStrings);
++}
++
+ }  // namespace
+ 
+ extern void AddPrivacySandboxStrings(content::WebUIDataSource* html_source,
+@@ -4666,6 +4680,7 @@ void AddLocalizedStrings(content::WebUIDataSource* html_source,
+   AddPrivacyStrings(html_source, profile);
+   AddOrbverseSecurityStrings(html_source);  // ORBVERSE
+   AddOrbverseMediaStrings(html_source);     // ORBVERSE
++  AddOrbverseSearchStrings(html_source);    // ORBVERSE
+   AddSafetyHubStrings(html_source);
+   AddShortcutInputStrings(html_source);
+   AddResetStrings(html_source, profile);
