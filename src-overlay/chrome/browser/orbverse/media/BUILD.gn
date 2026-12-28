@@ -1,0 +1,40 @@
+# Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# Orbverse protected video: Widevine CDM component (docs/WIDEVINE.md).
+
+# Pref name and registration. Used by //chrome/browser/prefs:impl.
+source_set("prefs") {
+  sources = [
+    "widevine_prefs.cc",
+    "widevine_prefs.h",
+  ]
+  deps = [ "//components/prefs" ]
+}
+
+# Registers the Widevine component while the pref is on. Only
+# //chrome/browser:browser depends on this (never :core), so there is no
+# dependency cycle; RegisterWidevineCdmComponent() itself is linked from
+# //chrome/browser/component_updater:impl. Without the Widevine component
+# (other platforms or enable_widevine=false) the manager is a no-op.
+source_set("media") {
+  sources = [
+    "widevine_component_manager.cc",
+    "widevine_component_manager.h",
+    "widevine_main_extra_parts.cc",
+    "widevine_main_extra_parts.h",
+  ]
+  deps = [
+    ":prefs",
+    "//base",
+    "//chrome/browser:browser_process",
+    "//chrome/browser:main_extra_parts",
+    "//chrome/browser/component_updater",
+    "//chrome/common:non_code_constants",
+    "//components/component_updater",
+    "//components/prefs",
+    "//components/update_client",
+    "//third_party/widevine/cdm:buildflags",
+  ]
+}

@@ -27,3 +27,22 @@ thin_lto_enable_cache = true
 v8_enable_builtins_optimization = true
 # Windows Control Flow Guard stays on (security plan owns any change).
 win_enable_cfg_guards = true
+
+# --- Protected video / Widevine (docs/WIDEVINE.md). Already set upstream, so
+# NOT repeated here: enable_widevine=true (ungoogled-chromium/flags.gn),
+# proprietary_codecs=true and ffmpeg_branding="Chrome" (H.264/AAC,
+# ungoogled-chromium-windows/flags.windows.gn). enable_library_cdms defaults to
+# true on Windows (media/media_options.gni), which makes the computed
+# enable_widevine_cdm_component true (third_party/widevine/cdm/widevine.gni;
+# not an arg, cannot be set). Pinned below, both declare_args() in 159 and
+# already false by default for a non-Chrome-branded build:
+#   bundle_widevine_cdm          third_party/widevine/cdm/widevine.gni
+#   enable_cdm_host_verification media/media_options.gni
+# Never bundle the CDM: Orbverse has no right to redistribute Google's
+# binary; the component updater downloads it on the user's machine.
+bundle_widevine_cdm = false
+# CDM host verification = Widevine VMP signing of chrome.exe/chrome.dll.
+# Needs Google's Widevine signing certificate (licence agreement). Turn on
+# only together with the CI signing step in docs/WIDEVINE.md section 5; with
+# is_official_build the build fails without the certificate.
+enable_cdm_host_verification = false

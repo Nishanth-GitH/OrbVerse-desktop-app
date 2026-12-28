@@ -1,0 +1,208 @@
+# ORBVERSE media (docs/WIDEVINE.md): let the component updater fetch the
+# Widevine CDM, and nothing else.
+#
+# ungoogled-chromium blocks every update check (block-requests.patch returns
+# at the top of UpdateCheckerImpl::CheckForUpdates) and domain substitution
+# rewrites the update server URL (component_updater_url_constants.cc) to an
+# unresolvable host. This patch:
+#   * update_checker.cc: lets a check through only if every component in it
+#     is on the Orbverse allowlist (src-overlay
+#     components/update_client/orbverse_update_allowlist.h: the Widevine CDM
+#     id). Any other check keeps ungoogled's behaviour.
+#   * component_updater_service.cc: the scheduled check asks only about
+#     allowlisted components; on-demand updates of other components answer
+#     UPDATE_DISABLED at once (a blocked check never completes and would
+#     stall the update queue).
+#   * chrome_component_updater_configurator.cc: Google's HTTPS endpoint from
+#     the allowlist header (not domain-substituted: the file is not in
+#     domain_substitution.list); no event pings; no BITS / Delivery
+#     Optimization downloads (Chromium's network stack only); no Google
+#     Update state and no "managed device" attribute in requests.
+diff --git a/components/update_client/update_checker.cc b/components/update_client/update_checker.cc
+--- a/components/update_client/update_checker.cc
++++ b/components/update_client/update_checker.cc
+@@ -30,6 +30,7 @@
+ #include "components/update_client/cancellation.h"
+ #include "components/update_client/component.h"
+ #include "components/update_client/configurator.h"
++#include "components/update_client/orbverse_update_allowlist.h"
+ #include "components/update_client/persisted_data.h"
+ #include "components/update_client/protocol_definition.h"
+ #include "components/update_client/protocol_handler.h"
+@@ -104,7 +105,20 @@
+     scoped_refptr<UpdateContext> context,
+     const base::flat_map<std::string, std::string>& additional_attributes,
+     UpdateCheckCallback update_check_callback) {
+-  return;
++  // ORBVERSE (docs/WIDEVINE.md): ungoogled-chromium returns here for every
++  // update check. Orbverse lets a check through only if every component in
++  // it is on the Orbverse allowlist (the Widevine CDM); anything else keeps
++  // ungoogled's behaviour (no request, callback never runs). The component
++  // updater only ever sends allowlisted ids (component_updater_service.cc),
++  // so its task queue never waits on a blocked check.
++  const std::vector<std::string>& orbverse_ids =
++      context->components_to_check_for_updates;
++  if (orbverse_ids.empty() ||
++      !std::ranges::all_of(orbverse_ids, [](const std::string& id) {
++        return IsOrbverseUpdateAllowed(id);
++      })) {
++    return;
++  }
+   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+ 
+   update_check_callback_ = std::move(update_check_callback);
+diff --git a/components/update_client/BUILD.gn b/components/update_client/BUILD.gn
+--- a/components/update_client/BUILD.gn
++++ b/components/update_client/BUILD.gn
+@@ -120,6 +120,7 @@
+     "op_xz.h",
+     "op_zucchini.cc",
+     "op_zucchini.h",
++    "orbverse_update_allowlist.h",  # ORBVERSE (docs/WIDEVINE.md)
+     "patcher.h",
+     "persisted_data.cc",
+     "persisted_data.h",
+diff --git a/components/component_updater/component_updater_service.cc b/components/component_updater/component_updater_service.cc
+--- a/components/component_updater/component_updater_service.cc
++++ b/components/component_updater/component_updater_service.cc
+@@ -7,6 +7,7 @@
+ #include <stdint.h>
+ 
+ #include <algorithm>
++#include <iterator>
+ #include <map>
+ #include <memory>
+ #include <optional>
+@@ -38,6 +39,7 @@
+ #include "components/update_client/configurator.h"
+ #include "components/update_client/crx_cache.h"
+ #include "components/update_client/crx_update_item.h"
++#include "components/update_client/orbverse_update_allowlist.h"
+ #include "components/update_client/update_client.h"
+ #include "components/update_client/update_client_errors.h"
+ #include "components/update_client/utils.h"
+@@ -405,6 +407,18 @@
+     return;
+   }
+ 
++  // ORBVERSE (docs/WIDEVINE.md): only allowlisted components (Widevine) may
++  // reach the update server; the update checker blocks every other check
++  // without answering, which would stall this service's update queue.
++  if (!update_client::IsOrbverseUpdateAllowed(id)) {
++    if (!callback.is_null()) {
++      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
++          FROM_HERE, base::BindOnce(std::move(callback),
++                                    update_client::Error::UPDATE_DISABLED));
++    }
++    return;
++  }
++
+   if (!GetComponent(id)) {
+     if (!callback.is_null()) {
+       base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+@@ -423,6 +437,11 @@
+     return false;
+   }
+ 
++  // ORBVERSE: see OnDemandUpdate().
++  if (!update_client::IsOrbverseUpdateAllowed(id)) {
++    return false;
++  }
++
+   // Check if the request is too soon.
+   const auto* component_state(GetComponentState(id));
+   if (component_state && !component_state->last_check.is_null()) {
+@@ -468,7 +487,15 @@
+   UMA_HISTOGRAM_ENUMERATION("ComponentUpdater.Calls", UPDATE_TYPE_AUTOMATIC,
+                             UPDATE_TYPE_COUNT);
+ 
+-  if (components_order_.empty()) {
++  // ORBVERSE (docs/WIDEVINE.md): the scheduled check asks only about
++  // allowlisted components (Widevine); see OnDemandUpdate().
++  std::vector<std::string> orbverse_ids;
++  std::ranges::copy_if(components_order_, std::back_inserter(orbverse_ids),
++                       [](const std::string& id) {
++                         return update_client::IsOrbverseUpdateAllowed(id);
++                       });
++
++  if (orbverse_ids.empty()) {
+     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+         FROM_HERE, std::move(on_finished));
+     return true;
+@@ -477,7 +504,7 @@
+   config_->GetCrxCache()->RemoveIfNot(
+       components_order_,
+       base::BindOnce(
+-          &UpdateClient::Update, update_client_, components_order_,
++          &UpdateClient::Update, update_client_, std::move(orbverse_ids),
+           base::BindOnce(&CrxUpdateService::GetCrxComponents,
+                          weak_ptr_factory_.GetWeakPtr()),
+           base::DoNothing(), false,
+diff --git a/chrome/browser/component_updater/chrome_component_updater_configurator.cc b/chrome/browser/component_updater/chrome_component_updater_configurator.cc
+--- a/chrome/browser/component_updater/chrome_component_updater_configurator.cc
++++ b/chrome/browser/component_updater/chrome_component_updater_configurator.cc
+@@ -38,6 +38,7 @@
+ #include "components/update_client/crx_cache.h"
+ #include "components/update_client/crx_downloader_factory.h"
+ #include "components/update_client/net/network_chromium.h"
++#include "components/update_client/orbverse_update_allowlist.h"
+ #include "components/update_client/patch/patch_impl.h"
+ #include "components/update_client/persisted_data.h"
+ #include "components/update_client/protocol_handler.h"
+@@ -162,12 +163,18 @@
+ 
+ std::vector<GURL> ChromeConfigurator::UpdateUrl() const {
+   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+-  return configurator_impl_.UpdateUrl();
++  // ORBVERSE (docs/WIDEVINE.md): the upstream URLs come from
++  // component_updater_url_constants.cc, which domain substitution rewrites
++  // to an unresolvable host. Use Google's endpoint from the reviewed
++  // Orbverse allowlist instead (HTTPS only; only allowlisted components are
++  // ever checked). --component-updater=url-source is not honoured.
++  return {GURL(update_client::kOrbverseComponentUpdateUrl)};
+ }
+ 
+ std::vector<GURL> ChromeConfigurator::PingUrl() const {
+   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+-  return configurator_impl_.PingUrl();
++  // ORBVERSE: no install/update event pings; only the update check itself.
++  return {};
+ }
+ 
+ std::string ChromeConfigurator::GetProdId() const {
+@@ -268,7 +275,10 @@
+ 
+ bool ChromeConfigurator::EnabledBackgroundDownloader() const {
+   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+-  return configurator_impl_.EnabledBackgroundDownloader();
++  // ORBVERSE: download through Chromium's own network stack (Secure DNS,
++  // proxy settings), never through BITS or Delivery Optimization (peer to
++  // peer), which also behave differently inside an MSIX package.
++  return false;
+ }
+ 
+ bool ChromeConfigurator::EnabledCupSigning() const {
+@@ -299,17 +309,18 @@
+ 
+ std::optional<bool> ChromeConfigurator::IsMachineExternallyManaged() const {
+   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+-  return configurator_impl_.IsMachineExternallyManaged();
++  // ORBVERSE: do not tell the update server whether the device is managed
++  // (optional "domainjoined" attribute).
++  return std::nullopt;
+ }
+ 
+ update_client::UpdaterStateProvider
+ ChromeConfigurator::GetUpdaterStateProvider() const {
+   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+-  return base::BindRepeating(&UpdaterState::GetState);
+-#else
++  // ORBVERSE: do not report the state of Google Update / Google's updater
++  // (installed for Google Chrome, not for Orbverse) in update checks. The
++  // default provider returns no attributes.
+   return configurator_impl_.GetUpdaterStateProvider();
+-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+ }
+ 
+ scoped_refptr<update_client::CrxCache> ChromeConfigurator::GetCrxCache() const {
