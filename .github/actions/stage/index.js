@@ -330,6 +330,21 @@ async function produceCache(artifact, token) {
     }
 }
 
+const DEFAULT_NINJA_JOBS = 4;
+
+// Parallel compile jobs: ORBVERSE_NINJA_JOBS if it is an integer 1..16,
+// otherwise DEFAULT_NINJA_JOBS.
+function ninjaJobs(value) {
+    const n = Number.parseInt(value ?? '', 10);
+    if (Number.isInteger(n) && n >= 1 && n <= 16 && String(n) === String(value).trim()) {
+        return n;
+    }
+    if (value) {
+        console.log(`ignoring ORBVERSE_NINJA_JOBS=${value} (want 1..16)`);
+    }
+    return DEFAULT_NINJA_JOBS;
+}
+
 async function run() {
     process.on('SIGINT', function() {
     })
@@ -364,7 +379,14 @@ async function run() {
         await tryRestoreCache(token);
     }
 
-    const retCode = await exec.exec('python', ['build.py', '--ci', '-j', '2'], {
+    // ninja -j: the windows-2022 runner has 4 vCPU / 16 GB (docs/BUILD.md
+    // "Parallel jobs"). Links stay serial without a flag: with use_thin_lto
+    // Chromium computes concurrent_links = 1 on a 16 GB machine
+    // (build/toolchain/concurrent_links.gni) and forbids setting it by hand.
+    // Repository variable ORBVERSE_NINJA_JOBS overrides (e.g. 2 after an OOM).
+    const jobs = ninjaJobs(process.env.ORBVERSE_NINJA_JOBS);
+    console.log(`ninja jobs: ${jobs}`);
+    const retCode = await exec.exec('python', ['build.py', '--ci', '-j', String(jobs)], {
         cwd: ROOT,
         ignoreReturnCode: true
     });

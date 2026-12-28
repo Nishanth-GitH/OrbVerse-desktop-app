@@ -3,7 +3,7 @@
 How Orbverse is checked before a release. Chromium is only built in GitHub Actions (docs/BUILD.md), so testing has three layers:
 
 1. **Cheap checks on every PR** (Linux, no compile, a few minutes).
-2. **Smoke test** of the built Windows executable (CDP, Windows runner).
+2. **Smoke test** of the built Windows executable (job `smoke` in build-x64, Windows runner; section 3).
 3. **Manual checklist** on a real Windows PC (about 20 minutes per area).
 
 Sections are per milestone area. Each area owns its section; add a new section rather than editing another area's list.
@@ -35,7 +35,7 @@ Plan: `docs/WORKSPACES-PROFILES-PLAN.md` (sections 16.3 and 16.4 list what these
 
 ### 2.1 Smoke test steps (Windows runner, CDP)
 
-For the smoke-test job (`scripts/smoke_test.py` when it exists, PLAN 9.2). The browser is driven over `--remote-debugging-port=9222`; `chrome://workspaces` is a WebUI page, and CDP can attach to it like any other target. The page is a Lit app: `document.querySelector('workspaces-app').shadowRoot` holds the rows (`.row[data-id]`), the "Open" buttons (`cr-button.open`), the delete buttons (`cr-icon-button[iron-icon="cr:close"]`) and the header buttons (New / Import / Export, in that order).
+For the smoke-test job (to be added to `scripts/smoke_test.py`, section 3; not automated yet, PLAN 9.2). The browser is driven over `--remote-debugging-port=9222`; `chrome://workspaces` is a WebUI page, and CDP can attach to it like any other target. The page is a Lit app: `document.querySelector('workspaces-app').shadowRoot` holds the rows (`.row[data-id]`), the "Open" buttons (`cr-button.open`), the delete buttons (`cr-icon-button[iron-icon="cr:close"]`) and the header buttons (New / Import / Export, in that order).
 
 1. Launch `chrome.exe --user-data-dir=%TEMP%\orbws --no-first-run --remote-debugging-port=9222 --restore-last-session about:blank`.
 2. Open five pages in the first window (`Target.createTarget` with `https://example.com/?a1` … `?a5`; no network needed if the runner blocks it, the tab URL is what counts). Wait 3 s (snapshots are debounced by 2 s).
@@ -105,3 +105,34 @@ Use a fresh profile unless a step says otherwise. Dark and light mode where it m
 - [ ] App menu: the Profiles row appears only with two or more profiles (`ProfileSwitch.png`): "Personal — This window" checked, "Work — Opens in a new window", Add profile, Private window, Manage profiles.
 - [ ] `chrome://profiles` (`Profiles.png`): Open, rename (click the name), delete with the confirm card; the switch "Show the profile picker when Orbverse starts" matches the picker's switch.
 - [ ] Narrator reads picker rows by name ("Open Work"); avatars are not read.
+
+---
+
+## 3. Build smoke test (every finished build)
+
+`scripts/smoke_test.py`, run by the `smoke` job of `.github/workflows/build-x64.yml` after `complete`, on `windows-2022`. It downloads `orbverse-x64`, unzips `orbverse_*_portable_x64.zip` and `orbverse_*_chromedriver_x64.zip`, and starts `chrome.exe` with a fresh temporary profile (`--user-data-dir`, `--no-first-run`, headless). It never passes `--no-sandbox`, `--disable-web-security` or `--disable-encryption`.
+
+**It never blocks a build or a release.** `release` depends on `complete` only, the job and its steps are `continue-on-error`, and the script exits 0 even when checks fail (`--strict` exits 1; for local use only).
+
+| Check | Passes when |
+|---|---|
+| `launch` | The browser starts (selenium: a chromedriver session opens; cli: a headless run exits 0). |
+| `local_page` | A page served by the script on `127.0.0.1` loads and its script ran. |
+| `example_com` | `https://example.com` loads ("Example Domain"). Needs the runner's network. |
+| `new_tab` | `chrome://new-tab-page-third-party` has the Orbverse page (`#page`) and the prompt box (`#searchBox` filled by script; cli: present in the DOM). |
+| `adblock` | On a local test page the control image `/static/orbverse-smoke-control.png` reaches the local server and `/ads/banners/orbverse-smoke.png` never does. The path matches the bundled EasyList rule `/ads/banners/*$image`; `scripts/test_smoke_test.py` fails if a list update drops that rule. Up to 6 tries 5 s apart, because the engine loads its lists in the background after startup. |
+| `version` | `chrome://version` contains "Orbverse". |
+
+**Drivers.** Preferred: Selenium 4 (`pip install selenium==4.*` in the job; Apache-2.0, test tooling only, never shipped) with the `chromedriver.exe` built from the same tree. If Selenium or chromedriver is missing or the session fails to start, the script falls back to one `chrome.exe --headless --dump-dom` / `--screenshot` run per check with the same profile; it then checks the DOM after load instead of live script state. The summary names the driver used.
+
+**Output.** One PNG per check (`2-local_page.png` … `6-version.png`), `results.json` and `summary.md` in artifact `orbverse-smoke` (14 days); the summary table is also in the run summary.
+
+**Run it yourself** on Windows, from a downloaded `orbverse-x64`:
+
+```bat
+pip install "selenium==4.*"
+python scripts\smoke_test.py --artifact-dir path\to\orbverse-x64 --out smoke
+python scripts\smoke_test.py --exe path\to\chrome.exe --driver chromedriver.exe --out smoke --headed
+```
+
+**Offline checks** (`scripts/test_smoke_test.py`, in the cheap checks): ad blocker verdict logic, the EasyList rule, switches, the local server, unpacking, the whole flow against a fake `chrome.exe`, and that the generated workflow keeps the job non-blocking.
