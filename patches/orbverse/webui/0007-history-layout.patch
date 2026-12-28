@@ -1,0 +1,80 @@
+Orbverse history: 704 px page of plain 44 px rows, plain section list.
+
+design/pictures/History.png, pictures-new/HistoryEmpty.png and
+docs/DESIGN.md 1.3:
+  * shared_vars: page 704 wide, rows 44 high, section list 170 wide;
+  * history_item: no card shadow; the row under the pointer gets a `sel`
+    fill with 12 px corners; time and domain in `dim`; no time-gap line;
+  * side_bar: section names as a plain list (13 px `dim`, current `ink`),
+    no icons, no selection pill, no separator line.
+Chromium keeps its own row content (time, checkbox, favicon, title,
+domain, menu); the design's "Open" / "x" buttons are not added. CSS only.
+
+--- a/chrome/browser/resources/history/history_item.css
++++ b/chrome/browser/resources/history/history_item.css
+@@ -509,3 +509,25 @@
+   outline: none;
+ }
+ </if>
++
++/* Orbverse (design/pictures/History.png): rows are plain (no card or
++ * shadow); the row under the pointer gets a `sel` fill with 12 px corners.
++ * Time and domain in `dim`. */
++#background {
++  box-shadow: none;
++}
++
++:host(:hover) #background {
++  background-color: var(--color-sys-surface5, #323232);
++  border-radius: 12px;
++  top: 0;
++}
++
++#timeAccessed,
++#domain {
++  color: var(--cr-secondary-text-color);
++}
++
++#time-gap-separator {
++  border-color: transparent;
++}
+--- a/chrome/browser/resources/history/shared_vars.css
++++ b/chrome/browser/resources/history/shared_vars.css
+@@ -74,3 +74,11 @@
+   }
+ }
+ </if>
++
++/* Orbverse (design/pictures/History.png, docs/DESIGN.md 1.3): a 704 px page
++ * of plain 44 px rows, a 170 px list of sections. */
++html {
++  --card-max-width: 704px;
++  --item-height: 44px;
++  --side-bar-width: 170px;
++}
+--- a/chrome/browser/resources/history/side_bar.css
++++ b/chrome/browser/resources/history/side_bar.css
+@@ -145,3 +145,23 @@
+   margin-inline-end: 16px;
+ }
+ </if>
++
++/* Orbverse (design/pictures/History.png, Settings.png): sections as a plain
++ * list, 13 px `dim`, the current one `ink`; no icons, pills or lines. */
++.cr-nav-menu-item {
++  --cr-nav-menu-item-background-color-selected: transparent;
++  --cr-nav-menu-item-color: var(--color-sys-on-surface-subtle, #a0a0a0);
++  --cr-nav-menu-item-color-selected: var(--color-sys-on-surface, #f2f2f2);
++  border-radius: 10px;
++  font-size: 13px;
++  font-weight: 400;
++  min-height: 34px;
++}
++
++.cr-nav-menu-item cr-icon {
++  display: none;
++}
++
++.separator {
++  background-color: transparent;
++}

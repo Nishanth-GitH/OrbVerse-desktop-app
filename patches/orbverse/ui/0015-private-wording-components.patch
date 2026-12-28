@@ -1,0 +1,194 @@
+Orbverse wording: "Private" in the remaining English strings.
+
+Continues ui/0006 (chrome/app strings) for the English messages outside
+chrome/app: ui/strings/ui_strings.grd (extension-required page for private
+windows) and the components strings parts error_page, history_clusters,
+new_or_sad_tab (the private new-tab page), page_info, payments and
+security_interstitials. Same script rules as ui/0006 (word boundary, case
+preserving, "an Incognito" -> "a Private", never inside <ph>/<ex>, names or
+descriptions); a few noun uses read "private windows" ("Learn more about
+private windows", "Not allowed in private windows"). The menu-search
+synonym list (action_synonym_strings.grdp) keeps "incognito" as a search
+word. Translations (.xtb) are untouched.
+
+--- a/components/error_page_strings.grdp
++++ b/components/error_page_strings.grdp
+@@ -435,9 +435,9 @@
+     Dino game, tap the dino or press space to play
+   </message>
+   <message name="IDS_ERRORPAGES_HEADING_BLOCKED_IN_INCOGNITO_BY_ADMINISTRATOR" desc="Heading of the error page when an administrator policy blocks a URL in Incognito mode.">
+-    You can’t visit this page in Incognito mode
++    You can’t visit this page in Private mode
+   </message>
+   <message name="IDS_ERRORPAGES_SUMMARY_BLOCKED_IN_INCOGNITO_BY_ADMINISTRATOR" desc="Summary in the error page when an administrator policy blocks a URL in Incognito mode.">
+-    Your organization has blocked this page in Incognito mode.
++    Your organization has blocked this page in Private mode.
+   </message>
+ </grit-part>
+--- a/components/history_clusters_strings.grdp
++++ b/components/history_clusters_strings.grdp
+@@ -49,7 +49,7 @@
+     Open all in new tab group
+   </message>
+   <message name="IDS_HISTORY_CLUSTERS_OPEN_INCOGNITO" desc="Label of the item in drop-down menu that allows the user to open a link in an incognito window.">
+-    Open Link in Incognito Window
++    Open Link in Private Window
+   </message>
+   <message name="IDS_HISTORY_CLUSTERS_OPEN_IN_NEW_TAB" desc="Label of the item in drop-down menu that allows the user to open a link in a new tab.">
+     Open Link in New Tab
+--- a/components/new_or_sad_tab_strings.grdp
++++ b/components/new_or_sad_tab_strings.grdp
+@@ -48,17 +48,17 @@
+       </message>
+       <if expr="is_macosx">
+         <message name="IDS_SAD_TAB_RELOAD_INCOGNITO" desc="One of the bullet points displayed on the web page if a reload failed to fix the issue, advising the user to open the web page in Chrome's Incognito mode.">
+-          Open page in a new Incognito window (⇧⌘N)
++          Open page in a new Private window (⇧⌘N)
+         </message>
+       </if>
+       <if expr="not is_macosx and toolkit_views">
+         <message name="IDS_SAD_TAB_RELOAD_INCOGNITO" desc="One of the bullet points displayed on the web page if a reload failed to fix the issue, advising the user to open the web page in Chrome's Incognito mode.">
+-          Open page in a new Incognito window (Ctrl-Shift-N)
++          Open page in a new Private window (Ctrl-Shift-N)
+         </message>
+       </if>
+       <if expr="is_android or is_ios">
+         <message name="IDS_SAD_TAB_RELOAD_INCOGNITO" desc="One of the bullet points displayed on the web page if a reload failed to fix the issue, advising the user to open the web page in Chrome's Incognito mode." formatter_data="android_java">
+-          Open page in a new Incognito tab
++          Open page in a new Private tab
+         </message>
+       </if>
+       <if expr="is_macosx or is_chromeos">
+@@ -117,7 +117,7 @@
+       </message>
+       <message name="IDS_NEW_INCOGNITO_TAB_TITLE"
+                desc="Title of the new incognito tab page, not to be confused with the action of opening a new incognito tab.">
+-        New Incognito Tab
++        New Private Tab
+       </message>
+       <message name="IDS_NEW_ISOLATED_TAB_TITLE"
+                desc="Title of the new isolated tab page, not to be confused with the action of opening a new isolated tab.">
+@@ -126,16 +126,16 @@
+       <message name="IDS_INCOGNITO_TAB_LEARN_MORE_ACCESSIBILITY_LABEL"
+           desc="Accessibility label for a link labeled 'Learn more' that links to a help article about Incognito mode."
+           formatter_data="android_java">
+-        Learn more about Incognito
++        Learn more about private windows
+       </message>
+       <if expr="not is_android">
+         <message name="IDS_NEW_TAB_OTR_HEADING"
+                  desc="Heading used when a person opens an OTR window">
+-          You’ve gone Incognito
++          You’ve gone Private
+         </message>
+         <message name="IDS_NEW_TAB_OTR_DESCRIPTION"
+                  desc="Used when a person opens an OTR window">
+-          Pages you view in Incognito tabs won’t stick around in your browser’s history, cookie store, or search history after you’ve closed all of your Incognito tabs. Any files you download or bookmarks you create will be kept.
++          Pages you view in Private tabs won’t stick around in your browser’s history, cookie store, or search history after you’ve closed all of your Private tabs. Any files you download or bookmarks you create will be kept.
+         </message>
+         <message name="IDS_NEW_TAB_OTR_LEARN_MORE_LINK"
+                  desc="OTR window link text to learn more">
+@@ -143,7 +143,7 @@
+         </message>
+         <message name="IDS_NEW_TAB_OTR_MESSAGE_WARNING"
+                  desc="OTR window warning message. This follows the IDS_NEW_TAB_OTR_DESCRIPTION paragraph">
+-          However, you aren’t invisible. Going Incognito doesn’t hide your browsing from your employer, your internet service provider, or the websites you visit.
++          However, you aren’t invisible. Going Private doesn’t hide your browsing from your employer, your internet service provider, or the websites you visit.
+         </message>
+       </if>
+       <message name="IDS_NEW_TAB_UNDO_THUMBNAIL_REMOVE"
+@@ -155,7 +155,7 @@
+       <!-- TODO(msramek): Merge with the above section once this is fully launched. -->
+ 
+       <message name="IDS_NEW_TAB_OTR_TITLE" desc="Title of the Incognito new tab page. The Incognito mode provides private browsing experience by hiding browsing activity from other people using the same device. However, it does not make the user completely invisible or anonymous; please don't translate it as such." formatter_data="android_java">
+-        You’ve gone Incognito
++        You’ve gone Private
+       </message>
+       <if expr="not is_android">
+         <message name="IDS_NEW_TAB_OTR_SUBTITLE" desc="Subtitle of the Incognito new tab page, explaining to the user that the Incognito mode hides their browsing activity from other people using the same device. The second sentence clarifies that there are two important exceptions from this rule - downloaded files and added bookmarks will be persisted even after the Incognito session is closed.">
+--- a/components/page_info_strings.grdp
++++ b/components/page_info_strings.grdp
+@@ -254,7 +254,7 @@
+       Not allowed
+     </message>
+     <message name="IDS_PAGE_INFO_STATE_TEXT_NOT_ALLOWED_IN_INCOGNITO" desc="The Page Info permission subpage and the main page info page contain a label which shows the state of the site permission. This is the text shown if the permission is not allowed in incognito mode.">
+-      Not allowed in Incognito
++      Not allowed in private windows
+     </message>
+     <message name="IDS_PAGE_INFO_STATE_TEXT_NOT_ALLOWED_IN_GUEST" desc="The Page Info permission subpage and the main page info page contain a label which shows the state of the site permission. This is the text shown if the permission is not allowed in Guest mode.">
+       Not allowed in Guest mode
+--- a/components/payments_strings.grdp
++++ b/components/payments_strings.grdp
+@@ -406,7 +406,7 @@
+   </message>
+   <if expr="is_android">
+     <message name="IDS_EXTERNAL_PAYMENT_APP_LEAVE_INCOGNITO_WARNING" desc="Alert dialog text warning the user that Incognito mode does not continue into external payment apps." formatter_data="android_java">
+-      Leaving Incognito mode to pay via an external application. Continue?
++      Leaving Private mode to pay via an external application. Continue?
+     </message>
+   </if>
+ 
+--- a/components/security_interstitials_strings.grdp
++++ b/components/security_interstitials_strings.grdp
+@@ -361,8 +361,8 @@
+     &lt;li&gt;Go to any website starting with &lt;code&gt;http://&lt;/code&gt;, like &lt;a href="http://example.com" target="_blank"&gt;http://example.com&lt;/a&gt;.&lt;/li&gt;
+     &lt;li&gt;On the sign-in page that opens, sign in to use the internet.&lt;/li&gt;
+     &lt;/ol&gt;
+-    &lt;h4&gt;Step 2: Open the page in Incognito mode (computer only)&lt;/h4&gt;
+-    &lt;p&gt;Open the page you were visiting in an Incognito window.&lt;/p&gt;
++    &lt;h4&gt;Step 2: Open the page in Private mode (computer only)&lt;/h4&gt;
++    &lt;p&gt;Open the page you were visiting in a Private window.&lt;/p&gt;
+     &lt;p&gt;If the page opens, a Chrome extension isn't working right. To fix the error, turn off the extension.&lt;/p&gt;
+     &lt;h4&gt;Step 3: Update your operating system&lt;/h4&gt;
+     &lt;p&gt;Make sure your device is up-to-date.&lt;/p&gt;
+@@ -526,7 +526,7 @@
+     You usually connect to sites securely, but Chrome couldn't use a secure connection this time. An attacker might be trying to eavesdrop or modify your network connection. <ph name="BEGIN_LEARN_MORE_LINK">&lt;a href="#" id="learn-more-link"&gt;</ph>Learn more about this warning<ph name="END_LEARN_MORE_LINK">&lt;/a&gt;</ph>
+   </message>
+   <message name="IDS_HTTPS_ONLY_MODE_FOR_INCOGNITO_PRIMARY_PARAGRAPH" desc="Main paragrpah of the HTTPS-Only Mode warning. This warning is shown when the browser tries to upgrade a navigation to a site to HTTPS but the site does not support HTTPS. The user is seeing this warning because they are browsing in Incognito mode.">
+-    You are seeing this warning because this site does not support HTTPS and you are in Incognito mode. <ph name="BEGIN_LEARN_MORE_LINK">&lt;a href="#" id="learn-more-link"&gt;</ph>Learn more about this warning<ph name="END_LEARN_MORE_LINK">&lt;/a&gt;</ph>
++    You are seeing this warning because this site does not support HTTPS and you are in Private mode. <ph name="BEGIN_LEARN_MORE_LINK">&lt;a href="#" id="learn-more-link"&gt;</ph>Learn more about this warning<ph name="END_LEARN_MORE_LINK">&lt;/a&gt;</ph>
+   </message>
+   <message name="IDS_HTTPS_ONLY_MODE_FOR_ISOLATED_MODE_PRIMARY_PARAGRAPH" desc="Main paragraph of the HTTPS-Only Mode warning. This warning is shown when the browser tries to upgrade a navigation to a site to HTTPS but the site does not support HTTPS. The user is seeing this warning because they are browsing in Isolated Mode, an enterprise browsing mode that replaces Incognito mode.">
+     You are seeing this warning because this site does not support HTTPS and you are in Isolated Mode. <ph name="BEGIN_LEARN_MORE_LINK">&lt;a href="#" id="learn-more-link"&gt;</ph>Learn more about this warning<ph name="END_LEARN_MORE_LINK">&lt;/a&gt;</ph>
+@@ -562,7 +562,7 @@
+     You usually connect to sites securely, but Chrome couldn’t use a secure connection this time. An attacker might be trying to eavesdrop or modify your network connection. <ph name="LEARN_MORE">$1<ex>Learn more about this warning</ex></ph>
+   </message>
+   <message name="IDS_ABH_PROMPT_INCOGNITO_PRIMARY_PARAGRAPH" desc="Main paragrpah of the Ask-before-HTTP warning dialog. This warning is shown when the browser tries to upgrade a navigation to a site to HTTPS but the site does not support HTTPS. The user is seeing this warning because they are browsing in Incognito mode.">
+-    You are seeing this warning because this site does not support HTTPS and you are in Incognito mode. <ph name="LEARN_MORE">$1<ex>Learn more about this warning</ex></ph>
++    You are seeing this warning because this site does not support HTTPS and you are in Private mode. <ph name="LEARN_MORE">$1<ex>Learn more about this warning</ex></ph>
+   </message>
+   <message name="IDS_ABH_PROMPT_ISOLATED_MODE_PRIMARY_PARAGRAPH" desc="Main paragraph of the Ask-before-HTTP warning dialog. This warning is shown when the browser tries to upgrade a navigation to a site to HTTPS but the site does not support HTTPS. The user is seeing this warning because they are browsing in Isolated Mode, an enterprise browsing mode that replaces Incognito mode.">
+     You are seeing this warning because this site does not support HTTPS and you are in Isolated Mode. <ph name="LEARN_MORE">$1<ex>Learn more about this warning</ex></ph>
+--- a/ui/strings/ui_strings.grd
++++ b/ui/strings/ui_strings.grd
+@@ -1098,16 +1098,16 @@
+       <!-- Strings shown on the Incognito navigation blocked page when policy-configured mandatory extensions are not allowed by the user to run in Incognito -->
+       <message name="IDS_INCOGNITO_NAVIGATION_BLOCKED_PAGE_TITLE" desc="Title of the page shown when Incognito navigation is blocked">
+               {COUNT, plural,
+-              =1 {To use Incognito, your organization requires an extension}
+-              other {To use Incognito, your organization requires some extensions}}
++              =1 {To use private windows, your organization requires an extension}
++              other {To use private windows, your organization requires some extensions}}
+       </message>
+       <message name="IDS_INCOGNITO_NAVIGATION_MESSAGE" desc="Informational message shown when Incognito navigation is blocked">
+                     {COUNT, plural,
+-              =1 {Turn on the following extension in Incognito:}
+-              other {Turn on the following extensions in Incognito:}}
++              =1 {Turn on the following extension in private windows:}
++              other {Turn on the following extensions in private windows:}}
+       </message>
+       <message name="IDS_INCOGNITO_NAVIGATION_INSTRUCTIONS" desc="Instructions shown on the blocked navigation page on how to enable an extension">
+-        Turn on an extension in Incognito:
++        Turn on an extension in private windows:
+       </message>
+       <message name="IDS_INCOGNITO_NAVIGATION_INSTRUCTIONS_STEP_1" desc="First step from the instruction to enable an extension in Incognito mode">
+         Type <ph name="BEGIN_BOLD">&lt;b&gt;</ph>chrome://extensions<ph name="END_BOLD">&lt;/b&gt;</ph> into your browser
+@@ -1119,7 +1119,7 @@
+         Click <ph name="BEGIN_BOLD">&lt;b&gt;</ph>Details<ph name="END_BOLD">&lt;/b&gt;</ph>
+       </message>
+       <message name="IDS_INCOGNITO_NAVIGATION_INSTRUCTIONS_STEP_4" desc="Forth step from the instruction to enable an extension in Incognito mode">
+-        Turn on <ph name="BEGIN_BOLD">&lt;b&gt;</ph>Allow in Incognito<ph name="END_BOLD">&lt;/b&gt;</ph>
++        Turn on <ph name="BEGIN_BOLD">&lt;b&gt;</ph>Allow in Private<ph name="END_BOLD">&lt;/b&gt;</ph>
+       </message>
+         <message name="IDS_INCOGNITO_NAVIGATION_MISSING_TITLE" desc="Message shown when the admin has configures one or more extensions as mandatory for Incognito mode navigation but the extensions are not installed in the browser">
+         {COUNT, plural,

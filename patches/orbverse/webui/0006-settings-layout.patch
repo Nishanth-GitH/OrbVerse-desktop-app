@@ -1,0 +1,101 @@
+Orbverse settings: the 960 px layout with a 170 px section list.
+
+design/pictures/Settings.png, SettingsPrivacy.png, SettingsLight.png and
+docs/DESIGN.md 1.3 ("Pages: 704 wide; 960 with a list of sections on the
+left (170 wide). Rows 44, 28 between sets"):
+  * settings_ui: section list 170 wide right next to the page (56 px gap),
+    both centred as one column; the page is at most 734 wide around the
+    704 px rows (narrow windows keep Chromium's drawer);
+  * settings_menu: section names as a plain list, 13 px `dim`, the current
+    one `ink`, no icons, no selection pill, no separator line;
+  * settings_section: section titles 24/32 medium, 28 px between sets.
+Rows (44 high, no cards, no lines) and switches (36 x 22) come from
+webui/0001 and webui/0005. CSS only.
+
+--- a/chrome/browser/resources/settings/settings_menu/settings_menu.css
++++ b/chrome/browser/resources/settings/settings_menu/settings_menu.css
+@@ -103,3 +103,29 @@
+   transition-delay: 0ms;
+   opacity: 0;
+ }
++
++/* Orbverse (design/pictures/Settings.png): a plain list of section names,
++ * 13 px, `dim`, the current one in `ink`; no icons, pills or lines. */
++.cr-nav-menu-item,
++:host-context([settings-refresh-2026]) .cr-nav-menu-item {
++  --cr-nav-menu-item-background-color-selected: transparent;
++  --cr-nav-menu-item-color: var(--color-sys-on-surface-subtle, #a0a0a0);
++  --cr-nav-menu-item-color-selected: var(--color-sys-on-surface, #f2f2f2);
++  border-radius: 10px;
++  font-size: 13px;
++  font-weight: 400;
++  line-height: 20px;
++  min-height: 34px;
++  padding-block: 7px;
++  padding-inline: 0;
++}
++
++.cr-nav-menu-item cr-icon,
++:host-context([settings-refresh-2026]) .cr-nav-menu-item cr-icon,
++#extensionsLink > .cr-icon {
++  display: none;
++}
++
++.menu-separator {
++  border-bottom: none;
++}
+--- a/chrome/browser/resources/settings/settings_page/settings_section.css
++++ b/chrome/browser/resources/settings/settings_page/settings_section.css
+@@ -78,3 +78,22 @@
+     border: var(--cr-border-hcm);
+   }
+ }
++
++/* Orbverse (design/pictures/Settings.png): each section starts with the
++ * page title (24/32, 500, `ink`); 28 px between sets; rows are plain (44
++ * high, no card; webui/0001). */
++#header .title,
++:host-context([settings-refresh-2026]) #title {
++  color: var(--cr-primary-text-color);
++  font-size: 24px;
++  font-weight: 500;
++  letter-spacing: normal;
++  line-height: 32px;
++  margin: 0 0 16px;
++  padding: 0;
++}
++
++:host,
++:host-context([settings-refresh-2026]) {
++  margin-bottom: 28px;
++}
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.css
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.css
+@@ -125,3 +125,27 @@
+     padding: 0 3px;
+   }
+ }
++
++/* Orbverse (design/pictures/Settings.png, docs/DESIGN.md 1.3 "Pages: 960
++ * with a list of sections on the left (170 wide)"): the section list sits
++ * next to the page and the two are centred together as one 960 px column. */
++:host,
++:host-context([settings-refresh-2026]) {
++  --settings-menu-width: 170px;
++}
++
++#container {
++  justify-content: center;
++}
++
++#left {
++  flex: 0 0 calc(var(--settings-menu-width) + 56px);
++}
++
++#main {
++  flex: 0 1 734px;
++}
++
++#right {
++  flex: 0 0 0;
++}
