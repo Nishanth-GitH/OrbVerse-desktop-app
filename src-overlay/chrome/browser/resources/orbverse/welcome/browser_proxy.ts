@@ -2,17 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-// chrome.send bridge to WelcomeHandler
-// (chrome/browser/ui/webui/orbverse/welcome).
+// Mojo bridge to WelcomePageHandler (welcome.mojom,
+// chrome/browser/ui/webui/orbverse/welcome).
 
-import {sendWithPromise} from 'chrome://resources/js/cr.js';
-
-export interface DefaultBrowserState {
-  isDefault: boolean;
-  // False for an install mode that can never be the default, or when a
-  // policy controls the default browser setting: the row is hidden.
-  canBeDefault: boolean;
-}
+import {PageHandlerFactory, PageHandlerRemote} from './welcome.mojom-webui.js';
+import type {DefaultBrowserState} from './welcome.mojom-webui.js';
 
 export interface WelcomeBrowserProxy {
   getDefaultBrowserState(): Promise<DefaultBrowserState>;
@@ -20,31 +14,42 @@ export interface WelcomeBrowserProxy {
   // reported a change or gave up waiting (null when the row is not offered).
   makeDefault(): Promise<DefaultBrowserState|null>;
   // Replaces this page with a new tab page.
-  startBrowsing(): Promise<void>;
+  startBrowsing(): void;
   // The ad blocker's global switch (on by default).
   getAdblockEnabled(): Promise<boolean>;
-  setAdblockEnabled(enabled: boolean): Promise<void>;
+  setAdblockEnabled(enabled: boolean): void;
 }
 
 export class WelcomeBrowserProxyImpl implements WelcomeBrowserProxy {
-  getDefaultBrowserState(): Promise<DefaultBrowserState> {
-    return sendWithPromise('getDefaultBrowserState');
+  private handler_: PageHandlerRemote;
+
+  constructor() {
+    this.handler_ = new PageHandlerRemote();
+    PageHandlerFactory.getRemote().createPageHandler(
+        this.handler_.$.bindNewPipeAndPassReceiver());
   }
 
-  makeDefault(): Promise<DefaultBrowserState|null> {
-    return sendWithPromise('makeDefault');
+  async getDefaultBrowserState(): Promise<DefaultBrowserState> {
+    const {state} = await this.handler_.getDefaultBrowserState();
+    return state;
   }
 
-  startBrowsing(): Promise<void> {
-    return sendWithPromise('startBrowsing');
+  async makeDefault(): Promise<DefaultBrowserState|null> {
+    const {state} = await this.handler_.makeDefault();
+    return state;
   }
 
-  getAdblockEnabled(): Promise<boolean> {
-    return sendWithPromise('getAdblockEnabled');
+  startBrowsing() {
+    this.handler_.startBrowsing();
   }
 
-  setAdblockEnabled(enabled: boolean): Promise<void> {
-    return sendWithPromise('setAdblockEnabled', enabled);
+  async getAdblockEnabled(): Promise<boolean> {
+    const {enabled} = await this.handler_.getAdblockEnabled();
+    return enabled;
+  }
+
+  setAdblockEnabled(enabled: boolean) {
+    this.handler_.setAdblockEnabled(enabled);
   }
 
   static getInstance(): WelcomeBrowserProxy {

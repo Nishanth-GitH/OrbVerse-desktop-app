@@ -13,8 +13,9 @@ import 'chrome://resources/cr_elements/cr_toggle/cr_toggle.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
-import type {DefaultBrowserState, WelcomeBrowserProxy} from './browser_proxy.js';
+import type {WelcomeBrowserProxy} from './browser_proxy.js';
 import {WelcomeBrowserProxyImpl} from './browser_proxy.js';
+import type {DefaultBrowserState} from './welcome.mojom-webui.js';
 import {getCss} from './welcome_app.css.js';
 import {getHtml} from './welcome_app.html.js';
 

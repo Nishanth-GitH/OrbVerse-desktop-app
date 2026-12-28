@@ -1,0 +1,711 @@
+Orbverse Settings: "New tab page" subpage, NTP switches as prefs, row order.
+
+design/pictures/SettingsNewTab.png and Settings.png, docs/M1-IMPLEMENTATION.md
+"Round 4 (WebUI)" still-not-done items:
+  * Profile prefs orbverse.ntp.{logo_visible, search_box_visible,
+    recently_closed_visible, tab_groups_visible, background,
+    local_settings_migrated} (src-overlay chrome/browser/orbverse/ntp,
+    registered in browser_prefs.cc) replace the new tab page's localStorage
+    switches of ntp/0001. They and ntp.custom_links_visible are allowlisted
+    for settingsPrivate (ntp.shortcust_visible already was).
+  * new_tab_page_third_party: the page gets the values with loadTimeData,
+    saves Customise changes with OrbverseHandler.SetPageSettings() and hears
+    about changes (Settings, other tabs) through
+    OrbversePage.PageSettingsChanged() / ShortcutSettingsChanged(). The
+    first time, the page sends what it kept in localStorage and removes it
+    (the picture of the person's own stays there: too big for a pref).
+  * Settings > Appearance > New tab page (route /newtab,
+    settings-orbverse-new-tab-page in src-overlay): Logo, Search bar,
+    Shortcuts, Shortcuts show (My own | Most visited), Recently closed, Tab
+    groups, Background (None | Winter | Dusk | Pines, plus "Your own picture"
+    while one is used) and the note that a picture of one's own is added
+    from Customise.
+  * Appearance rows in the design's order: Mode, Colour, Tabs, Address bar,
+    Bookmarks bar, Home button, New tab page, page previews; Chromium's other
+    rows (tab search, saved groups, side panel, link preview, theme, toolbar)
+    follow, then a "Text" heading over Font size and Page zoom. Row ids are
+    unchanged.
+
+--- a/chrome/browser/prefs/browser_prefs.cc
++++ b/chrome/browser/prefs/browser_prefs.cc
+@@ -62,6 +62,7 @@
+ #include "chrome/browser/notifications/platform_notification_service_impl.h"
+ #include "chrome/browser/orbverse/adblock/adblock_prefs.h"
+ #include "chrome/browser/orbverse/link_preview/link_preview_prefs.h"
++#include "chrome/browser/orbverse/ntp/ntp_prefs.h"
+ #include "chrome/browser/orbverse/media/widevine_prefs.h"
+ #include "chrome/browser/orbverse/security/orbverse_pref_defaults.h"
+ #include "chrome/browser/permissions/quiet_notification_permission_ui_state.h"
+@@ -2656,6 +2657,7 @@
+   orbverse::security::OverrideProfilePrefDefaults(registry);
+   orbverse_adblock::RegisterProfilePrefs(registry);  // ORBVERSE: ad blocker
+   orbverse::link_preview::RegisterProfilePrefs(registry);  // ORBVERSE
++  orbverse::ntp::RegisterProfilePrefs(registry);  // ORBVERSE: new tab page
+ }
+ 
+ void RegisterUserProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
+--- a/chrome/browser/prefs/BUILD.gn
++++ b/chrome/browser/prefs/BUILD.gn
+@@ -471,6 +471,10 @@
+   # ORBVERSE: "Preview links with Alt+click" pref (link preview).
+   deps += [ "//chrome/browser/orbverse/link_preview" ]
+ 
++  # ORBVERSE: what the new tab page shows (Settings > Appearance > New tab
++  # page).
++  deps += [ "//chrome/browser/orbverse/ntp" ]
++
+   # ORBVERSE: file-type policy prefs are registered without Safe Browsing too.
+   deps += [ "//components/safe_browsing/content/common/file_type_policies" ]
+ 
+--- a/chrome/browser/extensions/api/settings_private/prefs_util.cc
++++ b/chrome/browser/extensions/api/settings_private/prefs_util.cc
+@@ -38,6 +38,7 @@
+ #include "chrome/common/extensions/api/settings_private.h"
+ #include "chrome/browser/orbverse/link_preview/link_preview_prefs.h"  // nogncheck
+ #include "chrome/browser/orbverse/media/widevine_prefs.h"  // nogncheck
++#include "chrome/browser/orbverse/ntp/ntp_prefs.h"  // nogncheck
+ #include "chrome/browser/orbverse/protections/orbverse_protections.h"  // nogncheck
+ #include "chrome/browser/orbverse/security/orbverse_security_prefs.h"  // nogncheck
+ #include "chrome/common/pref_names.h"
+@@ -477,6 +478,18 @@
+   // (docs/M1-IMPLEMENTATION.md, "Link preview").
+   (*s_allowlist)[orbverse::link_preview::kLinkPreviewEnabledPref] =
+       settings_api::PrefType::kBoolean;
++  // ORBVERSE: Settings > Appearance > New tab page (SettingsNewTab.png).
++  (*s_allowlist)[orbverse::ntp::kLogoVisible] =
++      settings_api::PrefType::kBoolean;
++  (*s_allowlist)[orbverse::ntp::kSearchBoxVisible] =
++      settings_api::PrefType::kBoolean;
++  (*s_allowlist)[orbverse::ntp::kRecentlyClosedVisible] =
++      settings_api::PrefType::kBoolean;
++  (*s_allowlist)[orbverse::ntp::kTabGroupsVisible] =
++      settings_api::PrefType::kBoolean;
++  (*s_allowlist)[orbverse::ntp::kBackground] = settings_api::PrefType::kString;
++  (*s_allowlist)[ntp_prefs::kNtpCustomLinksVisible] =
++      settings_api::PrefType::kBoolean;
+ #if BUILDFLAG(IS_CHROMEOS)
+   (*s_allowlist)[ash::prefs::kDnsOverHttpsSalt] =
+       settings_api::PrefType::kString;
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+@@ -101,6 +101,19 @@
+   kCanvas,
+ };
+ 
++// What the page shows: Settings > Appearance > New tab page and the page's
++// Customise panel (profile prefs, chrome/browser/orbverse/ntp/ntp_prefs.h).
++// The shortcut switches are separate (GetShortcutSettings()).
++struct OrbversePageSettings {
++  bool logo;
++  bool search_box;
++  bool recently_closed;
++  bool tab_groups;
++  // "none", "winter", "dusk", "pines" or "own" (the person's own picture,
++  // kept in the page's storage).
++  string background;
++};
++
+ interface OrbverseHandler {
+   // Runs the prompt box in this tab. `ai_mode`: Google's AI Mode page
+   // (google.com/search?udm=50). Otherwise the default search engine's own
+@@ -130,6 +143,10 @@
+   SetCustomLinksEnabled(bool enabled);
+   // First use: "Bring them from another browser" opens Import.
+   OpenImport();
++  // Saves what the page shows (from Customise, or once to move the switches
++  // an older version kept in the page's storage). The first values come with
++  // the page (loadTimeData).
++  SetPageSettings(OrbversePageSettings settings);
+ };
+ 
+ interface OrbversePage {
+@@ -137,4 +154,8 @@
+   ListsChanged();
+   // Autocomplete results for `query` (they can arrive more than once).
+   SuggestionsChanged(string query, array<OrbverseSuggestion> suggestions);
++  // What the page shows changed (in Settings, another tab or here).
++  PageSettingsChanged(OrbversePageSettings settings);
++  // "Shortcuts" or "My own | Most visited" changed.
++  ShortcutSettingsChanged(bool visible, bool custom_links);
+ };
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_ui.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_ui.cc
+@@ -9,6 +9,7 @@
+ 
+ #include "build/build_config.h"
+ #include "chrome/browser/browser_features.h"
++#include "chrome/browser/orbverse/ntp/ntp_prefs.h"
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/themes/theme_properties.h"
+ #include "chrome/browser/themes/theme_service.h"
+@@ -136,6 +137,28 @@
+   };
+   source->AddLocalizedStrings(kOrbverseStrings);
+ 
++  // ORBVERSE: what the page shows (Settings > Appearance > New tab page,
++  // webui/0018). Later changes arrive through OrbversePage.
++  const PrefService* orbverse_prefs = profile->GetPrefs();
++  source->AddBoolean("orbverseLogoVisible",
++                     orbverse_prefs->GetBoolean(orbverse::ntp::kLogoVisible));
++  source->AddBoolean(
++      "orbverseSearchBoxVisible",
++      orbverse_prefs->GetBoolean(orbverse::ntp::kSearchBoxVisible));
++  source->AddBoolean(
++      "orbverseClosedVisible",
++      orbverse_prefs->GetBoolean(orbverse::ntp::kRecentlyClosedVisible));
++  source->AddBoolean(
++      "orbverseGroupsVisible",
++      orbverse_prefs->GetBoolean(orbverse::ntp::kTabGroupsVisible));
++  source->AddString("orbverseBackgroundName",
++                    orbverse_prefs->GetString(orbverse::ntp::kBackground));
++  // The page still holds the switches of ntp/0001 in its localStorage: it
++  // sends them once with SetPageSettings().
++  source->AddBoolean(
++      "orbverseMoveLocalSettings",
++      !orbverse_prefs->GetBoolean(orbverse::ntp::kLocalSettingsMigrated));
++
+ #if BUILDFLAG(IS_ANDROID)
+   // TODO(crbug.com/572046023): Add support for custom background images.
+   // The ThemeProvider lookup methods are not available for Android, as they
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn
+@@ -63,6 +63,9 @@
+     "//ui/webui",
+   ]
+ 
++  # ORBVERSE: what the Orbverse new tab page shows (profile prefs).
++  deps += [ "//chrome/browser/orbverse/ntp" ]
++
+   # Custom theme background images (BrowserThemePack) and the legacy NTP
+   # resource cache are desktop-only. On Android the page is themed purely
+   # through the ColorProvider, exactly like the first-party WebUI NTP.
+--- a/chrome/browser/resources/settings/route.ts
++++ b/chrome/browser/resources/settings/route.ts
+@@ -253,6 +253,8 @@
+     r.FONTS = r.APPEARANCE.createChild('/fonts');
+     // Orbverse: Settings, Appearance, Colour (SettingsColour.png).
+     r.ORBVERSE_COLOUR = r.APPEARANCE.createChild('/colour');
++    // Orbverse: Settings, Appearance, New tab page (SettingsNewTab.png).
++    r.ORBVERSE_NEW_TAB = r.APPEARANCE.createChild('/newtab');
+   }
+ 
+   if (visibility.yourSavedInfo !== false) {
+--- a/chrome/browser/resources/settings/router.ts
++++ b/chrome/browser/resources/settings/router.ts
+@@ -35,6 +35,7 @@
+   EDIT_DICTIONARY: Route;
+   FONTS: Route;
+   ORBVERSE_COLOUR: Route;
++  ORBVERSE_NEW_TAB: Route;
+   GEMINI: Route;
+   GEMINI_LOGIN: Route;
+   GEMINI_ENTERPRISE: Route;
+--- a/chrome/browser/resources/settings/lazy_load.ts
++++ b/chrome/browser/resources/settings/lazy_load.ts
+@@ -13,6 +13,7 @@
+ import './ai_page/skills_page.js';
+ import './appearance_page/appearance_fonts_page.js';
+ import './appearance_page/orbverse_colour_page.js';
++import './appearance_page/orbverse_new_tab_page.js';
+ import './autofill_page/contact_info/contact_info_page.js';
+ import './autofill_page/identity_docs/identity_docs_page.js';
+ // <if expr="is_win or is_macosx">
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page_index.html.ts
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page_index.html.ts
+@@ -22,6 +22,11 @@
+       data-parent-view-id="parent"
+       route-path="${this.routes_.ORBVERSE_COLOUR.path}">
+   </settings-orbverse-colour-page>
++
++  <settings-orbverse-new-tab-page slot="view" id="orbverseNewTab"
++      data-parent-view-id="parent"
++      route-path="${this.routes_.ORBVERSE_NEW_TAB.path}">
++  </settings-orbverse-new-tab-page>
+ </cr-view-manager>
+ <!--_html_template_end_-->`;
+ }
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page_index.ts
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page_index.ts
+@@ -70,6 +70,10 @@
+           this.$.viewManager.switchView(
+               'orbverseColour', 'no-animation', 'no-animation');
+           break;
++        case routes.ORBVERSE_NEW_TAB:
++          this.$.viewManager.switchView(
++              'orbverseNewTab', 'no-animation', 'no-animation');
++          break;
+         case routes.BASIC:
+           // Switch back to the default view in case they are part of search
+           // results.
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
+@@ -10,56 +10,10 @@
+   return html`<!--_html_template_start_-->
+ <settings-section page-title="$i18n{appearancePageTitle}">
+   <div route-path="default">
+-    <div class="cr-row first" id="themeRow"
+-        ?hidden="${!this.pageVisibility_.setTheme}">
+-      <div class="flex cr-padded-text">
+-        <div>$i18n{themes}</div><div class="secondary">${this.themeSublabel_}</div>
+-      </div>
+-<if expr="not is_linux">
+-      ${this.themeIdPref_?.value ? html`
+-        <div class="separator"></div>
+-        <cr-button id="useDefault" @click="${this.onUseDefaultClick_}"
+-            aria-label="$i18n{resetToDefaultTheme}">
+-          $i18n{resetToDefault}
+-        </cr-button>
+-      ` : ''}
+-</if>
+-<if expr="is_linux">
+-      <div class="settings-row continuation"
+-          ?hidden="${!this.showThemesSecondary_()}" id="themesSecondaryActions">
+-        <div class="separator"></div>
+-        ${this.showUseClassic_() ? html`
+-          <cr-button id="useDefault" @click="${this.onUseDefaultClick_}">
+-            $i18n{useClassicTheme}
+-          </cr-button>
+-        ` : ''}
+-        ${this.showUseGtk_() ? html`
+-          <cr-button id="useGtk" @click="${this.onUseGtkClick_}">
+-            $i18n{useGtkTheme}
+-          </cr-button>
+-        ` : ''}
+-        ${this.showUseQt_() ? html`
+-          <cr-button id="useQt" @click="${this.onUseQtClick_}">
+-            $i18n{useQtTheme}
+-          </cr-button>
+-        ` : ''}
+-      </div>
+-</if>
+-    </div>
+-    <div id="toolbarRow" class="settings-row">
+-      <cr-link-row id="customizeToolbar" label="$i18n{customizeToolbar}"
+-          @click="${this.onCustomizeToolbarClick_}" external>
+-      </cr-link-row>
+-      ${this.showResetPinnedActionsButton_ ? html`
+-        <div class="separator"></div>
+-        <cr-button id="resetPinnedToolbarActions"
+-            @click="${this.onResetPinnedToolbarActionsClick_}"
+-            aria-label="$i18n{resetToolbarToDefault}">
+-          $i18n{resetToDefault}
+-        </cr-button>
+-      ` : ''}
+-    </div>
+-    <div id="colorSchemeModeRow" class="cr-row"
++    <!-- Orbverse: rows in the order of design/pictures/Settings.png: Mode,
++         Colour, Tabs, Address bar, Bookmarks bar, Home button, New tab page,
++         page previews; Chromium's other rows follow, then Text. -->
++    <div id="colorSchemeModeRow" class="cr-row first"
+         ?hidden="${!this.showColorSchemeMode_()}">
+       <div id="colorSchemeModeLabel" class="flex cr-padded-text">
+         $i18n{colorSchemeMode}
+@@ -82,6 +36,53 @@
+         @click="${this.onOrbverseColourClick_}"
+         role-description="$i18n{subpageArrowRoleDescription}">
+     </cr-link-row>
++    <div class="cr-row">
++      <div id="tabStripPositionLabel" class="flex cr-padded-text">
++        $i18n{tabStripPosition}
++      </div>
++      <!-- Orbverse: "On top | On the side" (Settings.png). -->
++      <div id="tabStripPosition" class="orbverse-segments" role="radiogroup"
++          aria-labelledby="tabStripPositionLabel">
++        <button role="radio" data-value="false"
++            aria-checked="${!this.verticalTabsEnabledPref_?.value}"
++            @click="${this.onOrbverseTabsClick_}">
++          $i18n{orbverseTabsOnTop}
++        </button>
++        <button role="radio" data-value="true"
++            aria-checked="${!!this.verticalTabsEnabledPref_?.value}"
++            @click="${this.onOrbverseTabsClick_}">
++          $i18n{orbverseTabsOnSide}
++        </button>
++      </div>
++    </div>
++    <div class="list-frame indented-toggles"
++        ?hidden="${!this.verticalTabsEnabledPref_?.value}">
++      ${this.showVerticalTabsExpandOnHoverSetting_() ? html`
++        <settings-toggle-button id="showVerticalTabsExpandOnHover"
++            pref-key="vertical_tabs.expand_on_hover"
++            label="$i18n{showVerticalTabsExpandOnHover}">
++        </settings-toggle-button>
++      ` : ''}
++
++      ${this.showEverythingMenuToggle_() ? html`
++        <settings-toggle-button id="showEverythingMenuButton"
++            pref-key="everything_menu.pinned_to_tabstrip"
++            label="$i18n{showEverythingMenuButton}"
++            @change="${this.onShowEverythingMenuButtonChange_}">
++        </settings-toggle-button>
++      ` : ''}
++    </div>
++    ${this.tabStripUnificationEnabled_ ? html`
++      <div class="list-frame indented-toggles"
++          ?hidden="${!!this.verticalTabsEnabledPref_?.value}">
++        <settings-toggle-button id="tabScrollAutoShowOnOverflow"
++            pref-key="tab_scroll_buttons.pinned_to_tabstrip"
++            label="$i18n{tabScrollAutoShowOnOverflow}"
++            @change="${this.onTabScrollAutoShowOnOverflowChange_}">
++        </settings-toggle-button>
++      </div>
++    ` : ''}
++
+     <!-- Orbverse: "Address bar: Centred | Full address"
+          (design/pictures-new/SettingsLight.png, docs/DESIGN.md 2.1). -->
+     <div class="cr-row" id="orbverseAddressBarRow">
+@@ -102,9 +103,31 @@
+         </button>
+       </div>
+     </div>
++    ${!this.ntpSimplificationBookmarksBarEnabled_ ? html`
++      <settings-toggle-button id="showBookmarksBar"
++          ?hidden="${!this.pageVisibility_.bookmarksBar}"
++          pref-key="bookmark_bar.show_on_all_tabs"
++          label="$i18n{showBookmarksBar}">
++      </settings-toggle-button>
++    ` : ''}
++    ${this.ntpSimplificationBookmarksBarEnabled_ ? html`
++      <div class="cr-row" ?hidden="${!this.pageVisibility_.bookmarksBar}">
++        <div class="flex cr-padded-text" aria-hidden="true">
++          $i18n{bookmarksBar}
++        </div>
++        <settings-dropdown-menu id="bookmarksBarVisibilityDropdown"
++            label="$i18n{bookmarksBar}" pref-key="bookmark_bar.visibility_state"
++            .menuOptions="${this.bookmarksBarOptions_}"
++            @settings-control-change="${
++                this.onBookmarksBarVisibilitySettingsControlChange_}">
++        </settings-dropdown-menu>
++      </div>
++    ` : ''}
++
+     <div class="hr"
+         ?hidden="${!this.showHr_(
+-            this.pageVisibility_.setTheme, this.pageVisibility_.homeButton)}">
++            this.pageVisibility_.homeButton,
++            this.pageVisibility_.bookmarksBar)}">
+     </div>
+     <settings-toggle-button elide-label
+         ?hidden="${!this.pageVisibility_.homeButton}"
+@@ -141,92 +164,38 @@
+         </settings-radio-group>
+       </div>
+     ` : ''}
+-    <div class="hr"
+-        ?hidden="${!this.showHr_(
+-            this.pageVisibility_.homeButton,
+-            this.pageVisibility_.bookmarksBar)}">
+-    </div>
+-    ${!this.ntpSimplificationBookmarksBarEnabled_ ? html`
+-      <settings-toggle-button id="showBookmarksBar"
+-          ?hidden="${!this.pageVisibility_.bookmarksBar}"
+-          pref-key="bookmark_bar.show_on_all_tabs"
+-          label="$i18n{showBookmarksBar}">
++    <!-- Orbverse: Settings, Appearance, New tab page
++         (SettingsNewTab.png). -->
++    <cr-link-row id="orbverseNewTabRow" label="$i18n{orbverseNtpTitle}"
++        @click="${this.onOrbverseNewTabClick_}"
++        role-description="$i18n{subpageArrowRoleDescription}">
++    </cr-link-row>
++    ${!this.showHoverCardImagesOption_ ? html`
++      <div class="hr" ?hidden="${!this.pageVisibility_.hoverCard}"></div>
++      <settings-toggle-button id="hoverCardMemoryUsageToggle"
++          ?hidden="${!this.pageVisibility_.hoverCard}"
++          pref-key="browser.hovercard.memory_usage_enabled"
++          label="$i18n{showHoverCardMemoryUsageStandalone}">
+       </settings-toggle-button>
+     ` : ''}
+-    ${this.ntpSimplificationBookmarksBarEnabled_ ? html`
+-      <div class="cr-row" ?hidden="${!this.pageVisibility_.bookmarksBar}">
+-        <div class="flex cr-padded-text" aria-hidden="true">
+-          $i18n{bookmarksBar}
+-        </div>
+-        <settings-dropdown-menu id="bookmarksBarVisibilityDropdown"
+-            label="$i18n{bookmarksBar}" pref-key="bookmark_bar.visibility_state"
+-            .menuOptions="${this.bookmarksBarOptions_}"
+-            @settings-control-change="${
+-                this.onBookmarksBarVisibilitySettingsControlChange_}">
+-        </settings-dropdown-menu>
+-      </div>
+-    ` : ''}
+-
+-<if expr="is_macosx">
+-    ${this.showGlassEffectEnabled_ ? html`
+-      <div class="cr-row hr">
+-        <div class="flex cr-padded-text" aria-hidden="true">
+-          $i18n{glassEffect}
+-        </div>
+-        <settings-dropdown-menu id="glassEffect" label="$i18n{glassEffect}"
+-            pref-key="glass_frame.enabled"
+-            .menuOptions="${this.glassEffectOptions_}"
+-            @settings-control-change="${
+-                this.onGlassFrameSettingsControlChange_}">
+-        </settings-dropdown-menu>
+-      </div>
+-    ` : ''}
+-</if>
+-
+-
+-    <div class="cr-row">
+-      <div id="tabStripPositionLabel" class="flex cr-padded-text">
+-        $i18n{tabStripPosition}
+-      </div>
+-      <!-- Orbverse: "On top | On the side" (Settings.png). -->
+-      <div id="tabStripPosition" class="orbverse-segments" role="radiogroup"
+-          aria-labelledby="tabStripPositionLabel">
+-        <button role="radio" data-value="false"
+-            aria-checked="${!this.verticalTabsEnabledPref_?.value}"
+-            @click="${this.onOrbverseTabsClick_}">
+-          $i18n{orbverseTabsOnTop}
+-        </button>
+-        <button role="radio" data-value="true"
+-            aria-checked="${!!this.verticalTabsEnabledPref_?.value}"
+-            @click="${this.onOrbverseTabsClick_}">
+-          $i18n{orbverseTabsOnSide}
+-        </button>
++    ${this.showHoverCardImagesOption_ ? html`
++      <div class="cr-row" ?hidden="${!this.pageVisibility_.hoverCard}">
++        $i18n{hoverCardTitle}
+       </div>
+-    </div>
+-    <div class="list-frame indented-toggles"
+-        ?hidden="${!this.verticalTabsEnabledPref_?.value}">
+-      ${this.showVerticalTabsExpandOnHoverSetting_() ? html`
+-        <settings-toggle-button id="showVerticalTabsExpandOnHover"
+-            pref-key="vertical_tabs.expand_on_hover"
+-            label="$i18n{showVerticalTabsExpandOnHover}">
+-        </settings-toggle-button>
+-      ` : ''}
+-
+-      ${this.showEverythingMenuToggle_() ? html`
+-        <settings-toggle-button id="showEverythingMenuButton"
+-            pref-key="everything_menu.pinned_to_tabstrip"
+-            label="$i18n{showEverythingMenuButton}"
+-            @change="${this.onShowEverythingMenuButtonChange_}">
++      <div class="list-frame indented-toggles">
++        <settings-toggle-button id="hoverCardImagesToggle"
++            ?hidden="${!this.pageVisibility_.hoverCard}"
++            @settings-boolean-control-change="${
++                this.onHoverCardImagesSettingsBooleanControlChange_}"
++            pref-key="browser.hovercard.image_previews_enabled"
++            label="$i18n{showHoverCardImages}">
+         </settings-toggle-button>
+-      ` : ''}
+-    </div>
+-    ${this.tabStripUnificationEnabled_ ? html`
+-      <div class="list-frame indented-toggles"
+-          ?hidden="${!!this.verticalTabsEnabledPref_?.value}">
+-        <settings-toggle-button id="tabScrollAutoShowOnOverflow"
+-            pref-key="tab_scroll_buttons.pinned_to_tabstrip"
+-            label="$i18n{tabScrollAutoShowOnOverflow}"
+-            @change="${this.onTabScrollAutoShowOnOverflowChange_}">
++        <settings-toggle-button id="hoverCardMemoryUsageToggle" class="hr"
++            ?hidden="${!this.pageVisibility_.hoverCard}"
++            @settings-boolean-control-change="${
++                this.onHoverCardMemoryUsageSettingsBooleanControlChange_}"
++            pref-key="browser.hovercard.memory_usage_enabled"
++            label="$i18n{showHoverCardMemoryUsage}">
+         </settings-toggle-button>
+       </div>
+     ` : ''}
+@@ -297,36 +266,6 @@
+         </settings-dropdown-menu>
+       </div>
+     </div>
+-    ${!this.showHoverCardImagesOption_ ? html`
+-      <div class="hr" ?hidden="${!this.pageVisibility_.hoverCard}"></div>
+-      <settings-toggle-button id="hoverCardMemoryUsageToggle"
+-          ?hidden="${!this.pageVisibility_.hoverCard}"
+-          pref-key="browser.hovercard.memory_usage_enabled"
+-          label="$i18n{showHoverCardMemoryUsageStandalone}">
+-      </settings-toggle-button>
+-    ` : ''}
+-    ${this.showHoverCardImagesOption_ ? html`
+-      <div class="cr-row" ?hidden="${!this.pageVisibility_.hoverCard}">
+-        $i18n{hoverCardTitle}
+-      </div>
+-      <div class="list-frame indented-toggles">
+-        <settings-toggle-button id="hoverCardImagesToggle"
+-            ?hidden="${!this.pageVisibility_.hoverCard}"
+-            @settings-boolean-control-change="${
+-                this.onHoverCardImagesSettingsBooleanControlChange_}"
+-            pref-key="browser.hovercard.image_previews_enabled"
+-            label="$i18n{showHoverCardImages}">
+-        </settings-toggle-button>
+-        <settings-toggle-button id="hoverCardMemoryUsageToggle" class="hr"
+-            ?hidden="${!this.pageVisibility_.hoverCard}"
+-            @settings-boolean-control-change="${
+-                this.onHoverCardMemoryUsageSettingsBooleanControlChange_}"
+-            pref-key="browser.hovercard.memory_usage_enabled"
+-            label="$i18n{showHoverCardMemoryUsage}">
+-        </settings-toggle-button>
+-      </div>
+-    ` : ''}
+-
+     <!-- Orbverse: link preview (docs/M1-IMPLEMENTATION.md, "Link
+          preview"). Off: Alt+click downloads the link again and the
+          "Preview link" menu item is hidden. -->
+@@ -336,6 +275,23 @@
+         sub-label="$i18n{orbverseLinkPreviewSublabel}">
+     </settings-toggle-button>
+ 
++<if expr="is_macosx">
++    ${this.showGlassEffectEnabled_ ? html`
++      <div class="cr-row hr">
++        <div class="flex cr-padded-text" aria-hidden="true">
++          $i18n{glassEffect}
++        </div>
++        <settings-dropdown-menu id="glassEffect" label="$i18n{glassEffect}"
++            pref-key="glass_frame.enabled"
++            .menuOptions="${this.glassEffectOptions_}"
++            @settings-control-change="${
++                this.onGlassFrameSettingsControlChange_}">
++        </settings-dropdown-menu>
++      </div>
++    ` : ''}
++</if>
++
++
+ <if expr="is_linux">
+     <div class="hr" ?hidden="${!this.pageVisibility_.bookmarksBar}"></div>
+     <settings-toggle-button ?hidden="${!this.showCustomChromeFrame_}"
+@@ -343,6 +299,63 @@
+         label="$i18n{showWindowDecorations}" inverted>
+     </settings-toggle-button>
+ </if>
++    <div class="hr"
++        ?hidden="${!this.showHr_(
++            this.pageVisibility_.setTheme, this.pageVisibility_.homeButton)}">
++    </div>
++    <div class="cr-row" id="themeRow"
++        ?hidden="${!this.pageVisibility_.setTheme}">
++      <div class="flex cr-padded-text">
++        <div>$i18n{themes}</div><div class="secondary">${this.themeSublabel_}</div>
++      </div>
++<if expr="not is_linux">
++      ${this.themeIdPref_?.value ? html`
++        <div class="separator"></div>
++        <cr-button id="useDefault" @click="${this.onUseDefaultClick_}"
++            aria-label="$i18n{resetToDefaultTheme}">
++          $i18n{resetToDefault}
++        </cr-button>
++      ` : ''}
++</if>
++<if expr="is_linux">
++      <div class="settings-row continuation"
++          ?hidden="${!this.showThemesSecondary_()}" id="themesSecondaryActions">
++        <div class="separator"></div>
++        ${this.showUseClassic_() ? html`
++          <cr-button id="useDefault" @click="${this.onUseDefaultClick_}">
++            $i18n{useClassicTheme}
++          </cr-button>
++        ` : ''}
++        ${this.showUseGtk_() ? html`
++          <cr-button id="useGtk" @click="${this.onUseGtkClick_}">
++            $i18n{useGtkTheme}
++          </cr-button>
++        ` : ''}
++        ${this.showUseQt_() ? html`
++          <cr-button id="useQt" @click="${this.onUseQtClick_}">
++            $i18n{useQtTheme}
++          </cr-button>
++        ` : ''}
++      </div>
++</if>
++    </div>
++    <div id="toolbarRow" class="settings-row">
++      <cr-link-row id="customizeToolbar" label="$i18n{customizeToolbar}"
++          @click="${this.onCustomizeToolbarClick_}" external>
++      </cr-link-row>
++      ${this.showResetPinnedActionsButton_ ? html`
++        <div class="separator"></div>
++        <cr-button id="resetPinnedToolbarActions"
++            @click="${this.onResetPinnedToolbarActionsClick_}"
++            aria-label="$i18n{resetToolbarToDefault}">
++          $i18n{resetToDefault}
++        </cr-button>
++      ` : ''}
++    </div>
++    <!-- Orbverse: "Text" heading over font size and zoom (Settings.png). -->
++    <div class="cr-row orbverse-group-title" id="orbverseTextHeading">
++      $i18n{orbverseText}
++    </div>
+     <div class="cr-row">
+       <div id="defaultFontSizeLabel" class="flex cr-padded-text">
+         $i18n{fontSize}
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page.ts
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page.ts
+@@ -661,6 +661,10 @@
+     Router.getInstance().navigateTo(routes.ORBVERSE_COLOUR);
+   }
+ 
++  protected onOrbverseNewTabClick_() {
++    Router.getInstance().navigateTo(routes.ORBVERSE_NEW_TAB);
++  }
++
+   protected isOrbverseFullAddress_(): boolean {
+     return !!this.orbverseFullAddressPref_?.value;
+   }
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page.css
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page.css
+@@ -83,3 +83,12 @@
+       var(--cr-primary-text-color));
+   outline-offset: 2px;
+ }
++
++/* Orbverse: the "Text" heading over font size and page zoom
++ * (design/pictures/Settings.png): 13 px `dim`, 28 px after the rows above. */
++.orbverse-group-title {
++  color: var(--color-sys-on-surface-subtle, var(--cr-secondary-text-color));
++  font-size: 13px;
++  margin-top: 28px;
++  min-height: 32px;
++}
+--- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
++++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+@@ -590,6 +590,26 @@
+       {"orbverseLinkPreview", IDS_ORBVERSE_SETTINGS_LINK_PREVIEW},
+       {"orbverseLinkPreviewSublabel",
+        IDS_ORBVERSE_SETTINGS_LINK_PREVIEW_SUBLABEL},
++      // Orbverse: Settings, Appearance, New tab page (SettingsNewTab.png)
++      // and the Text heading (Settings.png).
++      {"orbverseNtpTitle", IDS_ORBVERSE_NTP_CUSTOMISE_TITLE},
++      {"orbverseNtpLogo", IDS_ORBVERSE_NTP_SHOW_LOGO},
++      {"orbverseNtpSearchBar", IDS_ORBVERSE_NTP_SHOW_SEARCH},
++      {"orbverseNtpShortcuts", IDS_ORBVERSE_NTP_SHOW_SHORTCUTS},
++      {"orbverseNtpShortcutsShow", IDS_ORBVERSE_SETTINGS_NTP_SHORTCUTS_SHOW},
++      {"orbverseNtpShortcutsOwn", IDS_ORBVERSE_NTP_MY_OWN},
++      {"orbverseNtpShortcutsVisited", IDS_ORBVERSE_NTP_MOST_VISITED},
++      {"orbverseNtpRecentlyClosed", IDS_ORBVERSE_NTP_SHOW_CLOSED},
++      {"orbverseNtpTabGroups", IDS_ORBVERSE_NTP_SHOW_GROUPS},
++      {"orbverseNtpBackground", IDS_ORBVERSE_NTP_BACKGROUND},
++      {"orbverseNtpBackgroundNone", IDS_ORBVERSE_NTP_BACKGROUND_NONE},
++      {"orbverseNtpBackgroundWinter", IDS_ORBVERSE_NTP_BACKGROUND_WINTER},
++      {"orbverseNtpBackgroundDusk", IDS_ORBVERSE_NTP_BACKGROUND_DUSK},
++      {"orbverseNtpBackgroundPines", IDS_ORBVERSE_NTP_BACKGROUND_PINES},
++      {"orbverseNtpBackgroundOwn", IDS_ORBVERSE_NTP_BACKGROUND_OWN},
++      {"orbverseNtpOwnPictureNote",
++       IDS_ORBVERSE_SETTINGS_NTP_OWN_PICTURE_NOTE},
++      {"orbverseText", IDS_ORBVERSE_SETTINGS_TEXT},
+       {"ctrlTabMru", IDS_SETTINGS_CTRL_TAB_MRU},
+       {"glassEffect", IDS_SETTINGS_TAB_STYLING},
+       {"glassEffectClassic", IDS_SETTINGS_TAB_STYLING_CLASSIC},
+--- a/chrome/browser/resources/settings/BUILD.gn
++++ b/chrome/browser/resources/settings/BUILD.gn
+@@ -169,6 +169,8 @@
+     "appearance_page/appearance_fonts_page.ts",
+     "appearance_page/orbverse_colour_page.html.ts",
+     "appearance_page/orbverse_colour_page.ts",
++    "appearance_page/orbverse_new_tab_page.html.ts",
++    "appearance_page/orbverse_new_tab_page.ts",
+     "appearance_page/appearance_page.html.ts",
+     "appearance_page/appearance_page.ts",
+     "appearance_page/appearance_page_index.html.ts",
+@@ -640,6 +642,7 @@
+     "about_page/about_page.css",
+     "appearance_page/appearance_fonts_page.css",
+     "appearance_page/orbverse_colour_page.css",
++    "appearance_page/orbverse_new_tab_page.css",
+     "appearance_page/appearance_page.css",
+     "appearance_page/appearance_page_index.css",
+     "appearance_page/home_url_input.css",

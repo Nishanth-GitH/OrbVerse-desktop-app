@@ -198,4 +198,16 @@
   <message name="IDS_ORBVERSE_SETTINGS_EXTENSIONS_DETAILS" desc="Text link on an Extensions row that opens the extension’s details page.">
     Details
   </message>
+  <!-- Settings, Appearance: New tab page subpage and the Text heading
+       (design/pictures/SettingsNewTab.png, Settings.png). The switch names
+       reuse the IDS_ORBVERSE_NTP_* strings of the page's Customise panel. -->
+  <message name="IDS_ORBVERSE_SETTINGS_NTP_SHORTCUTS_SHOW" desc="Settings, New tab page: label of the choice between the person's own shortcuts and the most visited sites.">
+    Shortcuts show
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_NTP_OWN_PICTURE_NOTE" desc="Settings, New tab page: note under the background choices; a picture of the person's own is picked on the new tab page itself.">
+    Add your own picture from Customise, on the page itself.
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_TEXT" desc="Settings, Appearance: heading above the font size and page zoom rows.">
+    Text
+  </message>
 </grit-part>

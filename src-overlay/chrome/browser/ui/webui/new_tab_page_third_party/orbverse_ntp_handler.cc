@@ -14,6 +14,7 @@
 #include "chrome/browser/autocomplete/chrome_autocomplete_provider_client.h"
 #include "chrome/browser/autocomplete/chrome_autocomplete_scheme_classifier.h"
 #include "chrome/browser/new_tab_page/prefs/ntp_pref_names.h"
+#include "chrome/browser/orbverse/ntp/ntp_prefs.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/sessions/tab_restore_service_factory.h"
@@ -29,6 +30,7 @@
 #include "components/omnibox/browser/autocomplete_match_type.h"
 #include "components/omnibox/browser/autocomplete_provider.h"
 #include "components/omnibox/browser/autocomplete_result.h"
+#include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/pref_service.h"
 #include "components/saved_tab_groups/public/saved_tab_group.h"
 #include "components/saved_tab_groups/public/tab_group_sync_service.h"
@@ -91,6 +93,23 @@ OrbverseNtpHandler::OrbverseNtpHandler(
       service->LoadTabsFromLastSession();
     }
   }
+  // Settings > Appearance > New tab page, Customise in another tab: the page
+  // follows (webui/0018).
+  pref_change_registrar_.Init(profile_->GetPrefs());
+  const base::RepeatingClosure page_settings_changed = base::BindRepeating(
+      &OrbverseNtpHandler::OnPageSettingsPrefChanged, base::Unretained(this));
+  for (const char* pref :
+       {orbverse::ntp::kLogoVisible, orbverse::ntp::kSearchBoxVisible,
+        orbverse::ntp::kRecentlyClosedVisible, orbverse::ntp::kTabGroupsVisible,
+        orbverse::ntp::kBackground}) {
+    pref_change_registrar_.Add(pref, page_settings_changed);
+  }
+  const base::RepeatingClosure shortcut_settings_changed = base::BindRepeating(
+      &OrbverseNtpHandler::OnShortcutPrefChanged, base::Unretained(this));
+  pref_change_registrar_.Add(ntp_prefs::kNtpShortcutsVisible,
+                             shortcut_settings_changed);
+  pref_change_registrar_.Add(ntp_prefs::kNtpCustomLinksVisible,
+                             shortcut_settings_changed);
 }
 
 OrbverseNtpHandler::~OrbverseNtpHandler() {
@@ -360,6 +379,43 @@ void OrbverseNtpHandler::SetShortcutsVisible(bool visible) {
 
 void OrbverseNtpHandler::SetCustomLinksEnabled(bool enabled) {
   profile_->GetPrefs()->SetBoolean(ntp_prefs::kNtpCustomLinksVisible, enabled);
+}
+
+void OrbverseNtpHandler::SetPageSettings(
+    new_tab_page_third_party::mojom::OrbversePageSettingsPtr settings) {
+  if (!settings) {
+    return;
+  }
+  PrefService* prefs = profile_->GetPrefs();
+  prefs->SetBoolean(orbverse::ntp::kLogoVisible, settings->logo);
+  prefs->SetBoolean(orbverse::ntp::kSearchBoxVisible, settings->search_box);
+  prefs->SetBoolean(orbverse::ntp::kRecentlyClosedVisible,
+                    settings->recently_closed);
+  prefs->SetBoolean(orbverse::ntp::kTabGroupsVisible, settings->tab_groups);
+  // Only the known names; anything else from the renderer is ignored.
+  if (orbverse::ntp::IsValidBackground(settings->background)) {
+    prefs->SetString(orbverse::ntp::kBackground, settings->background);
+  }
+  prefs->SetBoolean(orbverse::ntp::kLocalSettingsMigrated, true);
+}
+
+void OrbverseNtpHandler::OnPageSettingsPrefChanged() {
+  const PrefService* prefs = profile_->GetPrefs();
+  auto settings = new_tab_page_third_party::mojom::OrbversePageSettings::New();
+  settings->logo = prefs->GetBoolean(orbverse::ntp::kLogoVisible);
+  settings->search_box = prefs->GetBoolean(orbverse::ntp::kSearchBoxVisible);
+  settings->recently_closed =
+      prefs->GetBoolean(orbverse::ntp::kRecentlyClosedVisible);
+  settings->tab_groups = prefs->GetBoolean(orbverse::ntp::kTabGroupsVisible);
+  settings->background = prefs->GetString(orbverse::ntp::kBackground);
+  page_->PageSettingsChanged(std::move(settings));
+}
+
+void OrbverseNtpHandler::OnShortcutPrefChanged() {
+  const PrefService* prefs = profile_->GetPrefs();
+  page_->ShortcutSettingsChanged(
+      prefs->GetBoolean(ntp_prefs::kNtpShortcutsVisible),
+      prefs->GetBoolean(ntp_prefs::kNtpCustomLinksVisible));
 }
 
 void OrbverseNtpHandler::OpenImport() {

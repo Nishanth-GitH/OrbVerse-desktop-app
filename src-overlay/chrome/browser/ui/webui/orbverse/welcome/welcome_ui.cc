@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/webui/orbverse/welcome/welcome_ui.h"
 
 #include <memory>
+#include <utility>
 
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/webui/orbverse/welcome/welcome_handler.h"
@@ -34,7 +35,7 @@ bool WelcomeUIConfig::IsWebUIEnabled(
 }
 
 WelcomeUI::WelcomeUI(content::WebUI* web_ui)
-    : content::WebUIController(web_ui) {
+    : ui::MojoWebUIController(web_ui, /*enable_chrome_send=*/false) {
   content::WebUIDataSource* source = content::WebUIDataSource::CreateAndAdd(
       web_ui->GetWebContents()->GetBrowserContext(),
       chrome::kChromeUIOrbverseWelcomeHost);
@@ -52,12 +53,22 @@ WelcomeUI::WelcomeUI(content::WebUI* web_ui)
       {"adblockSublabel", IDS_ORB_WELCOME_ADBLOCK_SUBLABEL},
   };
   source->AddLocalizedStrings(kStrings);
-
-  web_ui->AddMessageHandler(std::make_unique<WelcomeHandler>());
 }
 
 WelcomeUI::~WelcomeUI() = default;
 
 WEB_UI_CONTROLLER_TYPE_IMPL(WelcomeUI)
+
+void WelcomeUI::BindInterface(
+    mojo::PendingReceiver<mojom::PageHandlerFactory> receiver) {
+  page_factory_receiver_.reset();
+  page_factory_receiver_.Bind(std::move(receiver));
+}
+
+void WelcomeUI::CreatePageHandler(
+    mojo::PendingReceiver<mojom::PageHandler> receiver) {
+  page_handler_ = std::make_unique<WelcomePageHandler>(
+      std::move(receiver), web_ui()->GetWebContents());
+}
 
 }  // namespace orbverse::welcome

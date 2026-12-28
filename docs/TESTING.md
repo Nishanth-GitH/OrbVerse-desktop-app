@@ -105,6 +105,17 @@ Use a fresh profile unless a step says otherwise. Dark and light mode where it m
 - [ ] App menu: the Profiles row appears only with two or more profiles (`ProfileSwitch.png`): "Personal — This window" checked, "Work — Opens in a new window", Add profile, Private window, Manage profiles.
 - [ ] `chrome://profiles` (`Profiles.png`): Open, rename (click the name), delete with the confirm card; the switch "Show the profile picker when Orbverse starts" matches the picker's switch.
 - [ ] Narrator reads picker rows by name ("Open Work"); avatars are not read.
+- [ ] (Round 3) Open a workspace with 150+ tabs from an unsaved window: a new window fills in batches, the UI stays responsive, and the workspace is not saved until the last tab is in (close the window halfway: the workspace still has all its tabs).
+- [ ] (Round 3) With one profile and a window open, add a second profile from `chrome://profiles`: the toolbar profile button appears in the open window; delete it again: the button hides.
+
+### 2.3 WebUI round 5 (docs/M1-IMPLEMENTATION.md "Round 5 (WebUI)")
+
+- [ ] Settings shows `orbverse://settings/appearance` in the address bar; editing it to `orbverse://history` + Enter opens History; typing `orbverse://flags` is not sent to the search engine. Copying the whole unedited address gives `chrome://…`.
+- [ ] `orbverse://pages` lists "For everyday use" and "For fixing and testing"; "Search pages" filters both; rows open their pages; the bar keeps `orbverse://pages`.
+- [ ] Settings > Appearance rows: Mode, Colour, Tabs, Address bar, Bookmarks bar, Home button, New tab page, page previews, …, Text (Font size, Page zoom).
+- [ ] Settings > Appearance > New tab page: each switch and the background change an open new tab page at once; the page's Customise panel changes show in Settings. After upgrading from a build with localStorage switches, the old choices are kept (once), and an own picture stays.
+- [ ] "Search settings" under a page title: typing moves the text to the toolbar search, results show, and the in-page fields hide until the search is cleared.
+- [ ] Welcome (`chrome://welcome`, first run): Make default, the ad blocker switch and Start browsing work as before (now Mojo).
 
 ---
 

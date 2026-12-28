@@ -1,0 +1,37 @@
+// Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+// chrome://welcome (orbverse://welcome), the first-run Welcome page
+// (design/pictures/Welcome.png). Mojo, like the other Orbverse pages, so the
+// build's type-aware ESLint runs for it.
+module orbverse.welcome.mojom;
+
+struct DefaultBrowserState {
+  bool is_default;
+  // False for an install mode that can never be the default, or when a
+  // policy controls the default browser setting: the row is hidden.
+  bool can_be_default;
+};
+
+// Bound by WelcomeUI (chrome_browser_interface_binders_webui_parts_desktop.cc,
+// webui/0020).
+interface PageHandlerFactory {
+  CreatePageHandler(pending_receiver<PageHandler> handler);
+};
+
+interface PageHandler {
+  // Also counts as the first check of the one-time default-browser offer.
+  GetDefaultBrowserState() => (DefaultBrowserState state);
+  // Opens the system settings (the system decides; Orbverse can never set
+  // itself as default). Answers once Settings reported a change or gave up
+  // waiting; null when the row is not offered. Uses up the later startup
+  // offer.
+  MakeDefault() => (DefaultBrowserState? state);
+  // Replaces this page with a new tab page.
+  StartBrowsing();
+  // "Block ads and trackers": the ad blocker's global switch (local state
+  // orbverse.adblock.enabled, the same pref as Settings, Privacy, Ad blocker).
+  GetAdblockEnabled() => (bool enabled);
+  SetAdblockEnabled(bool enabled);
+};

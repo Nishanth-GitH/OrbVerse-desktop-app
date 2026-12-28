@@ -6,16 +6,9 @@ import {html} from '//resources/lit/v3_0/lit.rollup.js';
 
 import type {WorkspacesAppElement} from './workspaces_app.js';
 
-// Lucide "layers" (ISC), drawn like the toolbar icons: 24 px canvas,
-// stroke 1.5, shown at 16 px.
-function layersIcon() {
-  return html`<svg class="row-icon" viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"></path>
-    <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"></path>
-    <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"></path>
-  </svg>`;
-}
-
+// Row icons: Lucide "layers" (ISC), drawn like the toolbar icons: 24 px
+// canvas, stroke 1.5, shown at 16 px. Inlined in the template (the Lit
+// template rules allow no helper functions in this file).
 export function getHtml(this: WorkspacesAppElement) {
   // clang-format off
   return html`
@@ -44,18 +37,26 @@ export function getHtml(this: WorkspacesAppElement) {
   <div class="list" role="list" aria-describedby="reorderHint">
     ${this.creating_ ? html`
       <div class="row entering" role="listitem">
-        ${layersIcon()}
+        <svg class="row-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"></path>
+          <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"></path>
+          <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"></path>
+        </svg>
         <cr-input id="newName" class="name-input"
             aria-label="${this.i18n_('nameLabel')}"
             @keydown="${this.onNewKeydown_}"
-            @blur="${() => { this.creating_ = false; }}">
+            @blur="${this.onNewBlur_}">
         </cr-input>
       </div>` : ''}
     ${this.workspaces_.map(item => html`
       <div class="row entering" role="listitem" tabindex="0"
           data-id="${item.id}" @keydown="${this.onRowKeydown_}"
           aria-current="${this.isCurrent_(item) ? 'true' : 'false'}">
-        ${layersIcon()}
+        <svg class="row-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"></path>
+          <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"></path>
+          <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"></path>
+        </svg>
         <div class="text">
           ${this.renamingId_ === item.id ? html`
             <cr-input id="renameInput" class="name-input" .value="${item.name}"
@@ -137,17 +138,17 @@ export function getHtml(this: WorkspacesAppElement) {
   </div>
 </main>
 
-<cr-dialog id="confirm" @cancel="${this.closeConfirm_}">
+<cr-dialog id="confirm" @cancel="${this.onConfirmCancel_}">
   <div slot="title">
     ${this.pendingDelete_ ?
         this.i18n_('deleteTitle', this.pendingDelete_.name) : ''}
   </div>
   <div slot="body">${this.i18n_('deleteBody')}</div>
   <div slot="button-container">
-    <cr-button class="cancel-button" @click="${this.closeConfirm_}">
+    <cr-button class="cancel-button" @click="${this.onConfirmCancelClick_}">
       ${this.i18n_('cancel')}
     </cr-button>
-    <cr-button class="action-button" @click="${this.onConfirmDelete_}">
+    <cr-button class="action-button" @click="${this.onConfirmDeleteClick_}">
       ${this.i18n_('deleteButton')}
     </cr-button>
   </div>

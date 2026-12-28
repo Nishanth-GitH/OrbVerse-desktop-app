@@ -1,0 +1,124 @@
+Orbverse Settings: "Search settings" field under each page title.
+
+design/pictures/Settings.png, SettingsNewTab.png; docs/M1-IMPLEMENTATION.md
+"Round 4 (WebUI)" still-not-done item. settings-orbverse-search-field
+(src-overlay settings_page/orbverse_search_field.*) sits under the title of
+every Settings section (settings_section) and subpage without its own
+search field (settings_subpage): a 36 px field with the search icon and
+"Search settings". It does not search by itself: the first letters typed
+move into Chromium's toolbar search field (settings_ui), which keeps the
+cursor and runs the normal search, so results, ?search= URLs and search
+metrics are unchanged. While a search runs settings-ui has
+`orbverse-searching` and the fields hide (one field per matching section
+would repeat). Chromium's toolbar search stays at the top.
+
+--- a/chrome/browser/resources/settings/settings_page/settings_section.html.ts
++++ b/chrome/browser/resources/settings/settings_page/settings_section.html.ts
+@@ -21,6 +21,10 @@
+     </cr-icon-button>
+   ` : ''}
+ </div>
++${this.pageTitle ? html`
++  <!-- Orbverse: "Search settings" under the title (Settings.png). -->
++  <settings-orbverse-search-field></settings-orbverse-search-field>
++` : ''}
+ <div id="card">
+   <slot></slot>
+ </div>
+--- a/chrome/browser/resources/settings/settings_page/settings_section.ts
++++ b/chrome/browser/resources/settings/settings_page/settings_section.ts
+@@ -16,6 +16,7 @@
+ 
+ import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
+ import '//resources/cr_elements/cr_shared_vars.css.js';
++import './orbverse_search_field.js';
+ 
+ import {CrLitElement, nothing} from '//resources/lit/v3_0/lit.rollup.js';
+ 
+--- a/chrome/browser/resources/settings/settings_page/settings_subpage.html.ts
++++ b/chrome/browser/resources/settings/settings_page/settings_subpage.html.ts
+@@ -37,6 +37,10 @@
+     </cr-search-field>
+   ` : ''}
+ </div>
++${!this.searchLabel ? html`
++  <!-- Orbverse: "Search settings" under the title (SettingsNewTab.png). -->
++  <settings-orbverse-search-field></settings-orbverse-search-field>
++` : ''}
+ <slot></slot>
+ <!--_html_template_end_-->`;
+ }
+--- a/chrome/browser/resources/settings/settings_page/settings_subpage.ts
++++ b/chrome/browser/resources/settings/settings_page/settings_subpage.ts
+@@ -14,6 +14,7 @@
+ import '//resources/cr_elements/cr_shared_style_lit.css.js';
+ import '../settings_shared_lit.css.js';
+ import '../site_favicon.js';
++import './orbverse_search_field.js';
+ 
+ import type {CrSearchFieldElement} from '//resources/cr_elements/cr_search_field/cr_search_field.js';
+ import {FindShortcutMixinLit} from '//resources/cr_elements/find_shortcut_mixin_lit.js';
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.ts
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.ts
+@@ -188,6 +188,12 @@
+     if (changedPrivateProperties.has('narrow_')) {
+       this.onNarrowChanged_();
+     }
++
++    // Orbverse: the "Search settings" fields under the page titles hide while
++    // a search runs (settings-orbverse-search-field).
++    if (changedPrivateProperties.has('lastSearchQuery_')) {
++      this.toggleAttribute('orbverse-searching', !!this.lastSearchQuery_);
++    }
+   }
+ 
+   override currentRouteChanged(route: Route) {
+@@ -236,6 +242,17 @@
+   }
+ 
+   /**
++   * Orbverse: text typed in a "Search settings" field under a page title
++   * (settings-orbverse-search-field) moves to the toolbar's search field,
++   * which runs the search and keeps the cursor.
++   */
++  protected onOrbverseSettingsSearch_(e: CustomEvent<string>) {
++    const searchField = this.$.toolbar.getSearchField();
++    searchField.showAndFocus();
++    searchField.setValue(searchField.getValue() + e.detail);
++  }
++
++  /**
+    * Handles the 'search-changed' event fired from the toolbar.
+    */
+   protected onSearchChanged_(e: CustomEvent<string>) {
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.html.ts
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.html.ts
+@@ -44,7 +44,8 @@
+   <settings-main id="main" .toolbarSpinnerActive="${this.toolbarSpinnerActive_}"
+       @toolbar-spinner-active-changed="${this.onToolbarSpinnerActiveChanged_}"
+       @search-finished="${this.onSearchFinished_}"
+-      @search-result-interaction="${this.onSearchResultInteraction_}">
++      @search-result-interaction="${this.onSearchResultInteraction_}"
++      @orbverse-settings-search="${this.onOrbverseSettingsSearch_}">
+   </settings-main>
+   <!-- An additional child of the flex #container to take up space,
+        aligned with the right-hand child of the flex toolbar. -->
+--- a/chrome/browser/resources/settings/BUILD.gn
++++ b/chrome/browser/resources/settings/BUILD.gn
+@@ -478,6 +478,8 @@
+     "settings_menu/settings_menu.ts",
+     "settings_page/searchable_view_container_mixin.ts",
+     "settings_page/searchable_view_container_mixin_lit.ts",
++    "settings_page/orbverse_search_field.html.ts",
++    "settings_page/orbverse_search_field.ts",
+     "settings_page/settings_section.html.ts",
+     "settings_page/settings_section.ts",
+     "settings_page/settings_subpage.html.ts",
+@@ -767,6 +769,7 @@
+     "search_page/site_shortcuts_page.css",
+     "settings_main/settings_main.css",
+     "settings_menu/settings_menu.css",
++    "settings_page/orbverse_search_field.css",
+     "settings_page/settings_section.css",
+     "settings_page/settings_subpage.css",
+     "settings_ui/settings_ui.css",

@@ -12,6 +12,7 @@ source_set("workspaces") {
   sources = [
     "orbverse_app_menu_section.cc",
     "orbverse_app_menu_section.h",
+    "orbverse_avatar_button_updater.cc",
     "workspace_name_bubble.cc",
     "workspace_recovery_message.cc",
     "workspace_switch_animation.cc",
@@ -28,7 +29,9 @@ source_set("workspaces") {
     "//chrome/browser/ui/views/frame",
     "//chrome/browser/ui/views/frame:browser_view_header",
     "//chrome/browser/ui/views/frame:toolbar_button_provider",
+    "//chrome/browser/ui/views/profiles:avatar_toolbar_button",
     "//chrome/browser/ui/views/tabs:tab_strip",
+    "//chrome/browser/ui/views/toolbar",
     "//chrome/browser/ui/views/toolbar:app_menu_control",
     "//components/vector_icons",
     "//ui/base",

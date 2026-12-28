@@ -24,6 +24,14 @@
 - Budget rule: ₹0 — no paid services (castLabs etc. excluded).
 - New tab page (logo, prompt box with AI Mode/Search, shortcuts, recently closed, tab groups, Customise), private NTP, Settings pickers + Colour page: merged, not compiled.
 - Incremental builds (build cache, 90-day artifacts) merged: next full build saves a cache; later builds re-apply only changed patches. Force full with "[full build]" in a commit message or the force_full_build input.
+- WebUI round 5 + workspaces round 3 (on branch, not compiled): orbverse://
+  display alias (typing orbverse://settings works, the address bar shows
+  orbverse:// for internal pages) and orbverse://pages; Settings "New tab
+  page" subpage (NTP switches are now profile prefs, migrated from
+  localStorage), Appearance rows in the design's order, "Search settings"
+  field; type-aware ESLint back on for workspaces, profiles, ad blocker and
+  Welcome (Welcome moved to Mojo); big workspaces open in batches in a new
+  window; profile button follows profiles added/removed in open windows.
 - Owner steps pending:
   Microsoft Partner Center identity values (docs/PACKAGING.md), lawyer
   review of licences before sale.

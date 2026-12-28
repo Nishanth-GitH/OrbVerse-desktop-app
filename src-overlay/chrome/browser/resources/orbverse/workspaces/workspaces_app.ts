@@ -185,6 +185,10 @@ export class WorkspacesAppElement extends CrLitElement {
     }
   }
 
+  protected onNewBlur_() {
+    this.creating_ = false;
+  }
+
   protected async onRenameKeydown_(e: KeyboardEvent) {
     if (e.key === 'Escape') {
       this.renamingId_ = '';
@@ -247,7 +251,7 @@ export class WorkspacesAppElement extends CrLitElement {
     this.deleteWorkspace_(workspace);
   }
 
-  protected onConfirmDelete_() {
+  protected onConfirmDeleteClick_() {
     const workspace = this.pendingDelete_;
     this.closeConfirm_();
     if (workspace) {
@@ -255,7 +259,15 @@ export class WorkspacesAppElement extends CrLitElement {
     }
   }
 
-  protected closeConfirm_() {
+  protected onConfirmCancel_() {
+    this.closeConfirm_();
+  }
+
+  protected onConfirmCancelClick_() {
+    this.closeConfirm_();
+  }
+
+  private closeConfirm_() {
     this.pendingDelete_ = null;
     this.shadowRoot?.querySelector<CrDialogElement>('#confirm')?.close();
   }

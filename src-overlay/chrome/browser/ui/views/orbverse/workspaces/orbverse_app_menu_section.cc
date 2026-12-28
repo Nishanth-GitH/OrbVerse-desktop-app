@@ -281,6 +281,7 @@ void AddWorkspacesAndProfilesRows(AppMenuModel* model) {
 void RegisterAppMenuSection() {
   AppMenuModel::SetOrbverseWorkspacesProfilesHook(
       &AddWorkspacesAndProfilesRows);
+  StartAvatarButtonUpdater();
 }
 
 }  // namespace orbverse::workspaces

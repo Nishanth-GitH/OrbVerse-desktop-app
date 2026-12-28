@@ -1,0 +1,48 @@
+Orbverse: chrome://welcome talks Mojo, so the build's ESLint runs for it.
+
+docs/COMPILE-REVIEW.md part 2 turned type-aware ESLint off for the Welcome
+page because it used chrome.send (cr.js sendWithPromise), which the in-build
+no-chrome-send / no-restricted-imports rules reject outside their legacy
+list. The page now uses welcome.mojom (PageHandlerFactory / PageHandler:
+GetDefaultBrowserState, MakeDefault, StartBrowsing, GetAdblockEnabled,
+SetAdblockEnabled; same behaviour, including the "Block ads and trackers"
+row of adblock round 3), WelcomeUI is a MojoWebUIController with chrome.send
+off, and ESLint is on again (src-overlay
+chrome/browser/{ui/webui,resources}/orbverse/welcome). This patch registers
+the PageHandlerFactory binder and links the targets, next to What's New's
+(Win/Mac/Linux only, like the page).
+
+--- a/chrome/browser/BUILD.gn
++++ b/chrome/browser/BUILD.gn
+@@ -651,6 +651,8 @@
+         "//chrome/browser/ui/webui/intro",
+         "//chrome/browser/ui/webui/intro:mojo_bindings",
+         "//chrome/browser/ui/webui/on_device_translation_internals",
++        "//chrome/browser/ui/webui/orbverse/welcome",  # ORBVERSE
++        "//chrome/browser/ui/webui/orbverse/welcome:mojo_bindings",  # ORBVERSE
+         "//chrome/browser/ui/webui/signin",
+         "//chrome/browser/ui/webui/signin:profile",
+         "//chrome/browser/ui/webui/signin/history_sync_optin:mojo_bindings",
+--- a/chrome/browser/chrome_browser_interface_binders_webui_parts_desktop.cc
++++ b/chrome/browser/chrome_browser_interface_binders_webui_parts_desktop.cc
+@@ -163,6 +163,8 @@
+ #include "chrome/browser/ui/webui/intro/sign_in_promo.mojom.h"  // nogncheck
+ #include "chrome/browser/ui/webui/intro/welcome.mojom.h"  // nogncheck
+ #include "chrome/browser/ui/webui/on_device_translation_internals/on_device_translation_internals_ui.h"
++#include "chrome/browser/ui/webui/orbverse/welcome/welcome.mojom.h"  // ORBVERSE
++#include "chrome/browser/ui/webui/orbverse/welcome/welcome_ui.h"  // ORBVERSE
+ #include "chrome/browser/ui/webui/signin/history_sync_optin/history_sync_optin.mojom.h"
+ #include "chrome/browser/ui/webui/signin/history_sync_optin/history_sync_optin_ui.h"
+ #include "chrome/browser/ui/webui/signin/profile_customization_ui.h"
+@@ -324,6 +326,11 @@
+ #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+   RegisterWebUIControllerInterfaceBinder<whats_new::mojom::PageHandlerFactory,
+                                          WhatsNewUI>(map);
++
++  // ORBVERSE: chrome://welcome (webui/0020).
++  RegisterWebUIControllerInterfaceBinder<
++      orbverse::welcome::mojom::PageHandlerFactory,
++      orbverse::welcome::WelcomeUI>(map);
+ #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+ 
+   RegisterWebUIControllerInterfaceBinder<

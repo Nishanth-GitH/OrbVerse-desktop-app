@@ -248,7 +248,8 @@ WorkspaceWindowController::WorkspaceWindowController(
 }
 
 WorkspaceWindowController::~WorkspaceWindowController() {
-  if (bound_id_ && !closing_ && !tab_strip_destroyed_ && !switch_) {
+  if (bound_id_ && !closing_ && !tab_strip_destroyed_ && !switch_ &&
+      !load_job_) {
     SnapshotNow();
   }
   if (switch_) {
@@ -264,7 +265,8 @@ const Workspace* WorkspaceWindowController::bound_workspace() const {
 
 bool WorkspaceWindowController::CanSwitch() const {
   return started_ && service_->loaded() && service_->can_save() && !switch_ &&
-         !closing_ && !tab_strip_destroyed_ && !awaiting_recovery_;
+         !load_job_ && !closing_ && !tab_strip_destroyed_ &&
+         !awaiting_recovery_;
 }
 
 std::string WorkspaceWindowController::GetSessionValue() const {
@@ -540,7 +542,8 @@ WorkspaceWindowController::Snapshot WorkspaceWindowController::TakeSnapshot()
 }
 
 void WorkspaceWindowController::ScheduleSnapshot() {
-  if (!bound_id_ || switch_ || closing_ || !started_ || awaiting_recovery_) {
+  if (!bound_id_ || switch_ || load_job_ || closing_ || !started_ ||
+      awaiting_recovery_) {
     return;
   }
   if (snapshot_timer_.IsRunning()) {
@@ -552,7 +555,8 @@ void WorkspaceWindowController::ScheduleSnapshot() {
 
 void WorkspaceWindowController::SnapshotNow() {
   snapshot_timer_.Stop();
-  if (!bound_id_ || switch_ || tab_strip_destroyed_ || awaiting_recovery_) {
+  if (!bound_id_ || switch_ || load_job_ || tab_strip_destroyed_ ||
+      awaiting_recovery_) {
     return;
   }
   Snapshot snapshot = TakeSnapshot();
@@ -605,18 +609,52 @@ void WorkspaceWindowController::OnNewWindowCreated(
 
 void WorkspaceWindowController::LoadIntoEmptyWindow(const base::Uuid& id) {
   const Workspace* workspace = service_->Get(id);
-  if (!workspace || FindWindowShowing(browser_->GetProfile(), id)) {
+  if (!workspace || load_job_ ||
+      FindWindowShowing(browser_->GetProfile(), id)) {
     return;
   }
-  Workspace copy = *workspace;
   // The window is new: skip the first-run step for it.
   started_ = true;
-  std::vector<tabs::TabHandle> inserted = InsertTabs(copy, true);
+  if (workspace->tabs.size() <= kInsertBatchThreshold) {
+    Workspace copy = *workspace;
+    std::vector<tabs::TabHandle> inserted = InsertTabs(copy, true);
+    Bind(id);
+    service_->MarkOpened(id);
+    if (!service_->IsLazyLoadEnabled(copy)) {
+      StartBackgroundLoading(std::move(inserted));
+    }
+    return;
+  }
+  // A big workspace goes in 50 tabs per task, as in a switch (plan 10.7).
+  // The window is bound right away so that no other window opens the same
+  // workspace meanwhile; snapshots and switches wait for the last batch
+  // (ScheduleSnapshot(), SnapshotNow() and CanSwitch() check `load_job_`), so
+  // a half-loaded window is never saved over the workspace.
+  load_job_ = std::make_unique<InsertJob>();
+  load_job_->workspace = *workspace;
+  load_job_->select_active = true;
   Bind(id);
   service_->MarkOpened(id);
-  if (!service_->IsLazyLoadEnabled(copy)) {
-    StartBackgroundLoading(std::move(inserted));
+  ContinueLoadIntoEmptyWindow();
+}
+
+void WorkspaceWindowController::ContinueLoadIntoEmptyWindow() {
+  if (!load_job_ || tab_strip_destroyed_ || closing_) {
+    return;
   }
+  if (!InsertSomeTabs(*load_job_, kInsertBatchSize)) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(&WorkspaceWindowController::ContinueLoadIntoEmptyWindow,
+                       weak_factory_.GetWeakPtr()));
+    return;
+  }
+  ApplyGroupVisuals(*load_job_);
+  std::unique_ptr<InsertJob> done = std::move(load_job_);
+  if (!service_->IsLazyLoadEnabled(done->workspace)) {
+    StartBackgroundLoading(std::move(done->inserted));
+  }
+  ScheduleSnapshot();
 }
 
 bool WorkspaceWindowController::CreateWorkspace(const std::u16string& name) {
@@ -1090,6 +1128,14 @@ void WorkspaceWindowController::WillCloseAllTabs(
     closing_ = true;
     return;
   }
+  if (load_job_) {
+    // Closing while a big workspace is still going in: the workspace on disk
+    // is complete, the window is not, so nothing is saved. The batches pause
+    // (ContinueLoadIntoEmptyWindow() stops while `closing_`) and go on if a
+    // page keeps the window open (CloseAllTabsStopped()).
+    closing_ = true;
+    return;
+  }
   // Last chance to save what the window holds (window close, shutdown).
   SnapshotNow();
   closing_ = true;
@@ -1100,6 +1146,14 @@ void WorkspaceWindowController::CloseAllTabsStopped(
     CloseAllStoppedReason reason) {
   if (reason == kCloseAllCanceled) {
     closing_ = false;
+    if (load_job_) {
+      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE,
+          base::BindOnce(
+              &WorkspaceWindowController::ContinueLoadIntoEmptyWindow,
+              weak_factory_.GetWeakPtr()));
+      return;
+    }
     if (switch_abandoned_) {
       // A page kept the window open: it stays in its old workspace with
       // whatever tabs it has now; nothing was lost.
@@ -1118,6 +1172,7 @@ void WorkspaceWindowController::OnTabStripModelDestroyed(
   snapshot_timer_.Stop();
   load_timer_.Stop();
   switch_.reset();
+  load_job_.reset();
 }
 
 void WorkspaceWindowController::OnWorkspaceDeleted(const base::Uuid& id) {

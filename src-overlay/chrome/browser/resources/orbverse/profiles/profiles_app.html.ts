@@ -6,14 +6,9 @@ import {html} from '//resources/lit/v3_0/lit.rollup.js';
 
 import type {ProfilesAppElement} from './profiles_app.js';
 
-// Lucide "user" (ISC): 24 px canvas, stroke 1.5, shown at 16 px.
-function userIcon() {
-  return html`<svg class="row-icon" viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path>
-    <circle cx="12" cy="7" r="4"></circle>
-  </svg>`;
-}
-
+// Row icons: Lucide "user" (ISC): 24 px canvas, stroke 1.5, shown at 16 px.
+// Inlined in the template (the Lit template rules allow no helper
+// functions in this file).
 export function getHtml(this: ProfilesAppElement) {
   // clang-format off
   return html`
@@ -31,7 +26,10 @@ export function getHtml(this: ProfilesAppElement) {
     ${this.profiles_.map(item => html`
       <div class="row entering" role="listitem"
           aria-current="${item.isCurrent ? 'true' : 'false'}">
-        ${userIcon()}
+        <svg class="row-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path>
+          <circle cx="12" cy="7" r="4"></circle>
+        </svg>
         <div class="text">
           ${this.renamingKey_ === item.pathKey ? html`
             <cr-input id="renameInput" class="name-input" .value="${item.name}"
@@ -73,17 +71,17 @@ export function getHtml(this: ProfilesAppElement) {
   <p class="note">${this.i18n_('localNote')}</p>
 </main>
 
-<cr-dialog id="confirm" @cancel="${this.closeConfirm_}">
+<cr-dialog id="confirm" @cancel="${this.onConfirmCancel_}">
   <div slot="title">
     ${this.pendingDelete_ ?
         this.i18n_('deleteTitle', this.pendingDelete_.name) : ''}
   </div>
   <div slot="body">${this.i18n_('deleteBody')}</div>
   <div slot="button-container">
-    <cr-button class="cancel-button" @click="${this.closeConfirm_}">
+    <cr-button class="cancel-button" @click="${this.onConfirmCancelClick_}">
       ${this.i18n_('cancel')}
     </cr-button>
-    <cr-button class="action-button" @click="${this.onConfirmDelete_}">
+    <cr-button class="action-button" @click="${this.onConfirmDeleteClick_}">
       ${this.i18n_('deleteButton')}
     </cr-button>
   </div>
