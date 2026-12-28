@@ -1,9 +1,14 @@
-# Orbverse status (2026-12-27)
+# Orbverse status (2026-12-28, ~04:00 UTC)
 
-- M0 pipeline: first relay build running (run 52156402087, stage 1 compiling).
-- Merged, waiting for first compile: UI rounds 1–2, speed S1, security S0/S1,
-  built-in ad blocker (A1–A3), workspaces and profiles (M2), patch tooling.
-- Plans: docs/PLAN.md, DESIGN.md, ADBLOCK-PLAN.md, SECURITY-SPEED-PLAN.md,
-  SPEED-PLAN.md, WORKSPACES-PROFILES-PLAN.md, M1-IMPLEMENTATION.md.
-- Next: once stage 1 of the running build passes, push a build-relevant
-  commit to start a full build with everything, then fix compile errors.
+- CI: full build run 52206542223 (head 49fe393) compiling stage 1. It does
+  not yet contain the rounds below; the next build-relevant push (without
+  [skip ci]) starts a build with everything.
+- Merged since 49fe393 (pushed with [skip ci] so the running build continues):
+  UI round 3, security phase 2, ad blocker round 2 (settings page, lists,
+  WebSocket/removeparam/csp, procedural filters), speed round 2 (keep awake,
+  Speed report, benchmark workflow), workspaces/profiles round 2, MSIX
+  packaging + unique install IDs, scriptlet companion repo wiring, and a
+  pre-compile review (docs/COMPILE-REVIEW.md).
+- Owner steps pending: scriptlet signing key (companion repo README),
+  Microsoft Partner Center identity values (docs/PACKAGING.md), lawyer
+  review of licences before sale.
