@@ -1,0 +1,15 @@
+Let the Orbverse WebUI pages (chrome://workspaces, chrome://profiles;
+src-overlay/chrome/browser/resources/orbverse/*) depend on Lit.
+//third_party/lit/v3_0:build_ts has an explicit visibility list, so
+gn gen failed with "Dependency not allowed" without this entry.
+
+--- a/third_party/lit/v3_0/BUILD.gn
++++ b/third_party/lit/v3_0/BUILD.gn
+@@ -92,6 +92,7 @@
+     "//chrome/browser/resources/on_device_internals:build_ts",
+     "//chrome/browser/resources/on_device_translation_internals:build_ts",
+     "//chrome/browser/resources/organizer_panel:build_ts",
++    "//chrome/browser/resources/orbverse/*",  # ORBVERSE: workspaces, profiles
+     "//chrome/browser/resources/page_action_internals:build_ts",
+     "//chrome/browser/resources/password_manager:build_ts",
+     "//chrome/browser/resources/pdf:build_ts",

@@ -22,6 +22,7 @@ orbverse/omnibox/0005-popup-radius.patch
 orbverse/webui/0001-shared-styles.patch
 orbverse/webui/0002-empty-new-tab-page.patch
 orbverse/webui/0003-error-pages.patch
+orbverse/webui/0004-lit-visibility.patch
 # orbverse/speed (docs/SPEED-PLAN.md)
 orbverse/speed/0001-feature-defaults.patch
 orbverse/speed/0002-feature-param-defaults.patch
