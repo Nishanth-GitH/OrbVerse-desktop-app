@@ -120,3 +120,12 @@ orbverse/defaultbrowser/0003-bubble-restyle.patch
 orbverse/defaultbrowser/0004-msix-default-detection.patch
 orbverse/defaultbrowser/0005-settings-row.patch
 orbverse/defaultbrowser/0006-welcome-page.patch
+# orbverse/search (docs/SEARCH.md): Google default search engine, same
+# engine list everywhere, AI Mode off, suggestions on, Clean results (udm=14),
+# private-window dark mode passthrough. After everything else: 0001 applies
+# on ungoogled's nosearch entry; 0006 sits next to the Orbverse lines of
+# media/0003 (settingsPrivate allowlist, strings provider, grd parts).
+orbverse/search/0001-google-engine.patch
+orbverse/search/0002-same-engines-everywhere.patch
+orbverse/search/0003-ai-mode-off.patch
+orbverse/search/0004-suggestions-on.patch

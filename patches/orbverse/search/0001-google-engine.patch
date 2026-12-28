@@ -1,0 +1,45 @@
+# ORBVERSE search (docs/SEARCH.md): Google is the default search engine
+# (owner decision 2026-12-28). Applies on top of ungoogled's
+# replace-google-search-engine-with-nosearch.patch (kept: it is the base this
+# hunk's context comes from) and turns its "No Search" entry (id 1, type
+# SEARCH_ENGINE_GOOGLE) back into Google with literal https://www.google.com
+# URLs. The file is in the DEPS repo third_party/search_engines_data/
+# resources and is NOT on domain_substitution.list, so the URLs survive
+# domain substitution ({google:baseURL} would not: it comes from
+# google_util.cc, which is on the list). scripts/test_search_engine.py checks
+# both. Privacy trims against upstream Chrome's entry: no RLZ, field-trial,
+# client, sourceid, searchbox-stats (aqs/gs_lcrp), session-token,
+# current-page-URL, API-key or page-classification parameters; no
+# contextual-search or image-translate URLs; no new_tab_url (Orbverse's own
+# new tab page). {orbverse:googleParams} adds pf=cs for prefetches and
+# udm=14 for "Clean results (Web view)" (search/0005).
+diff --git a/third_party/search_engines_data/resources/definitions/prepopulated_engines.json b/third_party/search_engines_data/resources/definitions/prepopulated_engines.json
+--- a/third_party/search_engines_data/resources/definitions/prepopulated_engines.json
++++ b/third_party/search_engines_data/resources/definitions/prepopulated_engines.json
+@@ -173,11 +173,21 @@
+     },
+ 
+     "google": {
+-      "name": "No Search",
+-      "keyword": "nosearch",
+-      "favicon_url": "about:blank",
+-      "search_url": "http://{searchTerms}",
+-      "new_tab_url": "about:blank",
++      "name": "Google",
++      "keyword": "google.com",
++      "favicon_url": "https://www.google.com/images/branding/product/ico/googleg_alldp.ico",
++      "search_url": "https://www.google.com/search?q={searchTerms}&{orbverse:googleParams}ie={inputEncoding}",
++      "suggest_url": "https://www.google.com/complete/search?client=chrome&q={searchTerms}",
++      "image_url": "https://www.google.com/searchbyimage/upload",
++      "image_url_post_params": "encoded_image={google:imageThumbnail},image_url={google:imageURL},sbisrc={google:imageSearchSource},original_width={google:imageOriginalWidth},original_height={google:imageOriginalHeight},processed_image_dimensions={google:processedImageDimensions}",
++      "search_intent_params": ["si", "gs_ssp", "udm"],
++      "alternate_urls": [
++        "https://www.google.com/#q={searchTerms}",
++        "https://www.google.com/search#q={searchTerms}",
++        "https://www.google.com/webhp#q={searchTerms}",
++        "https://www.google.com/s#q={searchTerms}",
++        "https://www.google.com/s?q={searchTerms}"
++      ],
+       "type": "SEARCH_ENGINE_GOOGLE",
+       "preconnect_to_search_url" : "ALLOWED",
+       "prefetch_likely_navigations" : "ALLOWED",
