@@ -62,3 +62,8 @@ orbverse/workspaces/0005-webui-page.patch
 # orbverse/profiles (docs/WORKSPACES-PROFILES-PLAN.md 11)
 orbverse/profiles/0001-local-only-picker.patch
 orbverse/profiles/0002-profiles-page.patch
+# orbverse/adblock, second round (docs/ADBLOCK-PLAN.md). Kept after profiles:
+# 0008 shares the WebUI registration lines profiles/0002 adds.
+orbverse/adblock/0007-websocket-blocking.patch
+orbverse/adblock/0008-settings-page.patch
+orbverse/adblock/0009-clear-data-stats.patch
