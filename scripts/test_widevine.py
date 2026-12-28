@@ -110,7 +110,7 @@ class AllowlistTest(unittest.TestCase):
 
 class SeriesTest(unittest.TestCase):
 
-    def test_media_patches_listed_last(self):
+    def test_media_patches_after_their_dependencies(self):
         series = [l.strip() for l in
                   (ROOT / 'patches' / 'series').read_text(
                       encoding='utf-8').splitlines()
@@ -119,7 +119,13 @@ class SeriesTest(unittest.TestCase):
                        for p in (ROOT / 'patches' / 'orbverse' / 'media')
                        .glob('*.patch'))
         self.assertEqual(len(media), 3)
-        self.assertEqual(series[-len(media):], media)
+        # Contiguous and in order, after the adblock and security/0020 lines
+        # they share context with (later lanes may follow them).
+        start = series.index(media[0])
+        self.assertEqual(series[start:start + len(media)], media)
+        for dep in ('orbverse/adblock/0009-clear-data-stats.patch',
+                    'orbverse/security/0020-privacy-settings-ui.patch'):
+            self.assertLess(series.index(dep), start)
 
     def test_gate_replaces_ungoogled_return(self):
         patch = (ROOT / 'patches' / 'orbverse' / 'media' /
