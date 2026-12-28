@@ -1,0 +1,135 @@
+# ORBVERSE media (docs/WIDEVINE.md): register the Widevine CDM component
+# only while Local State orbverse.media.widevine_enabled is true (default
+# true: protected video works out of the box).
+#   * registration.cc: upstream's unconditional RegisterWidevineCdmComponent()
+#     call is removed; src-overlay chrome/browser/orbverse/media
+#     (WidevineComponentManager, owned by WidevineMainExtraParts) registers
+#     it, fetches at once when nothing is installed yet, and unregisters it
+#     (deleting the downloaded CDM) when the setting is turned off.
+#   * widevine_cdm_component_installer.*: optional "registered" callback.
+#   * chrome_browser_main.cc, chrome/browser/BUILD.gn: add the extra parts.
+#   * browser_prefs.cc, prefs/BUILD.gn: register the pref.
+diff --git a/chrome/browser/component_updater/registration.cc b/chrome/browser/component_updater/registration.cc
+--- a/chrome/browser/component_updater/registration.cc
++++ b/chrome/browser/component_updater/registration.cc
+@@ -147,9 +147,9 @@
+   RegisterRecoveryImprovedComponent(cus, g_browser_process->local_state());
+ #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+ 
+-#if BUILDFLAG(ENABLE_WIDEVINE_CDM_COMPONENT)
+-  RegisterWidevineCdmComponent(cus);
+-#endif  // BUILDFLAG(ENABLE_WIDEVINE_CDM_COMPONENT)
++  // ORBVERSE (docs/WIDEVINE.md): the Widevine CDM component is registered by
++  // orbverse::media::WidevineComponentManager, only while the "Play
++  // protected video" setting (orbverse.media.widevine_enabled) is on.
+ 
+   RegisterSubresourceFilterComponent(cus);
+   RegisterOnDeviceHeadSuggestComponent(
+diff --git a/chrome/browser/component_updater/widevine_cdm_component_installer.h b/chrome/browser/component_updater/widevine_cdm_component_installer.h
+--- a/chrome/browser/component_updater/widevine_cdm_component_installer.h
++++ b/chrome/browser/component_updater/widevine_cdm_component_installer.h
+@@ -5,6 +5,8 @@
+ #ifndef CHROME_BROWSER_COMPONENT_UPDATER_WIDEVINE_CDM_COMPONENT_INSTALLER_H_
+ #define CHROME_BROWSER_COMPONENT_UPDATER_WIDEVINE_CDM_COMPONENT_INSTALLER_H_
+ 
++#include "base/functional/callback.h"
++
+ namespace component_updater {
+ 
+ class ComponentUpdateService;
+@@ -16,7 +18,11 @@
+ // 3) Copy the Widevine CDM adapter bundled with chrome to the install path.
+ // 4) Register the Widevine CDM (via the adapter) with Chrome.
+ // The first part is IO intensive so we do it asynchronously in the file thread.
+-void RegisterWidevineCdmComponent(ComponentUpdateService* cus);
++// ORBVERSE: `on_registered` runs once the component is registered
++// (orbverse::media::WidevineComponentManager, docs/WIDEVINE.md).
++void RegisterWidevineCdmComponent(
++    ComponentUpdateService* cus,
++    base::OnceClosure on_registered = base::OnceClosure());
+ 
+ }  // namespace component_updater
+ 
+diff --git a/chrome/browser/component_updater/widevine_cdm_component_installer.cc b/chrome/browser/component_updater/widevine_cdm_component_installer.cc
+--- a/chrome/browser/component_updater/widevine_cdm_component_installer.cc
++++ b/chrome/browser/component_updater/widevine_cdm_component_installer.cc
+@@ -435,10 +435,11 @@
+ #endif
+ }
+ 
+-void RegisterWidevineCdmComponent(ComponentUpdateService* cus) {
++void RegisterWidevineCdmComponent(ComponentUpdateService* cus,
++                                  base::OnceClosure on_registered) {
+   auto installer = base::MakeRefCounted<ComponentInstaller>(
+       std::make_unique<WidevineCdmComponentInstallerPolicy>());
+-  installer->Register(cus, base::OnceClosure());
++  installer->Register(cus, std::move(on_registered));
+ }
+ 
+ }  // namespace component_updater
+diff --git a/chrome/browser/chrome_browser_main.cc b/chrome/browser/chrome_browser_main.cc
+--- a/chrome/browser/chrome_browser_main.cc
++++ b/chrome/browser/chrome_browser_main.cc
+@@ -71,6 +71,7 @@
+ #include "chrome/browser/profiles/profile_manager_observer.h"
+ #include "chrome/browser/profiles/profiles_state.h"
+ #include "chrome/browser/orbverse/adblock/adblock_main_extra_parts.h"  // nogncheck
++#include "chrome/browser/orbverse/media/widevine_main_extra_parts.h"
+ #include "chrome/browser/segmentation_platform/chrome_browser_main_extra_parts_segmentation_platform.h"
+ #include "chrome/browser/sessions/chrome_serialized_navigation_driver.h"
+ #include "chrome/browser/shell_integration.h"
+@@ -863,6 +864,11 @@
+   main_parts->AddParts(
+       std::make_unique<orbverse_adblock::AdblockMainExtraParts>());
+ 
++  // ORBVERSE: Widevine CDM component while "Play protected video" is on
++  // (docs/WIDEVINE.md).
++  main_parts->AddParts(
++      std::make_unique<orbverse::media::WidevineMainExtraParts>());
++
+   chrome::AddMetricsExtraParts(main_parts.get());
+ 
+   main_parts->AddParts(
+diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
+--- a/chrome/browser/BUILD.gn
++++ b/chrome/browser/BUILD.gn
+@@ -1382,6 +1382,7 @@
+     "//components/pdf/common:constants",
+     "//components/pdf/common:util",
+     "//chrome/browser/orbverse/adblock",  # ORBVERSE: built-in ad blocker
++    "//chrome/browser/orbverse/media",  # ORBVERSE: Widevine (WIDEVINE.md)
+     "//components/performance_manager",
+     "//components/policy/content",
+     "//components/policy/content:safe_sites_navigation_throttle",
+diff --git a/chrome/browser/prefs/browser_prefs.cc b/chrome/browser/prefs/browser_prefs.cc
+--- a/chrome/browser/prefs/browser_prefs.cc
++++ b/chrome/browser/prefs/browser_prefs.cc
+@@ -61,6 +61,7 @@
+ #include "chrome/browser/notifications/notifier_state_tracker.h"
+ #include "chrome/browser/notifications/platform_notification_service_impl.h"
+ #include "chrome/browser/orbverse/adblock/adblock_prefs.h"
++#include "chrome/browser/orbverse/media/widevine_prefs.h"
+ #include "chrome/browser/orbverse/security/orbverse_pref_defaults.h"
+ #include "chrome/browser/permissions/quiet_notification_permission_ui_state.h"
+ #include "chrome/browser/platform_experience/prefs.h"
+@@ -2100,6 +2101,7 @@
+ 
+   orbverse::security::RegisterLocalStatePrefs(registry);  // ORBVERSE
+   orbverse_adblock::RegisterLocalStatePrefs(registry);    // ORBVERSE
++  orbverse::media::RegisterLocalStatePrefs(registry);     // ORBVERSE
+ 
+   // This is intentionally last.
+   RegisterLocalStatePrefsForMigration(registry);
+diff --git a/chrome/browser/prefs/BUILD.gn b/chrome/browser/prefs/BUILD.gn
+--- a/chrome/browser/prefs/BUILD.gn
++++ b/chrome/browser/prefs/BUILD.gn
+@@ -465,6 +465,9 @@
+   # ORBVERSE: built-in ad blocker prefs (src-overlay).
+   deps += [ "//chrome/browser/orbverse/adblock:prefs" ]
+ 
++  # ORBVERSE: "Play protected video" (Widevine) pref (docs/WIDEVINE.md).
++  deps += [ "//chrome/browser/orbverse/media:prefs" ]
++
+   # ORBVERSE: file-type policy prefs are registered without Safe Browsing too.
+   deps += [ "//components/safe_browsing/content/common/file_type_policies" ]
+ 
