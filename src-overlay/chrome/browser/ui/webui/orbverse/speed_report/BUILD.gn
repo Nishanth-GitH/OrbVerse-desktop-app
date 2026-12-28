@@ -1,0 +1,41 @@
+# Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# chrome://speed-report (orbverse://speed-report once the orbverse:// alias
+# lands): the local-only Speed report, docs/SPEED-PLAN.md 8. Everything it
+# shows is read in the browser process; nothing is sent anywhere. Wired in by
+# patch speed/0011. chrome.send (WebUIMessageHandler), no mojom.
+
+assert(!is_android)
+
+source_set("speed_report") {
+  sources = [
+    "speed_report_handler.cc",
+    "speed_report_handler.h",
+    "speed_report_ui.cc",
+    "speed_report_ui.h",
+  ]
+  public_deps = [
+    "//content/public/browser",
+    "//ui/webui",
+  ]
+  deps = [
+    "//base",
+    "//chrome/app:generated_resources",
+    "//chrome/browser/orbverse/adblock",
+    "//chrome/browser/orbverse/speed:keep_awake",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/resources/orbverse/speed_report:resources",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/performance_controls",
+    "//chrome/browser/ui/tabs",
+    "//chrome/browser/ui/tabs:tab_strip",
+    "//chrome/common",
+    "//components/performance_manager",
+    "//components/prefs",
+    "//components/tabs:public",
+    "//ui/base",
+    "//url",
+  ]
+}

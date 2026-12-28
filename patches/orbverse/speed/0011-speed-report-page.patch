@@ -1,0 +1,128 @@
+Orbverse speed: Speed report page, chrome://speed-report.
+
+docs/SPEED-PLAN.md 8 (plan ID speed/0010). A local-only page; nothing is
+sent anywhere (no telemetry, no server): "Copy report" puts plain text on
+the clipboard. orbverse://speed-report once the orbverse:// alias lands.
+It shows, for the page's own profile:
+  * Startup: window first paint and first page paint of this session
+    (local histograms Startup.BrowserWindow.FirstPaint,
+    Startup.FirstWebContents.NonEmptyPaint3);
+  * Page loads since start: mean first contentful paint and largest
+    contentful paint (PageLoad.PaintTiming.* local histograms) and count;
+  * Memory: awake tabs and their memory (TabResourceUsageTabHelper, the
+    hover card's data; the page asks TabResourceUsageCollector for a fresh
+    measurement), top 8 tabs;
+  * Sleeping tabs: count, memory freed (memory_saver::
+    GetDiscardedMemorySavings), each with "Keep awake", plus the sites on
+    the "Keep these sites awake" list with "Let sleep"
+    (orbverse/speed/keep_awake.h, speed/0008);
+  * Ad blocker: blocked this week, ads, trackers, cookie notices
+    (orbverse_adblock::AdblockStats, local counts).
+WebUIMessageHandler (chrome.send), no mojom. Code in
+src-overlay/chrome/browser/ui/webui/orbverse/speed_report and
+src-overlay/chrome/browser/resources/orbverse/speed_report; registration
+as in workspaces/0005 and profiles/0002 (no interface binder needed).
+Grit ids 5480 (+10): free between profiles (5450 +20) and the misc
+section (5500).
+
+diff --git a/chrome/browser/resources/BUILD.gn b/chrome/browser/resources/BUILD.gn
+index 4de5658..22af916 100644
+--- a/chrome/browser/resources/BUILD.gn
++++ b/chrome/browser/resources/BUILD.gn
+@@ -95,6 +95,7 @@ group("resources") {
+       "search_engine_choice:resources",
+       "settings:resources",
+       "settings_shared:resources",
++      "orbverse/speed_report:resources",  # ORBVERSE
+       "side_panel/bookmarks:resources",
+       "side_panel/comments:resources",
+       "side_panel/commerce:resources",
+diff --git a/chrome/browser/ui/webui/BUILD.gn b/chrome/browser/ui/webui/BUILD.gn
+index d41ea62..5745923 100644
+--- a/chrome/browser/ui/webui/BUILD.gn
++++ b/chrome/browser/ui/webui/BUILD.gn
+@@ -115,6 +115,7 @@ source_set("configs") {
+       "//chrome/browser/actor/ui:actor_overlay_web_view",
+       "//chrome/browser/contextual_cueing/internals",
+       "//chrome/browser/glic/selection",
++      "//chrome/browser/ui/webui/orbverse/speed_report",  # ORBVERSE
+       "//chrome/browser/ui/lens",
+       "//chrome/browser/ui/tabs/tab_group_home",
+       "//chrome/browser/ui/webui/access_code_cast",
+diff --git a/chrome/browser/ui/webui/chrome_web_ui_configs.cc b/chrome/browser/ui/webui/chrome_web_ui_configs.cc
+index c3d8d40..bdb0488 100644
+--- a/chrome/browser/ui/webui/chrome_web_ui_configs.cc
++++ b/chrome/browser/ui/webui/chrome_web_ui_configs.cc
+@@ -134,6 +134,7 @@
+ #include "chrome/browser/ui/webui/profile_internals/profile_internals_ui.h"
+ #include "chrome/browser/ui/webui/search_engine_choice/search_engine_choice_ui.h"
+ #include "chrome/browser/ui/webui/settings/settings_ui.h"
++#include "chrome/browser/ui/webui/orbverse/speed_report/speed_report_ui.h"  // ORBVERSE
+ #include "chrome/browser/ui/webui/side_panel/bookmarks/bookmarks_side_panel_ui.h"
+ #include "chrome/browser/ui/webui/side_panel/comments/comments_side_panel_ui.h"
+ #include "chrome/browser/ui/webui/side_panel/history/history_side_panel_ui.h"
+@@ -414,6 +415,8 @@ void RegisterChromeWebUIConfigs() {
+   map.AddWebUIConfig(std::make_unique<ReadingListUIConfig>());
+   map.AddWebUIConfig(std::make_unique<SearchEngineChoiceUIConfig>());
+   map.AddWebUIConfig(std::make_unique<settings::SettingsUIConfig>());
++  map.AddWebUIConfig(  // ORBVERSE: chrome://speed-report
++      std::make_unique<orbverse::speed_report::SpeedReportUIConfig>());
+   map.AddWebUIConfig(std::make_unique<ShoppingInsightsSidePanelUIConfig>());
+   map.AddWebUIConfig(std::make_unique<SupportToolUIConfig>());
+   map.AddWebUIConfig(std::make_unique<SystemInfoUIConfig>());
+diff --git a/chrome/chrome_paks.gni b/chrome/chrome_paks.gni
+index 3e2c392..717eb2b 100644
+--- a/chrome/chrome_paks.gni
++++ b/chrome/chrome_paks.gni
+@@ -271,6 +271,7 @@ template("chrome_extra_paks") {
+         "$root_gen_dir/chrome/profile_internals_resources.pak",
+         "$root_gen_dir/chrome/search_engine_choice_resources.pak",
+         "$root_gen_dir/chrome/settings_resources.pak",
++        "$root_gen_dir/chrome/orbverse_speed_report_resources.pak",  # ORBVERSE
+         "$root_gen_dir/chrome/side_panel_bookmarks_resources.pak",
+         "$root_gen_dir/chrome/side_panel_comments_resources.pak",
+         "$root_gen_dir/chrome/side_panel_commerce_resources.pak",
+diff --git a/chrome/common/webui_url_constants.cc b/chrome/common/webui_url_constants.cc
+index 4a92adf..7ed8cda 100644
+--- a/chrome/common/webui_url_constants.cc
++++ b/chrome/common/webui_url_constants.cc
+@@ -195,6 +195,7 @@ base::span<const base::cstring_view> ChromeURLHosts() {
+       kChromeUINotificationsInternalsHost,
+ #endif
+       kChromeUISettingsHost,
++      kChromeUIOrbverseSpeedReportHost,  // ORBVERSE
+       kChromeUISystemInfoHost,
+ #if !BUILDFLAG(IS_CHROMEOS)
+       kChromeUIWhatsNewHost,
+diff --git a/chrome/common/webui_url_constants.h b/chrome/common/webui_url_constants.h
+index babfdb2..3d49dd6 100644
+--- a/chrome/common/webui_url_constants.h
++++ b/chrome/common/webui_url_constants.h
+@@ -305,6 +305,11 @@ inline constexpr char kChromeUISavedTabGroupsUnsupportedHost[] =
+ inline constexpr char kChromeUISegmentationInternalsHost[] =
+     "segmentation-internals";
+ inline constexpr char kChromeUISettingsHost[] = "settings";
++// ORBVERSE: chrome://speed-report, the local Speed report
++// (docs/SPEED-PLAN.md 8; orbverse://speed-report once the alias lands).
++inline constexpr char kChromeUIOrbverseSpeedReportHost[] = "speed-report";
++inline constexpr char kChromeUIOrbverseSpeedReportURL[] =
++    "chrome://speed-report/";
+ inline constexpr char16_t kChromeUISettingsHost16[] = u"settings";
+ inline constexpr char kChromeUISettingsURL[] = "chrome://settings/";
+ inline constexpr char16_t kChromeUISettingsURL16[] = u"chrome://settings/";
+diff --git a/tools/gritsettings/resource_ids.spec b/tools/gritsettings/resource_ids.spec
+index 094ec2e..91d1398 100644
+--- a/tools/gritsettings/resource_ids.spec
++++ b/tools/gritsettings/resource_ids.spec
+@@ -949,6 +949,11 @@
+     "META": {"sizes": {"includes": [20]}},
+     "includes": [5450],
+   },
++  # ORBVERSE: chrome://speed-report (src-overlay, docs/SPEED-PLAN.md 8).
++  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/orbverse/speed_report/resources.grd": {
++    "META": {"sizes": {"includes": [10]}},
++    "includes": [5480],
++  },
+   # END chrome/ WebUI resources section
+ 
+   # START chrome/ miscellaneous section.
