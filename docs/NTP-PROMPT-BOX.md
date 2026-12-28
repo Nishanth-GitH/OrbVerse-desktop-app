@@ -54,3 +54,33 @@ latest design (logo, shortcuts, Recently closed, Tab groups, Customise).
 - Private window: the same box without the list; AI Mode URL built in
   `incognito_tab.js` (not in `domain_substitution.list`), Search URL from
   `ntp_resource_cache.cc`.
+
+## Planned: "+" menu in the new tab prompt box (not built yet)
+
+Owner request 2026-12-28: a "+" button in the **new tab page prompt box only**
+(not in the address bar; no extra AI Mode button). Each item hands off to a
+Google page in the current tab; Orbverse never uploads anything itself.
+
+**Placement:** a 34 px round "+" button at the left of the bottom row, before
+the [AI Mode | Search] chips. Click opens a menu card above/below it (pop
+colour, 18 px corners, 32 px rows, Lucide icons, fade + 6 px slide 150 ms,
+reduced motion respected). Esc / click outside closes it.
+
+| Item | Lucide icon | Opens (verify before build) | Notes |
+|---|---|---|---|
+| Add images | image-plus | Google Lens upload page (`https://lens.google.com/`) | user picks the image on Google's page |
+| Add files | paperclip | Google AI Mode (`https://www.google.com/search?udm=50`, plus typed text as `q=` if any) | upload on Google's page |
+| Create images | palette | Gemini (`https://gemini.google.com/app`) | needs a Google sign-in on gemini.google.com |
+| Canvas | file-pen-line | Gemini (`https://gemini.google.com/app`); Canvas is chosen inside Gemini | no direct Canvas URL known |
+
+**Behaviour**
+- Typed text in the box is passed where Google supports it (AI Mode `q=`);
+  Gemini does not document a prefill parameter, so text is not passed there
+  (unverified; check at build time).
+- Private window: same items (they are plain links); no history involved.
+- URLs are built browser-side in the NTP handler (like the AI Mode URL), and
+  live in a file that is not on domain_substitution.list.
+- No Orbverse server, no API keys, ₹0.
+
+**Open questions:** none blocking; confirm the exact Lens/Gemini URLs and that
+Google does not block them for Orbverse's user agent on the first build.
