@@ -57,6 +57,7 @@ source_set("adblock") {
     "//chrome/browser:main_extra_parts",
     "//chrome/browser:resources",
     "//chrome/browser/orbverse/protections",
+    "//chrome/browser/orbverse/security:safety_interstitial",
     "//chrome/browser/profiles:profile",
     "//chrome/common:constants",
     "//components/pref_registry",
