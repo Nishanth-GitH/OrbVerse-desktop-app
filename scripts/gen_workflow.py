@@ -30,6 +30,7 @@ on:
       - '.gitmodules'
       - 'build.py'
       - 'package.py'
+      - 'packaging/**'
       - 'flags.orbverse.gn'
       - 'orbverse_version.txt'
       - 'patches/**'
@@ -39,6 +40,7 @@ on:
       - 'scripts/check_patches.py'
       - 'scripts/orbverse_patchlib.py'
       - 'scripts/test_patch_tooling.py'
+      - 'scripts/test_packaging.py'
       - 'scripts/free_disk.ps1'
       - 'ungoogled-chromium'
       - 'ungoogled-chromium-windows/**'
@@ -57,7 +59,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           submodules: 'recursive'
-      - name: Self-test patch tooling (src-overlay, skip-upstream.txt)
+      - name: Self-test patch and packaging tooling
         run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
       - name: Check ORBVERSE patches apply on top of ungoogled + windows patches
         run: python3 scripts/check_patches.py
@@ -80,6 +82,12 @@ STAGE = '''  build-{n}:
       - name: Run Stage
         id: stage
         uses: ./.github/actions/stage
+        env:
+          # MSIX identity from Partner Center (repository variables, not
+          # secrets); empty = placeholders (docs/PACKAGING.md).
+          ORBVERSE_MSIX_IDENTITY_NAME: ${{{{ vars.ORBVERSE_MSIX_IDENTITY_NAME }}}}
+          ORBVERSE_MSIX_PUBLISHER: ${{{{ vars.ORBVERSE_MSIX_PUBLISHER }}}}
+          ORBVERSE_MSIX_PUBLISHER_DISPLAY_NAME: ${{{{ vars.ORBVERSE_MSIX_PUBLISHER_DISPLAY_NAME }}}}
         with:
           finished: {finished}
           from_artifact: {from_artifact}
@@ -114,8 +122,8 @@ FOOTER = '''  complete:
         run: |
           ls -la dist
           gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \\
-            --prerelease --title "ORBVERSE $GITHUB_REF_NAME" \\
-            --notes "Unsigned build. Windows SmartScreen will warn: More info -> Run anyway. Verify with the SHA256SUMS file."
+            --prerelease --title "Orbverse $GITHUB_REF_NAME" \\
+            --notes "Unsigned development build. The installer and portable zip are not code-signed: Windows SmartScreen will warn (More info -> Run anyway). The _store_ .msix is unsigned and meant for Microsoft Store upload; the _testsigned_ .msix needs its .cer trusted first (docs/PACKAGING.md). Verify files with the SHA256SUMS file."
 '''
 
 

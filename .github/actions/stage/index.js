@@ -3,7 +3,7 @@
 // found in ungoogled-chromium-windows/LICENSE.
 //
 // Adapted for ORBVERSE from ungoogled-chromium-windows .github/actions/stage.
-// ORBVERSE changes: C:\orbverse root, ORBVERSE artifact names, disk reports,
+// ORBVERSE changes: C:\orbverse root, orbverse_* artifact names, disk reports,
 // x64 only, intermediate artifact deleted once the build has finished.
 import * as core from '@actions/core';
 import * as io from '@actions/io';
@@ -76,11 +76,13 @@ async function run() {
     await diskReport(`after build.py (exit ${retCode})`);
     if (retCode === 0) {
         core.setOutput('finished', true);
-        const globber = await glob.create(`${ROOT}\\build\\ORBVERSE_*`, {matchDirectories: false});
+        // package.py writes orbverse_<version>_* (installer, portable zip,
+        // chromedriver zip, MSIX packages, SHA256SUMS).
+        const globber = await glob.create(`${ROOT}\\build\\orbverse_*`, {matchDirectories: false});
         const packageList = await globber.glob();
         console.log(`Packages: ${packageList.join(', ')}`);
         if (packageList.length === 0) {
-            throw new Error('build.py succeeded but no ORBVERSE_* packages were found');
+            throw new Error('build.py succeeded but no orbverse_* packages were found');
         }
         await uploadWithRetry(artifact, FINAL_ARTIFACT, packageList, `${ROOT}\\build`);
         try {
