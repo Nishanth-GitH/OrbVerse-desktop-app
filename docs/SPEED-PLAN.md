@@ -1358,7 +1358,7 @@ full, so their figures are quoted as reported [U unless also checked in source c
 
 ---
 
-## Implementation status (speed work, 2026-12-27)
+## Implementation status (speed work, 2026-12-27; round 2 2026-12-28)
 
 Nothing below is compiled yet; every patch applies with
 `python3 scripts/check_patches.py` on top of ungoogled + ungoogled-windows at
@@ -1378,10 +1378,32 @@ Numbering is sequential; the plan IDs from section 10 are in brackets.
 | `0005-preload-standard-default.patch` | speed/0005 | `NetworkPredictionOptions::kDefault = kStandard` (on top of ungoogled's `kDisabled` hunk) | `chrome/browser/preloading/preloading_prefs.h` |
 | `0006-preload-pause-metered.patch` | speed/0007 | `IsSomePreloadingEnabled()` returns `kDataSaverEnabled` when `net::NetworkChangeNotifier::GetConnectionCost()` is `CONNECTION_COST_METERED` (Windows cost API in the browser process; unknown = not paused); `//net` added to the `prefs` source_set deps | `chrome/browser/preloading/preloading_prefs.cc`, `chrome/browser/preloading/BUILD.gn` |
 | `0007-performance-settings-copy.patch` | part of speed/0008 | Settings copy: Later / Balanced (recommended) / Sooner with real times; Preload sub-label "Sites can tell what you might open. Paused on metered connections."; Extended preloading radio hidden | `chrome/app/settings_strings.grdp`, `chrome/app/settings_chromium_strings.grdp`, `chrome/browser/resources/settings/performance_page/speed_page.html.ts` |
+| `0008-keep-site-awake.patch` | speed/0006 | Tab context menu "Keep this site awake" / "Let this site sleep" (after "Mute site"): toggles the host on Chromium's tab discarding exception list (`performance_tuning.tab_discarding.exceptions_with_time`, the Settings list); regular profiles, http/https only. New `tabs::CommandOrbverseKeepSiteAwake` (appended last, value 32) handled in all three exhaustive switches (all in `tab_strip_model.cc`); `generated_resources.grd` includes `orbverse_speed_strings.grdp` | `components/tabs/public/tab_context_menu_command.h`, `chrome/browser/ui/tabs/{tab_strip_model.cc,tab_menu_model.cc,BUILD.gn}`, `chrome/app/generated_resources.grd`; new `src-overlay/chrome/browser/orbverse/speed/keep_awake.{h,cc}` + `BUILD.gn`, `src-overlay/chrome/app/orbverse_speed_strings.grdp` |
+| `0009-performance-settings-layout.patch` | speed/0008 (layout) | Order: Memory saver + "How soon" pills (Later / Balanced / Sooner, 28 px, picked time under the label, arrow keys, disabled when enforced; the upstream radio group stays hidden in the DOM), general section ("Keep these sites awake", tab preview memory), Energy saver ("When the battery is low (20 % or lower)" / "When unplugged"), Preload pages, new "Speed report" row. Wording "Memory saver", "Energy saver", "Sleeping never applies to these sites" | `chrome/browser/resources/settings/performance_page/{memory_page.ts,memory_page.html.ts,memory_page.css,performance_page_index.html.ts,speed_page.ts,speed_page.html.ts}`, `chrome/app/settings_{,chromium_}strings.grdp`, `settings_localized_strings_provider.cc` |
+| `0010-sleeping-tab-visuals.patch` | speed/0009 | Discarded background tabs faded: favicon at 50 % (`TabIcon`, shared by `Tab` and the collection `TabView`), title at half alpha; not while loading again. Hover card line "Sleeping. 140 MB freed" with a Lucide moon (same data and condition as upstream's "Inactive tab" line) | `chrome/browser/ui/views/tabs/{tab.cc,common/tab_view.cc,tab/tab_icon.{h,cc},hovercard/fade_footer_view.cc}`, `chrome/app/vector_icons/BUILD.gn`; new `src-overlay/chrome/app/vector_icons/orbverse_moon.icon` |
+| `0011-speed-report-page.patch` | speed/0010 | `chrome://speed-report` (orbverse:// alias later): startup (local `Startup.BrowserWindow.FirstPaint`, `Startup.FirstWebContents.NonEmptyPaint3`), page loads since start (mean `PageLoad.PaintTiming.NavigationToFirstContentfulPaint` / `...LargestContentfulPaint2`), awake tab memory (`TabResourceUsageTabHelper`, refreshed via `TabResourceUsageCollector`), sleeping tabs + memory freed (`memory_saver::GetDiscardedMemorySavings`) with Keep awake / Let sleep, ad blocker counts (`orbverse_adblock::AdblockStats`). Own profile's tabs only. chrome.send, no mojom; "Copy report" = clipboard text; no telemetry. Grit ids 5480 (+10) | `chrome/common/webui_url_constants.{h,cc}`, `chrome/browser/ui/webui/{chrome_web_ui_configs.cc,BUILD.gn}`, `chrome/browser/resources/BUILD.gn`, `chrome/chrome_paks.gni`, `tools/gritsettings/resource_ids.spec`; new `src-overlay/chrome/browser/ui/webui/orbverse/speed_report/*`, `src-overlay/chrome/browser/resources/orbverse/speed_report/*` |
 | `omnibox/0001` (reworked in place) | "ui rework" | Glide: layout once at the target state, animate only layer transforms/opacity with `views::AnimationBuilder`, temporary layers dropped at rest; snap on the first keypress during a glide; load line paints once into its own layer, progress = scaleX transform, fade = layer opacity. Behaviour otherwise identical | `location_bar_view.{h,cc}`, `toolbar_view.cc` (others unchanged) |
 
 GN: the section 5 pinning block is in `flags.orbverse.gn` (all five args are
 `declare_args()` in 159 and not set upstream).
+
+Round 2 patches are appended at the end of `patches/series` (block
+`# orbverse/speed round 2`), after workspaces/profiles, because speed/0011
+registers its page next to theirs and speed/0008 includes its grdp after
+theirs.
+
+Benchmark workflow (tooling T2, done): `.github/workflows/bench-x64.yml`,
+generated by `scripts/gen_workflow.py` (`build-x64.yml` output unchanged),
+scripts in `scripts/bench/` (`run.py`, `compare.py`, `finch_gap.py` moved
+from `docs/proposals/`, new `pgo_check.ps1`), checked by
+`scripts/test_bench_workflow.py`. Triggers: `workflow_dispatch` and
+`workflow_run` on `build-x64` completion (bench job only when it
+succeeded); never on pushes, not part of the relay. Speedometer pinned to
+`1386415b...` (release/3.1), JetStream to `06785cf8...` (JetStream3.0),
+ungoogled baseline tag `159.0.8154.112-1.1` (exists). The PGO check
+correction (proposal 2 below) is the manual `pgo-check` job, and it also
+does the V8 builtins profile check (proposal 3) on that tree. See
+docs/BUILD.md "Benchmarks".
 
 ### Shipped defaults and how to change them
 
@@ -1399,33 +1421,34 @@ isolation untouched).
 
 ### Remaining (not done here)
 
-- **speed/0006 "Keep this site awake"** (tab context menu + page info). Not
-  done: a new `tabs::TabContextMenuCommand` value must be handled in every
-  exhaustive `switch` over that enum (`tab_strip_model.cc` has several;
-  compile error under `-Wswitch` otherwise), which needs a full-tree grep
-  this environment cannot do cheaply. Write it with the full tree: add the
-  command, `TabMenuModel` item (string via a new grdp in `src-overlay/`),
-  enable/execute in `TabStripModel` calling
-  `performance_manager::user_tuning::prefs::AddSiteToTabDiscardExceptionsList()`
-  (already in 159, same list as Settings' "Always keep these sites active",
-  which works today). Command IDs 55400–55499 are reserved for any IDC needed.
-- **speed/0008 layout part**: "Keep these sites awake" row, Energy saver mode
-  radio, Speed report row (design approval pending, section 7).
-- **speed/0009** sleeping-tab visuals (UI plan may own), **speed/0010** Speed
-  report page (S4).
+- **speed/0006 page-info part**: the "Sleeping: Allowed / Never" switch in the
+  site info bubble (the tab menu part is speed/0008). Page info views are
+  shared with the security/UI plans; uses the same `keep_awake.h` helper.
+- **speed/0010 extras** not in the first page: "Settings that affect speed"
+  section, startup history across sessions (would need an
+  `orbverse.speed.*` pref), memory of the browser/GPU processes (needs a
+  performance-manager graph query), "Memory freed today" (only "now" is
+  shown). A design picture for the page and for the "Keep these sites awake"
+  list (`SpeedReport`, `SettingsPerformanceSites`) is still to be drawn.
+- **Hover card for urgent discards**: "Sleeping." only shows for tabs memory
+  saver put to sleep (upstream condition); tabs discarded under real memory
+  pressure are faded but have no hover line.
+- No command IDs (55400–55499) were needed; the range stays reserved.
 - **Tier B** features: A/B on the same binary with `--enable-features` via the
   benchmark workflow before promotion (section 11).
 
 ### Proposals for the pipeline owner (not edited here)
 
-1. **Benchmark workflow**: `docs/proposals/bench-x64.yml` plus
-   `docs/proposals/bench/{run,compare,finch_gap}.py` (copy to
-   `.github/workflows/` and `scripts/bench/`). Uses the
-   `ORBVERSE_<v>_chromedriver_x64.zip` that `package.py` already produces.
-   TODOs inside: pinned Speedometer/JetStream SHAs, ungoogled release tag
-   name, the security patches' "familiar origin" mechanism for headline runs.
-   `finch_gap.py` was run against the 159 config: 0 missing, 0 to prune.
-2. **PGO check (section 4.1.2) — correction [V]**: the plan's "count profile
+1. **Benchmark workflow**: done in round 2 (see above). Still open: the
+   security patches' "familiar origin" mechanism for headline runs (TODO in
+   the workflow header), and the stage action must build `chromedriver`
+   (build.py already passes it to ninja; `package.py` zips it as
+   `orbverse_<v>_chromedriver_x64.zip`).
+2. **PGO check (section 4.1.2) — correction [V]** (round 2: implemented as
+   the manual `pgo-check` job of bench-x64 with `scripts/bench/pgo_check.ps1`,
+   which uses a response file instead of `cmd /c` because compile lines can
+   pass 8191 characters; doing it inside stage 1 is still possible and would
+   not need a retained relay artifact): the plan's "count profile
    warnings in the ninja log" cannot work as written, because
    `build/config/compiler/pgo/BUILD.gn` (159, lines 164–172) passes
    `-Wno-profile-instr-unprofiled -Wno-profile-instr-out-of-date
@@ -1478,6 +1501,31 @@ isolation untouched).
 - speed/0004 changes times that upstream unit tests assert (not built here).
 - speed/0007 changes English strings only; other locales fall back until
   translated.
+- speed/0008: the new enum value must stay last in
+  `tab_context_menu_command.h`; a rebase that adds upstream values will put
+  ours in the middle only if the hunk is applied by fuzz — check. If 160
+  adds another exhaustive switch over `TabContextMenuCommand`, it fails
+  with `-Wswitch` until handled. `TabStripModel::profile()` used from the
+  const `IsContextMenuCommandEnabled()` (it is a const accessor in 159).
+- speed/0009: Lit/TS in `memory_page.ts` (`PrefService.setPrefValue`,
+  `chrome.settingsPrivate.Enforcement`, `mirrorPref`); `cr-link-row` newly
+  imported in `speed_page.ts`. Upstream settings tests that click the radio
+  buttons still find them (hidden, not removed) but tests that check
+  visibility of `#radioGroup` would fail (tests are not built here).
+- speed/0010: `gfx::Canvas::SaveLayerAlpha()` around the favicon paint (no
+  effect on layer-painted throbbers, which only show while loading, when we
+  do not fade); `SkColorSetA` on `TabStyle::TabColors::foreground_color`.
+  `kOrbverseMoonIcon` comes from `chrome_vector_icons` (flat file name, no
+  sub-folder).
+- speed/0011: new targets `//chrome/browser/ui/webui/orbverse/speed_report`
+  (deps on header-only `//chrome/browser/ui/performance_controls`,
+  `//chrome/browser/ui/tabs:tab_strip`, `//chrome/browser/orbverse/adblock`)
+  and `//chrome/browser/resources/orbverse/speed_report:resources`;
+  `base::StatisticsRecorder::FindHistogram()` / `SnapshotSamples()`;
+  `ForEachCurrentBrowserWindowInterfaceOrderedByActivation()`. The page uses
+  chrome.send (`sendWithPromise`); build_webui's `enable_no_chrome_send`
+  lint only runs in the `:lint` group, which the relay (`ninja chrome
+  chromedriver`) does not build. Grit: 5 resources in a 10-id range.
 
 ### Merge notes
 
@@ -1491,4 +1539,17 @@ isolation untouched).
   may append; blocks are independent). The security plan's SEC-F0 flips
   defaults inside the feature definition files instead of the override list:
   both mechanisms coexist; do not list the same feature in both.
-- `docs/SPEED-PLAN.md`: only this section was appended.
+- `docs/SPEED-PLAN.md`: only this section was appended (and updated in
+  round 2).
+- Round 2 touches files other areas also patch: `generated_resources.grd`
+  (grdp `<part>` after workspaces'), `webui_url_constants.{h,cc}`,
+  `chrome_web_ui_configs.cc`, `chrome/browser/ui/webui/BUILD.gn`,
+  `chrome/browser/resources/BUILD.gn`, `chrome_paks.gni`,
+  `resource_ids.spec` (our entry right after profiles', ids 5480–5489;
+  5470–5479 and 5490–5499 are still free), `chrome/app/settings_*strings.grdp`
+  (speed/0007 and ui/0006 also edit them), `chrome/app/vector_icons/BUILD.gn`.
+  Speed hunks anchor away from the Orbverse lines where possible (next to
+  `settings`), except resource_ids.spec and the grd. If another branch
+  appends patches after ours, re-run `scripts/check_patches.py`.
+- `scripts/gen_workflow.py` now writes two files; a branch that edits the
+  generator must keep `BENCH` and regenerate both.
