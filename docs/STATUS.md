@@ -9,6 +9,7 @@
   Speed report, benchmark workflow), workspaces/profiles round 2, MSIX
   packaging + unique install IDs, scriptlet companion repo wiring, and a
   pre-compile review (docs/COMPILE-REVIEW.md).
+- Menu: Exit added (Lucide log-out); Translate left out by owner decision.
 - Owner steps pending: scriptlet signing key (companion repo README),
   Microsoft Partner Center identity values (docs/PACKAGING.md), lawyer
   review of licences before sale.
