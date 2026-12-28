@@ -1,0 +1,168 @@
+# ORBVERSE security SEC-E3/SEC-N1/A4 (docs/SECURITY-SPEED-PLAN.md §15,
+# design SettingsPrivacy.png): Orbverse rows on Settings > Privacy and
+# security. Adds the Lit element settings-orbverse-privacy (src-overlay
+# chrome/browser/resources/settings/privacy_page/orbverse_privacy.ts) below
+# "Site settings", lists it in the settings build, allowlists its prefs for
+# chrome.settingsPrivate and registers its strings
+# (chrome/app/orbverse_security_strings.grdp):
+#   Protections: fingerprinting level (Off | Standard | Strict), remove
+#     tracking from links (+ utm_ in Strict), sites with protections off
+#     (with "Turn back on");
+#   Security: warn about dangerous sites, Enhanced security (Balanced) +
+#     Strict, Secure DNS mode (On | Strict | Off) and provider (Quad9
+#     default, Cloudflare, Mullvad, NextDNS; anything else shows "Custom"),
+#     check passwords for breaches;
+#   Delete when Orbverse closes: cookies and site data, history, cache.
+
+diff --git a/chrome/browser/extensions/api/settings_private/prefs_util.cc b/chrome/browser/extensions/api/settings_private/prefs_util.cc
+--- a/chrome/browser/extensions/api/settings_private/prefs_util.cc
++++ b/chrome/browser/extensions/api/settings_private/prefs_util.cc
+@@ -36,6 +36,8 @@
+ #include "chrome/browser/ui/tabs/tab_strip_prefs.h"
+ #include "chrome/browser/ui/toolbar/toolbar_pref_names.h"
+ #include "chrome/common/extensions/api/settings_private.h"
++#include "chrome/browser/orbverse/protections/orbverse_protections.h"  // nogncheck
++#include "chrome/browser/orbverse/security/orbverse_security_prefs.h"  // nogncheck
+ #include "chrome/common/pref_names.h"
+ #include "components/autofill/core/common/autofill_prefs.h"
+ #include "components/bookmarks/common/bookmark_pref_names.h"
+@@ -434,6 +436,33 @@
+       settings_api::PrefType::kString;
+   (*s_allowlist)[::prefs::kDnsOverHttpsAutomaticModeFallbackToDoh] =
+       settings_api::PrefType::kBoolean;
++
++  // ORBVERSE: Settings > Privacy and security, Orbverse rows
++  // (settings-orbverse-privacy, docs/SECURITY-SPEED-PLAN.md section 15).
++  (*s_allowlist)[orbverse::security::prefs::kFingerprintingLevel] =
++      settings_api::PrefType::kNumber;
++  (*s_allowlist)[orbverse::security::prefs::kStripTrackingParams] =
++      settings_api::PrefType::kBoolean;
++  (*s_allowlist)[orbverse::security::prefs::kStripUtmParams] =
++      settings_api::PrefType::kBoolean;
++  (*s_allowlist)[orbverse::security::prefs::kSafetyListsEnabled] =
++      settings_api::PrefType::kBoolean;
++  (*s_allowlist)[orbverse::security::prefs::kEnhancedSecurityStrict] =
++      settings_api::PrefType::kBoolean;
++  (*s_allowlist)[orbverse::security::prefs::kBreachCheckEnabled] =
++      settings_api::PrefType::kBoolean;
++  (*s_allowlist)[orbverse::security::prefs::kClearOnExitCookies] =
++      settings_api::PrefType::kBoolean;
++  (*s_allowlist)[orbverse::security::prefs::kClearOnExitHistory] =
++      settings_api::PrefType::kBoolean;
++  (*s_allowlist)[orbverse::security::prefs::kClearOnExitCache] =
++      settings_api::PrefType::kBoolean;
++  (*s_allowlist)[orbverse::protections::kSitesPref] =
++      settings_api::PrefType::kDictionary;
++  // Enhanced security "Balanced" (ungoogled registers this pref; Chromium's
++  // own UI goes through generated.javascript_optimizer).
++  (*s_allowlist)[::prefs::kJavascriptOptimizerBlockedForUnfamiliarSites] =
++      settings_api::PrefType::kBoolean;
+ #if BUILDFLAG(IS_CHROMEOS)
+   (*s_allowlist)[ash::prefs::kDnsOverHttpsSalt] =
+       settings_api::PrefType::kString;
+diff --git a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+--- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
++++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+@@ -4554,6 +4554,58 @@
+   html_source->AddLocalizedStrings(kShortcutInputStrings);
+ }
+ 
++// ORBVERSE: Settings > Privacy and security, Orbverse rows
++// (settings-orbverse-privacy, docs/SECURITY-SPEED-PLAN.md section 15).
++// Strings in chrome/app/orbverse_security_strings.grdp.
++void AddOrbverseSecurityStrings(content::WebUIDataSource* html_source) {
++  static constexpr webui::LocalizedString kLocalizedStrings[] = {
++      {"orbverseProtectionsHeading", IDS_ORBVERSE_SETTINGS_PROTECTIONS},
++      {"orbverseFingerprinting", IDS_ORBVERSE_SETTINGS_FINGERPRINTING},
++      {"orbverseFingerprintingSub", IDS_ORBVERSE_SETTINGS_FINGERPRINTING_SUB},
++      {"orbverseLevelOff", IDS_ORBVERSE_SETTINGS_LEVEL_OFF},
++      {"orbverseLevelStandard", IDS_ORBVERSE_SETTINGS_LEVEL_STANDARD},
++      {"orbverseLevelStrict", IDS_ORBVERSE_SETTINGS_LEVEL_STRICT},
++      {"orbverseStripParams", IDS_ORBVERSE_SETTINGS_STRIP_PARAMS},
++      {"orbverseStripParamsSub", IDS_ORBVERSE_SETTINGS_STRIP_PARAMS_SUB},
++      {"orbverseStripUtm", IDS_ORBVERSE_SETTINGS_STRIP_UTM},
++      {"orbverseStripUtmSub", IDS_ORBVERSE_SETTINGS_STRIP_UTM_SUB},
++      {"orbverseProtectionsExceptions",
++       IDS_ORBVERSE_SETTINGS_PROTECTIONS_EXCEPTIONS},
++      {"orbverseProtectionsExceptionsSub",
++       IDS_ORBVERSE_SETTINGS_PROTECTIONS_EXCEPTIONS_SUB},
++      {"orbverseProtectionsNoExceptions",
++       IDS_ORBVERSE_SETTINGS_PROTECTIONS_NO_EXCEPTIONS},
++      {"orbverseProtectionsReset", IDS_ORBVERSE_SETTINGS_PROTECTIONS_RESET},
++      {"orbverseSecurityHeading", IDS_ORBVERSE_SETTINGS_SECURITY},
++      {"orbverseSafetyLists", IDS_ORBVERSE_SETTINGS_SAFETY_LISTS},
++      {"orbverseSafetyListsSub", IDS_ORBVERSE_SETTINGS_SAFETY_LISTS_SUB},
++      {"orbverseEnhancedSecurity", IDS_ORBVERSE_SETTINGS_ENHANCED_SECURITY},
++      {"orbverseEnhancedSecuritySub",
++       IDS_ORBVERSE_SETTINGS_ENHANCED_SECURITY_SUB},
++      {"orbverseEnhancedSecurityStrict",
++       IDS_ORBVERSE_SETTINGS_ENHANCED_SECURITY_STRICT},
++      {"orbverseEnhancedSecurityStrictSub",
++       IDS_ORBVERSE_SETTINGS_ENHANCED_SECURITY_STRICT_SUB},
++      {"orbverseSecureDns", IDS_ORBVERSE_SETTINGS_SECURE_DNS},
++      {"orbverseSecureDnsSub", IDS_ORBVERSE_SETTINGS_SECURE_DNS_SUB},
++      {"orbverseSecureDnsAutomatic", IDS_ORBVERSE_SETTINGS_SECURE_DNS_ON},
++      {"orbverseSecureDnsSecure", IDS_ORBVERSE_SETTINGS_SECURE_DNS_STRICT},
++      {"orbverseSecureDnsOff", IDS_ORBVERSE_SETTINGS_SECURE_DNS_OFF},
++      {"orbverseSecureDnsProvider", IDS_ORBVERSE_SETTINGS_SECURE_DNS_PROVIDER},
++      {"orbverseSecureDnsProviderSub",
++       IDS_ORBVERSE_SETTINGS_SECURE_DNS_PROVIDER_SUB},
++      {"orbverseBreachCheck", IDS_ORBVERSE_SETTINGS_BREACH_CHECK},
++      {"orbverseBreachCheckSub", IDS_ORBVERSE_SETTINGS_BREACH_CHECK_SUB},
++      {"orbverseClearOnExitHeading", IDS_ORBVERSE_SETTINGS_CLEAR_ON_EXIT},
++      {"orbverseClearOnExitCookies",
++       IDS_ORBVERSE_SETTINGS_CLEAR_ON_EXIT_COOKIES},
++      {"orbverseClearOnExitHistory",
++       IDS_ORBVERSE_SETTINGS_CLEAR_ON_EXIT_HISTORY},
++      {"orbverseClearOnExitCache", IDS_ORBVERSE_SETTINGS_CLEAR_ON_EXIT_CACHE},
++  };
++  html_source->AddLocalizedStrings(kLocalizedStrings);
++}
++
+ }  // namespace
+ 
+ extern void AddPrivacySandboxStrings(content::WebUIDataSource* html_source,
+@@ -4594,6 +4646,7 @@
+   AddPrivacySandboxStrings(html_source, profile);
+   AddPrivacyGuideStrings(html_source, profile);
+   AddPrivacyStrings(html_source, profile);
++  AddOrbverseSecurityStrings(html_source);  // ORBVERSE
+   AddSafetyHubStrings(html_source);
+   AddShortcutInputStrings(html_source);
+   AddResetStrings(html_source, profile);
+diff --git a/chrome/browser/resources/settings/BUILD.gn b/chrome/browser/resources/settings/BUILD.gn
+--- a/chrome/browser/resources/settings/BUILD.gn
++++ b/chrome/browser/resources/settings/BUILD.gn
+@@ -382,6 +382,8 @@
+     "privacy_page/privacy_guide/step_indicator.ts",
+     "privacy_page/privacy_page.html.ts",
+     "privacy_page/privacy_page.ts",
++    "privacy_page/orbverse_privacy.html.ts",  # ORBVERSE
++    "privacy_page/orbverse_privacy.ts",  # ORBVERSE
+     "privacy_page/security/fingerprint_progress_arc.html.ts",
+     "privacy_page/security/fingerprint_progress_arc.ts",
+     "privacy_page/security/safe_browsing_types.ts",
+diff --git a/chrome/browser/resources/settings/privacy_page/privacy_page.ts b/chrome/browser/resources/settings/privacy_page/privacy_page.ts
+--- a/chrome/browser/resources/settings/privacy_page/privacy_page.ts
++++ b/chrome/browser/resources/settings/privacy_page/privacy_page.ts
+@@ -14,6 +14,7 @@
+ import '../privacy_icons.html.js';
+ import '../settings_page/settings_section.js';
+ import './privacy_guide/privacy_guide_dialog.js';
++import './orbverse_privacy.js';  // ORBVERSE
+ 
+ import {PrefServiceObserverMixinLit} from '/shared/settings/prefs2/pref_service_observer_mixin_lit.js';
+ import {getCss as getCrHiddenStyleCss} from 'chrome://resources/cr_elements/cr_hidden_style_lit.css.js';
+diff --git a/chrome/browser/resources/settings/privacy_page/privacy_page.html.ts b/chrome/browser/resources/settings/privacy_page/privacy_page.html.ts
+--- a/chrome/browser/resources/settings/privacy_page/privacy_page.html.ts
++++ b/chrome/browser/resources/settings/privacy_page/privacy_page.html.ts
+@@ -42,6 +42,9 @@
+       @click="${this.onSiteSettingsLinkRowClick_}"
+       role-description="$i18n{subpageArrowRoleDescription}">
+   </cr-link-row>
++  <!-- ORBVERSE: Orbverse protections and security rows
++       (docs/SECURITY-SPEED-PLAN.md section 15). -->
++  <settings-orbverse-privacy></settings-orbverse-privacy>
+   <cr-toast id="deleteBrowsingDataToast" duration="5000">
+     <div>${this.dbdDeletionConfirmationToastLabel_}</div>
+   </cr-toast>
