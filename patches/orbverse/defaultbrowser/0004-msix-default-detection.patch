@@ -1,0 +1,128 @@
+Orbverse default browser: correct detection and Settings link in MSIX.
+
+docs/PACKAGING.md 4.3 "Default browser" (known Chromium limitation inside
+MSIX packages). In the Microsoft Store package, Windows associates
+http/https/.htm/.html/.pdf with ProgIDs it generates from the manifest
+("AppX<hash>"), never with Chromium's "OrbverseHTM..." ProgIDs, so Chromium
+reported "not default" even when Orbverse was the default, and "Make
+default" re-registered Chromium's ProgIDs into the package's private
+registry hive (useless; setup.exe is not in the package).
+  * ProbeCurrentDefaultHandlers(): a default ProgID that starts with "AppX"
+    and whose HKCR\<ProgID>\Application\AppUserModelID equals this
+    process's package AppUserModelID (GetPackageAppUserModelId() from
+    install/0001, "<PackageFamilyName>!Orbverse") counts as Orbverse.
+    Without package identity nothing changes.
+  * ShowMakeChromeDefaultSystemUI(): with package identity, skip
+    RegisterChromeBrowser() and open
+    "ms-settings:defaultapps?registeredAUMID=<AUMID>" on Windows 11 (the
+    package's own Default apps page, the packaged-app form of the
+    registeredAppUser= link used for the installer build), falling back to
+    the Default apps page scrolled to "Web browser"
+    (LaunchDefaultAppsSettingsModernDialog(L"http")), which is also what
+    Windows 10 gets.
+The installer and portable builds keep Chromium's path (Windows 11:
+registeredAppUser=<RegisteredApplications name>, Windows 10: Web browser
+entry).
+
+--- a/chrome/installer/util/shell_util.cc
++++ b/chrome/installer/util/shell_util.cc
+@@ -34,6 +34,7 @@
+ #include "base/logging.h"
+ #include "base/no_destructor.h"
+ #include "base/path_service.h"
++#include "base/strings/escape.h"
+ #include "base/strings/cstring_view.h"
+ #include "base/strings/strcat.h"
+ #include "base/strings/string_number_conversions.h"
+@@ -105,6 +106,45 @@
+   return app_id;
+ }
+ 
++// Orbverse: true if `prog_id` is the ProgID Windows generated for one of the
++// MSIX package's own manifest associations (uap3:Protocol /
++// uap3:FileTypeAssociation). Those ProgIDs are "AppX<hash>" and are not
++// Chromium's "OrbverseHTM..." ProgIDs, so the plain comparison in
++// ProbeCurrentDefaultHandlers() would report "not default" while Windows
++// opens links in Orbverse. Windows records the owning app under
++// HKCR\<ProgID>\Application, value AppUserModelID
++// ("<PackageFamilyName>!<AppId>"); compare it with this process's package
++// AppUserModelID. Always false without package identity.
++bool IsPackageOwnedProgId(const wchar_t* prog_id,
++                          const std::wstring& package_app_id) {
++  if (package_app_id.empty() || !prog_id ||
++      !base::StartsWith(prog_id, L"AppX", base::CompareCase::SENSITIVE)) {
++    return false;
++  }
++  std::wstring owner_app_id;
++  base::win::RegKey key(HKEY_CLASSES_ROOT,
++                        base::StrCat({prog_id, L"\\Application"}).c_str(),
++                        KEY_QUERY_VALUE);
++  return key.Valid() &&
++         key.ReadValue(L"AppUserModelID", &owner_app_id) == ERROR_SUCCESS &&
++         base::EqualsCaseInsensitiveASCII(owner_app_id, package_app_id);
++}
++
++// Orbverse: opens the Windows 11 Settings page of this MSIX package's default
++// apps ("ms-settings:defaultapps?registeredAUMID=<AUMID>", the packaged-app
++// form of the registeredAppUser= link Chromium uses for installed builds).
++// Windows versions without that page open the general Default apps page.
++bool LaunchSettingsDefaultAppsForPackage(const std::wstring& package_app_id) {
++  const std::wstring settings_url = base::StrCat(
++      {L"ms-settings:defaultapps?registeredAUMID=",
++       base::ASCIIToWide(base::EscapeQueryParamValue(
++           base::WideToUTF8(package_app_id), /*use_plus=*/false))});
++  return reinterpret_cast<intptr_t>(::ShellExecute(
++             /*hwnd=*/nullptr, L"open", settings_url.c_str(),
++             /*lpParameters=*/nullptr,
++             /*lpDirectory=*/nullptr, SW_SHOWNORMAL)) > 32;
++}
++
+ // An enum used to tell QuickIsChromeRegistered() which level of registration
+ // the caller wants to confirm.
+ enum RegistrationConfirmationLevel {
+@@ -981,6 +1021,8 @@
+ 
+   const int current_install_mode_index =
+       install_static::InstallDetails::Get().install_mode_index();
++  // Orbverse: MSIX package identity, empty for the installer/portable builds.
++  const std::wstring package_app_id = GetPackageAppUserModelId();
+   bool other_mode_is_default = false;
+   for (const auto& identifier : identifiers) {
+     base::win::ScopedCoMem<wchar_t> current_app;
+@@ -999,6 +1041,11 @@
+         (is_pdf && pdf_prog_id.compare(current_app) == 0)) {
+       continue;
+     }
++    // Orbverse: inside the MSIX package, the default is the package's own
++    // AppX ProgID (see IsPackageOwnedProgId()).
++    if (IsPackageOwnedProgId(current_app.get(), package_app_id)) {
++      continue;
++    }
+ 
+     // See if another mode is the default handler for this identifier.
+     size_t current_app_len = std::char_traits<wchar_t>::length(current_app);
+@@ -1915,6 +1962,24 @@
+   if (!install_static::SupportsSetAsDefaultBrowser())
+     return false;
+ 
++  // Orbverse: inside the MSIX package the manifest already declares the
++  // http/https/.htm/.html/.pdf associations (packaging/msix), setup.exe is not
++  // in the package and HKCU writes go to the package's private hive, so
++  // Chromium's own registration is skipped and Settings opens on the
++  // package's page (Windows 11) or the Web browser entry (Windows 10). Windows
++  // never lets an app set itself as default; the user picks Orbverse there.
++  if (const std::wstring package_app_id = GetPackageAppUserModelId();
++      !package_app_id.empty()) {
++    if (GetChromeDefaultState() == IS_DEFAULT) {
++      return true;
++    }
++    if (base::win::GetVersion() >= base::win::Version::WIN11 &&
++        LaunchSettingsDefaultAppsForPackage(package_app_id)) {
++      return true;
++    }
++    return base::win::LaunchDefaultAppsSettingsModernDialog(L"http");
++  }
++
+   if (!RegisterChromeBrowser(chrome_exe, std::wstring(), true))
+     return false;
+ 
