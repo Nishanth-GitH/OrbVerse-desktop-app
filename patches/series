@@ -120,3 +120,7 @@ orbverse/defaultbrowser/0003-bubble-restyle.patch
 orbverse/defaultbrowser/0004-msix-default-detection.patch
 orbverse/defaultbrowser/0005-settings-row.patch
 orbverse/defaultbrowser/0006-welcome-page.patch
+# orbverse/ui round 4 (Views surfaces; docs/M1-IMPLEMENTATION.md "Round 4").
+# Last in the series: they are written against the state every earlier
+# patch leaves behind.
+orbverse/ui/0016-prompt-card-metrics.patch

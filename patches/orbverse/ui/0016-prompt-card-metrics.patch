@@ -1,0 +1,172 @@
+Orbverse prompt card: one set of metrics for every bubble and dialog.
+
+Round 4 (Views), central levers so that prompts, bubbles and Chromium
+dialogs follow design/pictures/Dialogs.png and docs/DESIGN.md 2.2 without
+per-dialog patches:
+  * ChromeLayoutProvider: 18 px dialog padding, 14 px between the title
+    block, fields and the button row, the second line right under the
+    title, pill buttons with 14 px padding 6 apart, 34 high buttons and
+    32 high fields (Segoe UI), fully round text fields and drop-downs,
+    page-info rows aligned with the 18 px padding, and a 44 high pill find
+    bar (radius 22);
+  * BubbleFrameView: titles 13 / 20 medium (DESIGN.md 1.2); the close
+    button is the Lucide x at 16 px in `dim`;
+  * TitleOriginLabel (permission and other "site wants to" titles):
+    13 / 20, the site name medium;
+  * HoverButton (page info, profile menu, extensions menu and other rows):
+    12 px rounded row highlight inside the card instead of edge to edge;
+  * colour mixer: tonal buttons use `sel` (they sit on `pop` cards, where
+    `fill` barely shows).
+
+--- a/chrome/browser/ui/views/chrome_layout_provider.cc
++++ b/chrome/browser/ui/views/chrome_layout_provider.cc
+@@ -51,10 +51,11 @@
+   switch (metric) {
+     case views::INSETS_DIALOG:
+     case views::INSETS_DIALOG_SUBSECTION: {
+-      return gfx::Insets::VH(20, 20);
++      // Orbverse: prompt cards have 18 px padding (Dialogs.png).
++      return gfx::Insets::VH(18, 18);
+     }
+     case views::INSETS_DIALOG_FOOTNOTE: {
+-      return gfx::Insets::TLBR(10, 20, 15, 20);
++      return gfx::Insets::TLBR(10, 18, 14, 18);
+     }
+     case views::INSETS_CHECKBOX_RADIO_BUTTON: {
+       gfx::Insets insets = LayoutProvider::GetInsetsMetric(metric);
+@@ -80,7 +81,8 @@
+     case INSETS_PAGE_INFO_HOVER_BUTTON: {
+       const gfx::Insets insets =
+           LayoutProvider::GetInsetsMetric(views::INSETS_LABEL_BUTTON);
+-      const int horizontal_padding = 20;
++      // Orbverse: rows line up with the 18 px card padding.
++      const int horizontal_padding = 18;
+       // Hover button in page info requires double the height compared to the
+       // label button because it behaves like a menu control.
+       return gfx::Insets::VH(insets.height(), horizontal_padding);
+@@ -121,6 +123,29 @@
+   CHECK_LT(metric, views::VIEWS_DISTANCE_MAX, base::NotFatalUntil::M162);
+ 
+   if (metric < views::VIEWS_DISTANCE_END) {
++    // Orbverse prompt card (Dialogs.png, DESIGN.md 2.2): 14 px between the
++    // title block, fields and the button row; the second line sits right
++    // under the title; pill buttons with 14 px padding, 6 apart.
++    switch (metric) {
++      case views::DISTANCE_DIALOG_CONTENT_MARGIN_TOP_CONTROL:
++      case views::DISTANCE_DIALOG_CONTENT_MARGIN_BOTTOM_CONTROL:
++      case views::DISTANCE_DIALOG_CONTENT_MARGIN_BOTTOM_TEXT:
++      case views::DISTANCE_UNRELATED_CONTROL_VERTICAL:
++        return 14;
++      case views::DISTANCE_DIALOG_CONTENT_MARGIN_TOP_TEXT:
++        return 2;
++      case views::DISTANCE_RELATED_BUTTON_HORIZONTAL:
++        return 6;
++      case views::DISTANCE_BUTTON_HORIZONTAL_PADDING:
++        return 14;
++      case views::DISTANCE_CONTROL_VERTICAL_TEXT_PADDING:
++        // Segoe UI 13 (buttons) is 18 high, 12 (fields) 16: buttons and
++        // permission buttons come out 34, fields and drop-downs 32
++        // (design: 32 / 34 / 34; Chromium's 10 gives 38 / 36).
++        return 8;
++      default:
++        break;
++    }
+     return LayoutProvider::GetDistanceMetric(metric);
+   }
+ 
+@@ -362,9 +387,21 @@
+         token == views::ShapeContextTokens::kDialogRadius) {
+       return 18;
+     }
++    // Orbverse: fields and drop-downs are fully round (DESIGN.md 1.3). The
++    // value is larger than half their height; rounded rects clamp it, and
++    // callers that pass no size (combobox) still get a pill.
++    if (token == views::ShapeContextTokens::kTextfieldRadius ||
++        token == views::ShapeContextTokens::kComboboxRadius) {
++      return 18;
++    }
+     return LayoutProvider::GetCornerRadiusMetric(token, size);
+   }
+ 
++  // Orbverse: the find bar is a 44 high pill (Find.png, FindNone.png).
++  if (token == kFindBarViewRadius) {
++    return 22;
++  }
++
+   switch (token) {
+     case kSidePanelContentRadius:
+     case kRecentActivityContainerRadius:
+--- a/ui/views/bubble/bubble_frame_view.cc
++++ b/ui/views/bubble/bubble_frame_view.cc
+@@ -124,7 +124,9 @@
+   main_image_->SetVisible(false);
+   subtitle_->SetVisible(false);
+ 
+-  default_title_->SetTextStyle(style::STYLE_HEADLINE_4);
++  // Orbverse: prompt titles are 13 / 20 medium (DESIGN.md 1.2, Dialogs.png),
++  // the same size as the second line under them.
++  default_title_->SetTextStyle(style::STYLE_BODY_3_MEDIUM);
+ 
+   auto minimize = CreateMinimizeButton(base::BindRepeating(
+       [](BubbleFrameView* view, const ui::Event& event) {
+@@ -181,10 +183,10 @@
+ // static
+ std::unique_ptr<Button> BubbleFrameView::CreateCloseButton(
+     Button::PressedCallback callback) {
++  // Orbverse: Lucide "x" at 16 px in `dim` (DESIGN.md Icons).
+   auto close_button = CreateVectorImageButtonWithNativeTheme(
+-      std::move(callback), features::IsRoundedIconsEnabled()
+-                               ? vector_icons::kCloseIcon
+-                               : vector_icons::kCloseChromeRefreshOldIcon);
++      std::move(callback), vector_icons::kOrbverseXIcon, 16,
++      ui::kColorIconSecondary);
+   close_button->SetTooltipText(l10n_util::GetStringUTF16(IDS_APP_CLOSE));
+   close_button->GetViewAccessibility().SetName(
+       l10n_util::GetStringUTF16(IDS_APP_CLOSE));
+--- a/chrome/browser/ui/views/title_origin_label.cc
++++ b/chrome/browser/ui/views/title_origin_label.cc
+@@ -22,14 +22,16 @@
+   label->SetElideBehavior(gfx::NO_ELIDE);
+   label->SetMultiLine(true);
+   label->SetAllowCharacterBreak(true);
+-  label->SetTextStyle(views::style::STYLE_HEADLINE_4);
++  // Orbverse: prompt titles are 13 / 20; the site name is medium
++  // (DESIGN.md 1.2, AskCamera.png).
++  label->SetTextStyle(views::style::STYLE_BODY_3);
+ 
+   label->GetViewAccessibility().SetRole(ax::mojom::Role::kHeading);
+   label->GetViewAccessibility().SetHierarchicalLevel(1);
+ 
+   for (auto bolded_range : bolded_ranges) {
+     label->SetTextStyleRange(
+-        views::style::STYLE_HEADLINE_4_BOLD,
++        views::style::STYLE_BODY_3_MEDIUM,
+         gfx::Range(bolded_range.first, bolded_range.second));
+   }
+ 
+--- a/chrome/browser/ui/views/controls/hover_button.cc
++++ b/chrome/browser/ui/views/controls/hover_button.cc
+@@ -102,7 +102,10 @@
+       this,
+       std::make_unique<views::Button::DefaultButtonControllerDelegate>(this)));
+ 
+-  views::InstallRectHighlightPathGenerator(this);
++  // Orbverse: rows highlight as 12 px rounded fills inside the card
++  // (DESIGN.md 1.3, 2.3), not edge to edge.
++  views::InstallRoundRectHighlightPathGenerator(this, gfx::Insets::VH(0, 8),
++                                                12);
+ 
+   SetInstallFocusRingOnFocus(false);
+   SetFocusBehavior(FocusBehavior::ALWAYS);
+--- a/chrome/browser/ui/color/chrome_color_mixers.cc
++++ b/chrome/browser/ui/color/chrome_color_mixers.cc
+@@ -307,6 +307,9 @@
+   mixer[ui::kColorButtonBackgroundProminent] = {p.ink};
+   mixer[ui::kColorButtonForegroundProminent] = {p.base};
+   mixer[ui::kColorButtonBackground] = {p.sel};
++  // Round 4: tonal buttons sit on `pop` cards (prompts, bubbles), where
++  // `fill` barely shows; the design draws every secondary button in `sel`.
++  mixer[ui::kColorButtonBackgroundTonal] = {p.sel};
+   mixer[ui::kColorButtonBorder] = {kNone};
+   mixer[ui::kColorTextfieldBackground] = {p.sel};
+   mixer[ui::kColorTextfieldOutline] = {kNone};
