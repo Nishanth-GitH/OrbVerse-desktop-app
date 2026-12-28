@@ -1,0 +1,618 @@
+Orbverse Settings: segmented picks and the Colour page
+(design/pictures/Settings.png, SettingsColour.png; docs/M1-IMPLEMENTATION.md
+round 3 "Still not done").
+
+Appearance:
+  * Mode "Dark | Light | System", Tabs "On top | On the side", Address bar
+    "Centred | Full address" (was a radio list, omnibox/0004), Font size
+    "Small | Medium | Large" and Page zoom "90% | 100% | 110% | 125%" are
+    rows of plain words with the picked one on a soft `sel` pill instead
+    of selects and dropdowns. A font size or zoom set elsewhere is added as
+    one more pick, so the current value always shows.
+  * A "Colour" row under Mode opens Settings, Appearance, Colour.
+Colour (new route /colour, new element settings-orbverse-colour-page in
+src-overlay): "Window tint" with nine dots in the tab group hues. A hue is
+set as Chromium's user colour (ThemeService::
+SetUserColorAndBrowserColorVariant, tonal spot), which the Orbverse colour
+mixer turns into the window tint (ui/0012); Grey clears it
+(UseDefaultTheme) for the plain palette. "Theme from a folder" opens the
+Extensions page, with the note that store themes need Google's store.
+AppearanceHandler gets getOrbverseWindowTint / setOrbverseWindowTint.
+Strings: orbverse_webui_strings.grdp (ntp/0001).
+
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
+@@ -61,40 +61,46 @@
+     </div>
+     <div id="colorSchemeModeRow" class="cr-row"
+         ?hidden="${!this.showColorSchemeMode_()}">
+-      <div id="colorSchemeModeLabel" class="flex cr-padded-text"
+-          aria-hidden="true">
++      <div id="colorSchemeModeLabel" class="flex cr-padded-text">
+         $i18n{colorSchemeMode}
+       </div>
+-      <select id="colorSchemeModeSelect" class="md-select"
+-          @change="${this.onColorSchemeModeChange_}"
++      <!-- Orbverse: segmented pick "Dark | Light | System"
++           (design/pictures/Settings.png). -->
++      <div class="orbverse-segments" role="radiogroup"
+           aria-labelledby="colorSchemeModeLabel">
+-        ${this.colorSchemeModeOptions_.map(item => html`
+-          <option value="${item.value}"
+-              ?selected="${this.isSelectedColorSchemeMode_(item.value)}">
++        ${this.orbverseColorSchemeModes_.map(item => html`
++          <button role="radio" data-value="${item.value}"
++              aria-checked="${this.isSelectedColorSchemeMode_(item.value)}"
++              @click="${this.onOrbverseModeClick_}">
+             ${item.name}
+-          </option>
++          </button>
+         `)}
+-      </select>
++      </div>
+     </div>
++    <!-- Orbverse: Settings, Appearance, Colour (SettingsColour.png). -->
++    <cr-link-row id="orbverseColourRow" label="$i18n{orbverseColour}"
++        @click="${this.onOrbverseColourClick_}"
++        role-description="$i18n{subpageArrowRoleDescription}">
++    </cr-link-row>
+     <!-- Orbverse: "Address bar: Centred | Full address"
+          (design/pictures-new/SettingsLight.png, docs/DESIGN.md 2.1). -->
+     <div class="cr-row" id="orbverseAddressBarRow">
+-      <div class="flex cr-padded-text" aria-hidden="true">
++      <div id="orbverseAddressBarLabel" class="flex cr-padded-text">
+         $i18n{orbverseAddressBar}
+       </div>
+-    </div>
+-    <div class="list-frame">
+-      <settings-radio-group pref-key="omnibox.prevent_url_elisions"
+-          group-aria-label="$i18n{orbverseAddressBar}">
+-        <controlled-radio-button class="list-item" name="false"
+-            pref-key="omnibox.prevent_url_elisions"
+-            label="$i18n{orbverseAddressBarCentred}" no-extension-indicator>
+-        </controlled-radio-button>
+-        <controlled-radio-button class="list-item" name="true"
+-            pref-key="omnibox.prevent_url_elisions"
+-            label="$i18n{orbverseAddressBarFull}" no-extension-indicator>
+-        </controlled-radio-button>
+-      </settings-radio-group>
++      <div class="orbverse-segments" role="radiogroup"
++          aria-labelledby="orbverseAddressBarLabel">
++        <button role="radio" data-value="false"
++            aria-checked="${!this.isOrbverseFullAddress_()}"
++            @click="${this.onOrbverseAddressBarClick_}">
++          $i18n{orbverseAddressBarCentred}
++        </button>
++        <button role="radio" data-value="true"
++            aria-checked="${this.isOrbverseFullAddress_()}"
++            @click="${this.onOrbverseAddressBarClick_}">
++          $i18n{orbverseAddressBarFull}
++        </button>
++      </div>
+     </div>
+     <div class="hr"
+         ?hidden="${!this.showHr_(
+@@ -179,14 +185,23 @@
+ 
+ 
+     <div class="cr-row">
+-      <div class="flex cr-padded-text" aria-hidden="true">
++      <div id="tabStripPositionLabel" class="flex cr-padded-text">
+         $i18n{tabStripPosition}
+       </div>
+-      <settings-dropdown-menu id="tabStripPosition"
+-          label="$i18n{tabStripPosition}" pref-key="vertical_tabs.enabled"
+-          .menuOptions="${this.tabStripOptions_}" @settings-control-change="${
+-              this.onTabStripPositionSettingsControlChange_}">
+-      </settings-dropdown-menu>
++      <!-- Orbverse: "On top | On the side" (Settings.png). -->
++      <div id="tabStripPosition" class="orbverse-segments" role="radiogroup"
++          aria-labelledby="tabStripPositionLabel">
++        <button role="radio" data-value="false"
++            aria-checked="${!this.verticalTabsEnabledPref_?.value}"
++            @click="${this.onOrbverseTabsClick_}">
++          $i18n{orbverseTabsOnTop}
++        </button>
++        <button role="radio" data-value="true"
++            aria-checked="${!!this.verticalTabsEnabledPref_?.value}"
++            @click="${this.onOrbverseTabsClick_}">
++          $i18n{orbverseTabsOnSide}
++        </button>
++      </div>
+     </div>
+     <div class="list-frame indented-toggles"
+         ?hidden="${!this.verticalTabsEnabledPref_?.value}">
+@@ -320,31 +335,42 @@
+     </settings-toggle-button>
+ </if>
+     <div class="cr-row">
+-      <div class="flex cr-padded-text" aria-hidden="true">
++      <div id="defaultFontSizeLabel" class="flex cr-padded-text">
+         $i18n{fontSize}
+       </div>
+-      <settings-dropdown-menu id="defaultFontSize" label="$i18n{fontSize}"
+-          pref-key="webkit.webprefs.default_font_size"
+-          .menuOptions="${this.fontSizeOptions_}">
+-      </settings-dropdown-menu>
++      <!-- Orbverse: "Small | Medium | Large" (Settings.png); a size set
++           elsewhere shows as one more pick. -->
++      <div id="defaultFontSize" class="orbverse-segments" role="radiogroup"
++          aria-labelledby="defaultFontSizeLabel">
++        ${this.getOrbverseFontSizes_().map(item => html`
++          <button role="radio" data-value="${item.value}"
++              aria-checked="${this.isOrbverseFontSize_(item.value)}"
++              @click="${this.onOrbverseFontSizeClick_}">
++            ${item.name}
++          </button>
++        `)}
++      </div>
+     </div>
+     <cr-link-row class="hr" id="customize-fonts-subpage-trigger"
+         label="$i18n{customizeFonts}" @click="${this.onCustomizeFontsClick_}"
+         role-description="$i18n{subpageArrowRoleDescription}">
+     </cr-link-row>
+     <div class="cr-row" ?hidden="${!this.pageVisibility_.pageZoom}">
+-      <div id="pageZoom" class="flex cr-padded-text" aria-hidden="true">
++      <div id="pageZoom" class="flex cr-padded-text">
+         $i18n{pageZoom}
+       </div>
+-      <select id="zoomLevel" class="md-select" aria-labelledby="pageZoom"
+-          @change="${this.onZoomLevelChange_}">
+-        ${this.pageZoomLevels_.map(item => html`
+-          <option value="${item}"
+-              ?selected="${this.zoomValuesEqual_(item, this.defaultZoom_)}">
++      <!-- Orbverse: "90% | 100% | 110% | 125%" (Settings.png); another
++           zoom set elsewhere shows as one more pick. -->
++      <div id="zoomLevel" class="orbverse-segments" role="radiogroup"
++          aria-labelledby="pageZoom">
++        ${this.getOrbverseZoomLevels_().map(item => html`
++          <button role="radio" data-value="${item}"
++              aria-checked="${this.zoomValuesEqual_(item, this.defaultZoom_)}"
++              @click="${this.onOrbverseZoomClick_}">
+             ${this.formatZoom_(item)}%
+-          </option>
++          </button>
+         `)}
+-      </select>
++      </div>
+     </div>
+ <if expr="is_macosx">
+     <settings-toggle-button class="hr" pref-key="webkit.webprefs.tabs_to_links"
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page.ts
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page.ts
+@@ -71,9 +71,9 @@
+ export interface SettingsAppearancePageElement {
+   $: {
+     colorSchemeModeRow: HTMLElement,
+-    colorSchemeModeSelect: HTMLSelectElement,
+-    defaultFontSize: SettingsDropdownMenuElement,
+-    zoomLevel: HTMLSelectElement,
++    // Orbverse: segmented picks (Settings.png) instead of selects.
++    defaultFontSize: HTMLElement,
++    zoomLevel: HTMLElement,
+   };
+ }
+ 
+@@ -152,6 +152,8 @@
+       themeIdPref_: {type: Object},
+       themePolicyColorPref_: {type: Object},
+       verticalTabsEnabledPref_: {type: Object},
++      orbverseFullAddressPref_: {type: Object},
++      orbverseColorSchemeModes_: {type: Array},
+ 
+       // <if expr="is_linux">
+       themeSystemThemePref_: {type: Object},
+@@ -225,6 +227,9 @@
+       undefined;
+   protected accessor verticalTabsEnabledPref_: PrefObject<boolean>|undefined =
+       undefined;
++  // Orbverse: "Address bar: Centred | Full address".
++  private accessor orbverseFullAddressPref_: PrefObject<boolean>|undefined =
++      undefined;
+ 
+   // <if expr="is_linux">
+   private accessor themeSystemThemePref_: PrefObject<number>|undefined =
+@@ -250,6 +255,23 @@
+   private accessor selectedColorSchemeMode_: ColorSchemeMode|undefined =
+       undefined;
+ 
++  // Orbverse: "Dark | Light | System", in the design's order (Settings.png).
++  protected accessor orbverseColorSchemeModes_:
++      Array<{value: ColorSchemeMode, name: string}> = [
++        {
++          value: ColorSchemeMode.kDark,
++          name: loadTimeData.getString('darkMode'),
++        },
++        {
++          value: ColorSchemeMode.kLight,
++          name: loadTimeData.getString('lightMode'),
++        },
++        {
++          value: ColorSchemeMode.kSystem,
++          name: loadTimeData.getString('systemMode'),
++        },
++      ];
++
+   /**
+    * List of options for the font size drop-down menu.
+    */
+@@ -354,6 +376,7 @@
+       'side_panel.alignment_overrides': 'sidePanelAlignmentOverridesPref_',
+       'side_panel.is_right_aligned': 'sidePanelIsRightAlignedPref_',
+       'toolbar.pinned_actions': 'pinnedActionsPref_',
++      'omnibox.prevent_url_elisions': 'orbverseFullAddressPref_',
+       'vertical_tabs.enabled': 'verticalTabsEnabledPref_',
+       'webkit.webprefs.default_font_size': 'defaultFontSizePref_',
+     });
+@@ -622,13 +645,71 @@
+     return colorSchemeMode === this.selectedColorSchemeMode_;
+   }
+ 
+-  protected onColorSchemeModeChange_(): void {
+-    this.colorSchemeModeBrowserProxy_.handler.setColorSchemeMode(
+-        parseInt(this.$.colorSchemeModeSelect.value, 10) as ColorSchemeMode);
++  // Orbverse segmented picks (design/pictures/Settings.png). Each button
++  // carries its value in data-value.
++  private getPickedValue_(e: Event): string {
++    return (e.currentTarget as HTMLElement).dataset['value'] || '';
++  }
++
++  protected onOrbverseModeClick_(e: Event) {
++    const mode = parseInt(this.getPickedValue_(e), 10) as ColorSchemeMode;
++    this.selectedColorSchemeMode_ = mode;
++    this.colorSchemeModeBrowserProxy_.handler.setColorSchemeMode(mode);
++  }
++
++  protected onOrbverseColourClick_() {
++    Router.getInstance().navigateTo(routes.ORBVERSE_COLOUR);
++  }
++
++  protected isOrbverseFullAddress_(): boolean {
++    return !!this.orbverseFullAddressPref_?.value;
++  }
++
++  protected onOrbverseAddressBarClick_(e: Event) {
++    PrefService.getInstance().setPrefValue(
++        'omnibox.prevent_url_elisions', this.getPickedValue_(e) === 'true');
++  }
++
++  protected onOrbverseTabsClick_(e: Event) {
++    const enabled = this.getPickedValue_(e) === 'true';
++    PrefService.getInstance().setPrefValue('vertical_tabs.enabled', enabled);
++    this.appearanceBrowserProxy_.recordVerticalTabStripModeChanged(enabled);
++  }
++
++  // Small, Medium and Large; a size set elsewhere (Very small, Very large or
++  // an extension's) is added so the current one always shows.
++  protected getOrbverseFontSizes_(): DropdownMenuOptionList {
++    const current = this.defaultFontSizePref_?.value;
++    return this.fontSizeOptions_.filter(
++        option => option.value === 12 || option.value === 16 ||
++            option.value === 20 || option.value === current);
++  }
++
++  protected isOrbverseFontSize_(value: number|string): boolean {
++    return this.defaultFontSizePref_?.value === value;
++  }
++
++  protected onOrbverseFontSizeClick_(e: Event) {
++    PrefService.getInstance().setPrefValue(
++        'webkit.webprefs.default_font_size',
++        parseInt(this.getPickedValue_(e), 10));
++  }
++
++  // 90, 100, 110 and 125 %, plus the current zoom if it is another one.
++  protected getOrbverseZoomLevels_(): number[] {
++    const levels = [0.9, 1.0, 1.1, 1.25];
++    if (!levels.some(
++            level => this.zoomValuesEqual_(level, this.defaultZoom_))) {
++      levels.push(this.defaultZoom_);
++      levels.sort((a, b) => a - b);
++    }
++    return levels;
+   }
+ 
+-  protected onZoomLevelChange_() {
+-    chrome.settingsPrivate.setDefaultZoom(parseFloat(this.$.zoomLevel.value));
++  protected onOrbverseZoomClick_(e: Event) {
++    const zoom = parseFloat(this.getPickedValue_(e));
++    this.defaultZoom_ = zoom;
++    chrome.settingsPrivate.setDefaultZoom(zoom);
+   }
+ 
+   /** @see blink::ZoomValuesEqual(). */
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page.css
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page.css
+@@ -46,3 +46,40 @@
+ .indented-rows .cr-row {
+   padding-inline-start: 0;
+ }
++
++/* Orbverse segmented picks (design/pictures/Settings.png): Mode, Tabs,
++ * Address bar, Font size and Page zoom are a row of plain words; the picked
++ * one sits on a soft `sel` pill. No outlines; a 2 px ring only for keyboard
++ * focus. */
++.orbverse-segments {
++  display: flex;
++  flex: none;
++  gap: 2px;
++}
++
++.orbverse-segments button {
++  background: transparent;
++  border: 0;
++  border-radius: 16px;
++  color: var(--color-sys-on-surface-subtle, var(--cr-secondary-text-color));
++  cursor: pointer;
++  font: inherit;
++  height: 32px;
++  padding: 0 11px;
++}
++
++.orbverse-segments button:hover {
++  color: var(--color-sys-on-surface, var(--cr-primary-text-color));
++}
++
++.orbverse-segments button[aria-checked='true'] {
++  background: var(--color-sys-surface5,
++      var(--cr-hover-background-color));
++  color: var(--color-sys-on-surface, var(--cr-primary-text-color));
++}
++
++.orbverse-segments button:focus-visible {
++  outline: 2px solid var(--color-sys-on-surface,
++      var(--cr-primary-text-color));
++  outline-offset: 2px;
++}
+--- a/chrome/browser/resources/settings/appearance_page/appearance_browser_proxy.ts
++++ b/chrome/browser/resources/settings/appearance_page/appearance_browser_proxy.ts
+@@ -31,6 +31,11 @@
+ 
+   validateStartupPage(url: string): Promise<boolean>;
+   pinnedToolbarActionsAreDefault(): Promise<boolean>;
++
++  // Orbverse window tint (Settings, Colour; SettingsColour.png): 0 is grey
++  // (no tint), 1-8 the tab group hues blue to orange.
++  getOrbverseWindowTint(): Promise<number>;
++  setOrbverseWindowTint(index: number): void;
+ }
+ 
+ export class AppearanceBrowserProxyImpl implements AppearanceBrowserProxy {
+@@ -94,6 +99,14 @@
+     return sendWithPromise<boolean>('validateStartupPage', url);
+   }
+ 
++  getOrbverseWindowTint() {
++    return sendWithPromise<number>('getOrbverseWindowTint');
++  }
++
++  setOrbverseWindowTint(index: number) {
++    chrome.send('setOrbverseWindowTint', [index]);
++  }
++
+   pinnedToolbarActionsAreDefault() {
+     return sendWithPromise<boolean>('pinnedToolbarActionsAreDefault');
+   }
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page_index.html.ts
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page_index.html.ts
+@@ -17,6 +17,11 @@
+   <settings-appearance-fonts-page slot="view" id="fonts"
+       data-parent-view-id="parent" route-path="${this.routes_.FONTS.path}">
+   </settings-appearance-fonts-page>
++
++  <settings-orbverse-colour-page slot="view" id="orbverseColour"
++      data-parent-view-id="parent"
++      route-path="${this.routes_.ORBVERSE_COLOUR.path}">
++  </settings-orbverse-colour-page>
+ </cr-view-manager>
+ <!--_html_template_end_-->`;
+ }
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page_index.ts
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page_index.ts
+@@ -66,6 +66,10 @@
+           this.$.viewManager.switchView(
+               'fonts', 'no-animation', 'no-animation');
+           break;
++        case routes.ORBVERSE_COLOUR:
++          this.$.viewManager.switchView(
++              'orbverseColour', 'no-animation', 'no-animation');
++          break;
+         case routes.BASIC:
+           // Switch back to the default view in case they are part of search
+           // results.
+--- a/chrome/browser/resources/settings/route.ts
++++ b/chrome/browser/resources/settings/route.ts
+@@ -251,6 +251,8 @@
+         '/appearance', 'appearance',
+         loadTimeData.getString('appearancePageTitle'));
+     r.FONTS = r.APPEARANCE.createChild('/fonts');
++    // Orbverse: Settings, Appearance, Colour (SettingsColour.png).
++    r.ORBVERSE_COLOUR = r.APPEARANCE.createChild('/colour');
+   }
+ 
+   if (visibility.yourSavedInfo !== false) {
+--- a/chrome/browser/resources/settings/router.ts
++++ b/chrome/browser/resources/settings/router.ts
+@@ -34,6 +34,7 @@
+   DOWNLOADS: Route;
+   EDIT_DICTIONARY: Route;
+   FONTS: Route;
++  ORBVERSE_COLOUR: Route;
+   GEMINI: Route;
+   GEMINI_LOGIN: Route;
+   GEMINI_ENTERPRISE: Route;
+--- a/chrome/browser/resources/settings/lazy_load.ts
++++ b/chrome/browser/resources/settings/lazy_load.ts
+@@ -12,6 +12,7 @@
+ // </if>
+ import './ai_page/skills_page.js';
+ import './appearance_page/appearance_fonts_page.js';
++import './appearance_page/orbverse_colour_page.js';
+ import './autofill_page/contact_info/contact_info_page.js';
+ import './autofill_page/identity_docs/identity_docs_page.js';
+ // <if expr="is_win or is_macosx">
+--- a/chrome/browser/resources/settings/BUILD.gn
++++ b/chrome/browser/resources/settings/BUILD.gn
+@@ -167,6 +167,8 @@
+     "appearance_page/appearance_browser_proxy.ts",
+     "appearance_page/appearance_fonts_page.html.ts",
+     "appearance_page/appearance_fonts_page.ts",
++    "appearance_page/orbverse_colour_page.html.ts",
++    "appearance_page/orbverse_colour_page.ts",
+     "appearance_page/appearance_page.html.ts",
+     "appearance_page/appearance_page.ts",
+     "appearance_page/appearance_page_index.html.ts",
+@@ -637,6 +639,7 @@
+     "a11y_page/live_translate.css",
+     "about_page/about_page.css",
+     "appearance_page/appearance_fonts_page.css",
++    "appearance_page/orbverse_colour_page.css",
+     "appearance_page/appearance_page.css",
+     "appearance_page/appearance_page_index.css",
+     "appearance_page/home_url_input.css",
+--- a/chrome/browser/ui/webui/settings/appearance_handler.h
++++ b/chrome/browser/ui/webui/settings/appearance_handler.h
+@@ -48,6 +48,10 @@
+   void PinnedToolbarActionsAreDefault(const base::ListValue& args);
+   // Records the vertical tab strip mode change.
+   void HandleRecordVerticalTabStripModeChanged(const base::ListValue& args);
++  // Orbverse window tint (Settings, Colour): which of the nine hues is
++  // picked, and picking one (0 = grey, no tint).
++  void HandleGetOrbverseWindowTint(const base::ListValue& args);
++  void HandleSetOrbverseWindowTint(const base::ListValue& args);
+ 
+   raw_ptr<Profile> profile_;  // Weak pointer.
+ 
+--- a/chrome/browser/ui/webui/settings/appearance_handler.cc
++++ b/chrome/browser/ui/webui/settings/appearance_handler.cc
+@@ -4,12 +4,16 @@
+ 
+ #include "chrome/browser/ui/webui/settings/appearance_handler.h"
+ 
++#include <iterator>
++#include <optional>
++
+ #include "base/check.h"
+ #include "base/functional/bind.h"
+ #include "base/values.h"
+ #include "build/build_config.h"
+ #include "chrome/app/chrome_command_ids.h"
+ #include "chrome/browser/profiles/profile.h"
++#include "chrome/browser/themes/theme_service.h"
+ #include "chrome/browser/themes/theme_service_factory.h"
+ #include "chrome/browser/ui/browser_commands.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+@@ -22,10 +26,32 @@
+ #include "chrome/browser/ui/webui/settings/settings_utils.h"
+ #include "chrome/common/pref_names.h"
+ #include "content/public/browser/web_ui.h"
++#include "third_party/skia/include/core/SkColor.h"
++#include "ui/base/mojom/themes.mojom.h"
+ #include "ui/actions/actions.h"
+ 
+ namespace settings {
+ 
++namespace {
++
++// Orbverse window tint hues (design/pictures/SettingsColour.png): the dark
++// tab group colours of docs/DESIGN.md, grey first. Grey means no tint: the
++// Orbverse colour mixer (ui/0012) keeps the plain monochrome palette when
++// there is no user colour.
++constexpr SkColor kOrbverseTints[] = {
++    SkColorSetRGB(0xA8, 0xA8, 0xA8),  // Grey
++    SkColorSetRGB(0x7F, 0xB0, 0xFF),  // Blue
++    SkColorSetRGB(0xFF, 0x8A, 0x80),  // Red
++    SkColorSetRGB(0xE9, 0xC4, 0x6A),  // Yellow
++    SkColorSetRGB(0x7F, 0xD1, 0xA0),  // Green
++    SkColorSetRGB(0xF2, 0x9A, 0xC0),  // Pink
++    SkColorSetRGB(0xBF, 0xA2, 0xFF),  // Purple
++    SkColorSetRGB(0x74, 0xD3, 0xDC),  // Cyan
++    SkColorSetRGB(0xF2, 0xA2, 0x68),  // Orange
++};
++
++}  // namespace
++
+ AppearanceHandler::AppearanceHandler(content::WebUI* webui)
+     : profile_(Profile::FromWebUI(webui)) {}
+ 
+@@ -67,6 +93,14 @@
+       base::BindRepeating(&AppearanceHandler::PinnedToolbarActionsAreDefault,
+                           base::Unretained(this)));
+   web_ui()->RegisterMessageCallback(
++      "getOrbverseWindowTint",
++      base::BindRepeating(&AppearanceHandler::HandleGetOrbverseWindowTint,
++                          base::Unretained(this)));
++  web_ui()->RegisterMessageCallback(
++      "setOrbverseWindowTint",
++      base::BindRepeating(&AppearanceHandler::HandleSetOrbverseWindowTint,
++                          base::Unretained(this)));
++  web_ui()->RegisterMessageCallback(
+       "recordVerticalTabStripModeChanged",
+       base::BindRepeating(
+           &AppearanceHandler::HandleRecordVerticalTabStripModeChanged,
+@@ -123,4 +157,37 @@
+       is_vertical, tabs::VerticalTabStripEntryPoint::kSettings);
+ }
+ 
++void AppearanceHandler::HandleGetOrbverseWindowTint(
++    const base::ListValue& args) {
++  CHECK_EQ(1U, args.size());
++  const base::Value& callback_id = args[0];
++  int index = 0;
++  const std::optional<SkColor> color =
++      ThemeServiceFactory::GetForProfile(profile_)->GetUserColor();
++  if (color.has_value()) {
++    for (size_t i = 1; i < std::size(kOrbverseTints); ++i) {
++      if (SkColorSetA(*color, SK_AlphaOPAQUE) == kOrbverseTints[i]) {
++        index = static_cast<int>(i);
++        break;
++      }
++    }
++  }
++  AllowJavascript();
++  ResolveJavascriptCallback(callback_id, base::Value(index));
++}
++
++void AppearanceHandler::HandleSetOrbverseWindowTint(
++    const base::ListValue& args) {
++  CHECK_EQ(1U, args.size());
++  const int index = args[0].GetIfInt().value_or(0);
++  ThemeService* theme_service = ThemeServiceFactory::GetForProfile(profile_);
++  if (index <= 0 || index >= static_cast<int>(std::size(kOrbverseTints))) {
++    // Grey: no user colour, so the plain Orbverse palette.
++    theme_service->UseDefaultTheme();
++    return;
++  }
++  theme_service->SetUserColorAndBrowserColorVariant(
++      kOrbverseTints[index], ui::mojom::BrowserColorVariant::kTonalSpot);
++}
++
+ }  // namespace settings
+--- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
++++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+@@ -567,6 +567,25 @@
+       {"orbverseAddressBar", IDS_ORBVERSE_SETTINGS_ADDRESS_BAR},
+       {"orbverseAddressBarCentred", IDS_ORBVERSE_SETTINGS_ADDRESS_BAR_CENTRED},
+       {"orbverseAddressBarFull", IDS_ORBVERSE_SETTINGS_ADDRESS_BAR_FULL},
++      // Orbverse: segmented picks and Settings, Colour (Settings.png,
++      // SettingsColour.png).
++      {"orbverseColour", IDS_ORBVERSE_SETTINGS_COLOUR},
++      {"orbverseTabsOnTop", IDS_ORBVERSE_SETTINGS_TABS_ON_TOP},
++      {"orbverseTabsOnSide", IDS_ORBVERSE_SETTINGS_TABS_ON_SIDE},
++      {"orbverseWindowTint", IDS_ORBVERSE_SETTINGS_WINDOW_TINT},
++      {"orbverseTintGrey", IDS_ORBVERSE_SETTINGS_TINT_GREY},
++      {"orbverseTintBlue", IDS_ORBVERSE_SETTINGS_TINT_BLUE},
++      {"orbverseTintRed", IDS_ORBVERSE_SETTINGS_TINT_RED},
++      {"orbverseTintYellow", IDS_ORBVERSE_SETTINGS_TINT_YELLOW},
++      {"orbverseTintGreen", IDS_ORBVERSE_SETTINGS_TINT_GREEN},
++      {"orbverseTintPink", IDS_ORBVERSE_SETTINGS_TINT_PINK},
++      {"orbverseTintPurple", IDS_ORBVERSE_SETTINGS_TINT_PURPLE},
++      {"orbverseTintCyan", IDS_ORBVERSE_SETTINGS_TINT_CYAN},
++      {"orbverseTintOrange", IDS_ORBVERSE_SETTINGS_TINT_ORANGE},
++      {"orbverseThemeFolder", IDS_ORBVERSE_SETTINGS_THEME_FOLDER},
++      {"orbverseThemeFolderSub", IDS_ORBVERSE_SETTINGS_THEME_FOLDER_SUB},
++      {"orbverseThemeChoose", IDS_ORBVERSE_SETTINGS_THEME_CHOOSE},
++      {"orbverseThemeStoreNote", IDS_ORBVERSE_SETTINGS_THEME_STORE_NOTE},
+       {"ctrlTabMru", IDS_SETTINGS_CTRL_TAB_MRU},
+       {"glassEffect", IDS_SETTINGS_TAB_STYLING},
+       {"glassEffectClassic", IDS_SETTINGS_TAB_STYLING_CLASSIC},

@@ -1,0 +1,160 @@
+Orbverse History rows: title over site, "Open" and a cross
+(design/pictures/History.png; docs/M1-IMPLEMENTATION.md round 3 "Still not
+done").
+
+Each row is two lines (title, then the site in `dim`), 52 px high, with
+"Open" (opens the page in this tab) and a cross that removes the entry the
+same way as "Remove from history" in the row's menu (the item fires
+orbverse-remove-item; history_list deletes and announces). The row menu
+stays for "More from this site". Word: orbverseOpen in history_util.cc
+(orbverse_webui_strings.grdp).
+
+--- a/chrome/browser/resources/history/history_item.html.ts
++++ b/chrome/browser/resources/history/history_item.html.ts
+@@ -136,6 +136,18 @@
+         ` : ''}
+       </div>
+       <div role="gridcell" id="options">
++        <!-- Orbverse (design/pictures/History.png): "Open" and a cross on
++             every row. -->
++        <cr-button id="orbverseOpen" class="orbverse-open" focus-row-control
++            focus-type="orbverse-open" @click="${this.onOrbverseOpenClick_}">
++          $i18n{orbverseOpen}
++        </cr-button>
++        <cr-icon-button id="orbverseRemove" iron-icon="cr:clear"
++            focus-row-control focus-type="orbverse-remove"
++            title="$i18n{removeFromHistory}"
++            aria-label="$i18n{removeFromHistory}"
++            @click="${this.onOrbverseRemoveClick_}">
++        </cr-icon-button>
+         <cr-icon-button id="menuButton" iron-icon="cr:more-vert"
+             focus-row-control focus-type="cr-menu-button"
+             title="$i18n{actionMenuDescription}"
+--- a/chrome/browser/resources/history/history_item.ts
++++ b/chrome/browser/resources/history/history_item.ts
+@@ -8,6 +8,7 @@
+ import './searched_label.js';
+ import './shared_icons.html.js';
+ import '/strings.m.js';
++import 'chrome://resources/cr_elements/cr_button/cr_button.js';
+ import 'chrome://resources/cr_elements/cr_checkbox/cr_checkbox.js';
+ import 'chrome://resources/cr_elements/cr_collapse/cr_collapse.js';
+ import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
+@@ -391,6 +392,23 @@
+     e.stopPropagation();
+   }
+ 
++  // Orbverse (design/pictures/History.png): "Open" opens the page in this
++  // tab; the cross removes this entry (the list does the removal, as for
++  // "Remove from history" in the row's menu).
++  protected onOrbverseOpenClick_(e: Event) {
++    e.stopPropagation();
++    if (this.item) {
++      window.location.href = this.item.url;
++    }
++  }
++
++  protected onOrbverseRemoveClick_(e: Event) {
++    e.stopPropagation();
++    if (this.item) {
++      this.fire('orbverse-remove-item', {index: this.index, item: this.item});
++    }
++  }
++
+   protected onMenuButtonKeydown_(e: KeyboardEvent) {
+     if (this.item?.starred && e.shiftKey && e.key === 'Tab') {
+       // If this item has a bookmark star, pressing shift + Tab from the more
+--- a/chrome/browser/resources/history/history_list.ts
++++ b/chrome/browser/resources/history/history_list.ts
+@@ -63,6 +63,8 @@
+     'open-menu': OpenMenuEvent;
+     'remove-bookmark-stars': CustomEvent<string>;
+     'toggle-card-collapse': ToggleCollapseEvent;
++    'orbverse-remove-item':
++        CustomEvent<{index: number, item: HistoryEntry}>;
+   }
+ }
+ 
+@@ -207,6 +209,23 @@
+     this.addEventListener(
+         'remove-bookmark-stars', e => this.onRemoveBookmarkStars_(e));
+     this.addEventListener('toggle-card-collapse', this.onToggleCardCollapse_);
++    this.addEventListener('orbverse-remove-item', this.onOrbverseRemoveItem_);
++  }
++
++  // Orbverse: the cross on a row (design/pictures/History.png) removes that
++  // entry, like "Remove from history" in the row's menu.
++  private onOrbverseRemoveItem_(
++      e: CustomEvent<{index: number, item: HistoryEntry}>) {
++    if (this.pendingDelete) {
++      return;
++    }
++    const {index, item} = e.detail;
++    this.deleteItems_([item]).then(() => {
++      getAnnouncerInstance().announce(this.i18n('deleteSuccess', item.title));
++      this.pendingDelete = false;
++      this.fire('unselect-all');
++      this.removeItemsByIndex_([index]);
++    });
+   }
+ 
+   override updated(changedProperties: PropertyValues<this>) {
+--- a/chrome/browser/resources/history/history_item.css
++++ b/chrome/browser/resources/history/history_item.css
+@@ -533,3 +533,45 @@
+ #time-gap-separator {
+   border-color: transparent;
+ }
++
++/* Orbverse round 4 (no-duplicate-selectors is already off for the
++ * Orbverse block above). */
++/* Orbverse (design/pictures/History.png): two-line rows, the title over the
++ * site, then "Open" and a cross at the end of the row. */
++:host {
++  --item-height: 52px;
++}
++
++#title-and-domain {
++  align-items: flex-start;
++  flex-direction: column;
++  justify-content: center;
++}
++
++#domain {
++  line-height: 18px;
++  margin-inline-start: calc(16px + var(--website-title-margin-start, 15px));
++}
++
++.orbverse-open {
++  --cr-button-height: 28px;
++  background: transparent;
++  border: 0;
++  border-radius: 14px;
++  color: var(--color-sys-on-surface-subtle, #a0a0a0);
++  font-weight: 400;
++  min-width: 0;
++  padding: 0 10px;
++}
++
++.orbverse-open:hover {
++  background: var(--color-sys-surface3, #272727);
++  color: var(--color-sys-on-surface, #f2f2f2);
++}
++
++#orbverseRemove {
++  --cr-icon-button-icon-size: 14px;
++  --cr-icon-button-size: 28px;
++  --cr-icon-button-fill-color: var(--color-sys-on-surface-subtle, #a0a0a0);
++  margin-inline-start: 4px;
++}
+--- a/chrome/browser/ui/webui/cr_components/history/history_util.cc
++++ b/chrome/browser/ui/webui/cr_components/history/history_util.cc
+@@ -75,6 +75,8 @@
+       {"noSearchResults", IDS_HISTORY_NO_SEARCH_RESULTS},
+       {"removeBookmark", IDS_HISTORY_REMOVE_BOOKMARK},
+       {"removeFromHistory", IDS_HISTORY_REMOVE_PAGE},
++      // Orbverse: "Open" on each row (design/pictures/History.png).
++      {"orbverseOpen", IDS_ORBVERSE_SETTINGS_HISTORY_OPEN},
+       {"removeSelected", IDS_HISTORY_REMOVE_SELECTED_ITEMS},
+       {"resetFilters", IDS_HISTORY_RESET_FILTERS},
+       {"reviewGeminiActivity", IDS_HISTORY_REVIEW_GEMINI_ACTIVITY},

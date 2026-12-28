@@ -1,0 +1,53 @@
+Orbverse Extensions rows: one line with a "Details" link and the switch
+(design/pictures/Extensions.png; docs/M1-IMPLEMENTATION.md round 3 "Still
+not done").
+
+The card becomes a single row: name and description on the left, a plain
+"Details" text link and the switch on the right. "Remove" moves out of the
+row (it is on the Details page). CSS only, on top of webui/0010.
+
+--- a/chrome/browser/resources/extensions/item.css
++++ b/chrome/browser/resources/extensions/item.css
+@@ -287,3 +287,42 @@
+ #button-strip {
+   padding-inline-end: 12px;
+ }
++
++/* Orbverse round 4 (no-duplicate-selectors is already off for the
++ * Orbverse block above). */
++/* Orbverse (design/pictures/Extensions.png): one line per extension, the
++ * name and description on the left, a plain "Details" link and the switch
++ * on the right. "Remove" is on the Details page. */
++#card {
++  align-items: center;
++  flex-direction: row;
++}
++
++#main {
++  flex: 1;
++  min-width: 0;
++}
++
++#button-strip {
++  flex: none;
++  gap: 12px;
++}
++
++#detailsButton {
++  --cr-button-height: 28px;
++  background: transparent;
++  border: 0;
++  color: var(--color-sys-on-surface-subtle, #a0a0a0);
++  font-weight: 400;
++  min-width: 0;
++  padding: 0 4px;
++}
++
++#detailsButton:hover {
++  color: var(--color-sys-on-surface, #f2f2f2);
++  text-decoration: underline;
++}
++
++#removeButton {
++  display: none;
++}

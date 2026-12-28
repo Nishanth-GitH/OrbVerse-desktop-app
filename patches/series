@@ -127,3 +127,9 @@ orbverse/defaultbrowser/0006-welcome-page.patch
 orbverse/ntp/0001-orbverse-new-tab-page.patch
 orbverse/ntp/0002-private-new-tab-page.patch
 orbverse/ntp/0003-focus-page-search-bar.patch
+# orbverse/webui round 4 (docs/M1-IMPLEMENTATION.md "Round 4 (WebUI)"):
+# Settings segmented picks and Colour page, History and Extensions rows.
+# After ntp/0001 (strings) and the other Settings patches.
+orbverse/webui/0013-settings-segmented-picks-colour-page.patch
+orbverse/webui/0014-history-open-remove-rows.patch
+orbverse/webui/0015-extensions-details-link.patch

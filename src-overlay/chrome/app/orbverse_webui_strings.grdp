@@ -103,4 +103,62 @@
   <message name="IDS_ORBVERSE_PRIVATE_NTP_VISIBLE" desc="Honest note at the bottom of the private window's new tab page about who can still see browsing.">
     Your network, your workplace and the sites you visit can still see what you do.
   </message>
+  <!-- Settings (design/pictures/Settings.png, SettingsColour.png) -->
+  <message name="IDS_ORBVERSE_SETTINGS_COLOUR" desc="Settings row and page title for the window colour (tint) settings.">
+    Colour
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_TABS_ON_TOP" desc="Choice in Settings, Appearance, Tabs: the tab strip above the address bar.">
+    On top
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_TABS_ON_SIDE" desc="Choice in Settings, Appearance, Tabs: the tab strip on the side of the window.">
+    On the side
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_WINDOW_TINT" desc="Label of the row of colour dots that tint the browser window.">
+    Window tint
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_TINT_GREY" desc="Window tint choice: grey, which means no tint.">
+    Grey
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_TINT_BLUE" desc="Window tint choice.">
+    Blue
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_TINT_RED" desc="Window tint choice.">
+    Red
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_TINT_YELLOW" desc="Window tint choice.">
+    Yellow
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_TINT_GREEN" desc="Window tint choice.">
+    Green
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_TINT_PINK" desc="Window tint choice.">
+    Pink
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_TINT_PURPLE" desc="Window tint choice.">
+    Purple
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_TINT_CYAN" desc="Window tint choice.">
+    Cyan
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_TINT_ORANGE" desc="Window tint choice.">
+    Orange
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_THEME_FOLDER" desc="Settings row to load a browser theme from a folder on the computer.">
+    Theme from a folder
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_THEME_FOLDER_SUB" desc="Second line of the theme from a folder row.">
+    A theme made for Chromium
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_THEME_CHOOSE" desc="Button that opens the Extensions page, where a theme folder can be loaded.">
+    Choose
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_THEME_STORE_NOTE" desc="Note under the theme rows: themes from the Chrome Web Store need Google services.">
+    Themes from the Chrome Web Store need Google’s store.
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_HISTORY_OPEN" desc="Button on a History row that opens the page in this tab.">
+    Open
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_EXTENSIONS_DETAILS" desc="Text link on an Extensions row that opens the extension’s details page.">
+    Details
+  </message>
 </grit-part>
