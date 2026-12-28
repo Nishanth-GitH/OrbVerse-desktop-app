@@ -23,6 +23,7 @@
   from chromium.googlesource.com; the CI patch-check job must reach it.
 - Budget rule: ₹0 — no paid services (castLabs etc. excluded).
 - New tab page (logo, prompt box with AI Mode/Search, shortcuts, recently closed, tab groups, Customise), private NTP, Settings pickers + Colour page: merged, not compiled.
+- Incremental builds (build cache, 90-day artifacts) merged: next full build saves a cache; later builds re-apply only changed patches. Force full with "[full build]" in a commit message or the force_full_build input.
 - Owner steps pending:
   Microsoft Partner Center identity values (docs/PACKAGING.md), lawyer
   review of licences before sale.
