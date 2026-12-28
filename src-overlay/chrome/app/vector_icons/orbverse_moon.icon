@@ -1,0 +1,16 @@
+// Copyright 2026 The Orbverse Project. All rights reserved.
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+//
+// Lucide "moon" (ISC licence: third_party/orbverse_lucide/LICENSE), path
+// "M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z". 24 px canvas, stroke 1.5, round
+// caps and joins, as the other Orbverse icons
+// (components/vector_icons/orbverse/). Sleeping tabs (docs/SPEED-PLAN.md
+// 4.3.4, design/pictures-new/Sleeping.png).
+
+CANVAS_DIMENSIONS, 24,
+STROKE, 1.5f,
+MOVE_TO, 12, 3,
+ARC_TO, 6, 6, 0, 0, 0, 21, 12,
+ARC_TO, 9, 9, 0, 1, 1, 12, 3,
+CLOSE

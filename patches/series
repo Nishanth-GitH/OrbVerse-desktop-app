@@ -82,3 +82,4 @@ orbverse/profiles/0002-profiles-page.patch
 # workspaces/profiles because speed/0011 registers its page next to theirs.
 orbverse/speed/0008-keep-site-awake.patch
 orbverse/speed/0009-performance-settings-layout.patch
+orbverse/speed/0010-sleeping-tab-visuals.patch
