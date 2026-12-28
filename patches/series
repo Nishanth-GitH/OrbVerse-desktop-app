@@ -128,3 +128,5 @@ orbverse/defaultbrowser/0006-welcome-page.patch
 orbverse/linkpreview/0001-blink-alt-click-trigger.patch
 orbverse/linkpreview/0002-content-show-link-preview.patch
 orbverse/linkpreview/0003-browser-preview-card.patch
+orbverse/linkpreview/0004-context-menu-item.patch
+orbverse/linkpreview/0005-settings-toggle.patch
