@@ -32,6 +32,7 @@ Usage: scripts/check_patches.py [--work DIR] [--keep]
 import argparse
 import collections
 import concurrent.futures
+import random
 import re
 import shutil
 import subprocess
@@ -106,7 +107,10 @@ class RawFetcher:
     def _get(self, path, method='GET'):
         url = RAW.format(version=self.version, path=path)
         err = None
-        for attempt in range(4):
+        # raw.githubusercontent.com sometimes answers 429/503 ("Backend.max_conn
+        # reached") when many files are checked in parallel; back off longer
+        # (with jitter) instead of failing the CI patch-check job.
+        for attempt in range(8):
             try:
                 req = urllib.request.Request(url, method=method)
                 with urllib.request.urlopen(req, timeout=60) as resp:
@@ -117,7 +121,7 @@ class RawFetcher:
                 err = exc
             except (urllib.error.URLError, TimeoutError) as exc:
                 err = exc
-            time.sleep(2 ** attempt)
+            time.sleep(min(60, 2 ** attempt) + random.uniform(0, 1))
         raise SystemExit('download failed for {}: {}'.format(url, err))
 
     def fetch(self, path, dest, required=True):
