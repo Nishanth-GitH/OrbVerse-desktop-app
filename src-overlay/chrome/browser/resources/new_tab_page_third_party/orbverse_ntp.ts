@@ -15,9 +15,9 @@ import type {CrToggleElement} from 'chrome://resources/cr_elements/cr_toggle/cr_
 import {getFaviconForPageURL} from 'chrome://resources/js/icon.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 
-import type {OrbverseClosedTab, OrbverseHandlerRemote, OrbversePageCallbackRouter, OrbverseSavedGroup} from './new_tab_page_third_party.mojom-webui.js';
+import type {OrbverseClosedTab, OrbverseHandlerRemote, OrbversePageCallbackRouter, OrbverseSavedGroup, OrbverseSuggestion} from './new_tab_page_third_party.mojom-webui.js';
 import {OrbverseSearchBox} from './orbverse_search_box.js';
-import type {SearchBoxMode, SearchBoxSuggestion} from './orbverse_search_box.js';
+import type {SearchBoxMode} from './orbverse_search_box.js';
 
 // Page switches kept on this device, in the page's own storage. The shortcut
 // switches are NTP prefs instead (shared with the shortcuts component).
@@ -79,25 +79,40 @@ export class OrbverseNtp {
   constructor(
       handler: OrbverseHandlerRemote, router: OrbversePageCallbackRouter) {
     this.handler_ = handler;
-    // The search box is its own component (orbverse_search_box.ts/.css);
-    // this is its whole contract with the browser.
+    // The prompt box is its own component (orbverse_search_box.ts/.css,
+    // docs/NTP-PROMPT-BOX.md); this is its whole contract with the browser.
     this.searchBox_ = new OrbverseSearchBox(
         getElement('searchBox'), {
           submit: (query: string, mode: SearchBoxMode) => {
             this.handler_.search(query, mode === 'ai');
           },
           openUrl: (url: string) => this.handler_.openUrl(url),
-          getSuggestions: async(query: string):
-              Promise<SearchBoxSuggestion[]> => {
-                const {suggestions} =
-                    await this.handler_.getSuggestions(query);
-                return suggestions;
-              },
+          queryAutocomplete: (query: string) => {
+            this.handler_.queryAutocomplete(query);
+          },
+          stopAutocomplete: () => this.handler_.stopAutocomplete(),
         },
         {
-          placeholder: loadTimeData.getString('orbverseSearchHint'),
-          searchRow: loadTimeData.getString('orbverseSearchRow'),
+          placeholder: loadTimeData.getString('orbversePromptHint'),
+          modes: loadTimeData.getString('orbversePromptModes'),
+          modeAi: loadTimeData.getString('orbverseModeAi'),
+          modeSearch: loadTimeData.getString('orbverseModeSearch'),
+          askAi: loadTimeData.getString('orbverseAskAi'),
+          searchWith: loadTimeData.getStringF('orbverseSearchWith', 'Google'),
+          enter: loadTimeData.getString('orbverseEnterHint'),
+          history: loadTimeData.getString('orbverseHistoryHint'),
+          send: loadTimeData.getString('orbverseSend'),
         });
+    router.suggestionsChanged.addListener(
+        (query: string, suggestions: OrbverseSuggestion[]) => {
+          this.searchBox_.setSuggestions(query, suggestions);
+        });
+    this.handler_.getSearchEngineName().then(({name}) => {
+      if (name) {
+        this.searchBox_.setSearchWith(
+            loadTimeData.getStringF('orbverseSearchWith', name));
+      }
+    });
 
     router.listsChanged.addListener(() => this.refreshLists_());
     document.addEventListener('visibilitychange', () => {

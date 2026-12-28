@@ -766,6 +766,158 @@ default-browser bubble, sad tab (ui/0013).
   the zoom bubble's children, find bar strings or hover card layout would
   fail if built; CI does not build tests.
 
+## Round 4 (WebUI)
+
+WebUI pass for the 2026-12-28 design update (docs/DESIGN.md section 10) and
+the round 3 "Still not done" WebUI items. Same rules: every patch applies
+with `python3 scripts/check_patches.py` (no fuzz; with `--subrepo-dir` for
+the search lane's DEPS file), the script tests pass, nothing compiled yet.
+Strings are in `src-overlay/chrome/app/orbverse_webui_strings.grdp`
+(wired into `generated_resources.grd` by ntp/0001). Owner decisions applied:
+Google is the default engine and opens Google's own pages (the `Results*`
+screens are deferred to "Orbverse Search" v2), no accounts, the prompt box
+(docs/NTP-PROMPT-BOX.md, approved 2026-12-28) replaces the plain
+"Search Orbverse" field.
+
+### Patches
+
+| Patch | What it does | Files | Design screens |
+|---|---|---|---|
+| `ntp/0001-orbverse-new-tab-page.patch` | The new tab page: wordmark, prompt box, shortcuts (own / most visited), Recently closed + Tab groups, Customise (switches, backgrounds, own picture), narrow and light variants, first use | `new_tab_page_third_party.mojom`, `_ui.{h,cc}`, `BUILD.gn`, resources `BUILD.gn` / `.html` / `.ts`, `most_visited.css`, `generated_resources.grd`; src-overlay `orbverse_ntp_handler.{h,cc}`, `orbverse_ntp.{ts,css}`, `orbverse_search_box.{ts,css}`, `images/*` (official wordmarks, three backgrounds) | NewTab, NewTabFirst, NewTabCustomise, NewTabLight, NewTabNarrow, NewTabPicture, NewTabWinter, NewTabPines, NewTabOwn, ShortcutAdd, ShortcutMenu, NtpPrompt_* |
+| `ntp/0002-private-new-tab-page.patch` | Private window page: wordmark, honest words, the prompt box (no list), cookies row, "who can still see" line | `incognito_tab.{html,css,js}`, `ntp_resource_cache.cc`, `ntp/BUILD.gn`; src-overlay wordmark | PrivateNewTab |
+| `ntp/0003-focus-page-search-bar.patch` | A new tab starts with the cursor in the page's box, not the address bar | `browser_web_contents_delegate.cc` | NewTab |
+| `webui/0013-settings-segmented-picks-colour-page.patch` | Mode / Tabs / Address bar / Font size / Page zoom as segmented picks; Colour row and page (nine hues drive the window tint) | `appearance_page.{html.ts,ts,css}`, `appearance_browser_proxy.ts`, `appearance_page_index.{html.ts,ts}`, `route.ts`, `router.ts`, `lazy_load.ts`, settings `BUILD.gn`, `appearance_handler.{h,cc}`, `settings_localized_strings_provider.cc`; src-overlay `orbverse_colour_page.{ts,html.ts,css}` | Settings, SettingsColour |
+| `webui/0014-history-open-remove-rows.patch` | Two-line rows (title over site), "Open" and a cross | `history_item.{html.ts,ts,css}`, `history_list.ts`, `history_util.cc` | History |
+| `webui/0015-extensions-details-link.patch` | One-line rows with a "Details" link and the switch | `extensions/item.css` | Extensions |
+
+Series: all at the end (after search, ui round 4 and linkpreview), because
+ntp/0001 follows the media/search part lines in `generated_resources.grd`
+and webui/0013 the Settings strings of omnibox/0004, search/0006 and
+linkpreview/0005.
+
+### How each part works
+
+**Which page.** webui/0002 already makes `chrome://new-tab-page-third-party`
+the new tab page on desktop; it is local, already has the most-visited mojo
+wiring and the favicon source, so the design is built there instead of a new
+WebUI. A second interface pair (`OrbverseHandler` / `OrbversePage`) is
+created through `PageHandlerFactory.CreateOrbverseHandler()`, added after
+`CreatePageHandler` so the generated TS `browserProxyFactory` keeps pointing
+at the first method; the page's TS makes both requests on one factory pipe
+(the browser resets the factory receiver on every bind). The handler is
+desktop-only (`#if !BUILDFLAG(IS_ANDROID)`, sources under `!is_android`).
+
+**Prompt box.** See docs/NTP-PROMPT-BOX.md "Implementation". The component
+lives in `orbverse_search_box.ts` / `.css` (src-overlay, next to the page)
+and is swapped by changing only those two files and the few lines in
+`orbverse_ntp.ts` that construct it.
+
+**Shortcuts.** `<cr-most-visited orbverse>` keeps Chromium's behaviour (up to
+10 own links or 8 most visited, add / edit / remove / drag / undo toast);
+`MostVisitedPrefObserver` replaces the old "top sites only" so "Shortcuts"
+and "My own | Most visited" are the NTP prefs `ntp.shortcust_visible` /
+`ntp.custom_links_visible`. The real custom-link strings come from
+`MostVisitedHandler::GetWebUIDataSourceDict()`. Prefetch / prerender on
+hover / press are off. Tiles: 60 px, 22 px corners, the nine tab group hues
+in turn at 16 % (12 % light), dark glass on pictures (CSS block scoped to
+`:host([orbverse])` in `most_visited.css`). Six to a row (the component's
+`containerWidth`), four under 600 px.
+
+**Lists.** Recently closed: `TabRestoreService` TAB entries (four),
+restored with `RestoreEntryById(..., kCurrentTab)`; the handler observes the
+service and tells the page. Tab groups: `TabGroupSyncService::GetAllGroups()`
+(four, non-empty), opened with `SavedTabGroupUtils::OpenSavedTabGroup()`.
+
+**Customise.** Logo, prompt box, recently closed, tab groups and the
+background (None, Winter, Dusk, Pines, own picture scaled to 2560 px JPEG)
+are kept in the page's `localStorage`; the shortcut switches are the prefs.
+Pictures set `html[orbverse-picture]`, which swaps the text to white, the
+box and lists onto dark glass and the logo onto its dark plate for an own
+picture (logo guide). Colours come from `chrome://theme/colors.css`
+(`--color-sys-surface`, `surface3`, `surface2`, `surface5`, `on-surface`,
+`on-surface-subtle`), reloaded on theme change, so dark, light and the
+window tint follow.
+
+**Private page.** Cookies from other sites are always blocked in private
+windows in 159, so the switch is shown on and disabled with how to allow one
+site. The page is now built on every request (cheap) so the Search URL
+follows the default engine.
+
+**Settings.** Segmented picks are plain buttons in `.orbverse-segments`
+with `data-value`; handlers named `onOrbverse…Click_` (lint rule); prefs
+are written with `PrefService.setPrefValue()` (`omnibox.prevent_url_elisions`,
+`vertical_tabs.enabled`, `webkit.webprefs.default_font_size`), Mode through
+the colour-scheme mojo handler, zoom through `settingsPrivate.setDefaultZoom`.
+A font size or zoom set elsewhere is added as one more pick. Colour:
+`AppearanceHandler` `getOrbverseWindowTint` / `setOrbverseWindowTint`; a
+hue is `ThemeService::SetUserColorAndBrowserColorVariant(hue, kTonalSpot)`
+(user colour source becomes `kAccent`, which ui/0012 tints from); Grey is
+`UseDefaultTheme()`.
+
+**History.** "Open" sets `window.location` to the entry; the cross fires
+`orbverse-remove-item`, which `history_list` handles like "Remove from
+history" (removeVisits, announce, remove the row). The row menu stays.
+
+### Left alone because it already matches (owner rule)
+
+Shared WebUI styles and controls (webui/0001, 0005), the Settings / History
+/ Downloads / Bookmarks / Extensions layouts (0006–0010) beyond the items
+above, internal pages (0011), error pages (0003), the Orbverse pages for
+workspaces, profiles, ad blocker, speed report and welcome, the address bar
+(omnibox lane), and the colour mixer / window tint maths (ui/0012). The
+design's pictures for those were not changed by the update.
+
+### Still not done (after round 4 WebUI)
+
+* Settings' own in-page search field under the page title (Chromium's
+  toolbar search stays at the top).
+* Settings, Appearance, "New tab page" subpage (SettingsNewTab.png): the
+  switches live in the page's Customise panel and localStorage; a Settings
+  page would need real prefs (allowlisted for settingsPrivate).
+* Settings rows reordered as in Settings.png (Mode, Colour, Tabs, Address
+  bar, ...): controls changed in place, order is Chromium's.
+* Shortcut tiles take a hue by position, not by site; the "Shortcut menu"
+  is the component's own action menu, not the design's right-click card.
+* Private page: no suggestion list (by design: nothing from history), and
+  the cookies switch cannot be turned off (Chromium 159).
+* NTP "Most visited" undo/remove toast keeps cr-toast styling (webui/0005).
+* Results*.png (Orbverse Search) deferred to v2 by the owner.
+
+### Compile-risk hotspots (round 4 WebUI)
+
+* `orbverse_ntp_handler.cc`: `AutocompleteController` construction
+  (`AutocompleteControllerConfig` designated initialiser, provider bitmask
+  from `AutocompleteProvider::Type`), `AutocompleteInput(text,
+  OmniboxEventProto::NTP_REALBOX, ChromeAutocompleteSchemeClassifier)`,
+  `AutocompleteMatch::IsSearchType`, `AutocompleteStopReason::kClobbered`;
+  `TabRestoreService::RestoreEntryById(..., ui::mojom::WindowOpenDisposition)`;
+  `SavedTabGroupUtils::OpenSavedTabGroup(BrowserWindowInterface*, ...)`;
+  `tabs::TabInterface::MaybeGetFromContents`; new deps
+  (`//chrome/browser/autocomplete`, `//components/omnibox/browser`,
+  `//third_party/metrics_proto`, saved tab groups, sessions, net) on the
+  3P NTP `:impl` target. All checked against 159 sources; a dependency
+  cycle is unlikely (organizer_panel and searchbox, at the same level, use
+  the same targets).
+* `new_tab_page_third_party_ui.cc`: `MostVisitedPrefObserver` and
+  `AddLocalizedStrings(base::DictValue)`; on Android the Orbverse handler
+  header is not included, so `std::unique_ptr<OrbverseNtpHandler>` is an
+  incomplete type there (desktop-only build, Android not built).
+* TS (type-aware ESLint on upstream pages): `orbverse_ntp.ts`,
+  `orbverse_search_box.ts` are plain DOM (no Lit templates); the Settings
+  and History template edits use method listeners named `on…Click_`; tsc
+  run locally against stubs only. `appearance_page.ts` drops
+  `onColorSchemeModeChange_` / `onZoomLevelChange_` and the select types in
+  `$`; Settings/History browser tests that use the old selects will fail if
+  built (CI builds no tests). `AppearanceBrowserProxy` gained two methods,
+  so `TestAppearanceBrowserProxy` (tests) no longer implements it.
+* Stylelint 17.15.0 with the 159 config reports nothing for every CSS file
+  touched (after `<if expr>` preprocessing for Windows).
+* `browser_web_contents_delegate.cc` includes `webui_url_constants.h` with
+  no new GN dep (comes through `//chrome/common` public deps).
+* `ntp_resource_cache.cc` is in `domain_substitution.list`: the Google AI
+  Mode URL is therefore built in `incognito_tab.js` (not listed) and in the
+  overlay handler, never in that file.
+
 ## Default browser
 
 Patches `defaultbrowser/0001`-`0006`, new files in

@@ -3,7 +3,9 @@ Orbverse new tab page (design/pictures/NewTab*.png, docs/DESIGN.md
 
 Builds the new design on the local page that webui/0002 already makes the
 new tab page (chrome://new-tab-page-third-party): the wordmark 28 px high
-and 40 px above a 56 px "Search Orbverse" bar, suggestions under it,
+and 40 px above the prompt box (docs/NTP-PROMPT-BOX.md, approved
+2026-12-28: "Ask anything", AI Mode | Search, send button, suggestions
+attached under it),
 shortcuts (up to 10 of people's own or 8 most visited; add, rename,
 remove, drag, undo come from <cr-most-visited>), "Recently closed" and
 "Tab groups" side by side, and "Customise" in the bottom corner (logo,
@@ -14,12 +16,15 @@ dark and the window tint follow the colour mixer through
 chrome://theme/colors.css. First use (NewTabFirst.png): only "Add", a
 line and "Bring them from another browser" (Import).
 
-Searches go to the default search engine's own results page (Google by
-default; owner's decision, the Orbverse results page is deferred to v2).
-The page makes no network requests of its own: suggestions are local
-history matches, icons come from the local favicon database
-(chrome://favicon2, no Google server fallback), prefetch/prerender on
-hover/press is off.
+AI Mode opens Google's AI Mode page (google.com/search?q=...&udm=50, a
+plain navigation; Chromium's own AI Mode stays off, search/0003). Search
+opens the default search engine's own results page (TemplateURLService,
+so Google with its Orbverse parameters by default; the Orbverse results
+page is deferred to v2). Suggestions come from Chromium's autocomplete
+(search suggestions when the suggestions setting is on, history,
+bookmarks). Apart from those suggestion requests the page fetches
+nothing: icons come from the local favicon database (chrome://favicon2,
+no Google server fallback), prefetch/prerender on hover/press is off.
 
   * new_tab_page_third_party.mojom: CreateOrbverseHandler() on the factory
     (after CreatePageHandler, so the generated TS browserProxyFactory is
@@ -29,11 +34,10 @@ hover/press is off.
     MostVisitedPrefObserver instead of top sites only, the Orbverse
     handler (desktop).
   * BUILD.gn: orbverse_ntp_handler.{h,cc} (src-overlay) on desktop.
-  * The search box is a self-contained component (orbverse_search_box.ts
+  * The prompt box is a self-contained component (orbverse_search_box.ts
     and .css, src-overlay) behind a small contract (submit(query, mode),
-    openUrl(url), getSuggestions(query)), so it can be swapped for the
-    prompt-box design. Mode 'ai' opens Google AI Mode (udm=50) when the
-    default engine is Google, the normal results page otherwise.
+    openUrl(url), queryAutocomplete(query), stopAutocomplete(), and
+    setSuggestions() back from the page), so it can be swapped again.
   * resources: the page (HTML, orbverse_ntp.ts, orbverse_ntp.css, the
     official wordmark files from design/logo and the three drawn
     backgrounds, all src-overlay).
@@ -69,7 +73,7 @@ the page's localStorage; the shortcut switches are the NTP prefs.
  };
  
  // Browser-side handler for requests from WebUI page.
-@@ -46,3 +51,60 @@
+@@ -46,3 +51,74 @@
    // Sets the current theme.
    SetTheme(Theme theme);
  };
@@ -97,19 +101,31 @@ the page's localStorage; the shortcut switches are the NTP prefs.
 +  int32 tab_count;
 +};
 +
-+// A suggestion under the search box: a page from this profile's history.
++// A suggestion under the prompt box (docs/NTP-PROMPT-BOX.md), from
++// Chromium's autocomplete for the new tab page.
 +struct OrbverseSuggestion {
++  // "search" for a suggested search, "history" for a page from history or
++  // bookmarks.
++  string kind;
++  // For "search": the words to search for.
++  string text;
++  // For "history": the page's title and address.
 +  string title;
 +  string url;
 +};
 +
 +interface OrbverseHandler {
-+  // Searches with the default search engine in this tab. The engine's own
-+  // results page opens (Google by default). With `ai_mode`, Google's AI
-+  // Mode page opens instead (other engines: their normal results page).
++  // Runs the prompt box in this tab. `ai_mode`: Google's AI Mode page
++  // (google.com/search?udm=50). Otherwise the default search engine's own
++  // results page (Google by default, with its Orbverse parameters).
 +  Search(string query, bool ai_mode);
-+  // Pages from history whose title or address match, most recent first.
-+  GetSuggestions(string query) => (array<OrbverseSuggestion> suggestions);
++  // Starts Chromium's autocomplete (search suggestions when the suggestions
++  // setting is on, history, bookmarks) for `query`; results arrive through
++  // OrbversePage.SuggestionsChanged.
++  QueryAutocomplete(string query);
++  StopAutocomplete();
++  // The default search engine's short name ("Google"), for "Search Google:".
++  GetSearchEngineName() => (string name);
 +  // Opens an http(s) address from a suggestion in this tab.
 +  OpenUrl(string url);
 +  // The four most recently closed tabs.
@@ -129,24 +145,27 @@ the page's localStorage; the shortcut switches are the NTP prefs.
 +interface OrbversePage {
 +  // Recently closed tabs or saved groups changed.
 +  ListsChanged();
++  // Autocomplete results for `query` (they can arrive more than once).
++  SuggestionsChanged(string query, array<OrbverseSuggestion> suggestions);
 +};
 --- a/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn
 +++ b/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn
-@@ -71,5 +71,32 @@
+@@ -71,5 +71,33 @@
        "//chrome/browser/ui/webui/ntp:ntp_resource_cache",
        "//chrome/browser/ui/webui/util",
      ]
 +
-+    # Orbverse new tab page data (design/pictures/NewTab*.png): search with
-+    # the default engine, local suggestions, recently closed tabs and saved
-+    # tab groups.
++    # Orbverse new tab page data (design/pictures/NewTab*.png,
++    # docs/NTP-PROMPT-BOX.md): the prompt box (AI Mode or the default
++    # engine, autocomplete suggestions), recently closed tabs and saved tab
++    # groups.
 +    sources += [
 +      "orbverse_ntp_handler.cc",
 +      "orbverse_ntp_handler.h",
 +    ]
 +    deps += [
 +      "//chrome/app:generated_resources",
-+      "//chrome/browser/history",
++      "//chrome/browser/autocomplete",
 +      "//chrome/browser/new_tab_page",
 +      "//chrome/browser/search_engines",
 +      "//chrome/browser/sessions",
@@ -154,13 +173,13 @@ the page's localStorage; the shortcut switches are the NTP prefs.
 +      "//chrome/browser/ui:browser_live_tab_context",
 +      "//chrome/browser/ui/tabs/saved_tab_groups",
 +      "//chrome/browser/ui/webui:webui_util",
-+      "//components/history/core/browser",
-+      "//components/keyed_service/core",
++      "//components/omnibox/browser",
 +      "//components/saved_tab_groups/public",
 +      "//components/search_engines",
 +      "//components/sessions",
 +      "//components/tabs:public",
 +      "//net",
++      "//third_party/metrics_proto",
 +      "//url",
 +    ]
    }
@@ -219,7 +238,7 @@ the page's localStorage; the shortcut switches are the NTP prefs.
  #include "chrome/browser/ui/webui/ntp/ntp_resource_cache.h"
  #include "chrome/browser/ui/webui/util/webui_util_desktop.h"
  #endif
-@@ -90,6 +92,38 @@
+@@ -90,6 +92,45 @@
  
    source->AddLocalizedStrings(kStrings);
  
@@ -227,8 +246,15 @@ the page's localStorage; the shortcut switches are the NTP prefs.
 +  // search box, lists and the Customise panel. British spelling.
 +  static constexpr webui::LocalizedString kOrbverseStrings[] = {
 +      {"orbverseLogo", IDS_ORBVERSE_NTP_LOGO_ALT},
-+      {"orbverseSearchHint", IDS_ORBVERSE_NTP_SEARCH_HINT},
-+      {"orbverseSearchRow", IDS_ORBVERSE_NTP_SEARCH_ROW},
++      {"orbversePromptHint", IDS_ORBVERSE_NTP_PROMPT_HINT},
++      {"orbversePromptModes", IDS_ORBVERSE_NTP_PROMPT_MODES},
++      {"orbverseModeAi", IDS_ORBVERSE_NTP_MODE_AI},
++      {"orbverseModeSearch", IDS_ORBVERSE_NTP_MODE_SEARCH},
++      {"orbverseAskAi", IDS_ORBVERSE_NTP_ASK_AI},
++      {"orbverseSearchWith", IDS_ORBVERSE_NTP_SEARCH_WITH},
++      {"orbverseEnterHint", IDS_ORBVERSE_NTP_ENTER_HINT},
++      {"orbverseHistoryHint", IDS_ORBVERSE_NTP_HISTORY_HINT},
++      {"orbverseSend", IDS_ORBVERSE_NTP_SEND},
 +      {"orbverseRecentlyClosed", IDS_ORBVERSE_NTP_RECENTLY_CLOSED},
 +      {"orbverseTabGroups", IDS_ORBVERSE_NTP_TAB_GROUPS},
 +      {"orbverseOneTab", IDS_ORBVERSE_NTP_ONE_TAB},
@@ -258,7 +284,7 @@ the page's localStorage; the shortcut switches are the NTP prefs.
  #if BUILDFLAG(IS_ANDROID)
    // TODO(crbug.com/572046023): Add support for custom background images.
    // The ThemeProvider lookup methods are not available for Android, as they
-@@ -161,22 +195,14 @@
+@@ -161,22 +202,14 @@
                       base::FeatureList::IsEnabled(
                           ntp_features::kNtpMostVisitedHighDpiFavicons));
  
@@ -289,7 +315,7 @@ the page's localStorage; the shortcut switches are the NTP prefs.
  
    webui::SetupWebUIDataSource(
        source, kNewTabPageThirdPartyResources,
-@@ -239,12 +265,27 @@
+@@ -239,12 +272,27 @@
          pending_page_handler) {
    CHECK(pending_page.is_valid(), base::NotFatalUntil::M162);
  

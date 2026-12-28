@@ -1,7 +1,10 @@
-# New tab page: prompt box (proposal, saved for later)
+# New tab page: prompt box
 
-Status: designed 2026-12-28, **not approved for building yet** (owner: "save it
-in the plan, maybe later"). Mock-ups: `design/pictures-new/NtpPrompt_idle_dark.png`,
+Status: **approved 2026-12-28, implemented in `patches/orbverse/ntp/0001-orbverse-new-tab-page.patch`**
+(new tab page; component `src-overlay/chrome/browser/resources/new_tab_page_third_party/orbverse_search_box.ts`
+and `.css`, data in `src-overlay/chrome/browser/ui/webui/new_tab_page_third_party/orbverse_ntp_handler.cc`)
+and `patches/orbverse/ntp/0002-private-new-tab-page.patch` (private window page, no suggestion list).
+Not compiled yet (CI). The "Possible improvements" below are still not approved and not built. Mock-ups: `design/pictures-new/NtpPrompt_idle_dark.png`,
 `NtpPrompt_typing_dark.png`, `NtpPrompt_idle_light.png`.
 
 ## Design
@@ -26,6 +29,28 @@ latest design (logo, shortcuts, Recently closed, Tab groups, Customise).
 5. Focus lift and a short open animation (reduced motion respected).
 6. Tighter logo/spacing on 1366x768.
 
-## Implementation note
-The WebUI lane builds the new tab page with the search box as an isolated
-component, so this box can replace it without touching the rest of the page.
+## Implementation
+- The box is a self-contained component: `OrbverseSearchBox` builds its DOM
+  inside `#searchBox` and talks to the page only through
+  `submit(query, mode)`, `openUrl(url)`, `queryAutocomplete(query)`,
+  `stopAutocomplete()` and `setSuggestions(query, rows)` / `setSearchWith()`.
+- Layout as the mock-ups: 648 wide, 24 px corners, `fill`; textarea 16/24 that
+  grows to four lines; chips AI Mode (Lucide `sparkle`) | Search (Lucide
+  `search`) on a darker pill, the picked one on `sel`; a 34 px round send
+  button (`sel` and `off` while empty, `ink` with a `base` arrow with text,
+  Lucide `arrow-up`). AI Mode is the default.
+- Typing opens the list inside the box under a 1 px `sel` line: first row
+  "Ask AI Mode: <text>" (or "Search Google: <text>", the default engine's
+  name), with an "Enter" hint while selected; then search suggestions and
+  history/bookmark pages ("History") from Chromium's `AutocompleteController`
+  (providers Search, HistoryQuick, HistoryURL, Bookmark; page classification
+  `NTP_REALBOX`; the suggestions setting is respected by SearchProvider).
+  Up/Down/Enter/Escape; shortcuts and lists fade to 35 %. Open/close 150 ms
+  ease-out, none with reduced motion; focus ring only for keyboard.
+- Submit (browser side, `OrbverseNtpHandler::Search`): AI Mode navigates the
+  tab to `https://www.google.com/search?q=<query>&udm=50`; Search uses the
+  default engine's search URL from `TemplateURLService` (Clean results and
+  other engines respected). Chromium's AI Mode feature stays off (search/0003).
+- Private window: the same box without the list; AI Mode URL built in
+  `incognito_tab.js` (not in `domain_substitution.list`), Search URL from
+  `ntp_resource_cache.cc`.

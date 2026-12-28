@@ -128,11 +128,12 @@ html[orbverse-picture='pines'] #backdrop {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  justify-content: center;
   margin: 0 auto;
   max-width: 696px;
   min-height: 100vh;
-  padding: 40px 24px 72px;
+  /* About centred for the usual content, and fixed at the top so that the
+   * logo stays put when the prompt box opens its list. */
+  padding: max(40px, calc(50vh - 280px)) 24px 72px;
 }
 
 /* Logo: 28 high, centred, 40 above the search bar. The file is named for the
@@ -168,6 +169,20 @@ html[orbverse-picture='own'] #logo {
   flex: none;
   height: 16px;
   width: 16px;
+}
+
+/* While the prompt box's list is open, what is under it fades
+ * (NtpPrompt_typing_dark.png). */
+#shortcuts,
+#firstRun,
+#lists {
+  transition: opacity 150ms ease-out;
+}
+
+#searchBox[open] ~ #shortcuts,
+#searchBox[open] ~ #firstRun,
+#searchBox[open] ~ #lists {
+  opacity: .35;
 }
 
 /* Shortcuts: <cr-most-visited orbverse>, styled in most_visited.css. */

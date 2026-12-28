@@ -1,23 +1,25 @@
 Orbverse private window new tab page (design/pictures/PrivateNewTab.png).
 
 The wordmark (official file, inlined by flattenhtml), "Private window", a
-short honest explanation with no claim of anonymity, the same 56 px search
-bar as the new tab page, the cookies row and one line on who can still
+short honest explanation with no claim of anonymity, the new tab page's
+prompt box (AI Mode | Search, no suggestion list, so nothing from history
+shows), the cookies row and one line on who can still
 see what you do. No shortcuts, no recent tabs.
 
 Cookies from other sites are always blocked in private windows in
 Chromium 159, so the switch is shown on and fixed (disabled cr-toggle)
 with how to allow one site, rather than a switch that would do nothing.
 
-The search bar uses the default search engine: ntp_resource_cache.cc
-puts the engine's results URL (with ORBVERSEQUERY for the words) into the
-page, and the page is now built on every request so a changed default
+AI Mode opens Google's AI Mode page (built in incognito_tab.js, which is
+not in domain_substitution.list); Search uses the default search engine:
+ntp_resource_cache.cc puts the engine's results URL (with ORBVERSEQUERY for
+the words) into the page, and the page is now built on every request so a changed default
 engine is picked up. This patch keeps the ungoogled-chromium hunks in
 incognito_tab.html and ntp_resource_cache.cc (it applies on top).
 
 --- a/chrome/browser/resources/new_tab_page_incognito_guest/incognito_tab.html
 +++ b/chrome/browser/resources/new_tab_page_incognito_guest/incognito_tab.html
-@@ -19,29 +19,35 @@
+@@ -19,29 +19,63 @@
  <link rel="stylesheet" href="incognito_tab.css">
  </head>
  <body>
@@ -37,19 +39,46 @@ incognito_tab.html and ntp_resource_cache.cc (it applies on top).
 -  <div id="bulletpoints-wrapper">
 -    <div class="bulletpoints first">$i18nRaw{incognitoTabFeatures}</div>
 -    <div class="bulletpoints">$i18nRaw{incognitoTabWarning}</div>
--  </div>
 +  <p id="subtitle">$i18n{incognitoTabDescription}</p>
-+  <form id="orbverse-search" role="search"
++  <!-- The prompt box of the new tab page (docs/NTP-PROMPT-BOX.md): AI Mode
++       or Search, no suggestion list here (nothing from history is shown in
++       a private window). -->
++  <div id="orbverse-prompt" role="search"
 +      data-search-url="$i18n{orbverseSearchUrl}">
-+    <svg class="orbverse-icon" width="18" height="18" viewBox="0 0 24 24"
-+        aria-hidden="true">
-+      <circle cx="11" cy="11" r="8"></circle>
-+      <path d="m21 21-4.3-4.3"></path>
-+    </svg>
-+    <input id="orbverse-search-input" type="search" autocomplete="off"
-+        spellcheck="false" placeholder="$i18n{orbverseSearchHint}"
-+        aria-label="$i18n{orbverseSearchHint}">
-+  </form>
++    <textarea id="orbverse-prompt-field" rows="1" spellcheck="false"
++        placeholder="$i18n{orbversePromptHint}"
++        aria-label="$i18n{orbversePromptHint}"></textarea>
++    <div class="orbverse-prompt-bar">
++      <div class="orbverse-prompt-modes" role="radiogroup"
++          aria-label="$i18n{orbversePromptModes}">
++        <button id="orbverse-mode-ai" class="orbverse-prompt-chip" role="radio"
++            aria-checked="true">
++          <svg class="orbverse-icon" width="16" height="16" viewBox="0 0 24 24"
++              aria-hidden="true">
++            <path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"></path>
++          </svg>
++          <span>$i18n{orbverseModeAi}</span>
++        </button>
++        <button id="orbverse-mode-search" class="orbverse-prompt-chip"
++            role="radio" aria-checked="false">
++          <svg class="orbverse-icon" width="16" height="16" viewBox="0 0 24 24"
++              aria-hidden="true">
++            <path d="m21 21-4.34-4.34"></path>
++            <circle cx="11" cy="11" r="8"></circle>
++          </svg>
++          <span>$i18n{orbverseModeSearch}</span>
++        </button>
++      </div>
++      <button id="orbverse-prompt-send" aria-label="$i18n{orbverseSend}"
++          title="$i18n{orbverseSend}" disabled>
++        <svg class="orbverse-icon" width="16" height="16" viewBox="0 0 24 24"
++            aria-hidden="true">
++          <path d="m5 12 7-7 7 7"></path>
++          <path d="M12 19V5"></path>
++        </svg>
++      </button>
++    </div>
+   </div>
    <div id="cookie-controls">
      <div id="cookie-controls-description">
 -      <div id="cookie-controls-header">
@@ -73,7 +102,7 @@ incognito_tab.html and ntp_resource_cache.cc (it applies on top).
  <!-- Lazy-load cr_elements to avoid performance penalty introduced by loading Polymer -->
 --- a/chrome/browser/resources/new_tab_page_incognito_guest/incognito_tab.css
 +++ b/chrome/browser/resources/new_tab_page_incognito_guest/incognito_tab.css
-@@ -322,3 +322,145 @@
+@@ -322,3 +322,196 @@
      padding-inline-start: 24px;
    }
  }
@@ -127,29 +156,21 @@ incognito_tab.html and ntp_resource_cache.cc (it applies on top).
 +  max-width: 420px;
 +}
 +
-+#orbverse-search {
-+  align-items: center;
++/* The prompt box (docs/NTP-PROMPT-BOX.md), as on the new tab page: 24 px
++ * corners, `fill`, "Ask anything", AI Mode | Search, a round send button. */
++#orbverse-prompt {
 +  background: rgb(39, 39, 39);
-+  border-radius: 28px;
++  border-radius: 24px;
 +  box-sizing: border-box;
 +  display: flex;
-+  gap: 14px;
-+  height: 56px;
++  flex-direction: column;
 +  margin: 0 0 28px;
-+  padding: 0 20px 0 18px;
++  padding: 18px 18px 12px;
++  text-align: start;
 +  width: 100%;
 +}
 +
-+#orbverse-search:focus-within {
-+  background: rgb(50, 50, 50);
-+}
-+
-+#orbverse-search[hidden] {
-+  display: none;
-+}
-+
 +.orbverse-icon {
-+  color: rgb(160, 160, 160);
 +  fill: none;
 +  flex: none;
 +  stroke: currentColor;
@@ -158,26 +179,85 @@ incognito_tab.html and ntp_resource_cache.cc (it applies on top).
 +  stroke-width: 1.5;
 +}
 +
-+#orbverse-search-input {
++#orbverse-prompt-field {
 +  appearance: none;
 +  background: transparent;
 +  border: 0;
 +  color: rgb(242, 242, 242);
-+  flex: 1;
 +  font: inherit;
-+  font-size: 15px;
-+  height: 56px;
-+  min-width: 0;
++  font-size: 16px;
++  height: 24px;
++  line-height: 24px;
++  margin: 0 0 22px;
++  max-height: 96px;
 +  outline: none;
++  overflow-y: auto;
 +  padding: 0;
++  resize: none;
++  width: 100%;
 +}
 +
-+#orbverse-search-input::placeholder {
++#orbverse-prompt-field::placeholder {
 +  color: rgb(160, 160, 160);
 +}
 +
-+#orbverse-search-input::-webkit-search-cancel-button {
-+  display: none;
++.orbverse-prompt-bar {
++  align-items: center;
++  display: flex;
++  justify-content: space-between;
++}
++
++.orbverse-prompt-modes {
++  background: rgb(25, 25, 25);
++  border-radius: 18px;
++  display: flex;
++  gap: 2px;
++  padding: 3px;
++}
++
++.orbverse-prompt-chip {
++  align-items: center;
++  background: transparent;
++  border: 0;
++  border-radius: 15px;
++  color: rgb(160, 160, 160);
++  cursor: pointer;
++  display: flex;
++  font: inherit;
++  gap: 8px;
++  height: 30px;
++  padding: 0 14px 0 12px;
++}
++
++.orbverse-prompt-chip[aria-checked='true'] {
++  background: rgb(50, 50, 50);
++  color: rgb(242, 242, 242);
++}
++
++#orbverse-prompt-send {
++  align-items: center;
++  background: rgb(242, 242, 242);
++  border: 0;
++  border-radius: 50%;
++  color: rgb(25, 25, 25);
++  cursor: pointer;
++  display: flex;
++  height: 34px;
++  justify-content: center;
++  padding: 0;
++  width: 34px;
++}
++
++#orbverse-prompt-send:disabled {
++  background: rgb(50, 50, 50);
++  color: rgb(107, 107, 107);
++  cursor: default;
++}
++
++.orbverse-prompt-chip:focus-visible,
++#orbverse-prompt-send:focus-visible {
++  outline: 2px solid rgb(242, 242, 242);
++  outline-offset: 2px;
 +}
 +
 +.content.orbverse #cookie-controls {
@@ -221,31 +301,58 @@ incognito_tab.html and ntp_resource_cache.cc (it applies on top).
 +}
 --- a/chrome/browser/resources/new_tab_page_incognito_guest/incognito_tab.js
 +++ b/chrome/browser/resources/new_tab_page_incognito_guest/incognito_tab.js
-@@ -15,4 +15,25 @@
+@@ -15,4 +15,52 @@
          'chrome://theme/css/incognito_tab_theme.css?' + Date.now();
    });
    chrome.send('observeThemeChanges');
 +
-+  // Orbverse (design/pictures/PrivateNewTab.png): the search bar searches
-+  // with the default search engine; its results page opens in this tab.
-+  // ORBVERSEQUERY in the URL from ntp_resource_cache.cc stands for the
-+  // words.
-+  const form = $('orbverse-search');
-+  const input = $('orbverse-search-input');
-+  const searchUrl = form.dataset.searchUrl;
-+  if (!searchUrl) {
-+    form.hidden = true;
-+    return;
-+  }
-+  form.addEventListener('submit', event => {
-+    event.preventDefault();
-+    const words = input.value.trim();
-+    if (words) {
++  // Orbverse prompt box (docs/NTP-PROMPT-BOX.md, PrivateNewTab.png). AI
++  // Mode is Google's AI Mode page; Search uses the default search engine
++  // (ntp_resource_cache.cc puts its results URL here, with ORBVERSEQUERY for
++  // the words). No suggestions in a private window.
++  const prompt = $('orbverse-prompt');
++  const field = $('orbverse-prompt-field');
++  const send = $('orbverse-prompt-send');
++  const aiChip = $('orbverse-mode-ai');
++  const searchChip = $('orbverse-mode-search');
++  const searchUrl = prompt.dataset.searchUrl;
++  let aiMode = true;
++
++  const setMode = ai => {
++    aiMode = ai;
++    aiChip.setAttribute('aria-checked', String(ai));
++    searchChip.setAttribute('aria-checked', String(!ai));
++    field.focus();
++  };
++  const run = () => {
++    const words = field.value.trim();
++    if (!words) {
++      return;
++    }
++    const query = encodeURIComponent(words);
++    if (aiMode || !searchUrl) {
 +      window.location.href =
-+          searchUrl.replace('ORBVERSEQUERY', encodeURIComponent(words));
++          'https://www.google.com/search?q=' + query + '&udm=50';
++    } else {
++      window.location.href = searchUrl.replace('ORBVERSEQUERY', query);
++    }
++  };
++
++  aiChip.addEventListener('click', () => setMode(true));
++  searchChip.addEventListener('click', () => setMode(false));
++  send.addEventListener('click', run);
++  field.addEventListener('input', () => {
++    send.disabled = !field.value.trim();
++    field.style.height = 'auto';
++    field.style.height = Math.min(field.scrollHeight, 96) + 'px';
++  });
++  field.addEventListener('keydown', event => {
++    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
++      event.preventDefault();
++      run();
 +    }
 +  });
-+  input.focus();
++  field.focus();
  });
 --- a/chrome/browser/ui/webui/ntp/ntp_resource_cache.cc
 +++ b/chrome/browser/ui/webui/ntp/ntp_resource_cache.cc
@@ -279,7 +386,7 @@ incognito_tab.html and ntp_resource_cache.cc (it applies on top).
        return new_tab_incognito_html_.get();
  
      case ISOLATED:
-@@ -286,6 +289,42 @@
+@@ -286,6 +289,50 @@
            chrome::kUserBypassHelpCenterURL,
            l10n_util::GetStringUTF16(IDS_NEW_TAB_OPENS_HC_ARTICLE_IN_NEW_TAB)));
  
@@ -301,11 +408,19 @@ incognito_tab.html and ntp_resource_cache.cc (it applies on top).
 +      l10n_util::GetStringUTF16(IDS_ORBVERSE_PRIVATE_NTP_COOKIES_SUB));
 +  replacements["orbverseLogo"] =
 +      l10n_util::GetStringUTF8(IDS_ORBVERSE_NTP_LOGO_ALT);
-+  replacements["orbverseSearchHint"] =
-+      l10n_util::GetStringUTF8(IDS_ORBVERSE_NTP_SEARCH_HINT);
++  // The prompt box (docs/NTP-PROMPT-BOX.md); AI Mode needs no engine.
++  replacements["orbversePromptHint"] =
++      l10n_util::GetStringUTF8(IDS_ORBVERSE_NTP_PROMPT_HINT);
++  replacements["orbversePromptModes"] =
++      l10n_util::GetStringUTF8(IDS_ORBVERSE_NTP_PROMPT_MODES);
++  replacements["orbverseModeAi"] =
++      l10n_util::GetStringUTF8(IDS_ORBVERSE_NTP_MODE_AI);
++  replacements["orbverseModeSearch"] =
++      l10n_util::GetStringUTF8(IDS_ORBVERSE_NTP_MODE_SEARCH);
++  replacements["orbverseSend"] = l10n_util::GetStringUTF8(IDS_ORBVERSE_NTP_SEND);
 +  // The engine's results URL with ORBVERSEQUERY in place of the words;
 +  // incognito_tab.js puts the typed words in. Empty when there is no default
-+  // search engine (the search bar is then hidden).
++  // search engine (Search then also opens AI Mode).
 +  std::string orbverse_search_url;
 +  if (TemplateURLService* service =
 +          TemplateURLServiceFactory::GetForProfile(profile_)) {

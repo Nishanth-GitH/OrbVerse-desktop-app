@@ -11,7 +11,8 @@
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/uuid.h"
-#include "chrome/browser/history/history_service_factory.h"
+#include "chrome/browser/autocomplete/chrome_autocomplete_provider_client.h"
+#include "chrome/browser/autocomplete/chrome_autocomplete_scheme_classifier.h"
 #include "chrome/browser/new_tab_page/prefs/ntp_pref_names.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
@@ -21,14 +22,17 @@
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/common/webui_url_constants.h"
-#include "components/history/core/browser/history_service.h"
-#include "components/history/core/browser/history_types.h"
-#include "components/keyed_service/core/service_access_type.h"
+#include "components/omnibox/browser/autocomplete_controller_config.h"
+#include "components/omnibox/browser/autocomplete_enums.h"
+#include "components/omnibox/browser/autocomplete_input.h"
+#include "components/omnibox/browser/autocomplete_match.h"
+#include "components/omnibox/browser/autocomplete_match_type.h"
+#include "components/omnibox/browser/autocomplete_provider.h"
+#include "components/omnibox/browser/autocomplete_result.h"
 #include "components/prefs/pref_service.h"
 #include "components/saved_tab_groups/public/saved_tab_group.h"
 #include "components/saved_tab_groups/public/tab_group_sync_service.h"
 #include "components/saved_tab_groups/public/types.h"
-#include "components/search_engines/search_engine_type.h"
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/sessions/core/session_id.h"
@@ -38,6 +42,7 @@
 #include "content/public/browser/web_contents.h"
 #include "net/base/url_util.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
+#include "third_party/metrics_proto/omnibox_event.pb.h"
 #include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
 #include "url/url_constants.h"
@@ -47,8 +52,10 @@ namespace {
 // Rows in "Recently closed" and "Tab groups" (design/source/src/newtab.js
 // shows at most four of each).
 constexpr size_t kMaxListRows = 4;
-// Suggestions under the search box.
+// Suggestions under the prompt box, after its first row.
 constexpr int kMaxSuggestions = 6;
+// Google's results page; with udm=50 it is AI Mode.
+constexpr char kGoogleSearchUrl[] = "https://www.google.com/search";
 
 BrowserWindowInterface* BrowserFor(content::WebContents* contents) {
   if (tabs::TabInterface* tab = tabs::TabInterface::MaybeGetFromContents(
@@ -80,12 +87,27 @@ OrbverseNtpHandler::OrbverseNtpHandler(
   }
 }
 
-OrbverseNtpHandler::~OrbverseNtpHandler() = default;
+OrbverseNtpHandler::~OrbverseNtpHandler() {
+  if (autocomplete_controller_) {
+    autocomplete_controller_->RemoveObserver(this);
+  }
+}
 
 void OrbverseNtpHandler::Search(const std::string& query, bool ai_mode) {
   const std::u16string terms =
       base::CollapseWhitespace(base::UTF8ToUTF16(query), false);
   if (terms.empty()) {
+    return;
+  }
+  StopAutocomplete();
+  if (ai_mode) {
+    // Google's AI Mode page (docs/NTP-PROMPT-BOX.md, approved 2026-12-28): a
+    // plain navigation, whatever the default engine is. Chromium's own AI
+    // Mode entry points stay off (search/0003).
+    GURL ai_url = net::AppendOrReplaceQueryParameter(
+        GURL(kGoogleSearchUrl), "q", base::UTF16ToUTF8(terms));
+    ai_url = net::AppendOrReplaceQueryParameter(ai_url, "udm", "50");
+    Navigate(ai_url);
     return;
   }
   TemplateURLService* service =
@@ -98,54 +120,85 @@ void OrbverseNtpHandler::Search(const std::string& query, bool ai_mode) {
       !engine->url_ref().SupportsReplacement(service->search_terms_data())) {
     return;
   }
-  GURL url(engine->url_ref().ReplaceSearchTerms(
+  const GURL url(engine->url_ref().ReplaceSearchTerms(
       TemplateURLRef::SearchTermsArgs(terms), service->search_terms_data()));
-  // AI mode: Google's AI Mode is its results page with udm=50. Other
-  // engines have no such page here, so they get their normal results.
-  if (ai_mode && url.is_valid() &&
-      engine->GetEngineType(service->search_terms_data()) ==
-          SEARCH_ENGINE_GOOGLE) {
-    url = net::AppendOrReplaceQueryParameter(url, "udm", "50");
-  }
   if (url.is_valid()) {
     Navigate(url);
   }
 }
 
-void OrbverseNtpHandler::GetSuggestions(const std::string& query,
-                                        GetSuggestionsCallback callback) {
-  history::HistoryService* history = HistoryServiceFactory::GetForProfile(
-      profile_, ServiceAccessType::EXPLICIT_ACCESS);
-  const std::u16string text =
-      base::CollapseWhitespace(base::UTF8ToUTF16(query), false);
-  if (!history || text.empty()) {
-    std::move(callback).Run({});
+void OrbverseNtpHandler::QueryAutocomplete(const std::string& query) {
+  autocomplete_query_ = query;
+  const std::u16string text = base::UTF8ToUTF16(query);
+  if (base::TrimWhitespace(text, base::TRIM_ALL).empty()) {
+    StopAutocomplete();
     return;
   }
-  history::QueryOptions options;
-  options.max_count = kMaxSuggestions;
-  options.duplicate_policy = history::QueryOptions::REMOVE_ALL_DUPLICATES;
-  history_tracker_.TryCancelAll();
-  history->QueryHistory(
-      text, options,
-      base::BindOnce(&OrbverseNtpHandler::OnHistoryQueried,
-                     weak_ptr_factory_.GetWeakPtr(), std::move(callback)),
-      &history_tracker_);
+  if (!autocomplete_controller_) {
+    // The address bar's sources minus the ones that make no sense under the
+    // prompt box: search suggestions (SearchProvider respects the
+    // "Improve searches and browsing" suggestions setting and the default
+    // engine), history and bookmarks.
+    autocomplete_controller_ = std::make_unique<AutocompleteController>(
+        std::make_unique<ChromeAutocompleteProviderClient>(profile_),
+        AutocompleteControllerConfig{
+            .provider_types =
+                static_cast<int>(AutocompleteProvider::Type::kSearch) |
+                static_cast<int>(AutocompleteProvider::Type::kHistoryQuick) |
+                static_cast<int>(AutocompleteProvider::Type::kHistoryUrl) |
+                static_cast<int>(AutocompleteProvider::Type::kBookmark)});
+    autocomplete_controller_->AddObserver(this);
+  }
+  AutocompleteInput input(text, metrics::OmniboxEventProto::NTP_REALBOX,
+                          ChromeAutocompleteSchemeClassifier(profile_));
+  input.set_prevent_inline_autocomplete(true);
+  autocomplete_controller_->Start(input);
 }
 
-void OrbverseNtpHandler::OnHistoryQueried(GetSuggestionsCallback callback,
-                                          history::QueryResults results) {
+void OrbverseNtpHandler::StopAutocomplete() {
+  if (autocomplete_controller_) {
+    autocomplete_controller_->Stop(AutocompleteStopReason::kClobbered);
+  }
+}
+
+void OrbverseNtpHandler::GetSearchEngineName(
+    GetSearchEngineNameCallback callback) {
+  std::u16string name;
+  if (TemplateURLService* service =
+          TemplateURLServiceFactory::GetForProfile(profile_)) {
+    if (const TemplateURL* engine = service->GetDefaultSearchProvider()) {
+      name = engine->short_name();
+    }
+  }
+  std::move(callback).Run(base::UTF16ToUTF8(name));
+}
+
+void OrbverseNtpHandler::OnResultChanged(AutocompleteController* controller,
+                                         bool default_match_changed) {
   std::vector<new_tab_page_third_party::mojom::OrbverseSuggestionPtr> rows;
-  for (const history::URLResult& result : results) {
-    if (!result.url().SchemeIsHTTPOrHTTPS()) {
-      continue;
+  for (const AutocompleteMatch& match : controller->result()) {
+    if (rows.size() >= static_cast<size_t>(kMaxSuggestions)) {
+      break;
     }
     auto row = new_tab_page_third_party::mojom::OrbverseSuggestion::New();
-    row->title = base::UTF16ToUTF8(result.title());
-    row->url = result.url().spec();
+    if (match.type == AutocompleteMatchType::kSearchWhatYouTyped ||
+        match.type == AutocompleteMatchType::kUrlWhatYouTyped) {
+      // The first row of the box already offers what was typed.
+      continue;
+    }
+    if (AutocompleteMatch::IsSearchType(match.type)) {
+      row->kind = "search";
+      row->text = base::UTF16ToUTF8(match.contents);
+    } else if (match.destination_url.SchemeIsHTTPOrHTTPS()) {
+      row->kind = "history";
+      row->title = base::UTF16ToUTF8(match.description);
+      row->url = match.destination_url.spec();
+    } else {
+      continue;
+    }
     rows.push_back(std::move(row));
   }
-  std::move(callback).Run(std::move(rows));
+  page_->SuggestionsChanged(autocomplete_query_, std::move(rows));
 }
 
 void OrbverseNtpHandler::OpenUrl(const std::string& url) {

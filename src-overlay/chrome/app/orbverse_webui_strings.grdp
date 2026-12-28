@@ -11,11 +11,33 @@
   <message name="IDS_ORBVERSE_NTP_LOGO_ALT" desc="Alternative text of the Orbverse wordmark at the top of the new tab page.">
     Orbverse
   </message>
-  <message name="IDS_ORBVERSE_NTP_SEARCH_HINT" desc="Placeholder of the search box on the new tab page. It names no search engine on purpose; the search goes to the default search engine.">
-    Search Orbverse
+  <!-- Prompt box (docs/NTP-PROMPT-BOX.md, NtpPrompt_*.png) -->
+  <message name="IDS_ORBVERSE_NTP_PROMPT_HINT" desc="Placeholder of the prompt box on the new tab page, where people type a question or a search.">
+    Ask anything
   </message>
-  <message name="IDS_ORBVERSE_NTP_SEARCH_ROW" desc="Label at the end of the first suggestion under the new tab page search box, which searches the web for what was typed.">
+  <message name="IDS_ORBVERSE_NTP_PROMPT_MODES" desc="Accessible name of the pair of chips that choose what the prompt box does: AI Mode or Search.">
+    Mode
+  </message>
+  <message name="IDS_ORBVERSE_NTP_MODE_AI" desc="Chip in the prompt box: send the question to Google's AI Mode. 'AI Mode' is Google's product name.">
+    AI Mode
+  </message>
+  <message name="IDS_ORBVERSE_NTP_MODE_SEARCH" desc="Chip in the prompt box: search the web with the default search engine.">
     Search
+  </message>
+  <message name="IDS_ORBVERSE_NTP_ASK_AI" desc="First suggestion under the prompt box in AI Mode, followed by what was typed.">
+    Ask AI Mode:
+  </message>
+  <message name="IDS_ORBVERSE_NTP_SEARCH_WITH" desc="First suggestion under the prompt box in Search mode, followed by what was typed. The placeholder is the search engine's name.">
+    Search <ph name="ENGINE">$1<ex>Google</ex></ph>:
+  </message>
+  <message name="IDS_ORBVERSE_NTP_ENTER_HINT" desc="Key hint at the end of the selected first suggestion: pressing Enter runs it.">
+    Enter
+  </message>
+  <message name="IDS_ORBVERSE_NTP_HISTORY_HINT" desc="Label at the end of a suggestion that is a page from history.">
+    History
+  </message>
+  <message name="IDS_ORBVERSE_NTP_SEND" desc="Accessible name of the round button that sends the prompt.">
+    Send
   </message>
   <message name="IDS_ORBVERSE_NTP_RECENTLY_CLOSED" desc="Heading of the list of recently closed tabs on the new tab page.">
     Recently closed
