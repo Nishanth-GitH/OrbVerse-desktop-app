@@ -613,6 +613,6 @@ Strings: orbverse_webui_strings.grdp (ntp/0001).
 +      {"orbverseThemeFolderSub", IDS_ORBVERSE_SETTINGS_THEME_FOLDER_SUB},
 +      {"orbverseThemeChoose", IDS_ORBVERSE_SETTINGS_THEME_CHOOSE},
 +      {"orbverseThemeStoreNote", IDS_ORBVERSE_SETTINGS_THEME_STORE_NOTE},
-       {"ctrlTabMru", IDS_SETTINGS_CTRL_TAB_MRU},
-       {"glassEffect", IDS_SETTINGS_TAB_STYLING},
-       {"glassEffectClassic", IDS_SETTINGS_TAB_STYLING_CLASSIC},
+       // Orbverse: "Preview links with Alt+click" (link preview).
+       {"orbverseLinkPreview", IDS_ORBVERSE_SETTINGS_LINK_PREVIEW},
+       {"orbverseLinkPreviewSublabel",
