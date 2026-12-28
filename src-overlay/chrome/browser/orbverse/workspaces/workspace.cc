@@ -6,8 +6,10 @@
 
 #include <algorithm>
 #include <array>
+#include <numeric>
 #include <set>
 #include <utility>
+#include <vector>
 
 #include "base/strings/string_util.h"
 
@@ -141,10 +143,28 @@ size_t CountUsedGroups(const Workspace& workspace) {
 }
 
 void Normalize(Workspace& workspace) {
-  // Pinned tabs first, keeping relative order.
-  std::stable_partition(
-      workspace.tabs.begin(), workspace.tabs.end(),
-      [](const WorkspaceTab& tab) { return tab.pinned; });
+  // Pinned tabs first, keeping relative order; the active tab stays the
+  // same tab.
+  if (!workspace.tabs.empty()) {
+    const size_t old_active = static_cast<size_t>(
+        std::clamp(workspace.active_tab_index, 0,
+                   static_cast<int>(workspace.tabs.size()) - 1));
+    std::vector<size_t> order(workspace.tabs.size());
+    std::iota(order.begin(), order.end(), size_t{0});
+    std::stable_partition(order.begin(), order.end(),
+                          [&workspace](size_t index) {
+                            return workspace.tabs[index].pinned;
+                          });
+    std::vector<WorkspaceTab> sorted;
+    sorted.reserve(order.size());
+    for (size_t position = 0; position < order.size(); ++position) {
+      if (order[position] == old_active) {
+        workspace.active_tab_index = static_cast<int>(position);
+      }
+      sorted.push_back(std::move(workspace.tabs[order[position]]));
+    }
+    workspace.tabs = std::move(sorted);
+  }
   if (workspace.tabs.size() > kMaxTabsPerWorkspace) {
     workspace.tabs.resize(kMaxTabsPerWorkspace);
   }

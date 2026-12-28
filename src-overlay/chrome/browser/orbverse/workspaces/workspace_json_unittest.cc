@@ -192,6 +192,25 @@ TEST(WorkspaceJsonTest, ImportFixesGroupsNamesAndIds) {
   EXPECT_EQ(u"Imported workspace", outcome.workspaces[1].name);
 }
 
+TEST(WorkspaceJsonTest, ImportKeepsActiveTabWhenPinnedTabsMoveFirst) {
+  // The pinned tab is listed last; it moves to the front and the active tab
+  // (b.com) stays active.
+  ImportOutcome outcome = ParseImport(
+      ExportFile("[{\"name\":\"W\",\"active_tab\":1,\"tabs\":["
+                 "{\"url\":\"https://a.com/\"},"
+                 "{\"url\":\"https://b.com/\"},"
+                 "{\"url\":\"https://c.com/\",\"pinned\":true}]}]"),
+      ImportContext());
+  ASSERT_EQ(ImportStatus::kOk, outcome.status);
+  const Workspace& workspace = outcome.workspaces[0];
+  ASSERT_EQ(3u, workspace.tabs.size());
+  EXPECT_TRUE(workspace.tabs[0].pinned);
+  EXPECT_EQ(GURL("https://c.com/"), workspace.tabs[0].url);
+  EXPECT_EQ(2, workspace.active_tab_index);
+  EXPECT_EQ(GURL("https://b.com/"),
+            workspace.tabs[workspace.active_tab_index].url);
+}
+
 TEST(WorkspaceJsonTest, ImportRespectsRoom) {
   ImportContext context;
   context.room = 1;

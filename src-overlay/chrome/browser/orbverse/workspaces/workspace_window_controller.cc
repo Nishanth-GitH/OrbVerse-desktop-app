@@ -5,6 +5,7 @@
 #include "chrome/browser/orbverse/workspaces/workspace_window_controller.h"
 
 #include <algorithm>
+#include <set>
 #include <utility>
 
 #include "base/functional/bind.h"
@@ -51,6 +52,12 @@ constexpr base::TimeDelta kSnapshotDelay = base::Seconds(2);
 // (plan 6.3): a few tabs at a time.
 constexpr base::TimeDelta kLoadInterval = base::Milliseconds(300);
 constexpr int kTabsPerLoadStep = 3;
+// Big workspaces are inserted in batches, one batch per task (plan 10.7).
+constexpr size_t kInsertBatchThreshold = 100;
+constexpr size_t kInsertBatchSize = 50;
+// Crash journal check (plan 10.1): after every restored window had its
+// startup task.
+constexpr base::TimeDelta kRecoveryDelay = base::Seconds(1);
 
 bool IsNewTabLikeUrl(const GURL& url) {
   if (url.is_empty() || url.IsAboutBlank()) {
@@ -64,6 +71,25 @@ bool IsNewTabLikeUrl(const GURL& url) {
 std::u16string TabCountText(size_t count) {
   return l10n_util::GetPluralStringFUTF16(IDS_ORB_WORKSPACES_TAB_COUNT,
                                           static_cast<int>(count));
+}
+
+// How many of `window_tabs` appear in `saved` (same address; each saved tab
+// counts once).
+size_t CountOverlap(const std::vector<WorkspaceTab>& window_tabs,
+                    const std::vector<WorkspaceTab>& saved) {
+  std::map<std::string, int> remaining;
+  for (const WorkspaceTab& tab : saved) {
+    ++remaining[tab.url.spec()];
+  }
+  size_t overlap = 0;
+  for (const WorkspaceTab& tab : window_tabs) {
+    auto it = remaining.find(tab.url.spec());
+    if (it != remaining.end() && it->second > 0) {
+      --it->second;
+      ++overlap;
+    }
+  }
+  return overlap;
 }
 
 }  // namespace
@@ -103,8 +129,22 @@ struct WorkspaceWindowController::Snapshot {
   std::vector<WorkspaceTab> tabs;
   std::vector<WorkspaceGroup> groups;
   int active_tab_index = 0;
-  // Parallel to `tabs`: the live tab each entry came from.
+  // Parallel to `tabs`: the live tab each entry came from, and its tab group
+  // in the window (used to re-create groups on rollback).
   std::vector<tabs::TabHandle> handles;
+  std::vector<std::optional<tab_groups::TabGroupId>> live_groups;
+};
+
+// Tabs of a workspace being inserted into the window, possibly over several
+// tasks.
+struct WorkspaceWindowController::InsertJob {
+  Workspace workspace;
+  bool select_active = true;
+  // Next index in `workspace.tabs`.
+  size_t next = 0;
+  // Workspace group key -> group created in this window.
+  std::map<std::string, tab_groups::TabGroupId> group_ids;
+  std::vector<tabs::TabHandle> inserted;
 };
 
 struct WorkspaceWindowController::SwitchState {
@@ -117,6 +157,8 @@ struct WorkspaceWindowController::SwitchState {
   // For rollback: what the window held before.
   Snapshot before;
   std::vector<tabs::TabHandle> new_tabs;
+  // Set while the new tabs are being inserted.
+  std::unique_ptr<InsertJob> insert_job;
   std::vector<std::unique_ptr<UnloadWatcher>> watchers;
 };
 
@@ -222,7 +264,7 @@ const Workspace* WorkspaceWindowController::bound_workspace() const {
 
 bool WorkspaceWindowController::CanSwitch() const {
   return started_ && service_->loaded() && service_->can_save() && !switch_ &&
-         !closing_ && !tab_strip_destroyed_;
+         !closing_ && !tab_strip_destroyed_ && !awaiting_recovery_;
 }
 
 std::string WorkspaceWindowController::GetSessionValue() const {
@@ -242,17 +284,33 @@ void WorkspaceWindowController::OnStartup() {
 
   if (!bound_id_ && restored_id_ && service_->Get(*restored_id_) &&
       !FindWindowShowing(profile, *restored_id_)) {
-    // Normal restart with "Continue where you left off": the window already
-    // holds the workspace's tabs (plan 6.5).
+    // Normal restart with "Continue where you left off", or a closed window
+    // reopened from "Recently closed": the window already holds the
+    // workspace's tabs (plan 6.5). After a crash mid-switch it may hold the
+    // other workspace's tabs too; ResolvePendingSwitch() decides then.
     Bind(*restored_id_);
-    SnapshotNow();
+    if (!service_->pending_switch()) {
+      SnapshotNow();
+    }
   }
   restored_id_.reset();
 
-  // A switch that never finished: the session file decided what the window
-  // shows; just clear the journal (plan 10.1). Both workspaces are saved.
+  // A switch that never finished (plan 10.1). Both workspaces were saved
+  // before any tab changed. The session file still has the binding the
+  // window had before the switch (it is only updated when a switch
+  // finishes), so that window is the one to look at.
   if (service_->pending_switch()) {
-    service_->SetPendingSwitch(std::nullopt);
+    const PendingSwitch& pending = *service_->pending_switch();
+    const bool may_have_been_switching =
+        pending.from.is_valid() ? bound_id_ == pending.from : !bound_id_;
+    if (may_have_been_switching || bound_id_ == pending.to) {
+      awaiting_recovery_ = true;
+    }
+    base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
+        FROM_HERE,
+        base::BindOnce(&WorkspaceWindowController::ResolvePendingSwitch,
+                       weak_factory_.GetWeakPtr()),
+        kRecoveryDelay);
   }
 
   // First run of workspaces in this profile: the first window becomes
@@ -271,6 +329,84 @@ void WorkspaceWindowController::OnStartup() {
       }
     }
   }
+}
+
+void WorkspaceWindowController::ResolvePendingSwitch() {
+  if (!service_->pending_switch()) {
+    // Another window already handled it.
+    if (awaiting_recovery_) {
+      awaiting_recovery_ = false;
+      ScheduleSnapshot();
+    }
+    return;
+  }
+  const PendingSwitch pending = *service_->pending_switch();
+  service_->SetPendingSwitch(std::nullopt);
+  Profile* profile = browser_->GetProfile();
+
+  const Workspace* from =
+      pending.from.is_valid() ? service_->Get(pending.from) : nullptr;
+  const Workspace* to = service_->Get(pending.to);
+  const std::u16string from_name = from ? from->name : std::u16string();
+  const std::u16string to_name = to ? to->name : std::u16string();
+  const std::vector<WorkspaceTab> from_tabs =
+      from ? from->tabs : std::vector<WorkspaceTab>();
+  const std::vector<WorkspaceTab> to_tabs =
+      to ? to->tabs : std::vector<WorkspaceTab>();
+
+  // Of the windows that may have been switching, the one whose tabs overlap
+  // the two saved workspaces most.
+  std::vector<base::WeakPtr<WorkspaceWindowController>> waiting;
+  WorkspaceWindowController* best = nullptr;
+  size_t best_from = 0;
+  size_t best_to = 0;
+  for (BrowserWindowInterface* window : GetAllBrowserWindowInterfaces()) {
+    if (window->GetProfile() != profile || window->IsDeleteScheduled()) {
+      continue;
+    }
+    WorkspaceWindowController* controller = From(window);
+    if (!controller || !controller->awaiting_recovery_) {
+      continue;
+    }
+    waiting.push_back(controller->weak_factory_.GetWeakPtr());
+    const Snapshot snapshot = controller->TakeSnapshot();
+    const size_t from_overlap = CountOverlap(snapshot.tabs, from_tabs);
+    const size_t to_overlap = CountOverlap(snapshot.tabs, to_tabs);
+    if (!best ||
+        std::max(from_overlap, to_overlap) > std::max(best_from, best_to)) {
+      best = controller;
+      best_from = from_overlap;
+      best_to = to_overlap;
+    }
+  }
+
+  // The switch finished but the journal was not cleared yet: nothing to do.
+  const bool finished = best && best->bound_id_ == pending.to;
+  if (best && !finished && to && best_to > best_from &&
+      !FindWindowShowing(profile, pending.to)) {
+    // Mostly the new workspace's tabs: the window shows it now. Tabs that
+    // belong to neither workspace stay; duplicates are not removed (plan
+    // 10.1: no automatic deletion).
+    best->Bind(pending.to);
+    service_->MarkOpened(pending.to);
+  }
+  for (const base::WeakPtr<WorkspaceWindowController>& controller : waiting) {
+    if (controller) {
+      controller->awaiting_recovery_ = false;
+      controller->ScheduleSnapshot();
+    }
+  }
+
+  if (finished || to_name.empty()) {
+    return;
+  }
+  const std::u16string body =
+      from_name.empty()
+          ? l10n_util::GetStringFUTF16(IDS_ORB_WORKSPACES_RECOVERED_BODY_ONE,
+                                       to_name)
+          : l10n_util::GetStringFUTF16(IDS_ORB_WORKSPACES_RECOVERED_BODY,
+                                       from_name, to_name);
+  ShowWorkspaceRecoveredMessage(best ? best->browser() : browser(), body);
 }
 
 void WorkspaceWindowController::Bind(const std::optional<base::Uuid>& id) {
@@ -374,9 +510,11 @@ WorkspaceWindowController::Snapshot WorkspaceWindowController::TakeSnapshot()
     }
     ws_tab.pinned = model->IsTabPinned(i);
     ws_tab.last_active = contents->GetLastActiveTime();
+    std::optional<tab_groups::TabGroupId> live_group;
     if (!ws_tab.pinned) {
       if (std::optional<tab_groups::TabGroupId> group =
               model->GetTabGroupForTab(i)) {
+        live_group = group;
         auto [it, inserted] = keys.try_emplace(
             *group, "g" + base::NumberToString(keys.size()));
         if (inserted && model->group_model()) {
@@ -395,13 +533,14 @@ WorkspaceWindowController::Snapshot WorkspaceWindowController::TakeSnapshot()
       out.active_tab_index = static_cast<int>(out.tabs.size());
     }
     out.handles.push_back(tab->GetHandle());
+    out.live_groups.push_back(live_group);
     out.tabs.push_back(std::move(ws_tab));
   }
   return out;
 }
 
 void WorkspaceWindowController::ScheduleSnapshot() {
-  if (!bound_id_ || switch_ || closing_ || !started_) {
+  if (!bound_id_ || switch_ || closing_ || !started_ || awaiting_recovery_) {
     return;
   }
   if (snapshot_timer_.IsRunning()) {
@@ -413,7 +552,7 @@ void WorkspaceWindowController::ScheduleSnapshot() {
 
 void WorkspaceWindowController::SnapshotNow() {
   snapshot_timer_.Stop();
-  if (!bound_id_ || switch_ || tab_strip_destroyed_) {
+  if (!bound_id_ || switch_ || tab_strip_destroyed_ || awaiting_recovery_) {
     return;
   }
   Snapshot snapshot = TakeSnapshot();
@@ -572,7 +711,7 @@ bool WorkspaceWindowController::StartSwitch(const base::Uuid& to) {
 }
 
 void WorkspaceWindowController::DoSwap() {
-  if (!switch_ || switch_->swapped || tab_strip_destroyed_) {
+  if (!switch_ || switch_->swapped || tab_strip_destroyed_ || closing_) {
     return;
   }
   switch_->swapped = true;
@@ -585,21 +724,53 @@ void WorkspaceWindowController::DoSwap() {
                            base::DoNothing());
     return;
   }
-  Workspace copy = *target;
-  TabStripModel* model = browser_->GetTabStripModel();
 
-  // 3. Insert B after A's tabs.
-  if (copy.tabs.empty()) {
+  if (target->tabs.empty()) {
     // A new workspace starts with a new tab (plan 6.4).
+    TabStripModel* model = browser_->GetTabStripModel();
     browser_->OpenGURL(GURL(chrome::kChromeUINewTabURL),
                        WindowOpenDisposition::NEW_FOREGROUND_TAB);
     if (model->active_index() != TabStripModel::kNoTab) {
       switch_->new_tabs.push_back(
           model->GetTabAtIndex(model->active_index())->GetHandle());
     }
-  } else {
-    switch_->new_tabs = InsertTabs(copy, /*select_active=*/true);
+    if (switch_->new_tabs.empty()) {
+      switch_.reset();
+      service_->SetPendingSwitch(std::nullopt);
+      AnimateWorkspaceSwitch(&*browser_, SwitchAnimationStep::kFadeIn, true,
+                             base::DoNothing());
+      return;
+    }
+    CloseOldTabs();
+    return;
   }
+
+  // 3. Insert B after A's tabs, in batches for big workspaces.
+  auto job = std::make_unique<InsertJob>();
+  job->workspace = *target;
+  job->select_active = true;
+  switch_->insert_job = std::move(job);
+  ContinueInsert();
+}
+
+void WorkspaceWindowController::ContinueInsert() {
+  if (!switch_ || !switch_->insert_job || tab_strip_destroyed_ || closing_) {
+    return;
+  }
+  InsertJob& job = *switch_->insert_job;
+  const size_t total = job.workspace.tabs.size();
+  const size_t batch = total > kInsertBatchThreshold ? kInsertBatchSize
+                                                     : std::max<size_t>(1, total);
+  if (!InsertSomeTabs(job, batch)) {
+    // The strip is invisible (faded out) while the batches go in.
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(&WorkspaceWindowController::ContinueInsert,
+                                  weak_factory_.GetWeakPtr()));
+    return;
+  }
+  ApplyGroupVisuals(job);
+  std::unique_ptr<InsertJob> done = std::move(switch_->insert_job);
+  switch_->new_tabs = std::move(done->inserted);
   if (switch_->new_tabs.empty()) {
     // Nothing could be inserted: keep A.
     switch_.reset();
@@ -608,10 +779,17 @@ void WorkspaceWindowController::DoSwap() {
                            base::DoNothing());
     return;
   }
-  if (!copy.tabs.empty() && !service_->IsLazyLoadEnabled(copy)) {
+  if (!service_->IsLazyLoadEnabled(done->workspace)) {
     StartBackgroundLoading(switch_->new_tabs);
   }
+  CloseOldTabs();
+}
 
+void WorkspaceWindowController::CloseOldTabs() {
+  if (!switch_ || tab_strip_destroyed_) {
+    return;
+  }
+  TabStripModel* model = browser_->GetTabStripModel();
   // 4. Close A's tabs without "Recently closed" entries. beforeunload still
   // runs (TabStripModel::CloseTabs -> RunUnloadListenerBeforeClosing).
   const std::vector<tabs::TabHandle> old_tabs = switch_->old_tabs;
@@ -636,8 +814,24 @@ void WorkspaceWindowController::DoSwap() {
   CheckSwitchProgress();
 }
 
+void WorkspaceWindowController::AbandonSwitch() {
+  if (!switch_) {
+    return;
+  }
+  // Destroys the unload watchers and any unfinished insert job. The journal
+  // stays: the next start sorts out what the window held (plan 10.1, 10.8).
+  switch_.reset();
+  switch_abandoned_ = true;
+  pending_loads_.clear();
+  load_timer_.Stop();
+  FinishWorkspaceSwitchAnimation(&*browser_);
+}
+
 void WorkspaceWindowController::CheckSwitchProgress() {
-  if (!switch_ || !switch_->swapped || tab_strip_destroyed_) {
+  // Not while the new tabs are still going in: the user may have closed the
+  // old tabs by hand, but the new workspace is not complete yet.
+  if (!switch_ || !switch_->swapped || switch_->insert_job ||
+      tab_strip_destroyed_) {
     return;
   }
   const TabStripModel* model = browser_->GetTabStripModel();
@@ -682,23 +876,48 @@ void WorkspaceWindowController::RollbackSwitch() {
   TabStripModel* model = browser_->GetTabStripModel();
 
   // Re-create A's tabs that are already gone, at their old places, before
-  // closing anything, so the strip never becomes empty. (Their tab group,
-  // if any, is not re-created.)
+  // closing anything, so the strip never becomes empty. A tab goes back into
+  // its old group; a group whose tabs were all closed is re-created with the
+  // same id, title, colour and collapsed state.
+  TabGroupModel* group_model = model->group_model();
+  std::map<tab_groups::TabGroupId, std::string> recreated_groups;
   for (size_t i = 0; i < state->before.tabs.size(); ++i) {
     tabs::TabInterface* tab = state->before.handles[i].Get();
     if (tab && model->GetIndexOfTab(tab) != TabStripModel::kNoTab) {
       continue;
     }
     const WorkspaceTab& saved = state->before.tabs[i];
+    std::optional<tab_groups::TabGroupId> group;
+    if (!saved.pinned && saved.group_key && group_model &&
+        model->SupportsTabGroups() && i < state->before.live_groups.size()) {
+      group = state->before.live_groups[i];
+    }
+    if (group && !group_model->ContainsTabGroup(*group)) {
+      recreated_groups.try_emplace(*group, *saved.group_key);
+    }
     chrome::AddRestoredTab(
         &*browser_, saved.navigations,
         std::min(static_cast<int>(i), model->count()),
-        saved.current_navigation_index, std::string(), std::nullopt,
+        saved.current_navigation_index, std::string(), group,
         /*select=*/static_cast<int>(i) == state->before.active_tab_index,
         saved.pinned, base::TimeTicks(), saved.last_active,
         /*storage_namespace=*/nullptr, sessions::SerializedUserAgentOverride(),
         std::map<std::string, std::string>(), /*from_session_restore=*/false,
         std::nullopt);
+  }
+  for (const auto& [group_id, key] : recreated_groups) {
+    if (!group_model || !group_model->ContainsTabGroup(group_id)) {
+      continue;
+    }
+    for (const WorkspaceGroup& saved_group : state->before.groups) {
+      if (saved_group.key == key) {
+        model->ChangeTabGroupVisuals(
+            group_id,
+            tab_groups::TabGroupVisualData(saved_group.title, saved_group.color,
+                                           saved_group.collapsed));
+        break;
+      }
+    }
   }
   // B's tabs were restored unloaded: closing them runs no page handlers.
   for (const tabs::TabHandle& handle : state->new_tabs) {
@@ -724,11 +943,22 @@ void WorkspaceWindowController::RollbackSwitch() {
 std::vector<tabs::TabHandle> WorkspaceWindowController::InsertTabs(
     const Workspace& workspace,
     bool select_active) {
+  InsertJob job;
+  job.workspace = workspace;
+  job.select_active = select_active;
+  InsertSomeTabs(job, job.workspace.tabs.size());
+  ApplyGroupVisuals(job);
+  return std::move(job.inserted);
+}
+
+bool WorkspaceWindowController::InsertSomeTabs(InsertJob& job,
+                                               size_t max_tabs) {
   TabStripModel* model = browser_->GetTabStripModel();
-  std::map<std::string, tab_groups::TabGroupId> group_ids;
-  std::vector<tabs::TabHandle> inserted;
-  for (size_t i = 0; i < workspace.tabs.size(); ++i) {
-    const WorkspaceTab& tab = workspace.tabs[i];
+  const std::vector<WorkspaceTab>& all = job.workspace.tabs;
+  for (size_t done = 0; job.next < all.size() && done < max_tabs;
+       ++job.next, ++done) {
+    const size_t i = job.next;
+    const WorkspaceTab& tab = all[i];
     std::vector<sessions::SerializedNavigationEntry> fallback;
     const std::vector<sessions::SerializedNavigationEntry>* navigations =
         &tab.navigations;
@@ -743,13 +973,13 @@ std::vector<tabs::TabHandle> WorkspaceWindowController::InsertTabs(
     }
     std::optional<tab_groups::TabGroupId> group;
     if (tab.group_key && !tab.pinned && model->SupportsTabGroups()) {
-      group = group_ids
+      group = job.group_ids
                   .try_emplace(*tab.group_key,
                                tab_groups::TabGroupId::GenerateNew())
                   .first->second;
     }
-    const bool select =
-        select_active && static_cast<int>(i) == workspace.active_tab_index;
+    const bool select = job.select_active &&
+                        static_cast<int>(i) == job.workspace.active_tab_index;
     content::WebContents* contents = chrome::AddRestoredTab(
         &*browser_, *navigations, model->count(), navigation_index,
         /*extension_app_id=*/std::string(), group, select, tab.pinned,
@@ -762,28 +992,34 @@ std::vector<tabs::TabHandle> WorkspaceWindowController::InsertTabs(
     }
     if (tabs::TabInterface* tab_interface =
             tabs::TabInterface::MaybeGetFromContents(contents)) {
-      inserted.push_back(tab_interface->GetHandle());
+      job.inserted.push_back(tab_interface->GetHandle());
     }
   }
+  return job.next >= all.size();
+}
 
-  if (TabGroupModel* group_model = model->group_model()) {
-    std::optional<tab_groups::TabGroupId> active_group;
-    if (model->active_index() != TabStripModel::kNoTab) {
-      active_group = model->GetTabGroupForTab(model->active_index());
-    }
-    for (const WorkspaceGroup& group : workspace.groups) {
-      auto it = group_ids.find(group.key);
-      if (it == group_ids.end() || !group_model->ContainsTabGroup(it->second)) {
-        continue;
-      }
-      // Never collapse the group that holds the active tab.
-      const bool collapsed = group.collapsed && active_group != it->second;
-      model->ChangeTabGroupVisuals(
-          it->second,
-          tab_groups::TabGroupVisualData(group.title, group.color, collapsed));
-    }
+void WorkspaceWindowController::ApplyGroupVisuals(const InsertJob& job) {
+  TabStripModel* model = browser_->GetTabStripModel();
+  TabGroupModel* group_model = model->group_model();
+  if (!group_model) {
+    return;
   }
-  return inserted;
+  std::optional<tab_groups::TabGroupId> active_group;
+  if (model->active_index() != TabStripModel::kNoTab) {
+    active_group = model->GetTabGroupForTab(model->active_index());
+  }
+  for (const WorkspaceGroup& group : job.workspace.groups) {
+    auto it = job.group_ids.find(group.key);
+    if (it == job.group_ids.end() ||
+        !group_model->ContainsTabGroup(it->second)) {
+      continue;
+    }
+    // Never collapse the group that holds the active tab.
+    const bool collapsed = group.collapsed && active_group != it->second;
+    model->ChangeTabGroupVisuals(
+        it->second,
+        tab_groups::TabGroupVisualData(group.title, group.color, collapsed));
+  }
 }
 
 void WorkspaceWindowController::StartBackgroundLoading(
@@ -847,6 +1083,11 @@ void WorkspaceWindowController::OnTabGroupChanged(
 void WorkspaceWindowController::WillCloseAllTabs(
     TabStripModel* tab_strip_model) {
   if (switch_) {
+    // The window closes mid-switch: stop inserting and closing tabs and keep
+    // the journal for the next start (plan 10.8). No snapshot: the window
+    // may hold a mix of both workspaces.
+    AbandonSwitch();
+    closing_ = true;
     return;
   }
   // Last chance to save what the window holds (window close, shutdown).
@@ -859,6 +1100,15 @@ void WorkspaceWindowController::CloseAllTabsStopped(
     CloseAllStoppedReason reason) {
   if (reason == kCloseAllCanceled) {
     closing_ = false;
+    if (switch_abandoned_) {
+      // A page kept the window open: it stays in its old workspace with
+      // whatever tabs it has now; nothing was lost.
+      switch_abandoned_ = false;
+      service_->SetPendingSwitch(std::nullopt);
+      AnimateWorkspaceSwitch(&*browser_, SwitchAnimationStep::kFadeIn, true,
+                             base::DoNothing());
+      ScheduleSnapshot();
+    }
   }
 }
 

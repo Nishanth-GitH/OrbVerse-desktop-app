@@ -1,0 +1,86 @@
+{
+  "format": "orbverse.workspaces",
+  "version": 1,
+  "exported_at": "2026-12-27T10:15:00Z",
+  "app": "Orbverse 159.0.8154.112-orb1",
+  "workspaces": [
+    {
+      "id": "not-a-uuid",
+      "name": "  Reading\u0007 list \n",
+      "color": "magenta",
+      "active_tab": 1,
+      "settings": {
+        "lazy_load": "sometimes"
+      },
+      "groups": [
+        {
+          "key": "g0",
+          "title": " News ",
+          "color": "red",
+          "collapsed": true
+        },
+        {
+          "key": "g0",
+          "title": "Duplicate",
+          "color": "blue"
+        },
+        {
+          "key": "",
+          "title": "No key"
+        },
+        {
+          "key": "g1",
+          "title": "Unused"
+        },
+        {
+          "key": "g2",
+          "title": "Split",
+          "color": "purple"
+        }
+      ],
+      "tabs": [
+        {
+          "url": "https://a.example/",
+          "title": "A",
+          "group": "g0"
+        },
+        {
+          "url": "https://b.example/",
+          "title": "B"
+        },
+        {
+          "url": "https://pinned.example/",
+          "title": "Pinned late",
+          "pinned": true,
+          "group": "g0"
+        },
+        {
+          "url": "https://c.example/",
+          "title": "",
+          "group": "g2"
+        },
+        {
+          "url": "https://d.example/",
+          "title": "D",
+          "group": "g0"
+        },
+        {
+          "url": "https://e.example/",
+          "title": "E",
+          "group": "nope"
+        }
+      ]
+    },
+    {
+      "name": "",
+      "color": 7,
+      "active_tab": 99,
+      "tabs": [
+        {
+          "url": "https://x.example/",
+          "title": "X"
+        }
+      ]
+    }
+  ]
+}

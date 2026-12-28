@@ -2,9 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-// Tab-strip fade/glide for workspace switches and the switch announcement
-// (docs/WORKSPACES-PROFILES-PLAN.md 12, 13). Implements the declarations in
-// chrome/browser/orbverse/workspaces/workspace_ui_hooks.h.
+// Tab-strip fade/glide, page-area crossfade for workspace switches and the
+// switch announcement (docs/WORKSPACES-PROFILES-PLAN.md 12, 13). Implements
+// the declarations in chrome/browser/orbverse/workspaces/workspace_ui_hooks.h.
 
 #include <map>
 #include <memory>
@@ -19,7 +19,9 @@
 #include "chrome/browser/orbverse/workspaces/workspace_ui_hooks.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
-#include "chrome/browser/ui/views/tabs/tab_strip_region_view.h"  // nogncheck
+#include "chrome/browser/ui/views/frame/tab_strip_region_view.h"
+#include "chrome/browser/ui/views/tabs/tab_strip.h"
+#include "ui/base/base_window.h"
 #include "ui/compositor/layer.h"
 #include "ui/gfx/animation/animation.h"
 #include "ui/gfx/animation/tween.h"
@@ -27,8 +29,10 @@
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/animation/animation_abort_handle.h"
 #include "ui/views/animation/animation_builder.h"
+#include "ui/views/animation/animation_sequence_block.h"
 #include "ui/views/view.h"
 #include "ui/views/view_observer.h"
+#include "ui/views/view_utils.h"
 
 namespace orbverse::workspaces {
 
@@ -36,15 +40,78 @@ namespace {
 
 constexpr base::TimeDelta kFadeOutDuration = base::Milliseconds(100);
 constexpr base::TimeDelta kFadeInDuration = base::Milliseconds(180);
+// Page area: 1 -> 0.85 -> 1 over 140 ms in total (plan 12), split over the
+// two steps so the old page dims while the old tabs fade out and the new
+// page brightens while the new tabs fade in.
+constexpr base::TimeDelta kContentsHalfDuration = base::Milliseconds(70);
+constexpr float kContentsDimmedOpacity = 0.85f;
 constexpr float kGlideDistance = 8.f;
 
-// Runs the animation on one tab strip region. The region is painted to a
-// layer only while animating; the layer is removed afterwards because text on
-// a non-opaque layer loses subpixel anti-aliasing.
+// A view that is painted to a layer only while it animates. The layer is
+// removed afterwards because text on a non-opaque layer loses subpixel
+// anti-aliasing.
+class AnimatedView {
+ public:
+  AnimatedView() = default;
+  AnimatedView(const AnimatedView&) = delete;
+  AnimatedView& operator=(const AnimatedView&) = delete;
+  ~AnimatedView() = default;
+
+  void Set(views::View* view) {
+    if (view_ == view) {
+      return;
+    }
+    Reset();
+    view_ = view;
+  }
+  views::View* view() { return view_; }
+
+  ui::Layer* EnsureLayer() {
+    if (!view_) {
+      return nullptr;
+    }
+    if (!view_->layer()) {
+      view_->SetPaintToLayer();
+      view_->layer()->SetFillsBoundsOpaquely(false);
+      owns_layer_ = true;
+    }
+    return view_->layer();
+  }
+
+  // Back to the resting state: opaque, no transform, no layer of our own.
+  void Reset() {
+    if (!view_) {
+      return;
+    }
+    if (ui::Layer* layer = view_->layer()) {
+      layer->SetOpacity(1.f);
+      layer->SetTransform(gfx::Transform());
+    }
+    if (owns_layer_) {
+      view_->DestroyLayer();
+      owns_layer_ = false;
+    }
+  }
+
+  // The view is being deleted: forget it without touching it again.
+  void Forget() {
+    view_ = nullptr;
+    owns_layer_ = false;
+  }
+
+ private:
+  raw_ptr<views::View> view_ = nullptr;
+  bool owns_layer_ = false;
+};
+
+// Runs the switch animation of one window: the tab strip region (fade, glide)
+// and the page area (subtle dip in opacity). Keyed by the region view, which
+// lives as long as the window.
 class SwitchAnimator : public views::ViewObserver {
  public:
-  explicit SwitchAnimator(views::View* region) : region_(region) {
-    observation_.Observe(region);
+  explicit SwitchAnimator(views::View* region) {
+    region_.Set(region);
+    region_observation_.Observe(region);
   }
   ~SwitchAnimator() override = default;
 
@@ -70,37 +137,57 @@ class SwitchAnimator : public views::ViewObserver {
     return it == all.end() ? nullptr : it->second.get();
   }
 
-  void Run(SwitchAnimationStep step, bool forward, base::OnceClosure done) {
+  // `contents` may be null (no page-area crossfade, e.g. fullscreen).
+  void Run(SwitchAnimationStep step,
+           bool forward,
+           views::View* contents,
+           base::OnceClosure done) {
     // A second request finishes the running step first (plan 12: the
     // animation jumps to its end, input is never blocked).
     Finish();
     pending_done_ = std::move(done);
-    if (!region_->layer()) {
-      region_->SetPaintToLayer();
-      region_->layer()->SetFillsBoundsOpaquely(false);
-      owns_layer_ = true;
-    }
-    ui::Layer* layer = region_->layer();
+    SetContents(contents);
+
+    ui::Layer* layer = region_.EnsureLayer();
+    ui::Layer* contents_layer = contents_.EnsureLayer();
+
     views::AnimationBuilder builder;
     builder
         .OnEnded(base::BindOnce(&SwitchAnimator::OnStepDone,
                                 weak_factory_.GetWeakPtr(), step))
         .OnAborted(base::BindOnce(&SwitchAnimator::OnStepDone,
                                   weak_factory_.GetWeakPtr(), step));
+    // Must be taken before the first sequence block is created.
+    abort_handle_ = builder.GetAbortHandle();
     if (step == SwitchAnimationStep::kFadeOut) {
-      builder.Once()
-          .SetDuration(kFadeOutDuration)
-          .SetOpacity(layer, 0.f, gfx::Tween::EASE_OUT);
+      views::AnimationSequenceBlock& block =
+          builder.Once()
+              .SetDuration(kFadeOutDuration)
+              .SetOpacity(layer, 0.f, gfx::Tween::EASE_OUT);
+      if (contents_layer) {
+        block.At(base::TimeDelta())
+            .SetDuration(kContentsHalfDuration)
+            .SetOpacity(contents_layer, kContentsDimmedOpacity,
+                        gfx::Tween::EASE_OUT);
+      }
     } else {
+      // The new tabs were inserted while the strip was invisible; skip the
+      // per-tab insert animations so the strip doesn't ripple (plan 12).
+      StopTabStripAnimations();
       gfx::Transform start;
       start.Translate(forward ? kGlideDistance : -kGlideDistance, 0);
       layer->SetTransform(start);
-      builder.Once()
-          .SetDuration(kFadeInDuration)
-          .SetOpacity(layer, 1.f, gfx::Tween::EASE_OUT)
-          .SetTransform(layer, gfx::Transform(), gfx::Tween::EASE_OUT);
+      views::AnimationSequenceBlock& block =
+          builder.Once()
+              .SetDuration(kFadeInDuration)
+              .SetOpacity(layer, 1.f, gfx::Tween::EASE_OUT)
+              .SetTransform(layer, gfx::Transform(), gfx::Tween::EASE_OUT);
+      if (contents_layer) {
+        block.At(base::TimeDelta())
+            .SetDuration(kContentsHalfDuration)
+            .SetOpacity(contents_layer, 1.f, gfx::Tween::EASE_OUT);
+      }
     }
-    abort_handle_ = builder.GetAbortHandle();
   }
 
   // Jumps to the end state of the running step.
@@ -113,7 +200,15 @@ class SwitchAnimator : public views::ViewObserver {
 
   // views::ViewObserver:
   void OnViewIsDeleting(views::View* observed_view) override {
-    observation_.Reset();
+    if (observed_view == contents_.view()) {
+      contents_observation_.Reset();
+      contents_.Forget();
+      return;
+    }
+    region_observation_.Reset();
+    contents_observation_.Reset();
+    region_.Forget();
+    contents_.Reset();
     base::OnceClosure done = std::move(pending_done_);
     All().erase(observed_view);  // Deletes this.
     if (done) {
@@ -123,9 +218,32 @@ class SwitchAnimator : public views::ViewObserver {
   }
 
  private:
+  void SetContents(views::View* contents) {
+    if (contents_.view() == contents) {
+      return;
+    }
+    contents_observation_.Reset();
+    contents_.Set(contents);
+    if (contents) {
+      contents_observation_.Observe(contents);
+    }
+  }
+
+  void StopTabStripAnimations() {
+    auto* region = views::AsViewClass<TabStripRegionView>(region_.view());
+    if (!region) {
+      return;
+    }
+    if (auto* tab_strip =
+            views::AsViewClass<TabStrip>(region->GetTabStripView())) {
+      tab_strip->StopAnimating();
+    }
+  }
+
   void OnStepDone(SwitchAnimationStep step) {
     if (step == SwitchAnimationStep::kFadeIn) {
-      ResetLayer();
+      region_.Reset();
+      contents_.Reset();
     }
     // Posted: the callback may start the next step, and AnimationBuilder
     // callbacks must not start animations.
@@ -135,22 +253,14 @@ class SwitchAnimator : public views::ViewObserver {
     }
   }
 
-  void ResetLayer() {
-    if (ui::Layer* layer = region_->layer()) {
-      layer->SetOpacity(1.f);
-      layer->SetTransform(gfx::Transform());
-    }
-    if (owns_layer_) {
-      region_->DestroyLayer();
-      owns_layer_ = false;
-    }
-  }
-
-  raw_ptr<views::View> region_;
-  bool owns_layer_ = false;
+  AnimatedView region_;
+  AnimatedView contents_;
   base::OnceClosure pending_done_;
   std::unique_ptr<views::AnimationAbortHandle> abort_handle_;
-  base::ScopedObservation<views::View, views::ViewObserver> observation_{this};
+  base::ScopedObservation<views::View, views::ViewObserver>
+      region_observation_{this};
+  base::ScopedObservation<views::View, views::ViewObserver>
+      contents_observation_{this};
   base::WeakPtrFactory<SwitchAnimator> weak_factory_{this};
 };
 
@@ -161,6 +271,21 @@ views::View* GetTabStripRegion(BrowserWindowInterface* browser) {
   }
   views::View* region = browser_view->tab_strip_view();
   return region && region->IsDrawn() ? region : nullptr;
+}
+
+// The page area, or null when it should not dim (fullscreen video or
+// presentation: a dip there would be a visible flash).
+views::View* GetContentsArea(BrowserWindowInterface* browser) {
+  BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser);
+  if (!browser_view) {
+    return nullptr;
+  }
+  const ui::BaseWindow* window = browser->GetWindow();
+  if (window && window->IsFullscreen()) {
+    return nullptr;
+  }
+  views::View* contents = browser_view->contents_container();
+  return contents && contents->IsDrawn() ? contents : nullptr;
 }
 
 }  // namespace
@@ -183,7 +308,8 @@ void AnimateWorkspaceSwitch(BrowserWindowInterface* browser,
     std::move(done).Run();
     return;
   }
-  SwitchAnimator::GetOrCreate(region)->Run(step, forward, std::move(done));
+  SwitchAnimator::GetOrCreate(region)->Run(
+      step, forward, GetContentsArea(browser), std::move(done));
 }
 
 void FinishWorkspaceSwitchAnimation(BrowserWindowInterface* browser) {

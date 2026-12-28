@@ -948,8 +948,8 @@ Check each in the patch named.
 13. [U] `blink::IsRendererDebugURL` (or chrome equivalent) for URL filtering (W02/W10).
 14. [U] `base::TimeToValue` helper name (W02).
 15. [U] Announcement API name on `ViewAccessibility` in 159 (W08).
-16. [U] Tab strip "stop animating" API name; contents container accessor (W08).
-17. [U] Picker skips profile-type choice when `isBrowserSigninAllowed` is false; `chrome::NewIncognitoWindow` signature (P01).
+16. [V] `TabStrip::StopAnimating()` (public, no argument) and `BrowserView::contents_container()`; `TabStripRegionView` is in `chrome/browser/ui/views/frame/` (W08, checked in round 2).
+17. [V] Picker skips profile-type choice when `signInProfileCreationFlowSupported` (or `isBrowserSigninAllowed`) is false (`navigation_mixin.ts`); `chrome::NewIncognitoWindow(Profile*)` in `browser_commands.h` (P01, checked in round 2).
 18. [U] `ProfileAttributesStorage` count method and observer names; `SetLocalProfileName` (P02, P03).
 19. [U] Alt+Shift+digit vs. Windows input-language hotkey (W05).
 20. [U] `prefers-reduced-motion` follows Windows "Show animations" in Blink on Windows 11 (W09).
@@ -971,9 +971,9 @@ Verified during planning [V] (Chromium 159.0.8154.112 unless stated): `AppMenuMo
 
 ---
 
-## Implementation status (M2, first pass, 2026-12-27)
+## Implementation status (M2, first pass 2026-12-27, round 2 2026-12-28)
 
-Written against Chromium 159.0.8154.112 sources (headers fetched from the mirror) but **not compiled yet** (CI does that). `scripts/check_patches.py` applies the whole series cleanly; `scripts/test_patch_tooling.py` passes. Pinned tabs are per workspace (owner decision 19.1).
+Written against Chromium 159.0.8154.112 sources (headers fetched from the mirror) but **not compiled yet** (CI does that). `scripts/check_patches.py` applies the whole series cleanly; `python3 -m unittest discover -s scripts -p 'test_*.py'` passes (includes the workspaces validator mirror). Pinned tabs are per workspace (owner decision 19.1).
 
 ### Patches (`patches/series`, after the adblock block)
 
@@ -985,9 +985,12 @@ Written against Chromium 159.0.8154.112 sources (headers fetched from the mirror
 | `workspaces/0004-window-controller-session.patch` | W04 | `browser_window_features.{h,cc}`, `browser_window/internal/BUILD.gn`, `session_service_base.cc`, `session_restore.cc`, `sessions/BUILD.gn` |
 | `workspaces/0005-webui-page.patch` | W09 (+W10 in `src-overlay`) | `webui_url_constants.{h,cc}`, `chrome_web_ui_configs.cc`, `ui/webui/BUILD.gn`, `chrome_browser_interface_binders_webui_parts_desktop.cc`, `chrome/browser/BUILD.gn`, `resources/BUILD.gn`, `chrome_paks.gni`, `resource_ids.spec` (5430, +20) |
 | `profiles/0001-local-only-picker.patch` | P01 (part) | `profile_picker_ui.cc` |
+| `workspaces/0006-tab-restore-rebind.patch` | 6.5 (round 2) | `browser_live_tab_context.cc` (window extra data out on close, back to the controller on reopen), `chrome/browser/ui/BUILD.gn` |
 | `profiles/0002-profiles-page.patch` | P03 | same registration files as workspaces/0005, grit ids 5450 (+20) |
+| `profiles/0003-picker-restyle-private-window.patch` | P01 rest (round 2) | `profile_picker_handler.{h,cc}` ("orbverseLaunchPrivateWindow", "orbLastUsed"), `profile_picker_ui.cc` (string), `webui/signin/BUILD.gn`, picker `profile_picker_main_view.{ts,html.ts,css}`, `profile_card.{html.ts,css}`, `manage_profiles_browser_proxy.ts` |
+| `profiles/0004-avatar-button-default.patch` | P04 (round 2) | `toolbar_view.cc` |
 
-New files (`src-overlay/`): `chrome/app/orbverse_workspaces_strings.grdp`; `chrome/browser/orbverse/workspaces/` (`:core` = model, JSON codec, store, service, factory, prefs; `:workspaces` = window controller, commands, UI hooks; `:unit_tests`); `chrome/browser/ui/views/orbverse/workspaces/` (switch animation, name card, Workspaces/Profiles submenus); `chrome/browser/ui/webui/orbverse/{workspaces,profiles}/` and `chrome/browser/resources/orbverse/{workspaces,profiles}/`.
+New files (`src-overlay/`): `chrome/app/orbverse_workspaces_strings.grdp`; `chrome/browser/orbverse/workspaces/` (`:core` = model, JSON codec, store, service, factory, prefs; `:workspaces` = window controller, commands, UI hooks; `:unit_tests`); `chrome/browser/ui/views/orbverse/workspaces/` (switch animation, name card, crash-recovery message, Workspaces/Profiles submenus); `chrome/browser/ui/webui/orbverse/{workspaces,profiles}/` and `chrome/browser/resources/orbverse/{workspaces,profiles}/`.
 
 ### Deviations from the plan
 
@@ -1004,23 +1007,34 @@ New files (`src-overlay/`): `chrome/app/orbverse_workspaces_strings.grdp`; `chro
 
 W01–W10, P01 (sign-in off, Guest off, strings), P02 (submenu model in the views target), P03. Crash journal written before every switch and cleared at the next start (W11 part); first-run "Home" from the first window (W11). Lazy loading (restored unloaded tabs; when off, 3 tabs every 300 ms). Animations: tab-strip fade 100 ms / fade-in + 8 px glide 180 ms on a temporary layer, skipped when `ShouldRenderRichAnimation()` is false or reduced motion is on; page rows/messages with CSS transitions and `prefers-reduced-motion`. Accessibility: menu accessible names "Home, 5 tabs", polite announcements after switch/rollback, list semantics, `aria-current`, labelled toggles, `role=status` messages, Alt+Shift+Up/Down reorder, F2 rename.
 
+Round 2 (2026-12-28):
+- **P01 rest** (`profiles/0003`): picker restyled to `ProfilePicker.png` (400-wide card, `pop`, radius 18, initials avatars on the nine group hues, two-line rows with "Last used today / yesterday / N days ago / date", Lucide icons, switch only, 180 ms card fade, reduced-motion and forced-colours rules). "Private window" row → `ProfilePickerHandler::HandleLaunchPrivateWindow` loads the last used (or first unlocked) profile and calls `chrome::NewIncognitoWindow` (`chrome::NewEmptyWindow` when `IncognitoModePrefs::IsIncognitoAllowed` is false), then hides the picker. [V 17]: the profile-type choice step is skipped — `navigation_mixin.ts` goes straight to `LOCAL_PROFILE_CUSTOMIZATION` when `signInProfileCreationFlowSupported` is false (profiles/0001). Renaming and the card menu are hidden in the picker (they live on `orbverse://profiles`).
+- **P04** (`profiles/0004`): regular windows hide the toolbar profile button while there is one profile; `--show-avatar-button` still wins.
+- **Crash recovery** (10.1): the restored window that may have been switching is held (no snapshots, no switches) until `ResolvePendingSwitch()` runs 1 s after startup, once per profile; it binds the window to the workspace whose saved tabs it overlaps most (URL multiset; ties keep the old binding), clears the journal and shows the browser message under the menu button ("Orbverse closed while switching workspaces" / "Home and Work are saved." / OK) via `ShowWorkspaceRecoveredMessage()` (DialogModel bubble on `AppMenuControl::GetAnchor()`).
+- **Rollback re-creates tab groups**: closed tabs go back into their old group id; a group whose tabs were all closed comes back with its title, colour and collapsed state.
+- **Batched insertion** (10.7): more than 100 tabs → 50 per task while the strip is faded out; the switch cannot finish before the last batch. A window that starts closing mid-switch abandons the switch (journal kept); if a page cancels the close, the window stays in its old workspace.
+- **Animations** (12): page-area crossfade 1 → 0.85 → 1 (70 ms each way, not in fullscreen); `TabStrip::StopAnimating()` before the fade-in so bulk inserts don't ripple. Fixed: `tab_strip_region_view.h` is in `ui/views/frame/` in 159; the abort handle is now taken before the first sequence block.
+- **Ctrl+Shift+T on a closed window** (6.5, `workspaces/0006`): the workspace id travels in the closed-window entry's extra data and rebinds the reopened window when no other window shows the workspace.
+- **Validator mirror** (16.2): `scripts/validate_workspaces_json.py` + `scripts/test_validate_workspaces_json.py`, fixtures and hand-worked expectations in `scripts/testdata/workspaces/` (16 files). It also fails when the C++ limits, colour names or debug hosts change without the mirror.
+- **Normalize() fix**: the active tab now follows its tab when pinned tabs are moved first (imports listing a pinned tab after the active one activated the wrong tab); new C++ unit test.
+- **Docs**: `docs/TESTING.md` (cheap checks, smoke-test steps 16.3, manual checklist 16.4 incl. round-2 items).
+
 ### Remaining
 
 1. Compile in CI and fix what the compiler finds (see hotspots below).
-2. P01 rest: picker restyle (400-wide card, initials avatars), "Private window" row (`HandleLaunchPrivateWindow`), confirm that the profile-type choice step is skipped when sign-in is off [U 17].
-3. P04 (avatar button default) not started (optional).
-4. Crash-journal message under the menu button (10.1) and URL-overlap rebinding after a crash; the journal is only cleared.
-5. Re-creating tab groups on rollback (re-created tabs come back ungrouped); tabs whose unload dialog is still open when another page cancels may close later.
-6. Tab-strip "stop animating" during bulk insert and the page-area crossfade (12) are not done; insertion of >100 tabs is not batched (10.7).
-7. TabRestoreService window reopen (Ctrl+Shift+T on a closed window) does not rebind; the window comes back unsaved.
-8. Python mirror of the import validator and JSON fixtures (16.2), smoke-test steps (16.3), manual checklist in `docs/TESTING.md`.
-9. Owner questions still open (defaults kept): shortcuts off (19.2), "Ask before closing" = confirm delete (19.3), new windows start unsaved (19.4), Clear browsing data keeps workspaces (19.5), Guest removed from the picker and menu (19.6).
+2. `scripts/smoke_test.py` itself does not exist yet (PLAN 9.2, other lane); the M2 steps are written in `docs/TESTING.md` 2.1. Export/import are manual (no test-only path switch).
+3. Opening a workspace in a **new** window (`LoadIntoEmptyWindow`) inserts all tabs at once (not batched).
+4. Tabs whose unload dialog is still open when another page cancels may still close later (rollback only re-creates what is already gone at that moment).
+5. The profile button does not appear in already open windows when a second profile is added (decided when the toolbar is built).
+6. The C++ unit tests do not read the JSON fixtures (they are outside the Chromium tree); the fixtures are checked by the Python mirror only.
+7. Owner questions still open (defaults kept): shortcuts off (19.2), "Ask before closing" = confirm delete (19.3), new windows start unsaved (19.4), Clear browsing data keeps workspaces (19.5), Guest removed from the picker and menu, initials avatars (19.6).
 
 ### Compile-risk hotspots
 
-- **GN cycles / missing deps:** `//chrome/browser/orbverse/workspaces` is depended on by `browser_window/internal`, `sessions:impl`, `browser_command_controller_impl` and `profiles_extra_parts_impl`, and itself depends only on header targets (`ui:browser_tabrestore`, `ui/tabs:tab_strip`, `ui/browser_window:create_browser_window`, `sessions`, `primitives`). Some includes are `// nogncheck` without a dep (`app_menu_model.h`, `tab_strip_region_view.h`, `profile_picker.h`, `profile_helper.h`).
+- **GN cycles / missing deps:** `//chrome/browser/orbverse/workspaces` is depended on by `browser_window/internal`, `sessions:impl`, `browser_command_controller_impl` and `profiles_extra_parts_impl`, and itself depends only on header targets (`ui:browser_tabrestore`, `ui/tabs:tab_strip`, `ui/browser_window:create_browser_window`, `sessions`, `primitives`). Some includes are `// nogncheck` without a dep (`app_menu_model.h`, `profile_picker.h`, `profile_helper.h`).
 - **WebUI/grit:** `build_webui` with `grd_prefix` `orbverse_workspaces`/`orbverse_profiles` must produce `chrome/grit/orbverse_*_resources{,_map}.h`, `kOrbverse*Resources`, `IDR_ORBVERSE_*_*_HTML` and `orbverse_*_resources.pak`; resource ids 5430/5450 assume nothing else was added after 5370 (re-run `tools/grit/grit/tool/update_resource_ids` if grit complains). The TS assumes the classic mojo bindings (`PageCallbackRouter`, `PageHandlerRemote`, `PageHandlerFactory.getRemote()`) and `accessor` Lit properties.
 - **APIs:** `chrome::AddRestoredTab` (15 args), `TabStripModel::CloseWebContents/ChangeTabGroupVisuals/GetIndexOfTab`, `WebContentsObserver::BeforeUnloadFired`, `CreateBrowserWindow(params, callback)`, `ToolbarButtonProvider::From/GetBubbleAnchor`, `BubbleDialogModelHost`, `views::AnimationBuilder` with layer targets, `SelectFileDialog` + `ChromeSelectFilePolicy` (`chrome/browser/ui/select_file_policy/`), `base::DictValue/ListValue` (no `Value::Dict` in 159), `ProfileAttributesStorageObserver`, `webui::DeleteProfileAtPath`.
+- **Round 2:** `browser_live_tab_context_impl` now depends on `//chrome/browser/orbverse/workspaces`; `webui/signin:profile_impl` on `//chrome/browser/prefs`, `//chrome/browser/ui:browser_commands`, `//base:i18n`; the views target on `//chrome/browser/ui/views/frame`, `ui/views/tabs:tab_strip`, `ui/views/toolbar:app_menu_control` (check for cycles first if GN complains). APIs: `ProfileManager::LoadProfileByPath`, `GetLastUsedProfileDir`, `IncognitoModePrefs::IsIncognitoAllowed`, `chrome::NewIncognitoWindow/NewEmptyWindow`, `ProfilePicker::Hide`, `base::TimeFormatShortDate`, `AppMenuControl::GetAnchor`, `views::AsViewClass<TabStripRegionView/TabStrip>`, `TabStrip::StopAnimating`, `BrowserView::contents_container`, `AnimationSequenceBlock::At`. Picker TS: `orbLastUsed?` is optional so test proxies and `createDummyProfileState` still type-check; the new row uses `chrome.send` directly (no proxy interface change).
 - **Behaviour to verify on Windows:** Alt+Shift+digit vs. the input-language hotkey [U 19]; disabled accelerators reaching pages; `UnloadWatcher` rollback; bulk restore of hundreds of tabs.
 
 ### Merge notes
@@ -1028,3 +1042,4 @@ W01–W10, P01 (sign-in off, Guest off, strings), P02 (submenu model in the view
 - Series blocks `# orbverse/workspaces` and `# orbverse/profiles` are appended after `# orbverse/adblock`. Shared files with other lanes: `generated_resources.grd` (security/0006, ui/0005), `chrome/browser/BUILD.gn` (security, adblock), `chrome_command_ids.h`. Hunks are small; re-run `check_patches.py` after merging.
 - `workspace_commands.cc` uses `chrome::kChromeUIOrbverseProfilesURL` from profiles/0002, so both blocks must stay together.
 - Other Orbverse features should take command ids from 55000–55099 and grit ids outside 5430–5469.
+- Round 2: `orbverse/workspaces/0006` follows 0005; `orbverse/profiles/0003` and `0004` follow 0002. `profiles/0004` edits the `toolbar_view.cc` hunk of ungoogled's `add-flag-to-show-avatar-button.patch` (context also overlaps `omnibox/0001`, which comes earlier in the series). `profiles/0003` is the only Orbverse patch on the picker files. New strings are in `src-overlay/chrome/app/orbverse_workspaces_strings.grdp` (this lane's file). `docs/TESTING.md` is new; other areas should add their own sections.
