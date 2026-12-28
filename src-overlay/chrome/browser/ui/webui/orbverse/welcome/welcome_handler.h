@@ -19,7 +19,11 @@ namespace orbverse::welcome {
 //   makeDefault() -> opens Windows Settings (the system decides; Orbverse can
 //       never set itself as default), resolves with the state once the user
 //       is back or Settings reported a change;
-//   startBrowsing() -> replaces the page with a new tab page.
+//   startBrowsing() -> replaces the page with a new tab page;
+//   getAdblockEnabled() -> bool, setAdblockEnabled(bool): the "Block ads and
+//       trackers" row, the ad blocker's global switch (local state
+//       orbverse.adblock.enabled, the same pref as Settings, Privacy, Ad
+//       blocker; docs/ADBLOCK-PLAN.md 4.1).
 // Pressing "Make default" here uses up the later one-time startup bubble
 // (chrome/browser/orbverse/default_browser/prompt_policy.h).
 class WelcomeHandler : public content::WebUIMessageHandler {
@@ -37,6 +41,8 @@ class WelcomeHandler : public content::WebUIMessageHandler {
   void HandleGetDefaultBrowserState(const base::ListValue& args);
   void HandleMakeDefault(const base::ListValue& args);
   void HandleStartBrowsing(const base::ListValue& args);
+  void HandleGetAdblockEnabled(const base::ListValue& args);
+  void HandleSetAdblockEnabled(const base::ListValue& args);
 
   void OnDefaultBrowserState(std::string callback_id,
                              shell_integration::DefaultWebClientState state);

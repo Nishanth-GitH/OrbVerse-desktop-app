@@ -63,6 +63,11 @@ section {
   color: var(--orb-dim);
 }
 
+/* A second line that is there from the start: no fade. */
+.secondary.static {
+  animation: none;
+}
+
 .done {
   align-items: center;
   animation: fade-in 150ms ease-out;

@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/webui/orbverse/speed_report/speed_report_ui.h"
 
 #include <memory>
+#include <utility>
 
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/webui/orbverse/speed_report/speed_report_handler.h"
@@ -34,7 +35,7 @@ bool SpeedReportUIConfig::IsWebUIEnabled(
 }
 
 SpeedReportUI::SpeedReportUI(content::WebUI* web_ui)
-    : content::WebUIController(web_ui) {
+    : ui::MojoWebUIController(web_ui, /*enable_chrome_send=*/false) {
   Profile* const profile = Profile::FromWebUI(web_ui);
   content::WebUIDataSource* source = content::WebUIDataSource::CreateAndAdd(
       web_ui->GetWebContents()->GetBrowserContext(),
@@ -72,15 +73,44 @@ SpeedReportUI::SpeedReportUI(content::WebUI* web_ui)
       {"adblockTrackers", IDS_ORB_SPEED_REPORT_ADBLOCK_TRACKERS},
       {"adblockCookies", IDS_ORB_SPEED_REPORT_ADBLOCK_COOKIES},
       {"adblockUnavailable", IDS_ORB_SPEED_REPORT_ADBLOCK_UNAVAILABLE},
+      {"processesTitle", IDS_ORB_SPEED_REPORT_PROCESSES_TITLE},
+      {"processBrowser", IDS_ORB_SPEED_REPORT_PROCESS_BROWSER},
+      {"processGpu", IDS_ORB_SPEED_REPORT_PROCESS_GPU},
+      {"processHelpers", IDS_ORB_SPEED_REPORT_PROCESS_HELPERS},
+      {"settingsTitle", IDS_ORB_SPEED_REPORT_SETTINGS_TITLE},
+      {"settingsManaged", IDS_ORB_SPEED_REPORT_SETTINGS_MANAGED},
+      {"memorySaver", IDS_ORB_SPEED_REPORT_MEMORY_SAVER},
+      {"energySaver", IDS_ORB_SPEED_REPORT_ENERGY_SAVER},
+      {"preload", IDS_ORB_SPEED_REPORT_PRELOAD},
+      {"keptAwakeCount", IDS_ORB_SPEED_REPORT_KEPT_AWAKE_COUNT},
+      {"valueOff", IDS_ORB_SPEED_REPORT_VALUE_OFF},
+      {"memorySaverLater", IDS_ORB_SPEED_REPORT_MEMORY_SAVER_LATER},
+      {"memorySaverBalanced", IDS_ORB_SPEED_REPORT_MEMORY_SAVER_BALANCED},
+      {"memorySaverSooner", IDS_ORB_SPEED_REPORT_MEMORY_SAVER_SOONER},
+      {"energySaverBatteryLow", IDS_ORB_SPEED_REPORT_ENERGY_SAVER_BATTERY_LOW},
+      {"energySaverUnplugged", IDS_ORB_SPEED_REPORT_ENERGY_SAVER_UNPLUGGED},
+      {"energySaverAlways", IDS_ORB_SPEED_REPORT_ENERGY_SAVER_ALWAYS},
+      {"preloadStandard", IDS_ORB_SPEED_REPORT_PRELOAD_STANDARD},
+      {"preloadExtended", IDS_ORB_SPEED_REPORT_PRELOAD_EXTENDED},
   };
   source->AddLocalizedStrings(kStrings);
   source->AddBoolean("isRegularProfile", profile->IsRegularProfile());
-
-  web_ui->AddMessageHandler(std::make_unique<SpeedReportHandler>(profile));
 }
 
 SpeedReportUI::~SpeedReportUI() = default;
 
 WEB_UI_CONTROLLER_TYPE_IMPL(SpeedReportUI)
+
+void SpeedReportUI::BindInterface(
+    mojo::PendingReceiver<mojom::PageHandlerFactory> receiver) {
+  page_factory_receiver_.reset();
+  page_factory_receiver_.Bind(std::move(receiver));
+}
+
+void SpeedReportUI::CreatePageHandler(
+    mojo::PendingReceiver<mojom::PageHandler> receiver) {
+  page_handler_ = std::make_unique<SpeedReportPageHandler>(
+      std::move(receiver), Profile::FromWebUI(web_ui()));
+}
 
 }  // namespace orbverse::speed_report

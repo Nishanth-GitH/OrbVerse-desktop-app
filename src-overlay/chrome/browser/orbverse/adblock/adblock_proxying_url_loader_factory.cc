@@ -5,6 +5,7 @@
 #include "chrome/browser/orbverse/adblock/adblock_proxying_url_loader_factory.h"
 
 #include <algorithm>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -13,6 +14,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/string_util.h"
+#include "chrome/browser/orbverse/adblock/adblock_cname_resolver.h"
 #include "chrome/browser/orbverse/adblock/adblock_service.h"
 #include "chrome/browser/orbverse/adblock/adblock_site_settings.h"
 #include "chrome/browser/orbverse/adblock/adblock_tab_helper.h"
@@ -21,12 +23,16 @@
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/network_service_instance.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/storage_partition.h"
 #include "content/public/browser/web_contents.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/self_owned_receiver.h"
 #include "mojo/public/cpp/system/data_pipe.h"
 #include "net/base/data_url.h"
+#include "net/base/isolation_info.h"
 #include "net/base/net_errors.h"
+#include "net/base/network_anonymization_key.h"
+#include "net/base/schemeful_site.h"
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
 #include "net/http/http_response_headers.h"
 #include "net/http/http_status_code.h"
@@ -544,6 +550,13 @@ void AdblockProxyingURLLoaderFactory::CreateLoaderAndStart(
       net::registry_controlled_domains::INCLUDE_PRIVATE_REGISTRIES);
   pending->host = info.host;
 
+  // CNAME uncloaking for first-party subdomains (adblock_cname_resolver.h):
+  // never waits; adds the known hidden names of the host to this check.
+  if (ads_blocked_on_site && !info.third_party &&
+      info.host != info.source_host && !url.HostIsIPAddress()) {
+    AddCnameAliases(request, top_url, info);
+  }
+
   const bool aggressive =
       UseAggressive(profile_.get(), top_url, service->GlobalMode());
   const uint64_t id = next_id_++;
@@ -552,6 +565,38 @@ void AdblockProxyingURLLoaderFactory::CreateLoaderAndStart(
       info, aggressive,
       base::BindOnce(&AdblockProxyingURLLoaderFactory::OnChecked,
                      weak_factory_.GetWeakPtr(), id, ads_blocked_on_site));
+}
+
+void AdblockProxyingURLLoaderFactory::AddCnameAliases(
+    const network::ResourceRequest& request,
+    const GURL& top_url,
+    RequestInfo& info) {
+  AdblockCnameResolver* resolver =
+      AdblockCnameResolver::GetForProfile(profile_.get());
+  if (!resolver) {
+    return;
+  }
+  // The key the request's own DNS resolution uses: the request's isolation
+  // info, else the frame's subresource isolation info, else the page's site.
+  std::optional<net::NetworkAnonymizationKey> key;
+  if (request.trusted_params &&
+      !request.trusted_params->isolation_info.IsEmpty()) {
+    key = request.trusted_params->isolation_info.network_anonymization_key();
+  } else if (content::RenderFrameHost* rfh =
+                 content::RenderFrameHost::FromID(frame_id_)) {
+    // Frames in other storage partitions (<webview>, isolated apps) resolve
+    // through another NetworkContext; a lookup there could not share the
+    // request's DNS job, so they are left out.
+    if (rfh->GetStoragePartition() !=
+        profile_->GetDefaultStoragePartition()) {
+      return;
+    }
+    key = rfh->GetIsolationInfoForSubresources().network_anonymization_key();
+  } else {
+    key = net::NetworkAnonymizationKey::CreateSameSite(
+        net::SchemefulSite(top_url));
+  }
+  info.cname_aliases = resolver->GetAliases(request.url, *key);
 }
 
 void AdblockProxyingURLLoaderFactory::OnChecked(uint64_t id,

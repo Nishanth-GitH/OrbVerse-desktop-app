@@ -32,6 +32,14 @@ enum class Category : int {
   kHarmful = 3,
 };
 
+// A name the request's host is a CNAME of (CNAME uncloaking,
+// chrome/browser/orbverse/adblock/adblock_cname_resolver.h): the request URL
+// with the host replaced, checked as a third-party request.
+struct CnameAlias {
+  std::string url;
+  std::string host;
+};
+
 // One network request, as the browser sees it.
 struct RequestInfo {
   RequestInfo();
@@ -48,6 +56,9 @@ struct RequestInfo {
   // Lower-case HTTP method.
   std::string method = "get";
   bool third_party = false;
+  // Hidden names of `host` (first-party subdomains only; empty if none or
+  // not known yet). Checked only if the request itself matched nothing.
+  std::vector<CnameAlias> cname_aliases;
 };
 
 // Engine decision for one request.
@@ -78,6 +89,8 @@ struct CheckResult {
   // The list is a security (phishing / malware) list: it still applies when
   // the user turned ads off for the site (docs/SECURITY-SPEED-PLAN.md 12.3).
   bool security = false;
+  // The block came from a CNAME alias of the host, not from the host.
+  bool cname = false;
   Category category = Category::kAd;
 };
 

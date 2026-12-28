@@ -5,9 +5,16 @@
 # chrome://speed-report (orbverse://speed-report once the orbverse:// alias
 # lands): the local-only Speed report, docs/SPEED-PLAN.md 8. Everything it
 # shows is read in the browser process; nothing is sent anywhere. Wired in by
-# patch speed/0011. chrome.send (WebUIMessageHandler), no mojom.
+# patch speed/0011; Mojo (speed_report.mojom) since speed/0013.
+
+import("//mojo/public/tools/bindings/mojom.gni")
 
 assert(!is_android)
+
+mojom("mojo_bindings") {
+  sources = [ "speed_report.mojom" ]
+  webui_module_path = "/"
+}
 
 source_set("speed_report") {
   sources = [
@@ -17,14 +24,19 @@ source_set("speed_report") {
     "speed_report_ui.h",
   ]
   public_deps = [
+    ":mojo_bindings",
+    "//components/performance_manager",
     "//content/public/browser",
+    "//mojo/public/cpp/bindings",
     "//ui/webui",
   ]
   deps = [
     "//base",
     "//chrome/app:generated_resources",
+    "//chrome/browser:browser_process",
     "//chrome/browser/orbverse/adblock",
     "//chrome/browser/orbverse/speed:keep_awake",
+    "//chrome/browser/preloading:prefs",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/resources/orbverse/speed_report:resources",
     "//chrome/browser/ui/browser_window",
@@ -32,9 +44,9 @@ source_set("speed_report") {
     "//chrome/browser/ui/tabs",
     "//chrome/browser/ui/tabs:tab_strip",
     "//chrome/common",
-    "//components/performance_manager",
     "//components/prefs",
     "//components/tabs:public",
+    "//content/public/common",
     "//ui/base",
     "//url",
   ]

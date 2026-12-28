@@ -8,6 +8,7 @@
 
 import '/strings.m.js';
 import 'chrome://resources/cr_elements/cr_button/cr_button.js';
+import 'chrome://resources/cr_elements/cr_toggle/cr_toggle.js';
 
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
@@ -35,12 +36,15 @@ export class WelcomeAppElement extends CrLitElement {
       canBeDefault_: {type: Boolean},
       isDefault_: {type: Boolean},
       settingsOpened_: {type: Boolean},
+      adblockEnabled_: {type: Boolean},
     };
   }
 
   protected accessor canBeDefault_: boolean = false;
   protected accessor isDefault_: boolean = false;
   protected accessor settingsOpened_: boolean = false;
+  // On by default (docs/ADBLOCK-PLAN.md 4.1); read from the pref on load.
+  protected accessor adblockEnabled_: boolean = true;
 
   private proxy_: WelcomeBrowserProxy = WelcomeBrowserProxyImpl.getInstance();
   // Coming back from Windows Settings focuses the window again.
@@ -50,6 +54,9 @@ export class WelcomeAppElement extends CrLitElement {
     super.connectedCallback();
     window.addEventListener('focus', this.onWindowFocus_);
     this.refresh_();
+    this.proxy_.getAdblockEnabled().then(enabled => {
+      this.adblockEnabled_ = enabled;
+    });
   }
 
   override disconnectedCallback() {
@@ -76,6 +83,11 @@ export class WelcomeAppElement extends CrLitElement {
   protected async onMakeDefaultClick_() {
     this.settingsOpened_ = true;
     this.applyState_(await this.proxy_.makeDefault());
+  }
+
+  protected onAdblockChange_(e: CustomEvent<boolean>) {
+    this.adblockEnabled_ = e.detail;
+    this.proxy_.setAdblockEnabled(e.detail);
   }
 
   protected onStartBrowsingClick_() {

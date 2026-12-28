@@ -48,6 +48,8 @@ WelcomeUI::WelcomeUI(content::WebUI* web_ui)
       {"isDefault", IDS_ORB_WELCOME_IS_DEFAULT},
       {"settingsOpened", IDS_ORB_WELCOME_SETTINGS_OPENED},
       {"startBrowsing", IDS_ORB_WELCOME_START_BROWSING},
+      {"adblock", IDS_ORB_WELCOME_ADBLOCK},
+      {"adblockSublabel", IDS_ORB_WELCOME_ADBLOCK_SUBLABEL},
   };
   source->AddLocalizedStrings(kStrings);
 

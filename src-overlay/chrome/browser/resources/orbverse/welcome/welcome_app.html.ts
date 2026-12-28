@@ -11,9 +11,9 @@ export function getHtml(this: WelcomeAppElement) {
   return html`<!--_html_template_start_-->
 <main>
   <h1>${this.i18n_('title')}</h1>
-  <section ?hidden="${!this.canBeDefault_}">
+  <section>
     <h2>${this.i18n_('makeItYours')}</h2>
-    <div class="row">
+    <div class="row" ?hidden="${!this.canBeDefault_}">
       <div class="text">
         <span>${this.i18n_('defaultBrowser')}</span>
         <span class="secondary" id="settingsOpened"
@@ -33,6 +33,17 @@ export function getHtml(this: WelcomeAppElement) {
           @click="${this.onMakeDefaultClick_}">
         ${this.i18n_('makeDefault')}
       </cr-button>
+    </div>
+    <!-- docs/ADBLOCK-PLAN.md 4.1: "Block ads and trackers", already on. -->
+    <div class="row">
+      <div class="text">
+        <span id="adblockLabel">${this.i18n_('adblock')}</span>
+        <span class="secondary static">${this.i18n_('adblockSublabel')}</span>
+      </div>
+      <cr-toggle id="adblockToggle" aria-labelledby="adblockLabel"
+          ?checked="${this.adblockEnabled_}"
+          @change="${this.onAdblockChange_}">
+      </cr-toggle>
     </div>
   </section>
   <footer>

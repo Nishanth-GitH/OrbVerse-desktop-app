@@ -5,40 +5,49 @@
 #ifndef CHROME_BROWSER_UI_WEBUI_ORBVERSE_SPEED_REPORT_SPEED_REPORT_HANDLER_H_
 #define CHROME_BROWSER_UI_WEBUI_ORBVERSE_SPEED_REPORT_SPEED_REPORT_HANDLER_H_
 
+#include <memory>
+#include <string>
+
 #include "base/memory/raw_ptr.h"
-#include "base/values.h"
-#include "content/public/browser/web_ui_message_handler.h"
+#include "chrome/browser/ui/webui/orbverse/speed_report/speed_report.mojom.h"
+#include "components/performance_manager/public/decorators/process_metrics_decorator.h"
+#include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "mojo/public/cpp/bindings/receiver.h"
 
 class Profile;
 
 namespace orbverse::speed_report {
 
-// Messages from chrome://speed-report (all sendWithPromise):
-//   getSpeedReport()               -> resolves with the report dictionary
-//   refreshTabMemory()             -> asks for fresh per-tab memory numbers
-//   setKeepAwake(host, keepAwake)  -> edits the "Keep these sites awake"
-//                                     list (orbverse/speed/keep_awake.h)
-// Only tabs of this page's own profile are listed (a private window's report
-// shows private tabs, a normal window's report never does).
-class SpeedReportHandler : public content::WebUIMessageHandler {
+// Browser side of chrome://speed-report (Mojo, speed_report.mojom). Only
+// tabs of this page's own profile are listed (a private window's report
+// shows private tabs, a normal window's report never does). While the page
+// is open it holds a process metrics interest token, so the performance
+// manager keeps the browser/GPU/helper process memory fresh; nothing is
+// measured once the page is closed.
+class SpeedReportPageHandler : public mojom::PageHandler {
  public:
-  explicit SpeedReportHandler(Profile* profile);
-  SpeedReportHandler(const SpeedReportHandler&) = delete;
-  SpeedReportHandler& operator=(const SpeedReportHandler&) = delete;
-  ~SpeedReportHandler() override;
+  SpeedReportPageHandler(mojo::PendingReceiver<mojom::PageHandler> receiver,
+                         Profile* profile);
+  SpeedReportPageHandler(const SpeedReportPageHandler&) = delete;
+  SpeedReportPageHandler& operator=(const SpeedReportPageHandler&) = delete;
+  ~SpeedReportPageHandler() override;
 
-  // content::WebUIMessageHandler:
-  void RegisterMessages() override;
+  // mojom::PageHandler:
+  void GetReport(GetReportCallback callback) override;
+  void RefreshMemory() override;
+  void SetKeepAwake(const std::string& host,
+                    bool keep_awake,
+                    SetKeepAwakeCallback callback) override;
 
   // Exposed for tests.
-  base::DictValue BuildReport();
+  mojom::ReportPtr BuildReport();
 
  private:
-  void HandleGetSpeedReport(const base::ListValue& args);
-  void HandleRefreshTabMemory(const base::ListValue& args);
-  void HandleSetKeepAwake(const base::ListValue& args);
-
   raw_ptr<Profile> profile_;
+  std::unique_ptr<performance_manager::ProcessMetricsDecorator::
+                      ScopedMetricsInterestToken>
+      metrics_interest_;
+  mojo::Receiver<mojom::PageHandler> receiver_;
 };
 
 }  // namespace orbverse::speed_report

@@ -32,6 +32,7 @@ source_set("welcome") {
     "//chrome/browser/resources/orbverse/welcome:resources",
     "//chrome/common",
     "//chrome/common:constants",
+    "//components/orbverse_adblock/core",
     "//components/prefs",
     "//ui/base",
     "//url",

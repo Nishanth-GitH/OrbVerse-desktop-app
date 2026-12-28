@@ -1421,15 +1421,15 @@ isolation untouched).
 
 ### Remaining (not done here)
 
-- **speed/0006 page-info part**: the "Sleeping: Allowed / Never" switch in the
-  site info bubble (the tab menu part is speed/0008). Page info views are
-  shared with the security/UI plans; uses the same `keep_awake.h` helper.
-- **speed/0010 extras** not in the first page: "Settings that affect speed"
-  section, startup history across sessions (would need an
-  `orbverse.speed.*` pref), memory of the browser/GPU processes (needs a
-  performance-manager graph query), "Memory freed today" (only "now" is
-  shown). A design picture for the page and for the "Keep these sites awake"
-  list (`SpeedReport`, `SettingsPerformanceSites`) is still to be drawn.
+- ~~speed/0006 page-info part~~: done in round 3 (speed/0012, "Keep this
+  site awake" switch in the lock-icon bubble).
+- **speed/0010 extras** still open after round 3: startup history across
+  sessions (needs an `orbverse.speed.*` local-state pref registered in
+  `browser_prefs.cc` and a record at startup, not only when the page is
+  open), "Memory freed today" (only "now" is shown). Done in round 3:
+  "Settings that affect speed", browser/GPU/helper process memory. A design
+  picture for the page and for the "Keep these sites awake" list
+  (`SpeedReport`, `SettingsPerformanceSites`) is still to be drawn.
 - **Hover card for urgent discards**: "Sleeping." only shows for tabs memory
   saver put to sleep (upstream condition); tabs discarded under real memory
   pressure are faded but have no hover line.
@@ -1526,6 +1526,7 @@ isolation untouched).
   chrome.send (`sendWithPromise`); build_webui's `enable_no_chrome_send`
   lint only runs in the `:lint` group, which the relay (`ninja chrome
   chromedriver`) does not build. Grit: 5 resources in a 10-id range.
+  (Round 3: the page is on Mojo now and ESLint runs; see "Round 3".)
 
 ### Merge notes
 
@@ -1553,3 +1554,72 @@ isolation untouched).
   appends patches after ours, re-run `scripts/check_patches.py`.
 - `scripts/gen_workflow.py` now writes two files; a branch that edits the
   generator must keep `BENCH` and regenerate both.
+
+### Round 3 (2026-12-28): page-info switch, Speed report on Mojo, extras
+
+Not compiled yet. `scripts/check_patches.py` and the script tests pass.
+Patches appended at the end of `patches/series` (block
+`# orbverse/speed round 3`).
+
+| Patch / file | What |
+|---|---|
+| `0012-page-info-keep-awake.patch` | `page_info_main_view.cc` + `page_info/BUILD.gn`: "Keep this site awake" row (Lucide moon, second line "Its tabs never sleep" / "Its tabs can sleep when you don't use them", switch) under security's Protections and Forget rows. New `src-overlay/chrome/browser/ui/views/orbverse/speed/keep_awake_row_view.*` (target `:keep_awake_row`, same deps shape as security's `protections_row`). Regular profiles and http(s) pages only; no reload. |
+| `0013-speed-report-mojo.patch` | Registers `orbverse::speed_report::mojom::PageHandlerFactory` for `SpeedReportUI` in `chrome_browser_interface_binders_webui_parts_desktop.cc` and links `speed_report` + `:mojo_bindings` in `chrome/browser/BUILD.gn` (both next to adblock/0008's lines). |
+| overlay `speed_report/` (C++) | New `speed_report.mojom` (`GetReport() => (Report)`, `RefreshMemory()`, `SetKeepAwake(host, keep) => ()`); `SpeedReportUI` is a `MojoWebUIController` with chrome.send off; `SpeedReportPageHandler` replaces the `WebUIMessageHandler`. Extras: browser / GPU / helper process private memory from the performance manager graph (`ProcessNode::GetPrivateFootprint()`), kept fresh by a `ProcessMetricsDecorator` interest token held only while the page is open, refreshed with `RequestImmediateMetrics()` on Refresh; "Settings that affect speed" (memory saver Off / Later / Balanced / Sooner, energy saver Off / battery low / unplugged / always, preload Off / Standard / Extended, sites kept awake, "managed" note). |
+| overlay `speed_report/` (TS) | `browser_proxy.ts` uses the generated `speed_report.mojom-webui.js`; the template has no helper functions or local constants, only ternaries with `html` or `''` and `map()` returning `html` directly; listener names `on…Click_`. `enable_type_aware_eslint_checks` is back to its default (on). |
+
+**Bug fixed on the way:** the round 2 handler read memory saver state with
+`GetCurrentMemorySaverModeState(profile->GetPrefs())`, but memory saver and
+battery saver prefs are **local state** (`performance_manager::user_tuning::
+prefs::RegisterLocalStatePrefs`); reading an unregistered pref from the
+profile `PrefService` hits a `NOTREACHED` (crash) when the page opened. It
+now uses `g_browser_process->local_state()`.
+
+**ESLint check done here:** Chromium 159's own rules
+(`ui/webui/resources/tools/eslint/*.ts`, fetched at the tag, imports
+re-pointed to npm packages) with the pinned toolchain from
+`third_party/node/package.json` (eslint 10.2.0, typescript-eslint 8.58.2,
+eslint-plugin-lit 2.2.1, typescript 6.0.2, lit 3.3.0), the same config
+blocks as `eslint_ts()` (default, web-component-missing-deps,
+no-chrome-send, no-explicit-any) and a tsconfig with strict options,
+`noUncheckedIndexedAccess` and `noPropertyAccessFromIndexSignature`:
+0 problems and 0 tsc errors for `browser_proxy.ts`, `speed_report_app.ts`,
+`speed_report_app.html.ts`. Stand-ins used: the real
+`cr_lit_element.ts` / `load_time_data.ts`; small typed stubs for
+`cr-button` and Mojo bindings; a hand-written `speed_report.mojom-webui.ts`
+with the generator's names (`PageHandlerRemote`, `PageHandlerFactory
+.getRemote()`, enums with `MIN_VALUE` / `MAX_VALUE`). The rules were
+proven live (a local `const` in the template and a `cr.js` import are
+reported). Stylelint (pinned 17.15 config) passes for the CSS.
+
+**Compile risks (round 3):**
+
+- `speed_report.mojom`: the generated TS method `setKeepAwake()` returns
+  `Promise<void>` for an empty response (as for other recent WebUIs); if the
+  159 generator returns `Promise<{}>` instead, the `await` still compiles.
+  Enum names inside the TS enums are `kOff` etc. (several enums share
+  `kOff`; allowed, they are scoped).
+- `speed_report_handler.cc`: `performance_manager::PerformanceManager::
+  IsAvailable()/GetGraph()` on the UI thread, `Graph::GetAllProcessNodes()`
+  (`NodeSetView<const ProcessNode*>`), `ProcessNode::GetProcessType()`,
+  `GetPrivateFootprint()` (`base::ByteSize`), `ProcessMetricsDecorator::
+  RegisterInterestForProcessMetrics(Graph*)`, `GetFromGraph()`,
+  `RequestImmediateMetrics()` (has a TODO upstream to remove it; if it is
+  gone in a later version, drop that call: the token alone refreshes on its
+  timer). `prefetch::GetPreloadPagesState(const PrefService&)` from
+  `//chrome/browser/preloading:prefs` (new dep). `pm_prefs::
+  GetCurrentMemorySaverMode()` / `GetCurrentBatterySaverModeState()`.
+- `keep_awake_row_view.cc`: `PageInfoViewFactory::GetImageModel(
+  kOrbverseMoonIcon)` (icon from speed/0010), `RichControlsContainerView`
+  API as security's `ProtectionsRowView`.
+- 0012 anchors on security/0025's Forget row lines in
+  `page_info_main_view.cc`; 0013 on adblock/0008's binder and BUILD.gn
+  lines. Re-run `check_patches.py` after rebasing either.
+
+**Merge notes (round 3):** files also touched by other lanes:
+`chrome_browser_interface_binders_webui_parts_desktop.cc` and
+`chrome/browser/BUILD.gn` (any lane moving a page to Mojo adds lines in the
+same block; ours go right after adblock's), `page_info_main_view.cc`
+(security rows), `orbverse_default_browser_strings.grdp` and the Welcome
+page overlay files (ad blocker Welcome row; a lane that moves the Welcome
+page to Mojo must carry `getAdblockEnabled` / `setAdblockEnabled` over).

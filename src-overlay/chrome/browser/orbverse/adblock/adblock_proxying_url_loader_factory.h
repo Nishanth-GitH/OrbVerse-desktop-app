@@ -23,6 +23,7 @@
 #include "services/network/public/mojom/url_loader_factory.mojom.h"
 #include "url/origin.h"
 
+class GURL;
 class Profile;
 
 namespace content {
@@ -87,6 +88,11 @@ class AdblockProxyingURLLoaderFactory
 
   ~AdblockProxyingURLLoaderFactory() override;
 
+  // Fills `info.cname_aliases` from the profile's CNAME memory and starts a
+  // lookup for a host it does not know yet (never waits).
+  void AddCnameAliases(const network::ResourceRequest& request,
+                       const GURL& top_url,
+                       RequestInfo& info);
   void OnChecked(uint64_t id, bool ads_blocked_on_site, CheckResult result);
   void OnCsp(uint64_t id, std::string csp);
   void Forward(std::unique_ptr<PendingRequest> pending);

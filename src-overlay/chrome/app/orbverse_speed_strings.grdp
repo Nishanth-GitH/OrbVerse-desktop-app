@@ -28,6 +28,17 @@
     Startup time, memory and sleeping tabs on this PC
   </message>
 
+  <!-- Lock-icon bubble, page info (speed/0012) -->
+  <message name="IDS_ORB_SPEED_PAGE_INFO_KEEP_AWAKE" desc="Title of a switch in the site information bubble (opened from the lock icon). When on, memory saver never puts this site's tabs to sleep (unloads them to save memory).">
+    Keep this site awake
+  </message>
+  <message name="IDS_ORB_SPEED_PAGE_INFO_KEEP_AWAKE_ON" desc="Second line of the 'Keep this site awake' switch in the site information bubble, when the switch is on.">
+    Its tabs never sleep
+  </message>
+  <message name="IDS_ORB_SPEED_PAGE_INFO_KEEP_AWAKE_OFF" desc="Second line of the 'Keep this site awake' switch in the site information bubble, when the switch is off. Memory saver may unload its tabs when they are not used for a while.">
+    Its tabs can sleep when you don't use them
+  </message>
+
   <!-- Tab hover card (speed/0010) -->
   <message name="IDS_ORB_SPEED_HOVERCARD_SLEEPING_FREED" desc="Line in the tab hover card for a tab that memory saver put to sleep (unloaded). The amount is the memory this freed, for example '140 MB'.">
     Sleeping. <ph name="MEMORY_SAVINGS">$1<ex>140 MB</ex></ph> freed
@@ -126,5 +137,63 @@
   </message>
   <message name="IDS_ORB_SPEED_REPORT_ADBLOCK_UNAVAILABLE" desc="Shown in a private window, where ad blocker counts are not kept.">
     Not counted in private windows.
+  </message>
+  <!-- chrome://speed-report extras (speed/0013) -->
+  <message name="IDS_ORB_SPEED_REPORT_PROCESSES_TITLE" desc="Heading of the Speed report section with the memory used by the browser's own processes (not tabs).">
+    Browser processes
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_PROCESS_BROWSER" desc="Speed report row: memory of the main browser process.">
+    Browser
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_PROCESS_GPU" desc="Speed report row: memory of the graphics (GPU) process.">
+    Graphics
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_PROCESS_HELPERS" desc="Speed report row: memory of the other helper processes, such as network and audio.">
+    Network, audio and other helpers
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_SETTINGS_TITLE" desc="Heading of the Speed report section that lists the settings that change how fast the browser is.">
+    Settings that affect speed
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_SETTINGS_MANAGED" desc="Note in the Speed report settings section when an administrator controls some of these settings.">
+    Some of these settings are managed by your organisation.
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_MEMORY_SAVER" desc="Speed report settings row: the memory saver setting (puts unused tabs to sleep).">
+    Memory saver
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_ENERGY_SAVER" desc="Speed report settings row: the energy saver setting.">
+    Energy saver
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_PRELOAD" desc="Speed report settings row: the preload pages setting.">
+    Preload pages
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_KEPT_AWAKE_COUNT" desc="Speed report settings row: how many sites are on the 'Keep these sites awake' list.">
+    Sites kept awake
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_VALUE_OFF" desc="Value of a Speed report settings row when the setting is off.">
+    Off
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_MEMORY_SAVER_LATER" desc="Value of the Speed report 'Memory saver' row: tabs sleep after 4 hours without use.">
+    Later, after 4 hours
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_MEMORY_SAVER_BALANCED" desc="Value of the Speed report 'Memory saver' row: tabs sleep after 1 hour without use.">
+    Balanced, after 1 hour
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_MEMORY_SAVER_SOONER" desc="Value of the Speed report 'Memory saver' row: tabs sleep after 15 minutes without use.">
+    Sooner, after 15 minutes
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_ENERGY_SAVER_BATTERY_LOW" desc="Value of the Speed report 'Energy saver' row: on when the battery is at 20 percent or lower.">
+    When the battery is low
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_ENERGY_SAVER_UNPLUGGED" desc="Value of the Speed report 'Energy saver' row: on whenever the computer is unplugged.">
+    When unplugged
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_ENERGY_SAVER_ALWAYS" desc="Value of the Speed report 'Energy saver' row: always on.">
+    Always
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_PRELOAD_STANDARD" desc="Value of the Speed report 'Preload pages' row: standard preloading.">
+    Standard
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_PRELOAD_EXTENDED" desc="Value of the Speed report 'Preload pages' row: extended preloading.">
+    Extended
   </message>
 </grit-part>

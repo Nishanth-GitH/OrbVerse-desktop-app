@@ -753,8 +753,38 @@ On by default, Standard, on in private windows (nothing counted), only CC BY-SA 
 ### Not done / needs follow-up
 
 1. **Signing key** (companion repo done, see "Companion repo" above): `kResourcesUrl` in `adblock_list_updater.cc` points at the published bundle, but `kResourcesPublicKey` is still all zero because the signing key does not exist yet (this session could not store an Actions secret), so scriptlets and `$redirect` resources are not downloaded yet (network + cosmetic blocking work). Owner: generate the key on your own computer, store it as the secret, commit the public key, then paste `python3 scripts/sign_bundle.py cpp-key` into `kResourcesPublicKey` (steps in the companion repo's README, "Set up or rotate the key"). The Orbverse fixes *list* still has no download URL (bundled copy only).
-2. **CNAME uncloaking: not done.** Feasible without new network code (the mojom `AddressList` carries `dns_aliases`, from `NetworkContext::ResolveHost`), but every unmatched third-party request would wait for a DNS answer before it starts, and with Secure DNS the browser's own resolution is not shared; needs a cache-only lookup design and measurement (plan A5).
+2. **CNAME uncloaking: done in round 3** (see "Round 3" below).
 3. URLhaus stays on: the list's README (gitlab.com/malware-filter/urlhaus-filter, "License") says list CC0 + MIT, URLhaus data CC0. Its build now downloads the URLhaus export with an abuse.ch API key; abuse.ch's own terms page was not reachable from here, so re-check that commercial use is allowed before each release (security agent's note in the catalog says the same). No bundled URLhaus copy and no prebuilt `default.dat` (built on first run in ~0.1–1 s in the background).
-4. Welcome-page row; per-list rule counts in Settings beyond the internals page; MPL source mirror of adblock-rust in the companion repo (plan 8; credits link to crates.io for now).
-5. Shield motion (150 ms fade-in, count cross-fade) and panel row icons from the design.
+4. Per-list rule counts in Settings beyond the internals page; MPL source mirror of adblock-rust in the companion repo (plan 8; credits link to crates.io for now). (Welcome-page row: done in round 3.)
+5. Panel row icons from the design. (Shield motion: done in round 3.)
 6. Debug-info engines are larger (~10 MB DAT for EasyList + EasyPrivacy); measure memory in the first build. The extra bundled EasyList Cookie (1.2 MB text, brotli) adds one resource to `browser_resources.grd` (its grit range starts at 2200 and structures at 2220; confirm in the first build that the include ids still fit).
+
+## Round 3 (2026-12-28): CNAME uncloaking, Welcome row, shield motion
+
+Not compiled yet (as the rounds before). All three are `src-overlay` only, no new patch. `scripts/check_patches.py` and the script tests pass.
+
+### CNAME uncloaking (plan A5, "Not done" 2)
+
+Some trackers hide behind a first-party subdomain (`metrics.example.com` is a CNAME of `example.tracker.net`), so `||tracker.net^` never sees them.
+
+* `chrome/browser/orbverse/adblock/adblock_cname_resolver.{h,cc}` (new): per-profile memory (Profile user data, so a private window has its own and it ends with the private session) of the CNAME chain of first-party subdomains, LRU 512 hosts, 30 min per answer (also "no CNAME"), 5 min after a failed lookup, at most 8 lookups at once, at most 4 aliases per host.
+* `AdblockProxyingURLLoaderFactory` adds the known aliases to the request (`RequestInfo::cname_aliases`) only for requests that are first-party to the page, on a subdomain other than the page's host, not an IP literal, on a site where ads are blocked. `EnginePair::Check()` checks each alias as a third-party request with the alias in the URL, but only when the visible request matched nothing (no block, no exception, no `$redirect`/`$removeparam`); only a plain block is taken from an alias (as uBO does), and the result says `cname = true`. Aliases on the host's own site are ignored (uBO's `cnameIgnore1stParty`).
+* **Cost (performance neutral by design):** a request never waits for DNS. When a host's chain is unknown the request goes ahead and a lookup starts next to it: `network::SimpleHostResolver` on the profile's own `NetworkContext::ResolveHost`, with the URL's scheme/host/port (`HostResolverHost::NewSchemeHostPort`) and the frame's `NetworkAnonymizationKey` (request isolation info, else `RenderFrameHost::GetIsolationInfoForSubresources()`, else the page's site), i.e. the same key as the request's own resolution, so the resolver answers from its host cache or joins the request's in-flight DNS job: normally no extra DNS query, and Secure DNS applies as for every lookup of the profile. Frames in other storage partitions (`<webview>`, isolated apps) are skipped (their lookup could not share the job). A known chain costs one extra engine check per alias (~2.5 µs each) in the same engine task. One IPC per new first-party subdomain per 30 min.
+* **Limits:** the first request to a cloaked host is not uncloaked (later ones are, also on the next pages); chains are only known when the resolver saw the CNAME records (the built-in DNS client, which Secure DNS uses; the Windows system resolver path only reports the canonical name). If the `ResolveHost` job key ever differs from the request's (a resolver change), the lookup costs one extra DNS query per new subdomain per 30 min, still never on the request's critical path.
+* Kill switch: `--disable-features=OrbverseAdblockCnameUncloaking`.
+
+### Welcome page row (plan 4.1)
+
+`chrome://welcome` "Make it yours" gets "Block ads and trackers" with a switch (already on) and "Pages load faster. Change it any time in Settings, Privacy." It writes the global switch (local state `orbverse.adblock.enabled`, the same pref as Settings › Privacy › Ad blocker; `AdblockService` applies it at once). The section is now always shown; the Default browser row alone hides when Orbverse cannot be the default. chrome.send (`getAdblockEnabled` / `setAdblockEnabled` in `WelcomeHandler`), as the rest of that page; strings in `orbverse_default_browser_strings.grdp` next to the other Welcome strings.
+
+### Shield motion (plan 4.9, DESIGN 9 D5)
+
+`AdblockShieldView`: the shield fades in (150 ms, ease-out) on the first block of a page; a count change fades the new number up from 35 % (120 ms, the "tick"); site on/off cross-fades the icon (160 ms). Opacity runs on a temporary layer (`views::AnimationBuilder`), dropped again at rest (posted after the end, only if the animator is idle). Nothing animates when the tab or page changes (`Refresh(animate=false)` from `Update()`), and nothing at all when `gfx::Animation::ShouldRenderRichAnimation()` is false (Windows "Show animations" off = reduced motion). Count updates stay coalesced to 4 per second, so the tick runs at most 4 times a second.
+
+### Compile risks (check first if the CI compile fails)
+
+* `adblock_cname_resolver.cc`: `network::SimpleHostResolver::Create(NetworkContextFactory)` and its callback `(int, const net::ResolveErrorInfo&, const net::AddressList&, const net::HostResolverEndpointResults&)`; `network::mojom::ResolveHostParameters::source` is typemapped to `net::HostResolverSource`; `network::mojom::HostResolverHost::NewSchemeHostPort(url::SchemeHostPort)`; `net::AddressList::dns_aliases()`; `base::LRUCache` (`Get`/`Put`/`Erase`/`end`); `BASE_FEATURE(name, state)` two-argument form (as link_preview). All read at 159.0.8154.112.
+* `adblock_proxying_url_loader_factory.cc`: `RenderFrameHost::GetIsolationInfoForSubresources()`, `GetStoragePartition()`, `net::NetworkAnonymizationKey::CreateSameSite(net::SchemefulSite)`, `IsolationInfo::IsEmpty()`.
+* `adblock_types.h` gained `CnameAlias` / `RequestInfo::cname_aliases` / `CheckResult::cname`; `engine_pair.cc` uses `MatchResult::exception` (already in the cxx bridge).
+* `adblock_shield_view.cc`: `views::AnimationBuilder().SetPreemptionStrategy(...).OnEnded(...).Once().SetDuration(...).SetOpacity(View*, float, Tween)`, `ui::LayerAnimator::is_animating()`, `LabelButton::image_container_view()` / `label()`.
+* Welcome: `//components/orbverse_adblock/core` added to the welcome target (pref names only).

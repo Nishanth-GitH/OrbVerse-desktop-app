@@ -3,9 +3,10 @@
 // found in the LICENSE file.
 
 // chrome://speed-report (docs/SPEED-PLAN.md 8): startup time, page loads,
-// tab memory, sleeping tabs and what the ad blocker stopped, from data that
-// is already on this PC. Nothing is uploaded; "Copy report" puts plain text
-// on the clipboard for the user to paste where they choose.
+// tab and process memory, sleeping tabs, what the ad blocker stopped and the
+// settings that affect speed, from data that is already on this PC. Nothing
+// is uploaded; "Copy report" puts plain text on the clipboard for the user
+// to paste where they choose.
 
 import '/strings.m.js';
 import 'chrome://resources/cr_elements/cr_button/cr_button.js';
@@ -13,16 +14,19 @@ import 'chrome://resources/cr_elements/cr_button/cr_button.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
-import type {SpeedReport, SpeedReportBrowserProxy} from './browser_proxy.js';
-import {SpeedReportBrowserProxyImpl} from './browser_proxy.js';
+import {SpeedReportBrowserProxy} from './browser_proxy.js';
 import {getCss} from './speed_report_app.css.js';
 import {getHtml} from './speed_report_app.html.js';
+import {EnergySaver, MemorySaverTiming, Preload} from './speed_report.mojom-webui.js';
+import type {Report, Timing} from './speed_report.mojom-webui.js';
 
-// The page asks for fresh tab memory numbers, then reads the report again
-// after this delay (the measurement is asynchronous).
+// The page asks for fresh memory numbers, then reads the report again after
+// this delay (the measurement is asynchronous).
 const MEMORY_REFRESH_DELAY_MS = 1500;
 // While the page is visible it refreshes itself this often.
 const AUTO_REFRESH_MS = 10000;
+// How long the "Copied" label stays on the copy button.
+const COPIED_MS = 2000;
 
 export function formatBytes(bytes: number): string {
   const mib = bytes / (1024 * 1024);
@@ -59,18 +63,18 @@ export class SpeedReportAppElement extends CrLitElement {
     };
   }
 
-  protected accessor report_: SpeedReport|null = null;
+  protected accessor report_: Report|null = null;
   protected accessor copied_: boolean = false;
 
   private proxy_: SpeedReportBrowserProxy =
-      SpeedReportBrowserProxyImpl.getInstance();
+      SpeedReportBrowserProxy.getInstance();
   private timer_: number|null = null;
   private onVisibilityChange_ = () => this.handleVisibilityChange_();
 
   override connectedCallback() {
     super.connectedCallback();
     document.addEventListener('visibilitychange', this.onVisibilityChange_);
-    this.refresh_(/*measureMemory=*/ true);
+    void this.refresh_(/*measureMemory=*/ true);
     this.startTimer_();
   }
 
@@ -84,14 +88,16 @@ export class SpeedReportAppElement extends CrLitElement {
     if (document.hidden) {
       this.stopTimer_();
     } else {
-      this.refresh_(/*measureMemory=*/ true);
+      void this.refresh_(/*measureMemory=*/ true);
       this.startTimer_();
     }
   }
 
   private startTimer_() {
     this.stopTimer_();
-    this.timer_ = setInterval(() => this.refresh_(false), AUTO_REFRESH_MS);
+    this.timer_ = setInterval(() => {
+      void this.refresh_(/*measureMemory=*/ false);
+    }, AUTO_REFRESH_MS);
   }
 
   private stopTimer_() {
@@ -102,11 +108,11 @@ export class SpeedReportAppElement extends CrLitElement {
   }
 
   private async refresh_(measureMemory: boolean) {
-    this.report_ = await this.proxy_.getSpeedReport();
+    this.report_ = (await this.proxy_.handler.getReport()).report;
     if (measureMemory) {
-      this.proxy_.refreshTabMemory();
-      setTimeout(async () => {
-        this.report_ = await this.proxy_.getSpeedReport();
+      this.proxy_.handler.refreshMemory();
+      setTimeout(() => {
+        void this.refresh_(/*measureMemory=*/ false);
       }, MEMORY_REFRESH_DELAY_MS);
     }
   }
@@ -119,31 +125,73 @@ export class SpeedReportAppElement extends CrLitElement {
     return loadTimeData.getStringF(id, ...args);
   }
 
-  protected msOrDash_(ms: number|null): string {
-    return ms === null ? this.i18n_('notMeasured') : formatMs(ms);
+  protected timing_(timing: Timing): string {
+    return timing.measured ? formatMs(timing.ms) : this.i18n_('notMeasured');
   }
 
   protected bytes_(bytes: number): string {
     return formatBytes(bytes);
   }
 
+  // Process memory is 0 until the performance manager measured it once.
+  protected processBytes_(bytes: number): string {
+    return bytes > 0 ? formatBytes(bytes) : this.i18n_('memoryMeasuring');
+  }
+
+  protected memorySaverText_(): string {
+    switch (this.report_?.settings.memorySaver) {
+      case MemorySaverTiming.kLater:
+        return this.i18n_('memorySaverLater');
+      case MemorySaverTiming.kBalanced:
+        return this.i18n_('memorySaverBalanced');
+      case MemorySaverTiming.kSooner:
+        return this.i18n_('memorySaverSooner');
+      default:
+        return this.i18n_('valueOff');
+    }
+  }
+
+  protected energySaverText_(): string {
+    switch (this.report_?.settings.energySaver) {
+      case EnergySaver.kBatteryLow:
+        return this.i18n_('energySaverBatteryLow');
+      case EnergySaver.kUnplugged:
+        return this.i18n_('energySaverUnplugged');
+      case EnergySaver.kAlways:
+        return this.i18n_('energySaverAlways');
+      default:
+        return this.i18n_('valueOff');
+    }
+  }
+
+  protected preloadText_(): string {
+    switch (this.report_?.settings.preload) {
+      case Preload.kStandard:
+        return this.i18n_('preloadStandard');
+      case Preload.kExtended:
+        return this.i18n_('preloadExtended');
+      default:
+        return this.i18n_('valueOff');
+    }
+  }
+
   protected onRefreshClick_() {
-    this.refresh_(/*measureMemory=*/ true);
+    void this.refresh_(/*measureMemory=*/ true);
   }
 
   protected onSettingsClick_() {
     window.open('chrome://settings/performance');
   }
 
-  protected onKeepAwakeClick_(e: Event) {
+  protected async onKeepAwakeClick_(e: Event) {
     const target = e.currentTarget as HTMLElement;
     const host = target.dataset['host'] || '';
     const keepAwake = target.dataset['awake'] !== 'true';
     if (!host) {
       return;
     }
-    this.proxy_.setKeepAwake(host, keepAwake).then(
-        () => this.refresh_(/*measureMemory=*/ false));
+    await this.proxy_.handler.setKeepAwake(host, keepAwake);
+    await this.refresh_(/*measureMemory=*/ false);
   }
 
   protected async onCopyClick_() {
@@ -151,7 +199,7 @@ export class SpeedReportAppElement extends CrLitElement {
     this.copied_ = true;
     setTimeout(() => {
       this.copied_ = false;
-    }, 2000);
+    }, COPIED_MS);
   }
 
   // Plain text version of what is on screen (no page titles, only hosts).
@@ -161,17 +209,17 @@ export class SpeedReportAppElement extends CrLitElement {
       return '';
     }
     const lines: string[] = [this.i18n_('title'), ''];
-    lines.push(`${this.i18n_('startupTitle')}`);
+    lines.push(this.i18n_('startupTitle'));
     lines.push(`  ${this.i18n_('startupWindow')}: ${
-        this.msOrDash_(r.startup.windowFirstPaintMs)}`);
+        this.timing_(r.startup.windowFirstPaint)}`);
     lines.push(`  ${this.i18n_('startupFirstPage')}: ${
-        this.msOrDash_(r.startup.firstPageNonEmptyPaintMs)}`);
+        this.timing_(r.startup.firstPagePaint)}`);
     lines.push(`${this.i18n_('pageLoadsTitle')} (${
         this.i18nf_('pageLoadsCount', r.pageLoads.count)})`);
     lines.push(`  ${this.i18n_('pageLoadsFcp')}: ${
-        this.msOrDash_(r.pageLoads.fcpMeanMs)}`);
+        this.timing_(r.pageLoads.firstContentfulPaint)}`);
     lines.push(`  ${this.i18n_('pageLoadsLcp')}: ${
-        this.msOrDash_(r.pageLoads.lcpMeanMs)}`);
+        this.timing_(r.pageLoads.largestContentfulPaint)}`);
     lines.push(`${this.i18n_('memoryTitle')}: ${
         this.i18nf_(
             'memoryAwakeTabs', r.memory.awakeTabCount,
@@ -179,12 +227,25 @@ export class SpeedReportAppElement extends CrLitElement {
     for (const tab of r.memory.topTabs) {
       lines.push(`  ${tab.host || '-'}: ${formatBytes(tab.bytes)}`);
     }
+    lines.push(this.i18n_('processesTitle'));
+    lines.push(`  ${this.i18n_('processBrowser')}: ${
+        this.processBytes_(r.memory.browserBytes)}`);
+    lines.push(`  ${this.i18n_('processGpu')}: ${
+        this.processBytes_(r.memory.gpuBytes)}`);
+    lines.push(`  ${this.i18n_('processHelpers')}: ${
+        this.processBytes_(r.memory.helpersBytes)}`);
     lines.push(`${this.i18n_('sleepingTitle')}: ${r.sleeping.count}, ${
         this.i18nf_('sleepingFreed', formatBytes(r.sleeping.freedBytes))}`);
     if (r.adblock.available) {
       lines.push(`${this.i18n_('adblockTitle')}, ${
-          this.i18n_('adblockWeek')}: ${r.adblock.week || 0}`);
+          this.i18n_('adblockWeek')}: ${r.adblock.week}`);
     }
+    lines.push(this.i18n_('settingsTitle'));
+    lines.push(`  ${this.i18n_('memorySaver')}: ${this.memorySaverText_()}`);
+    lines.push(`  ${this.i18n_('energySaver')}: ${this.energySaverText_()}`);
+    lines.push(`  ${this.i18n_('preload')}: ${this.preloadText_()}`);
+    lines.push(`  ${this.i18n_('keptAwakeCount')}: ${
+        r.settings.keptAwakeCount}`);
     return lines.join('\n') + '\n';
   }
 }
