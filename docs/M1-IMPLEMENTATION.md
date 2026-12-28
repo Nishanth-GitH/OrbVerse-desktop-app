@@ -391,3 +391,193 @@ warnings (CSS mask with an inline Lucide SVG), 28/34 title, 15/23 `dim` body,
   bound to a boolean pref by `pref-key`, as the home-page radio group does.
 * Error-page CSS: the caution triangle is a `data:` SVG mask; if an
   interstitial's CSP blocks `data:` images it just does not show.
+
+## Round 3
+
+Third UI pass: the "Still not done (after round 2)" list plus the WebUI
+page layouts. Same rules: every patch applies with
+`python3 scripts/check_patches.py` (no fuzz), `python3 -m unittest discover
+-s scripts -p 'test_*.py'` passes, nothing compiled yet. Patches were
+written against the 159.0.8154.112 sources with the ungoogled hunks and the
+earlier Orbverse patches applied (the state each patch sees in the series).
+New strings went into `src-overlay/chrome/app/orbverse_ui_strings.grdp`;
+no other new files.
+
+### Patches
+
+| Patch | What it does | Files | Design screens |
+|---|---|---|---|
+| `ui/0009-tab-strip-icons.patch` | New-tab `plus`, tab close `x` at 14 px, Lucide `globe` as a tab's default favicon | `horizontal_tab_strip_region_view.cc`, `tabs/tab/tab_close_button.cc` (+ `tabs/tab/BUILD.gn`), `tab_ui_helper.cc` (+ `ui/BUILD.gn`) | Main, SeveralTabs, TabMenu |
+| `ui/0010-menu-bubble-hide-animation.patch` | Menus and bubbles fade out in 120 ms (aura hide animation; reduced motion: none) | `menu_host.{h,cc}`, `bubble_dialog_delegate_view.cc` | DESIGN 1.4 |
+| `ui/0011-js-dialog-scrim-position.patch` | Page-only scrim colour (`.45` / `.16`), tab-modal dialogs at y = 220 | `frame/tab_modal_dialog_host.cc`, `chrome_color_mixers.cc` | Alert, Confirm, LeaveSite, SignIn |
+| `ui/0012-window-tint.patch` | A picked colour tints base/fill/pop/sel (tones() amounts), dim keeps 4.5:1 | `chrome_color_mixers.cc` | SettingsColour |
+| `ui/0013-sad-tab-error-layout.patch` | Sad tab / out of memory in the error-page layout and words | `sad_tab_view.cc`, `views/BUILD.gn` | Stopped, ErrMemory |
+| `ui/0014-bookmark-row-label.patch` | More: "Bookmark this tab" / "Remove bookmark" (and it removes) | `app_menu_model.cc` | More |
+| `ui/0015-private-wording-components.patch` | "Private" in `ui_strings.grd` and six components strings parts | `ui/strings/ui_strings.grd`, `components/{error_page,history_clusters,new_or_sad_tab,page_info,payments,security_interstitials}_strings.grdp` | Private |
+| `omnibox/0006-popup-detached-card.patch` | Suggestion popup as a separate card 42 px under the bar top | `omnibox/rounded_omnibox_results_frame.cc`, `omnibox/full_webui_omnibox_frame.cc` | Typing, AddrTyping |
+| `omnibox/0007-empty-hint-search-icon.patch` | 14 px Lucide `search` before the empty-bar hint | `location_bar_view.cc` | AddrNewTab |
+| `webui/0005-shared-controls.patch` | Switches 36 x 22 (16 px knob), 24/32 page titles, no toolbar logo, `fill` search pills | `cr_toggle.css`, `cr_toolbar.css`, `cr_shared_vars.css` | Settings, History, Extensions |
+| `webui/0006-settings-layout.patch` | 960 layout: 170 px section list next to the page, plain section list, 24/32 section titles, 28 between sets | `settings_ui.css`, `settings_menu.css`, `settings_section.css` | Settings, SettingsPrivacy, SettingsLight |
+| `webui/0007-history-layout.patch` | 704 px page, 44 px rows, `sel` row hover, plain section list | `history/{shared_vars,history_item,side_bar}.css` | History, HistoryEmpty |
+| `webui/0008-downloads-layout.patch` | One 704 px column of plain two-line rows (48, radius 12) | `downloads/{manager,item}.css` | Downloads, DownloadsEmpty |
+| `webui/0009-bookmarks-layout.patch` | 704 px column, 44 px rows, radius 12, `sel` hover/picked | `bookmarks/{list,item}.css` | Bookmarks, BookmarksEmpty |
+| `webui/0010-extensions-layout.patch` | Single 704 px column of rows instead of a card grid | `extensions/{item_list,item}.css` | Extensions |
+| `webui/0011-internal-pages-shared-layout.patch` | Shared look of the testing/internal pages via `text_defaults.css` | `ui/webui/resources/css/text_defaults.css` | PagesMap, Version, Graphics |
+
+Series order: `ui/0009..0015` after `ui/0008`, `omnibox/0006..0007` after
+`omnibox/0005` (before `adblock/0005`, which still applies unchanged),
+`webui/0005..0011` after `webui/0004`. Later series (security, adblock,
+workspaces, profiles) apply unchanged on top.
+
+### How each part works
+
+**Tab strip icons.** `HorizontalTabStripRegionView` passes
+`vector_icons::kOrbversePlusIcon` to `NewTabButton` (16 px from
+`TabStripControlButton::kIconSize`). `TabCloseButton::UpdateIcon()` uses
+`kOrbverseXIcon` at 14 px (touch UI keeps its larger size). The default
+favicon comes from `TabUIHelper::GetDefaultFavicon()`; it is now a vector
+icon model of `kOrbverseGlobeIcon` in the inactive-tab foreground colour
+(`dim`), which compares equal by value. Other surfaces (bookmarks,
+history WebUI, `chrome://favicon`) keep Chromium's default favicon PNG. The
+vertical tab strip's new-tab button keeps Chromium's icon.
+
+**Detached suggestion popup.** Both popup implementations (Views
+`OmniboxPopupViewViews` and the WebUI `OmniboxPopupPresenter`) place the
+widget by insetting the location bar bounds by
+`RoundedOmniboxResultsFrame::GetLocationBarAlignmentInsets()` and size the
+part above the results with `kLocationBarHeight + insets.height()`. The
+insets are now `TLBR(-42, 0, 42 - barHeight + 6, 0)`: the widget starts
+42 px under the bar top, is exactly as wide as the bar, and the
+"non-result section" becomes the card's 6 px top padding. The cut-out view
+(`TopBackgroundView`) no longer paints the transparent hole. The full
+WebUI omnibox (draws its own input; off by default) keeps Chromium's
+insets.
+
+**Empty-bar search icon.** `LocationBarView::GetLocationIcon()` returns a
+14 px `kOrbverseSearchIcon` in `kColorOmniboxTextDimmed` while the bar is
+empty, unfocused and nothing is being typed; omnibox/0001 already centres
+the location icon with the hint. Focus/typing restore Chromium's icon (the
+search engine's favicon, then match icons).
+
+**Fade-out.** Right after a menu or bubble widget is created, its content
+window gets the aura FADE visibility animation for the hide transition only
+(`wm::SetWindowVisibilityAnimation{Type,Transition,Duration}`, 120 ms).
+`DesktopWindowTreeHostWin::Close()` hides the content window and destroys
+the HWND only when that animation ends, so `Widget::Close()` already waits.
+`MenuHost::DestroyMenuHost()` used to `Hide()` the HWND first; when it will
+fade (visible, rich animations on, not deferred) it now leaves hiding to
+`Close()`. `Widget::Hide()` stays instant (tab hover card). Reduced motion:
+the transition is `ANIMATE_NONE`. The show animation (ui/0007) is no longer
+pre-empted by aura's default show animations for menus, since the
+transition excludes "show".
+
+**Scrim and dialog position.** Chromium 159 already shows the contents
+scrim of `ContentsContainerView` (page area only) while a tab is blocked by
+a tab-modal dialog (`ScrimViewController`); the mixer now sets
+`kColorSysStateScrim` to `rgba(0,0,0,.45)` dark / `.16` light (the
+window-modal scrim uses it too). `TabModalDialogHost::GetDialogYCoordinate()`
+puts tab-modal dialogs 136 px into the page (y = 220 with the 84 px rows),
+moving up only as much as a tall dialog needs, never above Chromium's
+position; the stacked-split bottom tab keeps Chromium's rule. This applies
+to every tab-modal dialog (JS dialogs, HTTP auth, beforeunload, and others
+such as print preview, which is tall and so stays near the top).
+
+**Window tint.** `AddOrbverseColorMixer()` copies the palette and, when
+`ColorProviderKey::user_color` is set with source `kAccent`, mixes the hue
+into base (7 % dark / 6 % light), fill (10 %), pop (8 % / 2 %) and sel
+(3.5 % / 8 %), then raises `dim` to 4.5:1 against base and fill. The colour
+is picked in Chromium's own colour picker (Customize ..., "Colour", reached
+from Settings, Appearance); "Grayscale" and no colour keep the monochrome
+palette. A custom Settings "Colour" page as drawn in SettingsColour.png is
+not built.
+
+**Sad tab.** `SadTabView` now draws the error-page layout: `base`
+background, a 416 px column (480 with padding) centred 150 px under the
+address row, no illustration, 28/34 medium title, 15/23 `dim` body, a tonal
+(`fill`) pill button on the left and the bare exit code in Geist Mono 12
+under it ("Out of memory" for OOM). Words: "This page stopped" / "It ran
+out of memory or hit a bug. Your other tabs are fine." and "This page ran
+out of memory" / "Close a few tabs, then reload it. Your other tabs are
+fine.". ungoogled-chromium already removes the help link.
+
+**Bookmark row.** `AppMenuModel` is rebuilt every time the menu opens, so
+`OrbverseBuild()` picks "Remove bookmark" when
+`BookmarkTabHelper::is_starred()` is true for the active tab; executing it
+then removes every bookmark of the page (`bookmarks::RemoveAllBookmarks`)
+instead of opening the edit bubble.
+
+**Private wording.** Same script rules as ui/0006, applied to
+`ui/strings/ui_strings.grd` and the components strings parts that mention
+Incognito; noun uses read "private windows". `action_synonym_strings.grdp`
+keeps "incognito" as a menu-search word.
+
+**WebUI.** CSS only, appended at the end of each sheet so the upstream
+rules stay untouched:
+* shared (`cr_elements`): switch 36 x 22 / 16 px knob, on `ink`+`base`,
+  off `off`+`pop`, no ripple; toolbar title 24/32 medium `ink`, no logo;
+  search pills `fill`;
+* settings: `--settings-menu-width: 170px`, the list sits 56 px left of a
+  734 px page and both are centred (`#container { justify-content:
+  center }`), plain section names (`dim`, current `ink`, no icons, no
+  pill), section titles 24/32, 28 px between sets; the narrow drawer is
+  Chromium's;
+* history / downloads / bookmarks / extensions: 704 px column, plain rows
+  (44, or 48 for two-line rows), 12 px corners, `sel` under the pointer,
+  secondary text `dim`; the extensions card grid becomes a single column;
+* internal pages: `text_defaults.css` (linked by the non-Lit testing pages)
+  gets Geist, `base`/`ink` for light and dark, a centred column at most
+  960 wide, 24/32 titles, Geist Mono code, no lines. Lit-based internal
+  pages get the cr_elements styles from webui/0001 and webui/0005.
+
+### Animations added
+
+| Where | Animation | Duration / easing | Source |
+|---|---|---|---|
+| Menus, bubbles (closing) | fade out | 120 ms (aura FADE); none with reduced motion | `ui/0010` |
+
+### Still not done (after round 3)
+
+* Row structure the CSS cannot change: History's "Open" / "x" buttons and
+  two-line rows with the host under the title, the Settings page's own
+  in-page search field (Chromium's toolbar search stays at the top),
+  Extensions' "Details" text link, segmented "Mode / Tabs" picks
+  (Settings.png): would need TS/HTML patches to each page.
+* `orbverse://pages` (InternalPages.png) and the `orbverse://` alias (M2).
+* A Settings "Colour" page with the nine hues (SettingsColour.png): the
+  tint works through Chromium's colour picker.
+* Omnibox popup fade-in; HTTP auth and "Unresponsive" card layouts; equal
+  permission-prompt buttons.
+* Vertical tab strip new-tab button icon; default favicon outside the tab
+  strip (bookmarks bar, history page).
+* "Private" in translations (.xtb) and in strings inside TS/HTML.
+
+### Compile-risk hotspots (round 3)
+
+* `menu_host.cc` / `bubble_dialog_delegate_view.cc`: new `ui/wm` include
+  under `USE_AURA` (`//ui/wm` is already a dep of `//ui/views` on aura);
+  behaviour to confirm on Windows: the HWND stays up for 120 ms after a
+  menu closes (clicks there during the fade are eaten).
+* `menu_host.h`: new member `orbverse_fade_out_` (header shared by all
+  menu code; trivial bool).
+* `rounded_omnibox_results_frame.cc`: `location_bar_` marked
+  `[[maybe_unused]]` (only the non-Aura path still reads it); the WebUI
+  popup page's own CSS was not changed (it assumed nothing about the
+  cut-out, as far as the C++ shows).
+* `tab_ui_helper.cc`: the old resolver function is kept with
+  `[[maybe_unused]]`; new deps `//components/vector_icons` in
+  `chrome/browser/ui:tab_ui_helper` and `views/tabs/tab:impl` (public
+  target, no visibility list).
+* `sad_tab_view.cc`: `SAD_TAB_KIND_KILLED_BY_OOM` only exists on ChromeOS
+  (guarded); new dep `//chrome/app:generated_resources` in
+  `views:sad_tab_view`; `FlexLayoutView::SetMinimumCrossAxisSize`,
+  `Label::SetMaximumWidth`, `ui::ButtonStyle::kTonal` checked at 159.
+* `app_menu_model.cc`: `bookmarks::RemoveAllBookmarks` and
+  `BookmarkModelFactory` come through `//chrome/browser/ui/bookmarks`'
+  public deps (`//chrome/browser/bookmarks`, `//components/bookmarks/
+  browser`); `gn check` would want them as direct deps if it were run.
+* `tab_modal_dialog_host.cc`, `chrome_color_mixers.cc`,
+  `location_bar_view.cc`, `horizontal_tab_strip_region_view.cc`,
+  `tab_close_button.cc`: small, existing APIs only.
+* Upstream tests that check the old behaviour (sad tab view tests, tab
+  close button size, omnibox popup bounds tests, app menu tests) will fail
+  if built; CI does not build tests.

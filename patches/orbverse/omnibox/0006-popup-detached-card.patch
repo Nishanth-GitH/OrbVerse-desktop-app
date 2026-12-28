@@ -1,0 +1,86 @@
+Orbverse omnibox popup: a separate card 42 px under the bar top.
+
+design/pictures/Typing.png, pictures-new/AddrTyping.png, docs/DESIGN.md 2.1
+("Typing"): the suggestion popup is a `pop` card with 18 px corners (omnibox/
+0005), as wide as the bar, whose top is 42 px under the bar top. Chromium
+draws the popup over the bar with a transparent cut-out where the bar shows
+through.
+
+RoundedOmniboxResultsFrame::GetLocationBarAlignmentInsets() is the one value
+both popup implementations (OmniboxPopupViewViews and the WebUI
+OmniboxPopupPresenter) use to place the widget relative to the location bar
+and to size the "non-result section". It now moves the widget 42 px down and
+leaves a 6 px top padding instead of the bar-sized section; the cut-out view
+no longer punches a hole. The full WebUI omnibox (its own input, off by
+default) keeps Chromium's insets.
+
+--- a/chrome/browser/ui/views/omnibox/full_webui_omnibox_frame.cc
++++ b/chrome/browser/ui/views/omnibox/full_webui_omnibox_frame.cc
+@@ -156,7 +156,13 @@
+     return gfx::Insets::TLBR(5, 5, 4, 5);
+   }
+ #endif
+-  return RoundedOmniboxResultsFrame::GetLocationBarAlignmentInsets();
++  // Orbverse: the full WebUI omnibox draws its own input, so it keeps
++  // Chromium's alignment (RoundedOmniboxResultsFrame's insets now place the
++  // classic popup as a separate card under the bar).
++  if (ui::TouchUiController::Get()->touch_ui()) {
++    return gfx::Insets::TLBR(6, 1, 5, 1);
++  }
++  return gfx::Insets::VH(5, 6);
+ }
+ 
+ gfx::Insets FullWebUIOmniboxFrame::GetEventForwardingInsets() const {
+--- a/chrome/browser/ui/views/omnibox/rounded_omnibox_results_frame.cc
++++ b/chrome/browser/ui/views/omnibox/rounded_omnibox_results_frame.cc
+@@ -165,16 +165,9 @@
+ 
+   void OnThemeChanged() override {
+     views::View::OnThemeChanged();
+-    const SkColor background_color =
+-        GetColorProvider()->GetColor(kColorOmniboxResultsBackground);
+-
+-    // Paint a stroke of the background color as a 1 px border to hide the
+-    // underlying antialiased location bar/toolbar edge.  The round rect here is
+-    // not antialiased, since the goal is to completely cover the underlying
+-    // pixels, and AA would let those on the edge partly bleed through.
+-    SetBackground(LocationBarView::CreateRoundRectBackground(
+-        SK_ColorTRANSPARENT, background_color, location_bar_->Bounds().size(),
+-        SkBlendMode::kSrc, false));
++    // Orbverse: the popup is a separate card under the bar (see
++    // GetLocationBarAlignmentInsets()), so there is no hole to punch for the
++    // location bar. The view only keeps reserving the card's top padding.
+   }
+ 
+ #if !defined(USE_AURA)
+@@ -219,7 +212,7 @@
+ #endif  // !USE_AURA
+ 
+  private:
+-  raw_ptr<const LocationBar> location_bar_;
++  [[maybe_unused]] raw_ptr<const LocationBar> location_bar_;
+ };
+ 
+ BEGIN_METADATA(TopBackgroundView)
+@@ -321,10 +314,17 @@
+ 
+ // static
+ gfx::Insets RoundedOmniboxResultsFrame::GetLocationBarAlignmentInsets() {
+-  if (ui::TouchUiController::Get()->touch_ui()) {
+-    return gfx::Insets::TLBR(6, 1, 5, 1);
+-  }
+-  return gfx::Insets::VH(5, 6);
++  // Orbverse: the suggestion popup is a separate `pop` card, as wide as the
++  // bar, whose top is 42 px under the bar top (6 px under a 36 px bar;
++  // design/pictures/Typing.png, pictures-new/AddrTyping.png). Callers inset
++  // the location bar bounds by the negation of these insets, so the widget
++  // starts 42 px lower and the "non-result section"
++  // (kLocationBarHeight + height()) shrinks to the card's 6 px top padding.
++  constexpr int kCardTop = 42;
++  constexpr int kCardTopPadding = 6;
++  const int bar_height = GetLayoutConstant(LayoutConstant::kLocationBarHeight);
++  return gfx::Insets::TLBR(-kCardTop, 0,
++                           kCardTop - bar_height + kCardTopPadding, 0);
+ }
+ 
+ // static

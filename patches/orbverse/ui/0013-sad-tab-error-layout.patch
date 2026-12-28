@@ -1,0 +1,219 @@
+Orbverse sad tab: the error-page layout for stopped and out-of-memory pages.
+
+design/pictures/Stopped.png, pictures-new/ErrMemory.png, docs/DESIGN.md 2.4
+("Error page"). The sad tab is a Views page (SadTabView), so webui/0003's
+error-page CSS does not reach it. Now:
+  * `base` background, a 416 px text column (480 with padding) centred,
+    150 px under the address row; no illustration;
+  * title 28/34 medium, body 15/23 `dim`;
+  * the button is a `fill` pill (tonal) on the left;
+  * the code under it in Geist Mono 12 `dim`: the bare exit code
+    ("STATUS_ACCESS_VIOLATION") or "Out of memory".
+Words (new strings in src-overlay/chrome/app/orbverse_ui_strings.grdp):
+"This page stopped" / "It ran out of memory or hit a bug. Your other tabs
+are fine." and, for out of memory, "This page ran out of memory" / "Close a
+few tabs, then reload it. Your other tabs are fine.". The help link is
+already removed by ungoogled-chromium; the button label (Reload, or the
+feedback action after repeated crashes) and the bulleted hints stay
+Chromium's.
+
+--- a/chrome/browser/ui/views/BUILD.gn
++++ b/chrome/browser/ui/views/BUILD.gn
+@@ -1669,6 +1669,7 @@
+   ]
+   deps = [
+     ":layout_provider",
++    "//chrome/app:generated_resources",
+     "//chrome/app/vector_icons",
+     "//chrome/browser/ui:sad_tab",
+     "//content/public/common:result_codes",
+--- a/chrome/browser/ui/views/sad_tab_view.cc
++++ b/chrome/browser/ui/views/sad_tab_view.cc
+@@ -13,6 +13,7 @@
+ #include "chrome/browser/ui/sad_tab_controller.h"
+ #include "chrome/browser/ui/views/chrome_layout_provider.h"
+ #include "chrome/browser/ui/views/chrome_typography.h"
++#include "chrome/grit/generated_resources.h"
+ #include "content/public/common/result_codes.h"
+ #include "ui/accessibility/ax_enums.mojom.h"
+ #include "ui/base/l10n/l10n_util.h"
+@@ -43,6 +44,21 @@
+ 
+ namespace {
+ 
++// Orbverse: the error-page layout of docs/DESIGN.md 2.4 ("Error page") and
++// design/pictures/Stopped.png, pictures-new/ErrMemory.png: `base` page, text
++// column at most 480 wide (416 + 32 padding each side), 150 from the top, no
++// illustration, 28/34 title (500), 15/23 body in `dim`, a `fill` pill button
++// on the left and the code in Geist Mono 12 `dim` under it.
++constexpr int kOrbverseTopPadding = 150;
++constexpr int kOrbverseSidePadding = 32;
++constexpr int kOrbverseColumnWidth = 416;
++
++gfx::FontList OrbverseFontList(int size, gfx::Font::Weight weight) {
++  const gfx::FontList base;
++  return base.DeriveWithSizeDelta(size - base.GetFontSize())
++      .DeriveWithWeight(weight);
++}
++
+ std::unique_ptr<views::Label> CreateFormattedLabel(
+     const std::u16string& message) {
+   auto label = std::make_unique<views::Label>(
+@@ -50,23 +66,28 @@
+ 
+   label->SetMultiLine(true);
+   label->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+-  label->SetLineHeight(ChromeLayoutProvider::Get()->GetDistanceMetric(
+-      views::DISTANCE_UNRELATED_CONTROL_VERTICAL));
++  // Orbverse: 15/23 body text.
++  label->SetFontList(OrbverseFontList(15, gfx::Font::Weight::NORMAL));
++  label->SetLineHeight(23);
++  label->SetMaximumWidth(kOrbverseColumnWidth);
+   return label;
+ }
+ 
+ // Show the error code in a selectable label to allow users to copy it.
+ std::unique_ptr<views::Label> CreateErrorCodeLabel(int format_string,
+                                                    int error_code) {
++  // Orbverse: the bare code (no "Error code:"), Geist Mono 12; out of memory
++  // reads "Out of memory" (format_string is the Orbverse id then).
+   auto label = std::make_unique<views::Label>(
+-      l10n_util::GetStringFUTF16(
+-          format_string,
+-          base::UTF8ToUTF16(content::CrashExitCodeToString(error_code))),
++      format_string == IDS_ORBVERSE_SAD_TAB_OOM_CODE
++          ? l10n_util::GetStringUTF16(format_string)
++          : base::UTF8ToUTF16(content::CrashExitCodeToString(error_code)),
+       views::style::CONTEXT_LABEL, views::style::STYLE_SECONDARY);
+   label->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+   label->SetSelectable(true);
+-  label->SetFontList(
+-      gfx::FontList().Derive(-3, gfx::Font::NORMAL, gfx::Font::Weight::NORMAL));
++  label->SetFontList(gfx::FontList({"Geist Mono", "Cascadia Mono", "Consolas"},
++                                   gfx::Font::NORMAL, 12,
++                                   gfx::Font::Weight::NORMAL));
+   return label;
+ }
+ 
+@@ -82,43 +103,45 @@
+                        int button_title_id,
+                        int help_link_title_id)
+     : controller_(controller), kind_(kind) {
+-  SetBackground(views::CreateSolidBackground(ui::kColorDialogBackground));
+-  ChromeLayoutProvider* provider = ChromeLayoutProvider::Get();
++  // Orbverse: the design's words for a stopped page and for out of memory.
++  bool orbverse_oom = kind == SAD_TAB_KIND_OOM;
++#if BUILDFLAG(IS_CHROMEOS)
++  orbverse_oom = orbverse_oom || kind == SAD_TAB_KIND_KILLED_BY_OOM;
++#endif
++  title_id = orbverse_oom ? IDS_ORBVERSE_SAD_TAB_OOM_TITLE
++                          : IDS_ORBVERSE_SAD_TAB_TITLE;
++  message_id = orbverse_oom ? IDS_ORBVERSE_SAD_TAB_OOM_MESSAGE
++                            : IDS_ORBVERSE_SAD_TAB_MESSAGE;
++  if (orbverse_oom) {
++    error_code_format_id = IDS_ORBVERSE_SAD_TAB_OOM_CODE;
++  }
++  SetBackground(views::CreateSolidBackground(ui::kColorSysBase));
+   auto* layout = SetLayoutManager(std::make_unique<views::BoxLayout>(
+       views::BoxLayout::Orientation::kVertical,
+-      provider->GetInsetsMetric(views::INSETS_DIALOG)));
++      gfx::Insets::TLBR(kOrbverseTopPadding, kOrbverseSidePadding,
++                        kOrbverseSidePadding, kOrbverseSidePadding)));
+   auto* top_spacer = AddChildView(std::make_unique<views::View>());
+   auto* container = AddChildView(std::make_unique<views::FlexLayoutView>());
+   container->SetOrientation(views::LayoutOrientation::kVertical);
+   auto* bottom_spacer = AddChildView(std::make_unique<views::View>());
+ 
+-  // Center content horizontally; divide vertical padding into 1/3 above, 2/3
+-  // below.
++  // Orbverse: centre the column horizontally, top-aligned 150 under the
++  // address row (no illustration).
+   layout->set_cross_axis_alignment(
+       views::BoxLayout::CrossAxisAlignment::kCenter);
+-  layout->SetFlexForView(top_spacer, 1);
+-  layout->SetFlexForView(bottom_spacer, 2);
+-
+-  // Crashed tab image.
+-  auto* image = container->AddChildView(std::make_unique<views::ImageView>());
+-  image->SetImage(ui::ImageModel::FromVectorIcon(
+-      features::IsRoundedIconsEnabled() ? kSadTabIcon : kCrashedTabOldIcon,
+-      ui::kColorIcon, 48));
+-  const int unrelated_vertical_spacing =
+-      provider->GetDistanceMetric(views::DISTANCE_UNRELATED_CONTROL_VERTICAL);
+-  image->SetProperty(views::kMarginsKey,
+-                     gfx::Insets::TLBR(0, 0, unrelated_vertical_spacing, 0));
+-  image->SetProperty(views::kCrossAxisAlignmentKey,
+-                     views::LayoutAlignment::kStart);
++  layout->SetFlexForView(top_spacer, 0);
++  layout->SetFlexForView(bottom_spacer, 1);
++  container->SetMinimumCrossAxisSize(kOrbverseColumnWidth);
++  const int unrelated_vertical_spacing = 22;
+ 
+   // Title.
+   title_ = container->AddChildView(
+       std::make_unique<views::Label>(l10n_util::GetStringUTF16(title_id)));
+-  title_->SetFontList(ui::ResourceBundle::GetSharedInstance().GetFontList(
+-      ui::ResourceBundle::LargeFont));
++  title_->SetFontList(OrbverseFontList(28, gfx::Font::Weight::MEDIUM));
++  title_->SetLineHeight(34);
+   title_->SetMultiLine(true);
+   title_->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+-  constexpr int kTitleBottomSpacing = 13;
++  constexpr int kTitleBottomSpacing = 14;
+   title_->SetProperty(views::kMarginsKey,
+                       gfx::Insets::TLBR(0, 0, kTitleBottomSpacing, 0));
+ 
+@@ -143,17 +166,13 @@
+     list_view->SetProperty(views::kTableColAndRowSpanKey, gfx::Size(2, 1));
+   }
+ 
+-  // Error code.
+-  container
+-      ->AddChildView(CreateErrorCodeLabel(error_code_format_id, error_code))
+-      ->SetProperty(views::kMarginsKey,
+-                    gfx::Insets::TLBR(kTitleBottomSpacing, 0,
+-                                      unrelated_vertical_spacing, 0));
+-
+-  // Bottom row: help link, action button.
++  // Bottom row: action button (the error code follows, under it).
+   auto* actions_container =
+       container->AddChildView(std::make_unique<views::FlexLayoutView>());
+   actions_container->SetCrossAxisAlignment(views::LayoutAlignment::kCenter);
++  actions_container->SetProperty(
++      views::kMarginsKey,
++      gfx::Insets::TLBR(unrelated_vertical_spacing, 0, 0, 0));
+ 
+   // TODO(crbug.com/363826230): See View::SetLayoutManagerUseConstrainedSpace.
+   //
+@@ -172,13 +191,20 @@
+                               base::Unretained(controller_),
+                               SadTab::Action::kButton),
+           l10n_util::GetStringUTF16(button_title_id)));
+-  action_button_->SetStyle(ui::ButtonStyle::kProminent);
++  // Orbverse: a `fill` pill (tonal), on the left.
++  action_button_->SetStyle(ui::ButtonStyle::kTonal);
+   action_button_->SetProperty(
+       views::kFlexBehaviorKey,
+       views::FlexSpecification(views::LayoutOrientation::kHorizontal,
+                                views::MinimumFlexSizeRule::kPreferred,
+                                views::MaximumFlexSizeRule::kUnbounded)
+-          .WithAlignment(views::LayoutAlignment::kEnd));
++          .WithAlignment(views::LayoutAlignment::kStart));
++
++  // Error code, under the button.
++  container
++      ->AddChildView(CreateErrorCodeLabel(error_code_format_id, error_code))
++      ->SetProperty(views::kMarginsKey,
++                    gfx::Insets::TLBR(unrelated_vertical_spacing, 0, 0, 0));
+ 
+   // Needed to ensure this View is drawn even if a sibling (such as dev tools)
+   // has a z-order.
+@@ -226,7 +252,7 @@
+   // Note: message_ label uses FlexSpecification with adjust_height_for_width,
+   // so FlexLayout automatically handles its responsive wrapping without manual
+   // intervention.
+-  constexpr int kMaxContentWidth = 600;
++  constexpr int kMaxContentWidth = kOrbverseColumnWidth;
+   const int max_width =
+       std::min(width() - ChromeLayoutProvider::Get()->GetDistanceMetric(
+                              views::DISTANCE_UNRELATED_CONTROL_HORIZONTAL) *

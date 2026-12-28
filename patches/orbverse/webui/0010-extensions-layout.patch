@@ -1,0 +1,70 @@
+Orbverse extensions: one 704 px column of plain rows instead of cards.
+
+design/pictures/Extensions.png, ExtensionPage.png and docs/DESIGN.md 1.3:
+  * item_list: the grid of 400 px cards becomes a single column at most
+    704 wide with 4 px between rows;
+  * item: no card background, shadow or fixed card height; 48 px minimum,
+    12 px corners, `sel` under the pointer, description in `dim`, tighter
+    padding.
+The row keeps Chromium's content (icon, name, description, Details /
+Remove / errors buttons, the on/off switch styled by webui/0005). CSS only.
+
+--- a/chrome/browser/resources/extensions/item.css
++++ b/chrome/browser/resources/extensions/item.css
+@@ -255,3 +255,33 @@
+   height: 0;
+   overflow: hidden;
+ }
++
++/* Orbverse (design/pictures/Extensions.png): each extension is a plain row
++ * on the page (no card, shadow or fixed card height), 12 px corners, `sel`
++ * under the pointer; the description in `dim`. */
++#card,
++#card.review-prompting-enabled,
++#card.dev-mode,
++#card.dev-mode.review-prompting-enabled {
++  background-color: transparent;
++  border-radius: 12px;
++  box-shadow: none;
++  height: auto;
++  min-height: 48px;
++}
++
++#card:hover {
++  background-color: var(--color-sys-surface5, #323232);
++}
++
++#main {
++  padding: 6px 12px;
++}
++
++#description {
++  color: var(--cr-secondary-text-color);
++}
++
++#button-strip {
++  padding-inline-end: 12px;
++}
+--- a/chrome/browser/resources/extensions/item_list.css
++++ b/chrome/browser/resources/extensions/item_list.css
+@@ -120,3 +120,20 @@
+    * is clickable. */
+   z-index: 1;
+ }
++
++/* Orbverse (design/pictures/Extensions.png, docs/DESIGN.md 1.3): one 704 px
++ * column of rows instead of a grid of cards. */
++.items-container,
++#content-wrapper {
++  --extensions-card-width: min(704px, 100%);
++}
++
++.items-container {
++  --grid-gutter: 4px;
++  grid-template-columns: minmax(0, 704px);
++  max-width: 704px;
++}
++
++#content-wrapper {
++  min-width: 0;
++}
