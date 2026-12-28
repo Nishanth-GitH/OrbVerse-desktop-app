@@ -1,0 +1,64 @@
+/* Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+ * Use of this source code is governed by a BSD-style license that can be
+ * found in the LICENSE file. */
+
+/* #css_wrapper_metadata_start
+ * #type=style-lit
+ * #css_wrapper_metadata_end */
+
+/* design/pictures/Settings.png: a 36 px field across the page, 28 px under
+ * the title and above the first row, `fill` background, 18 px corners, a
+ * 16 px search icon and `dim` hint text. Hidden while a search runs. */
+:host {
+  display: block;
+  margin: 0 0 28px;
+}
+
+:host-context(settings-ui[orbverse-searching]) {
+  display: none;
+}
+
+#field {
+  align-items: center;
+  background: var(--color-sys-surface3, rgba(127, 127, 127, .12));
+  border-radius: 18px;
+  box-sizing: border-box;
+  color: var(--color-sys-on-surface, var(--cr-primary-text-color));
+  cursor: text;
+  display: flex;
+  gap: 10px;
+  height: 36px;
+  padding: 0 14px;
+}
+
+#field:focus-within {
+  box-shadow: 0 0 0 2px var(--color-sys-on-surface-subtle,
+      var(--cr-secondary-text-color));
+}
+
+svg {
+  color: var(--color-sys-on-surface-subtle, var(--cr-secondary-text-color));
+  flex: none;
+  height: 16px;
+  width: 16px;
+}
+
+#input {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  flex: 1;
+  font: inherit;
+  font-size: 13px;
+  height: 100%;
+  outline: none;
+  padding: 0;
+}
+
+#input::placeholder {
+  color: var(--color-sys-on-surface-subtle, var(--cr-secondary-text-color));
+}
+
+#input::-webkit-search-cancel-button {
+  display: none;
+}

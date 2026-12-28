@@ -150,6 +150,8 @@ class WorkspaceWindowController : public TabStripModelObserver,
   void OnSwitchBlockedByPage();
   void RollbackSwitch();
   void LoadIntoEmptyWindow(const base::Uuid& id);
+  // Next batch of a big workspace opened in a new window.
+  void ContinueLoadIntoEmptyWindow();
   static void OnNewWindowCreated(const base::Uuid& id,
                                  BrowserWindowInterface* window);
 
@@ -202,6 +204,9 @@ class WorkspaceWindowController : public TabStripModelObserver,
   bool closing_ = false;
   bool tab_strip_destroyed_ = false;
   std::unique_ptr<SwitchState> switch_;
+  // Set while a big workspace is inserted into a new window in batches
+  // (plan 10.7); no snapshots or switches until it is done.
+  std::unique_ptr<InsertJob> load_job_;
 
   base::OneShotTimer snapshot_timer_;
   std::vector<tabs::TabHandle> pending_loads_;

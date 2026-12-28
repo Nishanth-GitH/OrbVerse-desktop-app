@@ -15,14 +15,18 @@ import type {CrToggleElement} from 'chrome://resources/cr_elements/cr_toggle/cr_
 import {getFaviconForPageURL} from 'chrome://resources/js/icon.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 
-import type {OrbverseClosedTab, OrbverseHandlerRemote, OrbversePageCallbackRouter, OrbverseSavedGroup, OrbverseSuggestion} from './new_tab_page_third_party.mojom-webui.js';
+import type {OrbverseClosedTab, OrbverseHandlerRemote, OrbversePageCallbackRouter, OrbversePageSettings, OrbverseSavedGroup, OrbverseSuggestion} from './new_tab_page_third_party.mojom-webui.js';
 import {OrbverseTool} from './new_tab_page_third_party.mojom-webui.js';
 import {OrbverseSearchBox} from './orbverse_search_box.js';
 import type {SearchBoxMode, SearchBoxTool} from './orbverse_search_box.js';
 
-// Page switches kept on this device, in the page's own storage. The shortcut
-// switches are NTP prefs instead (shared with the shortcuts component).
+// What the page shows is kept in profile prefs (Settings > Appearance > New
+// tab page shows the same switches); the page's own storage only holds a
+// picture of the person's own, which is too big for a pref. Versions before
+// webui/0018 kept the switches in the page's storage under these names: they
+// are moved to the prefs once (moveLocalSettings_()).
 const STORAGE_PREFIX = 'orbverse.ntp.';
+const OLD_SWITCHES = ['logo', 'search', 'closed', 'groups', 'background'];
 const BACKGROUNDS = ['none', 'winter', 'dusk', 'pines', 'own'];
 // A picture of the person's own is scaled to fit this many pixels wide
 // before it is kept, so it fits in the page's storage.
@@ -47,13 +51,9 @@ function getElement<T extends HTMLElement>(id: string): T {
   return element as T;
 }
 
-function readFlag(name: string, fallback: boolean): boolean {
+function readOldFlag(name: string, fallback: boolean): boolean {
   const value = window.localStorage.getItem(STORAGE_PREFIX + name);
   return value === null ? fallback : value === 'true';
-}
-
-function writeFlag(name: string, value: boolean) {
-  window.localStorage.setItem(STORAGE_PREFIX + name, String(value));
 }
 
 function hostOf(url: string): string {
@@ -84,6 +84,15 @@ export class OrbverseNtp {
   private searchBox_: OrbverseSearchBox;
   private customLinks_: boolean = true;
   private shortcutsVisible_: boolean = true;
+  // The first values come with the page; changes from Settings or another
+  // tab arrive through OrbversePage.pageSettingsChanged.
+  private settings_: OrbversePageSettings = {
+    logo: loadTimeData.getBoolean('orbverseLogoVisible'),
+    searchBox: loadTimeData.getBoolean('orbverseSearchBoxVisible'),
+    recentlyClosed: loadTimeData.getBoolean('orbverseClosedVisible'),
+    tabGroups: loadTimeData.getBoolean('orbverseGroupsVisible'),
+    background: loadTimeData.getString('orbverseBackgroundName'),
+  };
 
   constructor(
       handler: OrbverseHandlerRemote, router: OrbversePageCallbackRouter) {
@@ -132,6 +141,27 @@ export class OrbverseNtp {
     });
 
     router.listsChanged.addListener(() => this.refreshLists_());
+    router.pageSettingsChanged.addListener(
+        (settings: OrbversePageSettings) => {
+          const listsChanged =
+              settings.recentlyClosed !== this.settings_.recentlyClosed ||
+              settings.tabGroups !== this.settings_.tabGroups;
+          this.settings_ = settings;
+          this.applySwitches_();
+          this.applyBackground_();
+          if (listsChanged) {
+            this.refreshLists_();
+          }
+        });
+    router.shortcutSettingsChanged.addListener(
+        (visible: boolean, customLinks: boolean) => {
+          this.shortcutsVisible_ = visible;
+          this.customLinks_ = customLinks;
+          this.applySwitches_();
+        });
+    if (loadTimeData.getBoolean('orbverseMoveLocalSettings')) {
+      this.moveLocalSettings_();
+    }
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
         this.refreshLists_();
@@ -143,9 +173,33 @@ export class OrbverseNtp {
     this.applySwitches_();
     this.applyBackground_();
     this.refreshLists_();
-    if (readFlag('search', true)) {
+    if (this.settings_.searchBox) {
       this.searchBox_.focus();
     }
+  }
+
+  // Switches an older version kept in the page's storage become the prefs,
+  // once; the picture of the person's own stays in the page's storage.
+  private moveLocalSettings_() {
+    const storage = window.localStorage;
+    const old = storage.getItem(STORAGE_PREFIX + 'background');
+    this.settings_ = {
+      logo: readOldFlag('logo', this.settings_.logo),
+      searchBox: readOldFlag('search', this.settings_.searchBox),
+      recentlyClosed: readOldFlag('closed', this.settings_.recentlyClosed),
+      tabGroups: readOldFlag('groups', this.settings_.tabGroups),
+      background: old !== null && BACKGROUNDS.includes(old) ?
+          old :
+          this.settings_.background,
+    };
+    this.handler_.setPageSettings(this.settings_);
+    for (const name of OLD_SWITCHES) {
+      storage.removeItem(STORAGE_PREFIX + name);
+    }
+  }
+
+  private savePageSettings_() {
+    this.handler_.setPageSettings(this.settings_);
   }
 
   // Shortcuts ----------------------------------------------------------------
@@ -192,8 +246,8 @@ export class OrbverseNtp {
   // Recently closed and saved tab groups ---------------------------------------
 
   private async refreshLists_() {
-    const showClosed = readFlag('closed', true);
-    const showGroups = readFlag('groups', true);
+    const showClosed = this.settings_.recentlyClosed;
+    const showGroups = this.settings_.tabGroups;
     const [{tabs}, {groups}] = await Promise.all([
       this.handler_.getRecentlyClosed(),
       this.handler_.getSavedGroups(),
@@ -271,9 +325,9 @@ export class OrbverseNtp {
     });
 
     this.bindToggle_('logoToggle', 'logo');
-    this.bindToggle_('searchToggle', 'search');
-    this.bindToggle_('closedToggle', 'closed');
-    this.bindToggle_('groupsToggle', 'groups');
+    this.bindToggle_('searchToggle', 'searchBox');
+    this.bindToggle_('closedToggle', 'recentlyClosed');
+    this.bindToggle_('groupsToggle', 'tabGroups');
 
     const shortcuts = getElement<CrToggleElement>('shortcutsToggle');
     shortcuts.addEventListener('change', () => {
@@ -303,12 +357,17 @@ export class OrbverseNtp {
     picker.addEventListener('change', () => this.onPictureChosen_(picker));
   }
 
-  private bindToggle_(id: string, name: string) {
+  private bindToggle_(
+      id: string,
+      name: 'logo'|'searchBox'|'recentlyClosed'|'tabGroups') {
     const toggle = getElement<CrToggleElement>(id);
     toggle.addEventListener('change', () => {
-      writeFlag(name, toggle.checked);
+      const settings = {...this.settings_};
+      settings[name] = toggle.checked;
+      this.settings_ = settings;
+      this.savePageSettings_();
       this.applySwitches_();
-      if (name === 'closed' || name === 'groups') {
+      if (name === 'recentlyClosed' || name === 'tabGroups') {
         this.refreshLists_();
       }
     });
@@ -321,17 +380,17 @@ export class OrbverseNtp {
   }
 
   private applySwitches_() {
-    const logo = readFlag('logo', true);
-    const search = readFlag('search', true);
+    const logo = this.settings_.logo;
+    const search = this.settings_.searchBox;
     getElement('logo').hidden = !logo;
     getElement('searchBox').hidden = !search;
     getElement('shortcuts').hidden = !this.shortcutsVisible_;
     getElement<CrToggleElement>('logoToggle').checked = logo;
     getElement<CrToggleElement>('searchToggle').checked = search;
     getElement<CrToggleElement>('closedToggle').checked =
-        readFlag('closed', true);
+        this.settings_.recentlyClosed;
     getElement<CrToggleElement>('groupsToggle').checked =
-        readFlag('groups', true);
+        this.settings_.tabGroups;
     getElement<CrToggleElement>('shortcutsToggle').checked =
         this.shortcutsVisible_;
     getElement('kindRow').hidden = !this.shortcutsVisible_;
@@ -345,15 +404,16 @@ export class OrbverseNtp {
   // Backgrounds ----------------------------------------------------------------
 
   private setBackground_(name: string) {
-    window.localStorage.setItem(
-        STORAGE_PREFIX + 'background',
-        BACKGROUNDS.includes(name) ? name : 'none');
+    this.settings_ = {
+      ...this.settings_,
+      background: BACKGROUNDS.includes(name) ? name : 'none',
+    };
+    this.savePageSettings_();
     this.applyBackground_();
   }
 
   private applyBackground_() {
-    let name =
-        window.localStorage.getItem(STORAGE_PREFIX + 'background') || 'none';
+    let name = this.settings_.background || 'none';
     const own = window.localStorage.getItem(STORAGE_PREFIX + 'picture');
     if (name === 'own' && !own) {
       name = 'none';

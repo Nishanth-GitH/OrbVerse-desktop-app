@@ -7,9 +7,17 @@
 # on first run instead of ungoogled-chromium's page (patch
 # defaultbrowser/0006). For now it has the "Default browser" row and "Start
 # browsing"; import, mode and search rows can be added by their lanes.
-# chrome.send (WebUIMessageHandler), no mojom.
+# Mojo (welcome.mojom), bound in
+# chrome_browser_interface_binders_webui_parts_desktop.cc (webui/0020).
+
+import("//mojo/public/tools/bindings/mojom.gni")
 
 assert(is_win || is_mac || is_linux)
+
+mojom("mojo_bindings") {
+  sources = [ "welcome.mojom" ]
+  webui_module_path = "/"
+}
 
 source_set("welcome") {
   sources = [
@@ -19,7 +27,9 @@ source_set("welcome") {
     "welcome_ui.h",
   ]
   public_deps = [
+    ":mojo_bindings",
     "//content/public/browser",
+    "//mojo/public/cpp/bindings",
     "//ui/webui",
   ]
   deps = [

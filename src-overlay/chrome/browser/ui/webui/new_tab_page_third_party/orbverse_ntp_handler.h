@@ -14,6 +14,7 @@
 #include "base/scoped_observation.h"
 #include "chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom.h"
 #include "components/omnibox/browser/autocomplete_controller.h"
+#include "components/prefs/pref_change_registrar.h"
 #include "components/sessions/core/tab_restore_service.h"
 #include "components/sessions/core/tab_restore_service_observer.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
@@ -65,6 +66,9 @@ class OrbverseNtpHandler
   void SetShortcutsVisible(bool visible) override;
   void SetCustomLinksEnabled(bool enabled) override;
   void OpenImport() override;
+  void SetPageSettings(
+      new_tab_page_third_party::mojom::OrbversePageSettingsPtr settings)
+      override;
 
   // sessions::TabRestoreServiceObserver:
   void TabRestoreServiceChanged(sessions::TabRestoreService* service) override;
@@ -78,6 +82,9 @@ class OrbverseNtpHandler
 
  private:
   void Navigate(const GURL& url);
+  // Prefs of Settings > Appearance > New tab page changed: tell the page.
+  void OnPageSettingsPrefChanged();
+  void OnShortcutPrefChanged();
 
   raw_ptr<Profile> profile_;
   raw_ptr<content::WebContents> web_contents_;
@@ -88,6 +95,7 @@ class OrbverseNtpHandler
   base::ScopedObservation<sessions::TabRestoreService,
                           sessions::TabRestoreServiceObserver>
       tab_restore_observation_{this};
+  PrefChangeRegistrar pref_change_registrar_;
 
   // Last so that the page is disconnected before the rest goes away.
   mojo::Remote<new_tab_page_third_party::mojom::OrbversePage> page_;

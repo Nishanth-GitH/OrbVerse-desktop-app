@@ -1,0 +1,458 @@
+Orbverse: orbverse://pages, the list of internal pages.
+
+design/pictures/InternalPages.png, docs/DESIGN.md (InternalPages row): the
+chrome://chrome-urls page (opened as orbverse://pages, webui/0016) gets the
+design's title, a "Search pages" field and two lists, "For everyday use"
+(Settings, History, Downloads, ... in the design's order, with names) and
+"For fixing and testing" (every other page), each row the orbverse://
+address over what the page is for, with a chevron. Rows link to the real
+chrome:// address. The internal debugging pages and the debug command
+addresses stay below, filtered by the same field. Words stay English in the
+page, as upstream's were. Lit template rules followed (no helpers or local
+constants in the template file, listeners named on...).
+
+--- a/components/webui/chrome_urls/resources/app.ts
++++ b/components/webui/chrome_urls/resources/app.ts
+@@ -24,6 +24,66 @@
+ 
+ export const INTERNAL_DEBUG_PAGES_HASH: string = 'internal-debug-pages';
+ 
++// ORBVERSE: orbverse://pages (design/pictures/InternalPages.png). One row of
++// the list: the page's address as the address bar shows it (orbverse://),
++// what it is for, and the real chrome:// address it opens.
++export interface OrbversePageRow {
++  url: string;
++  display: string;
++  label: string;
++  enabled: boolean;
++}
++
++// "For everyday use", in the design's order, with their names. Rows for
++// pages this build does not have are left out. Paths are kept (Delete
++// browsing data is a Settings page).
++const ORBVERSE_EVERYDAY_PAGES: Array<[string, string]> = [
++  ['chrome://settings', 'Settings'],
++  ['chrome://history', 'History'],
++  ['chrome://downloads', 'Downloads'],
++  ['chrome://bookmarks', 'Bookmarks'],
++  ['chrome://extensions', 'Extensions'],
++  ['chrome://password-manager', 'Passwords'],
++  ['chrome://apps', 'Apps'],
++  ['chrome://settings/clearBrowserData', 'Delete browsing data'],
++  ['chrome://print', 'Print'],
++  ['chrome://welcome', 'Welcome to Orbverse'],
++  ['chrome://workspaces', 'Workspaces'],
++  ['chrome://profiles', 'Profiles'],
++  ['chrome://adblock', 'Ad blocker'],
++  ['chrome://certificate-manager', 'Certificates'],
++  ['chrome://policy', 'Policies'],
++  ['chrome://flags', 'Flags'],
++  ['chrome://version', 'Version'],
++  ['chrome://gpu', 'Graphics'],
++];
++
++// "chrome://settings/clearBrowserData" -> "chrome://settings".
++function getOrigin(url: string): string {
++  return url.split('/').slice(0, 3).join('/');
++}
++
++// Names for some of the pages "For fixing and testing"; the others show
++// their address only.
++const ORBVERSE_PAGE_NAMES: Record<string, string> = {
++  'chrome://components': 'Parts that update on their own',
++  'chrome://credits': 'Credits',
++  'chrome://crashes': 'Crash reports',
++  'chrome://net-internals': 'Network',
++  'chrome://net-export': 'Network log',
++  'chrome://media-internals': 'Media',
++  'chrome://webrtc-internals': 'WebRTC',
++  'chrome://sandbox': 'Sandbox',
++  'chrome://system': 'System',
++  'chrome://terms': 'Terms',
++  'chrome://inspect': 'Inspect devices',
++  'chrome://process-internals': 'Processes',
++  'chrome://discards': 'Sleeping tabs',
++  'chrome://speed-report': 'Speed report',
++  'chrome://adblock-internals': 'Ad blocker details',
++  'chrome://chrome-urls': 'Internal pages',
++};
++
+ export class ChromeUrlsAppElement extends CrLitElement {
+   static get is() {
+     return 'chrome-urls-app';
+@@ -44,6 +104,7 @@
+       webuiUrlInfos_: {type: Array},
+       commandUrls_: {type: Array},
+       internalUisEnabled_: {type: Boolean},
++      filter_: {type: String},
+     };
+   }
+ 
+@@ -52,6 +113,7 @@
+   protected accessor internalUrlInfos_: WebuiUrlInfo[] = [];
+   protected accessor commandUrls_: Url[] = [];
+   private accessor internalUisEnabled_: boolean = false;
++  protected accessor filter_: string = '';
+   private tracker_: EventTracker = new EventTracker();
+ 
+   // <if expr="is_ios">
+@@ -178,6 +240,65 @@
+   protected isChromeUrlsUrl_(info: WebuiUrlInfo): boolean {
+     return info.url === 'chrome://chrome-urls';
+   }
++
++  // ORBVERSE: orbverse://pages ------------------------------------------------
++
++  protected getOrbverseDisplayUrl_(url: string): string {
++    return url.replace(/^chrome:\/\//, 'orbverse://');
++  }
++
++  private matchesOrbverseFilter_(row: OrbversePageRow): boolean {
++    const filter = this.filter_.trim().toLowerCase();
++    return !filter || row.display.toLowerCase().includes(filter) ||
++        row.label.toLowerCase().includes(filter);
++  }
++
++  private makeOrbverseRow_(url: string, label: string, enabled: boolean):
++      OrbversePageRow {
++    return {url, display: this.getOrbverseDisplayUrl_(url), label, enabled};
++  }
++
++  protected getOrbverseEverydayRows_(): OrbversePageRow[] {
++    const hosts = new Map<string, WebuiUrlInfo>();
++    for (const info of this.webuiUrlInfos_) {
++      hosts.set(info.url, info);
++    }
++    const rows: OrbversePageRow[] = [];
++    for (const [url, label] of ORBVERSE_EVERYDAY_PAGES) {
++      const info = hosts.get(getOrigin(url));
++      if (info && info.enabled) {
++        rows.push(this.makeOrbverseRow_(url, label, true));
++      }
++    }
++    return rows.filter(row => this.matchesOrbverseFilter_(row));
++  }
++
++  protected getOrbverseOtherRows_(): OrbversePageRow[] {
++    const everyday =
++        new Set(ORBVERSE_EVERYDAY_PAGES.map(([url]) => getOrigin(url)));
++    return this.webuiUrlInfos_
++        .filter(info => !everyday.has(info.url))
++        .map(
++            info => this.makeOrbverseRow_(
++                info.url, ORBVERSE_PAGE_NAMES[info.url] || '', info.enabled))
++        .filter(row => this.matchesOrbverseFilter_(row));
++  }
++
++  protected getOrbverseInternalRows_(): OrbversePageRow[] {
++    return this.internalUrlInfos_
++        .map(
++            info => this.makeOrbverseRow_(
++                info.url, '', this.isInternalUiEnabled_(info)))
++        .filter(row => this.matchesOrbverseFilter_(row));
++  }
++
++  protected isOrbverseRowLink_(row: OrbversePageRow): boolean {
++    return row.enabled && row.url !== 'chrome://chrome-urls';
++  }
++
++  protected onOrbverseFilterInput_(e: Event) {
++    this.filter_ = (e.target as HTMLInputElement).value;
++  }
+ }
+ 
+ declare global {
+--- a/components/webui/chrome_urls/resources/app.html.ts
++++ b/components/webui/chrome_urls/resources/app.html.ts
+@@ -6,22 +6,63 @@
+ 
+ import type {ChromeUrlsAppElement} from './app.js';
+ 
++// ORBVERSE: orbverse://pages (design/pictures/InternalPages.png): a title, a
++// search field and two lists, "For everyday use" and "For fixing and
++// testing", each row the orbverse:// address over what the page is for.
++// Internal debugging pages and the debug command addresses follow, as
++// before.
+ export function getHtml(this: ChromeUrlsAppElement) {
+   // clang-format off
+   return html`
+-<h2>List of Chrome URLs</h2>
+-<ul>
+-  ${this.webuiUrlInfos_.map(info => html`
+-    ${this.isChromeUrlsUrl_(info) ?
+-      html`<li><a href="#">chrome://chrome-urls</a></li>` :
+-      html`${info.enabled ?
+-        html`<li><a href="${info.url}">${info.url}</a></li>` :
+-        html`<li>${info.url}</li>`
+-      }`
+-    }`)}
+-</ul>
++<h1>Internal pages</h1>
++<div id="search">
++  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none"
++      stroke="currentColor" stroke-width="2" stroke-linecap="round"
++      stroke-linejoin="round">
++    <circle cx="11" cy="11" r="8"></circle>
++    <path d="m21 21-4.3-4.3"></path>
++  </svg>
++  <input id="filter" type="search" placeholder="Search pages"
++      aria-label="Search pages" spellcheck="false" autocomplete="off"
++      .value="${this.filter_}" @input="${this.onOrbverseFilterInput_}">
++</div>
++<h2 class="group">For everyday use</h2>
++<div class="list" role="list">
++  ${this.getOrbverseEverydayRows_().map(row => html`
++    <a class="row" role="listitem" href="${row.url}">
++      <span class="text">
++        <span class="address">${row.display}</span>
++        <span class="label">${row.label}</span>
++      </span>
++      <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true" fill="none"
++          stroke="currentColor" stroke-width="2" stroke-linecap="round"
++          stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg>
++    </a>`)}
++</div>
++<h2 class="group">For fixing and testing</h2>
++<div class="list" role="list">
++  ${this.getOrbverseOtherRows_().map(row => html`
++    ${this.isOrbverseRowLink_(row) ? html`
++      <a class="row" role="listitem" href="${row.url}">
++        <span class="text">
++          <span class="address">${row.display}</span>
++          <span class="label" ?hidden="${!row.label}">${row.label}</span>
++        </span>
++        <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"
++            fill="none" stroke="currentColor" stroke-width="2"
++            stroke-linecap="round" stroke-linejoin="round">
++          <path d="m9 18 6-6-6-6"></path>
++        </svg>
++      </a>` : html`
++      <div class="row off" role="listitem">
++        <span class="text">
++          <span class="address">${row.display}</span>
++          <span class="label" ?hidden="${!row.label}">${row.label}</span>
++        </span>
++      </div>`}`)}
++</div>
+ ${this.internalUrlInfos_.length ? html`
+-  <h2 id="internal-debugging-pages">Internal Debugging Page URLs</h2>
++  <h2 class="group" id="internal-debugging-pages">Internal debugging pages</h2>
+   <p id="debug-pages-description">
+     <span>Internal debugging pages are currently </span>
+     <span class="bold">${this.getDebugPagesEnabledText_()}</span><span>.</span>
+@@ -30,21 +71,29 @@
+       ?disabled="${this.debugPagesButtonDisabled_}">
+     ${this.getDebugPagesToggleButtonLabel_()}
+   </cr-button>
+-  <ul>
+-    ${this.internalUrlInfos_.map(info => html`
+-      ${this.isInternalUiEnabled_(info) ?
+-        html`<li><a href="${info.url}">${info.url}</a></li>` :
+-        html`<li>${info.url}</li>`
+-      }`)}
+-  </ul>` : ''}
++  <div class="list" role="list">
++    ${this.getOrbverseInternalRows_().map(row => html`
++      ${row.enabled ? html`
++        <a class="row" role="listitem" href="${row.url}">
++          <span class="text"><span class="address">${row.display}</span></span>
++        </a>` : html`
++        <div class="row off" role="listitem">
++          <span class="text"><span class="address">${row.display}</span></span>
++        </div>`}`)}
++  </div>` : ''}
+ ${this.commandUrls_.length ? html`
+-  <h2>Command URLs for Debug</h2>
++  <h2 class="group">Command addresses for debugging</h2>
+   <p>
+-    The following URLs are for debugging purposes only. Because they crash or
+-    hang the renderer, they're not linked directly; you can type them into the
+-    address bar if you need them.
++    These addresses crash or hang a page on purpose, so they are not links;
++    type one into the address bar if you need it.
+   </p>
+-  <ul>
+-    ${this.commandUrls_.map(url => html`<li>${url}</li>`)}
+-  </ul>` : ''}`;
++  <div class="list" role="list">
++    ${this.commandUrls_.map(url => html`
++      <div class="row off" role="listitem">
++        <span class="text">
++          <span class="address">${this.getOrbverseDisplayUrl_(url)}</span>
++        </span>
++      </div>`)}
++  </div>` : ''}`;
++  // clang-format on
+ }
+--- a/components/webui/chrome_urls/resources/app.css
++++ b/components/webui/chrome_urls/resources/app.css
+@@ -7,21 +7,152 @@
+  * #import=chrome://resources/cr_elements/cr_shared_vars.css.js
+  * #css_wrapper_metadata_end */
+ 
++/* ORBVERSE: orbverse://pages (design/pictures/InternalPages.png): a 640 px
++ * column 56 px from the top, a 24/32 title, a 36 px search field, quiet
++ * group titles and two-line rows (address over name) with a chevron; no
++ * lines. Colours from the Orbverse colour mixer when the page has them,
++ * Chromium's light and dark greys otherwise. */
+ :host {
+-  background: white;
+-  color: var(--primary-color);
+-  height: 100%;
+-
++  --orb-ink: var(--color-sys-on-surface, var(--primary-color));
++  --orb-dim: var(--color-sys-on-surface-subtle, var(--google-grey-600));
++  --orb-fill: var(--color-sys-surface3, rgba(127, 127, 127, .12));
++  --orb-hover: var(--color-sys-state-hover, rgba(127, 127, 127, .1));
+   --primary-color: var(--google-grey-900);
++  background: var(--color-sys-base, white);
++  box-sizing: border-box;
++  color: var(--orb-ink);
++  display: block;
++  margin: 0 auto;
++  max-width: 688px;
++  min-height: 100%;
++  padding: 56px 24px 48px;
+ }
+ 
+ @media (prefers-color-scheme: dark) {
+   :host {
+-    background: var(--google-grey-900);
++    --orb-dim: var(--color-sys-on-surface-subtle, var(--google-grey-500));
+     --primary-color: var(--google-grey-200);
++    background: var(--color-sys-base, var(--google-grey-900));
+   }
+ }
+ 
++h1 {
++  font-size: 24px;
++  font-weight: 500;
++  line-height: 32px;
++  margin: 0 0 28px;
++}
++
++#search {
++  align-items: center;
++  background: var(--orb-fill);
++  border-radius: 18px;
++  display: flex;
++  gap: 10px;
++  height: 36px;
++  padding: 0 14px;
++}
++
++#search svg {
++  color: var(--orb-dim);
++  flex: none;
++  height: 16px;
++  width: 16px;
++}
++
++#filter {
++  background: transparent;
++  border: 0;
++  color: inherit;
++  flex: 1;
++  font: inherit;
++  height: 100%;
++  outline: none;
++  padding: 0;
++}
++
++#filter::placeholder {
++  color: var(--orb-dim);
++}
++
++#search:focus-within {
++  box-shadow: 0 0 0 2px var(--orb-dim);
++}
++
++.group {
++  color: var(--orb-dim);
++  font-size: 13px;
++  font-weight: 400;
++  line-height: 20px;
++  margin: 28px 0 4px;
++}
++
++.list {
++  display: flex;
++  flex-direction: column;
++}
++
++.row {
++  align-items: center;
++  border-radius: 12px;
++  color: inherit;
++  display: flex;
++  gap: 12px;
++  margin: 0 -12px;
++  min-height: 48px;
++  outline: none;
++  padding: 4px 12px;
++  text-decoration: none;
++}
++
++a.row:hover {
++  background: var(--orb-hover);
++}
++
++a.row:focus-visible {
++  box-shadow: 0 0 0 2px var(--orb-dim);
++}
++
++.row.off {
++  color: var(--orb-dim);
++}
++
++.text {
++  display: flex;
++  flex: 1;
++  flex-direction: column;
++  min-width: 0;
++}
++
++.address {
++  font-size: 13px;
++  line-height: 20px;
++  overflow-wrap: anywhere;
++}
++
++.label {
++  color: var(--orb-dim);
++  font-size: 13px;
++  line-height: 20px;
++}
++
++.chevron {
++  color: var(--orb-dim);
++  flex: none;
++  height: 16px;
++  width: 16px;
++}
++
++p {
++  color: var(--orb-dim);
++  line-height: 20px;
++}
++
++cr-button {
++  margin: 4px 0 12px;
++}
++
+ span.bold {
+-  font-weight: 700;
++  color: var(--orb-ink);
++  font-weight: 500;
+ }
+--- a/components/webui/chrome_urls/resources/chrome_urls.html
++++ b/components/webui/chrome_urls/resources/chrome_urls.html
+@@ -11,7 +11,7 @@
+   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1, maximum-scale=1">
+   <link rel="stylesheet" href="chrome://resources/css/text_defaults.css">
+ </if>
+-    <title>Chrome URLs</title>
++    <title>Internal pages</title>
+ <if expr="is_ios">
+     <script type="module" src="chrome://resources/js/ios/mojo_api.js"></script>
+ </if>

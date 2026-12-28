@@ -147,7 +147,7 @@ export class ProfilesAppElement extends CrLitElement {
     this.shadowRoot?.querySelector<CrDialogElement>('#confirm')?.showModal();
   }
 
-  protected onConfirmDelete_() {
+  protected onConfirmDeleteClick_() {
     const profile = this.pendingDelete_;
     this.closeConfirm_();
     if (profile) {
@@ -155,7 +155,15 @@ export class ProfilesAppElement extends CrLitElement {
     }
   }
 
-  protected closeConfirm_() {
+  protected onConfirmCancel_() {
+    this.closeConfirm_();
+  }
+
+  protected onConfirmCancelClick_() {
+    this.closeConfirm_();
+  }
+
+  private closeConfirm_() {
     this.pendingDelete_ = null;
     this.shadowRoot?.querySelector<CrDialogElement>('#confirm')?.close();
   }

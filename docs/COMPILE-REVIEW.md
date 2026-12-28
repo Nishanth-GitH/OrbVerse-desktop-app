@@ -225,3 +225,14 @@ pass.
   profile type the controller runs for. It is registered through
   WorkspaceServiceFactory::RegisterProfilePrefs; that keyed-service pref
   registration also covers profiles that get no service was not verified.
+
+## Update (round 5, 2026-12-28): ESLint back on
+
+The part-2 findings that turned type-aware ESLint off for the workspaces,
+profiles, ad blocker and Welcome pages are fixed (docs/M1-IMPLEMENTATION.md
+"Round 5 (WebUI)"); no Orbverse `build_webui()` sets
+`enable_type_aware_eslint_checks = false` any more (the speed report was
+moved to Mojo by speed/0013). Welcome now uses welcome.mojom (webui/0020)
+instead of chrome.send. ESLint 10.2.0 with the 159 `@webui-eslint` rules
+was run on each page against stub modules: no findings. webui/0012
+(`not_needed(["is_ash_webui"])`) is kept.

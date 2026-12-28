@@ -163,13 +163,8 @@ list add/remove transitions.
   (`design/licences/Geist.txt` already holds the text) and add the faces to
   `text_defaults_md.css`. No font binaries are shipped in M1, so no licence
   file is added to the build yet.
-* **orbverse:// alias**: feasible but not contained, so not done. It needs a
-  new standard scheme (`ChromeContentClient::AddAdditionalSchemes`), a
-  `BrowserURLHandler` rewrite pair (orbverse → chrome and back for display),
-  URL fixer support so typing `orbverse://settings` works, WebUI
-  `WebUIConfig` origin checks that compare against `chrome://`, and omnibox
-  display. About 5–8 files across content/chrome/components, several of them
-  churn-heavy. Recommend a dedicated M2 patch.
+* **orbverse:// alias**: done in round 5 (webui/0016) as a display alias
+  in 4 files, without registering a new scheme: see "Round 5 (WebUI)".
 * **No new source files**: every code change lives in existing files
   because of the tooling limit above (the colour mixer is a function in
   `chrome_color_mixers.cc`, the load line a class in `toolbar_view.cc`).
@@ -190,7 +185,7 @@ list add/remove transitions.
 * Settings structure (Appearance page rows, "Address bar" and "Tabs" rows),
   history/downloads/bookmarks list layouts beyond the shared variables,
   error pages, prompt cards (equal buttons), window-tint colours.
-* orbverse:// scheme alias, Geist bundling (see Decisions).
+* Geist bundling (see Decisions). (The orbverse:// alias: round 5.)
 
 ## Risks / needs a CI compile
 
@@ -542,7 +537,8 @@ rules stay untouched:
   in-page search field (Chromium's toolbar search stays at the top),
   Extensions' "Details" text link, segmented "Mode / Tabs" picks
   (Settings.png): would need TS/HTML patches to each page.
-* `orbverse://pages` (InternalPages.png) and the `orbverse://` alias (M2).
+* `orbverse://pages` (InternalPages.png) and the `orbverse://` alias: done
+  in round 5 (WebUI).
 * A Settings "Colour" page with the nine hues (SettingsColour.png): the
   tint works through Chromium's colour picker.
 * Omnibox popup fade-in; HTTP auth and "Unresponsive" card layouts; equal
@@ -837,7 +833,9 @@ service and tells the page. Tab groups: `TabGroupSyncService::GetAllGroups()`
 
 **Customise.** Logo, prompt box, recently closed, tab groups and the
 background (None, Winter, Dusk, Pines, own picture scaled to 2560 px JPEG)
-are kept in the page's `localStorage`; the shortcut switches are the prefs.
+are profile prefs since round 5 (webui/0018; earlier versions kept them in
+the page's `localStorage` and move them once); the shortcut switches are
+the NTP prefs.
 Pictures set `html[orbverse-picture]`, which swaps the text to white, the
 box and lists onto dark glass and the logo onto its dark plate for an own
 picture (logo guide). Colours come from `chrome://theme/colors.css`
@@ -876,13 +874,8 @@ design's pictures for those were not changed by the update.
 
 ### Still not done (after round 4 WebUI)
 
-* Settings' own in-page search field under the page title (Chromium's
-  toolbar search stays at the top).
-* Settings, Appearance, "New tab page" subpage (SettingsNewTab.png): the
-  switches live in the page's Customise panel and localStorage; a Settings
-  page would need real prefs (allowlisted for settingsPrivate).
-* Settings rows reordered as in Settings.png (Mode, Colour, Tabs, Address
-  bar, ...): controls changed in place, order is Chromium's.
+* ~~Settings' own in-page search field~~, ~~"New tab page" subpage~~ and
+  ~~rows in the design's order~~: done in round 5 (WebUI).
 * Shortcut tiles take a hue by position, not by site; the "Shortcut menu"
   is the component's own action menu, not the design's right-click card.
 * Private page: no suggestion list (by design: nothing from history), and
@@ -936,6 +929,146 @@ design's pictures for those were not changed by the update.
   the earlier Orbverse `body` block; since unmodified upstream already
   fails that rule, the file cannot be linted in the build. The new rules
   add no new findings.
+
+## Round 5 (WebUI)
+
+The orbverse:// alias, orbverse://pages, the remaining Settings items of
+round 4 and type-aware ESLint on every Orbverse page. Same rules: every
+patch applies with `python3 scripts/check_patches.py` (`--subrepo-dir` for
+the search lane's DEPS file), the script tests pass, nothing compiled yet.
+
+### Patches
+
+| Patch | What it does | Files |
+|---|---|---|
+| `webui/0016-orbverse-scheme-alias.patch` | orbverse:// as another name for chrome:// | `url_fixer.cc`, `chrome_autocomplete_scheme_classifier.cc`, `location_bar_model_impl.cc`, `browser_about_handler.cc` |
+| `webui/0017-orbverse-pages-list.patch` | orbverse://pages per InternalPages.png | `components/webui/chrome_urls/resources/app{.ts,.html.ts,.css}`, `chrome_urls.html` |
+| `webui/0018-settings-new-tab-page.patch` | NTP switches as prefs, Settings > Appearance > New tab page, Appearance row order, "Text" heading | `browser_prefs.cc`, `prefs/BUILD.gn`, `prefs_util.cc`, NTP 3P `.mojom` / `_ui.cc` / `BUILD.gn`, settings `route.ts`, `router.ts`, `lazy_load.ts`, `BUILD.gn`, `appearance_page{,_index}.*`, `settings_localized_strings_provider.cc`; src-overlay `chrome/browser/orbverse/ntp/`, `settings/appearance_page/orbverse_new_tab_page.*`, `orbverse_ntp.ts`, `orbverse_ntp_handler.*`, strings in `orbverse_webui_strings.grdp` |
+| `webui/0019-settings-search-field.patch` | "Search settings" under each page title | `settings_section.{ts,html.ts}`, `settings_subpage.{ts,html.ts}`, `settings_ui.{ts,html.ts}`, settings `BUILD.gn`; src-overlay `settings/settings_page/orbverse_search_field.*` |
+| `webui/0020-welcome-mojo.patch` | chrome://welcome on Mojo (binder + deps), so ESLint runs for it | `chrome/browser/BUILD.gn`, `chrome_browser_interface_binders_webui_parts_desktop.cc`; src-overlay `ui/webui/orbverse/welcome/*` (welcome.mojom, handler, UI), `resources/orbverse/welcome/*` |
+
+Series: one block at the very end (after speed round 3).
+
+### How each part works
+
+**orbverse:// alias (display only).** No scheme is registered (no
+`AddAdditionalSchemes`, no `WebUIConfig` or security-policy change):
+* `url_formatter::FixupURL()` treats `orbverse:` like `about:` and rewrites
+  it to `chrome:`, so typed or pasted `orbverse://settings/privacy`, command
+  line URLs and drag-and-drop open chrome://settings/privacy;
+  `IsEquivalentScheme()` counts orbverse: and chrome: as the same, so the
+  address bar's "same meaning" check accepts the shown text;
+* the omnibox classifier calls `orbverse` an address (not a search);
+* `LocationBarModelImpl::GetFormattedURL()` swaps the leading `chrome://`
+  for `orbverse://` in the text it gives the address bar (both the steady
+  and the full text). Everything that uses the URL itself is unchanged:
+  history (chrome:// is never added), bookmarks, session restore, page
+  info, the product icon, and copying the whole unedited address (copies
+  chrome://);
+* `chrome://pages` (and so `orbverse://pages`) opens chrome://chrome-urls,
+  as chrome://about does; the virtual URL stays chrome://pages, so the bar
+  reads orbverse://pages.
+Not renamed: chrome-untrusted://, view-source:chrome://…, devtools://.
+
+**orbverse://pages.** The chrome-urls page (upstream WebUI, Mojo) gets the
+design: "Internal pages", a "Search pages" field, "For everyday use"
+(Settings, History, Downloads, Bookmarks, Extensions, Passwords, Apps,
+Delete browsing data, Print, Welcome, Workspaces, Profiles, Ad blocker,
+Certificates, Policies, Flags, Version, Graphics; rows for pages this build
+lacks are left out) and "For fixing and testing" (every other page, some
+with names). Rows show orbverse:// and link to chrome://. The design's
+short names that are not real hosts (orbverse://passwords, /clear,
+/certificates, /tasks) are shown with their real addresses
+(password-manager, settings/clearBrowserData, certificate-manager; no Task
+manager page exists) because an alias host would leave the address bar
+stale once those single-page apps change their path. Words are English in
+the page, as upstream's were.
+
+**New tab page prefs.** `orbverse.ntp.{logo_visible, search_box_visible,
+recently_closed_visible, tab_groups_visible}` (bool, true),
+`orbverse.ntp.background` (string, "none"), and
+`orbverse.ntp.local_settings_migrated`. The page gets them through
+loadTimeData (no flash on load), saves Customise changes with
+`OrbverseHandler.SetPageSettings()` (background checked against the five
+names) and follows changes from Settings or other tabs through
+`OrbversePage.PageSettingsChanged()` / `ShortcutSettingsChanged()`
+(`PrefChangeRegistrar` in the handler). Migration: while
+`local_settings_migrated` is false, the page reads the old localStorage
+keys (`orbverse.ntp.logo/search/closed/groups/background`), sends them and
+removes them; the picture of one's own (`orbverse.ntp.picture`, a data URL
+up to 2560 px) stays in localStorage.
+
+**Settings > Appearance > New tab page** (`/newtab`): switch rows on the
+prefs, "Shortcuts show" (My own | Most visited, `ntp.custom_links_visible`,
+hidden while Shortcuts is off), Background (None | Winter | Dusk | Pines,
+plus "Your own picture" while one is used) and the note. Row on the
+Appearance page after Home button.
+
+**Appearance row order** (Settings.png): Mode, Colour, Tabs (with its
+vertical-tab options), Address bar, Bookmarks bar, Home button, New tab
+page, page previews (hover cards); then Chromium's rows the design does not
+show (tab search, saved groups, Ctrl+Tab, side panel, link preview, theme,
+customise toolbar), then a "Text" heading over Font size, Customise fonts
+and Page zoom. Ids, prefs and handlers are unchanged; only blocks moved.
+
+**Search settings field.** Under every section title and every subpage
+without its own search box. Typing moves the text into Chromium's toolbar
+search field (which then runs the usual search and keeps the cursor), so
+?search= URLs, highlighting and metrics behave as before. The fields hide
+while a search runs (`settings-ui[orbverse-searching]`, via
+`:host-context`), otherwise every matching section would show one.
+
+**ESLint.** workspaces, profiles, ad blocker settings/internals and
+Welcome build with type-aware ESLint again (no
+`enable_type_aware_eslint_checks = false` left in Orbverse pages; the speed
+report was moved by the speed lane). Fixes: icon helper functions inlined,
+the ad blocker's three view functions and their local constants folded into
+one template driven by small `is…_()` / getter methods, listeners renamed
+`on<Context><Event>_`, the inline `@blur` arrow replaced by `onNewBlur_`,
+an `async` without `await` removed, and Welcome moved from chrome.send to
+welcome.mojom (it carries adblock round 3's "Block ads and trackers" row).
+webui/0012's `not_needed(["is_ash_webui"])` stays: harmless when ESLint is
+on and it keeps gn gen working for any future page that turns it off.
+Checked with ESLint 10.2.0 + typescript-eslint 8.58.2 + the 159
+`@webui-eslint` rules compiled from source, against hand-written stubs of
+the cr_elements / mojo / settings modules (not Chromium's generated
+tsconfig): workspaces, profiles, adblock, welcome, chrome_urls,
+orbverse_new_tab_page, orbverse_search_field report nothing; tsc (strict,
+same stubs) passes for them. Stylelint 17.15 reports nothing for the new or
+changed CSS.
+
+### Still not done (after round 5)
+
+* The alias is text only: tab hover cards, page info and the history page
+  still show chrome:// (they format the URL themselves). Copying the whole
+  unedited address copies chrome://.
+* orbverse://pages names are English only.
+* The NTP page and Settings were linted against stubs, not the generated
+  bindings; `settings_section` / `settings_subpage` / `settings_ui` edits
+  were checked by hand.
+
+### Compile-risk hotspots (round 5)
+
+* `location_bar_model_impl.cc`: `std::size` on a `char16_t[]`,
+  `base::StartsWith(std::u16string_view, …, INSENSITIVE_ASCII)`,
+  `std::u16string::replace` (includes added). Upstream
+  `location_bar_model_impl_unittest` expectations for chrome:// would
+  change (tests are not built).
+* `url_fixer.cc` is in `domain_substitution.list`; the hunks contain no
+  domains.
+* NTP: new mojom struct + methods; `OrbverseNtpHandler` implements
+  `SetPageSettings(OrbversePageSettingsPtr)`; the TS uses the generated
+  `OrbversePageSettings` interface (camelCase fields) and the new callback
+  router members. `new_tab_page_third_party_ui.cc` includes
+  `chrome/browser/orbverse/ntp/ntp_prefs.h` with a dep on the new
+  `//chrome/browser/orbverse/ntp` target (base + prefs only, no cycle).
+* Settings: new route `ORBVERSE_NEW_TAB` must be added to `SettingsRoutes`
+  (router.ts, done); `TestAppearanceBrowserProxy`/browser tests that look
+  for row order are not built.
+* Welcome: `WelcomeUI` is now `ui::MojoWebUIController`; binder registered
+  under `IS_WIN || IS_MAC || IS_LINUX` (the page asserts the same);
+  `orbverse::welcome::mojom` does not clash with `intro`'s welcome.mojom
+  (different module and path).
 
 ## Default browser
 

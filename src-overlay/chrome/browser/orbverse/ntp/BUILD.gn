@@ -1,0 +1,19 @@
+# Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# Profile prefs of the Orbverse new tab page (docs/M1-IMPLEMENTATION.md
+# "Settings: New tab page"): what the page shows, shared by the page's
+# Customise panel and Settings > Appearance > New tab page. No dependency on
+# //chrome/browser, so //chrome/browser/prefs:impl (registration) and the
+# new tab page WebUI can both depend on it.
+source_set("ntp") {
+  sources = [
+    "ntp_prefs.cc",
+    "ntp_prefs.h",
+  ]
+  deps = [
+    "//base",
+    "//components/prefs",
+  ]
+}

@@ -1,0 +1,153 @@
+Orbverse: orbverse:// as another name for chrome:// pages.
+
+docs/M1-IMPLEMENTATION.md "orbverse:// alias", design/pictures/Settings.png
+and InternalPages.png (the address bar reads orbverse://settings/appearance).
+Display-only alias, no new URL scheme is registered:
+  * url_fixer.cc: "orbverse:" is fixed up like "about:", to "chrome:"
+    (orbverse://settings -> chrome://settings), and counts as the same
+    scheme as chrome: when the address bar checks that its text still means
+    the page's URL;
+  * chrome_autocomplete_scheme_classifier.cc: typed orbverse:// text is an
+    address, not a search;
+  * location_bar_model_impl.cc: the address bar shows chrome:// pages as
+    orbverse://. The page, its history and bookmark entries, session restore
+    and copying the whole unedited address keep chrome://;
+  * browser_about_handler.cc: chrome://pages (orbverse://pages) opens
+    chrome://chrome-urls, like chrome://about, and keeps showing
+    orbverse://pages.
+chrome-untrusted:// and view-source: addresses are not renamed.
+
+--- a/components/url_formatter/url_fixer.cc
++++ b/components/url_formatter/url_fixer.cc
+@@ -40,6 +40,9 @@
+ 
+ // Hardcode these constants to avoid dependences on //chrome and //content.
+ const char kChromeUIScheme[] = "chrome";
++// ORBVERSE: orbverse://settings is another way to write chrome://settings
++// (docs/M1-IMPLEMENTATION.md "orbverse:// alias"). Fixed up like "about:".
++const char kOrbverseScheme[] = "orbverse";
+ const char kDevToolsScheme[] = "devtools";
+ const char kChromeUIDefaultHost[] = "version";
+ const char kViewSourceScheme[] = "view-source";
+@@ -447,7 +450,8 @@
+       (*text)[semicolon] = ':';
+       if (GetValidScheme(*text, &parts->scheme, &scheme) &&
+           (url::IsStandard(scheme) || scheme == url::kAboutScheme ||
+-           scheme == kChromeUIScheme || scheme == url::kFileScheme)) {
++           scheme == kChromeUIScheme || scheme == kOrbverseScheme ||
++           scheme == url::kFileScheme)) {
+         found_scheme = true;
+       } else {
+         (*text)[semicolon] = ';';
+@@ -463,7 +467,8 @@
+   // Proceed with about, chrome, and devtools schemes,
+   // but not file or nonstandard schemes.
+   if ((scheme != url::kAboutScheme) && (scheme != kChromeUIScheme) &&
+-      (scheme != kDevToolsScheme) && !url::IsStandard(scheme)) {
++      (scheme != kOrbverseScheme) && (scheme != kDevToolsScheme) &&
++      !url::IsStandard(scheme)) {
+     return scheme;
+   }
+ 
+@@ -619,12 +624,16 @@
+   }
+ 
+   // For some schemes whose layouts we understand, we rebuild the URL.
+-  bool chrome_url =
+-      (scheme == url::kAboutScheme) || (scheme == kChromeUIScheme);
++  bool chrome_url = (scheme == url::kAboutScheme) ||
++                    (scheme == kChromeUIScheme) || (scheme == kOrbverseScheme);
+   bool devtools_url = (scheme == kDevToolsScheme);
+   if (chrome_url || devtools_url || url::IsStandard(scheme)) {
+-    // Replace the about: scheme with the chrome: scheme.
+-    std::string url(scheme == url::kAboutScheme ? kChromeUIScheme : scheme);
++    // Replace the about: (and ORBVERSE: orbverse:) scheme with the chrome:
++    // scheme.
++    std::string url(
++        (scheme == url::kAboutScheme || scheme == kOrbverseScheme)
++            ? kChromeUIScheme
++            : scheme);
+     url.append(url::kStandardSchemeSeparator);
+ 
+     // We need to check whether the |username| is valid because it is our
+@@ -749,7 +758,10 @@
+                         const std::string& scheme2) {
+   return scheme1 == scheme2 ||
+          (scheme1 == url::kAboutScheme && scheme2 == kChromeUIScheme) ||
+-         (scheme1 == kChromeUIScheme && scheme2 == url::kAboutScheme);
++         (scheme1 == kChromeUIScheme && scheme2 == url::kAboutScheme) ||
++         // ORBVERSE: orbverse: is shown for chrome: in the address bar.
++         (scheme1 == kOrbverseScheme && scheme2 == kChromeUIScheme) ||
++         (scheme1 == kChromeUIScheme && scheme2 == kOrbverseScheme);
+ }
+ 
+ }  // namespace url_formatter
+--- a/chrome/browser/autocomplete/chrome_autocomplete_scheme_classifier.cc
++++ b/chrome/browser/autocomplete/chrome_autocomplete_scheme_classifier.cc
+@@ -67,6 +67,9 @@
+       (ProfileIOData::IsHandledProtocol(scheme) ||
+        base::EqualsCaseInsensitiveASCII(scheme, content::kViewSourceScheme) ||
+        base::EqualsCaseInsensitiveASCII(scheme, url::kTraceScheme) ||
++       // ORBVERSE: orbverse://settings is chrome://settings (url_fixer.cc,
++       // docs/M1-IMPLEMENTATION.md "orbverse:// alias").
++       base::EqualsCaseInsensitiveASCII(scheme, "orbverse") ||
+        base::EqualsCaseInsensitiveASCII(scheme, url::kJavaScriptScheme) ||
+        base::EqualsCaseInsensitiveASCII(scheme, url::kDataScheme))) {
+     return metrics::OmniboxInputType::URL;
+--- a/components/omnibox/browser/location_bar_model_impl.cc
++++ b/components/omnibox/browser/location_bar_model_impl.cc
+@@ -4,12 +4,14 @@
+ 
+ #include "components/omnibox/browser/location_bar_model_impl.h"
+ 
++#include <iterator>
+ #include <string>
+ 
+ #include "base/check.h"
+ #include "base/feature_list.h"
+ #include "base/metrics/field_trial_params.h"
+ #include "base/notreached.h"
++#include "base/strings/string_util.h"
+ #include "base/strings/utf_string_conversions.h"
+ #include "base/time/time.h"
+ #include "build/build_config.h"
+@@ -147,12 +149,24 @@
+   // Note that we can't unescape spaces here, because if the user copies this
+   // and pastes it into another program, that program may think the URL ends at
+   // the space.
+-  const std::u16string formatted_text =
++  std::u16string formatted_text =
+       delegate_->FormattedStringWithEquivalentMeaning(
+           url, url_formatter::FormatUrl(url, format_types,
+                                         base::UnescapeRule::NORMAL, nullptr,
+                                         nullptr, nullptr));
+ 
++  // ORBVERSE: internal pages read orbverse://settings instead of
++  // chrome://settings (docs/M1-IMPLEMENTATION.md "orbverse:// alias"). Only
++  // the text changes: the page, history and bookmarks keep the chrome:// URL,
++  // and url_formatter::FixupURL() turns orbverse:// back into chrome://, so
++  // editing the text and pressing Enter opens the same page.
++  static constexpr char16_t kChromePrefix[] = u"chrome://";
++  if (url.SchemeIs("chrome") &&
++      base::StartsWith(formatted_text, kChromePrefix,
++                       base::CompareCase::INSENSITIVE_ASCII)) {
++    formatted_text.replace(0, std::size(kChromePrefix) - 1, u"orbverse://");
++  }
++
+   // Truncating the URL breaks editing and then pressing enter, but hopefully
+   // people won't try to do much with such enormous URLs anyway. If this becomes
+   // a real problem, we could perhaps try to keep some sort of different "elided
+--- a/chrome/browser/browser_about_handler.cc
++++ b/chrome/browser/browser_about_handler.cc
+@@ -61,6 +61,11 @@
+   if (host == chrome::kChromeUIAboutHost) {
+     // Replace chrome://about with chrome://chrome-urls.
+     host = chrome::kChromeUIChromeURLsHost;
++  } else if (host == "pages") {
++    // ORBVERSE: orbverse://pages (chrome://pages) is the list of internal
++    // pages, chrome://chrome-urls (design/pictures/InternalPages.png). The
++    // address bar keeps showing orbverse://pages.
++    host = chrome::kChromeUIChromeURLsHost;
+   }
+ 
+   if (host != url->GetHost()) {

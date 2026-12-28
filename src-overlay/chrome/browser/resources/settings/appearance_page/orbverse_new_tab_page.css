@@ -1,0 +1,53 @@
+/* Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+ * Use of this source code is governed by a BSD-style license that can be
+ * found in the LICENSE file. */
+
+/* #css_wrapper_metadata_start
+ * #type=style-lit
+ * #import=../settings_shared_lit.css.js
+ * #import=chrome://resources/cr_elements/cr_shared_style_lit.css.js
+ * #include=cr-shared-style-lit settings-shared-lit
+ * #css_wrapper_metadata_end */
+
+/* Settings, New tab page (design/pictures/SettingsNewTab.png): switch rows,
+ * the "My own | Most visited" and background picks in the same segmented
+ * style as Appearance (appearance_page.css), 28 px before Background. */
+.orbverse-segments {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+
+.orbverse-segments button {
+  background: transparent;
+  border: 0;
+  border-radius: 16px;
+  color: var(--color-sys-on-surface-subtle, var(--cr-secondary-text-color));
+  cursor: pointer;
+  font: inherit;
+  height: 32px;
+  padding: 0 11px;
+}
+
+.orbverse-segments button:hover {
+  color: var(--color-sys-on-surface, var(--cr-primary-text-color));
+}
+
+.orbverse-segments button[aria-checked='true'] {
+  background: var(--color-sys-surface5, var(--cr-hover-background-color));
+  color: var(--color-sys-on-surface, var(--cr-primary-text-color));
+}
+
+.orbverse-segments button:focus-visible {
+  outline: 2px solid var(--color-sys-on-surface,
+      var(--cr-primary-text-color));
+  outline-offset: 2px;
+}
+
+#backgroundRow {
+  margin-top: 28px;
+}
+
+#ownPictureNote {
+  min-height: 32px;
+}

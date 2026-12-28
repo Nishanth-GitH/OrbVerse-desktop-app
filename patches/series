@@ -186,3 +186,15 @@ orbverse/security/0026-site-protections-shortcut.patch
 # motion, Welcome row) is src-overlay only and has no patch.
 orbverse/speed/0012-page-info-keep-awake.patch
 orbverse/speed/0013-speed-report-mojo.patch
+# orbverse/webui round 5 (docs/M1-IMPLEMENTATION.md "Round 5 (WebUI)"):
+# orbverse:// alias and orbverse://pages, Settings "New tab page" subpage with
+# the NTP switches as prefs, Appearance row order, "Search settings" field.
+# Kept together at the end: 0018 edits lines of ntp/0001 (mojom, UI),
+# webui/0013 (Appearance page, strings) and linkpreview/0003/0005
+# (browser_prefs.cc, prefs/BUILD.gn, prefs_util.cc); 0020 (Welcome page on
+# Mojo) edits the binder file and chrome/browser/BUILD.gn after speed/0013.
+orbverse/webui/0016-orbverse-scheme-alias.patch
+orbverse/webui/0017-orbverse-pages-list.patch
+orbverse/webui/0018-settings-new-tab-page.patch
+orbverse/webui/0019-settings-search-field.patch
+orbverse/webui/0020-welcome-mojo.patch

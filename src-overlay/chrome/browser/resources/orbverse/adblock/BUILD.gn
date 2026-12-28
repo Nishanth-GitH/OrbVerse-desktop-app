@@ -39,13 +39,10 @@ build_webui("build") {
     "//ui/webui/resources/mojo:build_ts",
   ]
 
-  # Chromium 159 runs ESLint (type-aware WebUI rules) as part of the build
-  # through generate_grd(). The templates of this page do not follow the
-  # Lit template-structure rules yet (helper functions and local constants
-  # in the .html.ts file, inline event handlers, listener names), which would
-  # fail the build. Off until they are reworked; tsc type checking and
-  # Stylelint still run.
-  enable_type_aware_eslint_checks = false
+  # Type-aware ESLint (enable_type_aware_eslint_checks, default true) runs
+  # as part of the build; the templates follow the Lit template rules (no
+  # helpers or local constants in the .html.ts file, listeners named
+  # on...<Event>_).
 
   webui_context_type = "trusted"
 }

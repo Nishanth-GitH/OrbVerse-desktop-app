@@ -19,7 +19,7 @@ import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import {getCss} from './adblock_app.css.js';
 import {getHtml} from './adblock_app.html.js';
 import type {FilterList, Internals, State} from './adblock_settings.mojom-webui.js';
-import {formatAgo, formatCount, formatDate, ListGroup, View} from './adblock_util.js';
+import {describeRule, formatAgo, formatCount, formatDate, GROUPS, ListGroup, View} from './adblock_util.js';
 import type {GroupRow} from './adblock_util.js';
 import {AdblockBrowserProxy} from './browser_proxy.js';
 
@@ -143,14 +143,14 @@ export class AdblockAppElement extends CrLitElement {
 
   // --- Navigation ---------------------------------------------------------
 
-  protected onOpenRules_() {
+  protected onOpenRulesClick_() {
     history.pushState({}, '', '/rules');
     this.readLocation_();
     this.message_ = '';
     window.scrollTo(0, 0);
   }
 
-  protected onBack_() {
+  protected onBackClick_() {
     if (this.view_ === View.RULES) {
       history.pushState({}, '', '/');
       this.readLocation_();
@@ -171,7 +171,7 @@ export class AdblockAppElement extends CrLitElement {
     this.proxy_.handler.setMode(mode);
   }
 
-  protected onResetTotals_() {
+  protected onResetTotalsClick_() {
     this.proxy_.handler.resetTotals();
   }
 
@@ -224,7 +224,7 @@ export class AdblockAppElement extends CrLitElement {
     this.proxy_.handler.setGroupEnabled(group, e.detail);
   }
 
-  protected onToggleGroupDetails_(e: Event) {
+  protected onToggleGroupDetailsClick_(e: Event) {
     const group = Number((e.currentTarget as HTMLElement).dataset['group']);
     this.expandedGroup_ = this.expandedGroup_ === group ? -1 : group;
   }
@@ -267,14 +267,14 @@ export class AdblockAppElement extends CrLitElement {
     this.proxy_.handler.setAutoUpdate(e.detail);
   }
 
-  protected onUpdateNow_() {
+  protected onUpdateNowClick_() {
     this.proxy_.handler.updateNow();
     this.message_ = 'Checking for updates\u2026';
   }
 
   // Allowed sites.
 
-  protected async onShowAddSite_() {
+  protected async onShowAddSiteClick_() {
     this.addingSite_ = true;
     this.siteError_ = '';
     await this.updateComplete;
@@ -285,11 +285,11 @@ export class AdblockAppElement extends CrLitElement {
     if (e.key === 'Escape') {
       this.addingSite_ = false;
     } else if (e.key === 'Enter') {
-      await this.commitSite_();
+      await this.onAddSiteClick_();
     }
   }
 
-  protected async commitSite_() {
+  protected async onAddSiteClick_() {
     const input = this.shadowRoot?.querySelector<CrInputElement>('#siteInput');
     const value = input?.value.trim() || '';
     if (!value) {
@@ -303,19 +303,19 @@ export class AdblockAppElement extends CrLitElement {
     }
   }
 
-  protected onRemoveSite_(e: Event) {
+  protected onRemoveSiteClick_(e: Event) {
     const site = (e.currentTarget as HTMLElement).dataset['site'];
     if (site) {
       this.proxy_.handler.removeAllowedSite(site);
     }
   }
 
-  protected onExportSites_() {
+  protected onExportSitesClick_() {
     const sites = this.state_?.allowedSites.map(s => s.site) || [];
     download('orbverse-allowed-sites.txt', sites.join('\n') + '\n');
   }
 
-  protected async onImportSites_() {
+  protected async onImportSitesClick_() {
     const text = await pickTextFile();
     if (text === null) {
       return;
@@ -335,7 +335,7 @@ export class AdblockAppElement extends CrLitElement {
 
   // Lists by address.
 
-  protected async onShowAddList_() {
+  protected async onShowAddListClick_() {
     this.addingList_ = true;
     this.listError_ = '';
     await this.updateComplete;
@@ -346,11 +346,11 @@ export class AdblockAppElement extends CrLitElement {
     if (e.key === 'Escape') {
       this.addingList_ = false;
     } else if (e.key === 'Enter') {
-      await this.commitList_();
+      await this.onAddListClick_();
     }
   }
 
-  protected async commitList_() {
+  protected async onAddListClick_() {
     const input = this.shadowRoot?.querySelector<CrInputElement>('#listInput');
     const value = input?.value.trim() || '';
     if (!value) {
@@ -364,7 +364,7 @@ export class AdblockAppElement extends CrLitElement {
     }
   }
 
-  protected onRemoveList_(e: Event) {
+  protected onRemoveListClick_(e: Event) {
     const url = (e.currentTarget as HTMLElement).dataset['url'];
     if (url) {
       this.proxy_.handler.removeCustomList(url);
@@ -414,28 +414,28 @@ export class AdblockAppElement extends CrLitElement {
     this.proxy_.handler.setCustomRules(rules.join('\n'));
   }
 
-  protected onRemoveRule_(e: Event) {
+  protected onRemoveRuleClick_(e: Event) {
     const index = Number((e.currentTarget as HTMLElement).dataset['index']);
     const rules = this.rules_();
     rules.splice(index, 1);
     this.saveRules_(rules);
   }
 
-  protected async onShowAddRule_() {
+  protected async onShowAddRuleClick_() {
     this.addingRule_ = true;
     await this.updateComplete;
     this.shadowRoot?.querySelector<CrInputElement>('#ruleInput')?.focus();
   }
 
-  protected async onRuleKeydown_(e: KeyboardEvent) {
+  protected onRuleKeydown_(e: KeyboardEvent) {
     if (e.key === 'Escape') {
       this.addingRule_ = false;
     } else if (e.key === 'Enter') {
-      this.commitRule_();
+      this.onAddRuleClick_();
     }
   }
 
-  protected commitRule_() {
+  protected onAddRuleClick_() {
     const input = this.shadowRoot?.querySelector<CrInputElement>('#ruleInput');
     const value = input?.value.trim() || '';
     if (value) {
@@ -448,7 +448,7 @@ export class AdblockAppElement extends CrLitElement {
     this.addingRule_ = false;
   }
 
-  protected async onImportRules_() {
+  protected async onImportRulesClick_() {
     const text = await pickTextFile();
     if (text === null) {
       return;
@@ -467,11 +467,72 @@ export class AdblockAppElement extends CrLitElement {
     this.message_ = added === 1 ? '1 rule added' : `${added} rules added`;
   }
 
-  protected onExportRules_() {
+  protected onExportRulesClick_() {
     download('orbverse-rules.txt', this.rules_().join('\n') + '\n');
   }
 
   // --- Internals ----------------------------------------------------------
+
+  // --- Template helpers (the Lit template rules keep logic out of
+  // adblock_app.html.ts) -----------------------------------------------------
+
+  protected groups_: GroupRow[] = GROUPS;
+
+  protected isMainView_(): boolean {
+    return this.view_ !== View.RULES && this.view_ !== View.INTERNALS;
+  }
+
+  protected isRulesView_(): boolean {
+    return this.view_ === View.RULES;
+  }
+
+  protected isInternalsView_(): boolean {
+    return this.view_ === View.INTERNALS;
+  }
+
+  protected isEnabled_(): boolean {
+    return !!this.state_?.enabled;
+  }
+
+  protected isAggressive_(): boolean {
+    return this.state_?.mode === 1;
+  }
+
+  protected totalsAvailable_(): boolean {
+    return !!this.state_?.totals.available;
+  }
+
+  protected isAutoUpdate_(): boolean {
+    return !!this.state_?.autoUpdate;
+  }
+
+  protected isGroupExpanded_(group: ListGroup): boolean {
+    return this.expandedGroup_ === group;
+  }
+
+  protected allowedSites_(): State['allowedSites'] {
+    return this.state_?.allowedSites || [];
+  }
+
+  protected customLists_(): State['customLists'] {
+    return this.state_?.customLists || [];
+  }
+
+  protected stateLists_(): FilterList[] {
+    return this.state_?.lists || [];
+  }
+
+  protected describeRule_(rule: string): string {
+    return describeRule(rule);
+  }
+
+  protected formatCount_(n: number): string {
+    return formatCount(n);
+  }
+
+  protected customListUpdated_(updatedMs: number): string {
+    return updatedMs ? new Date(updatedMs).toLocaleString('en-GB') : 'never';
+  }
 
   protected formatBytes_(n: number): string {
     if (n >= 1024 * 1024) {

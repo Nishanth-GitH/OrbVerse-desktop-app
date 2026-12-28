@@ -81,6 +81,11 @@ class ProfilesMenuModel : public ui::SimpleMenuModel,
 // more than one profile, the "Profiles" row.
 void AddWorkspacesAndProfilesRows(AppMenuModel* model);
 
+// Shows or hides the toolbar profile button of open regular windows when a
+// profile is added or removed (profiles P04; orbverse_avatar_button_updater.cc).
+// Idempotent.
+void StartAvatarButtonUpdater();
+
 }  // namespace orbverse::workspaces
 
 #endif  // CHROME_BROWSER_UI_VIEWS_ORBVERSE_WORKSPACES_ORBVERSE_APP_MENU_SECTION_H_

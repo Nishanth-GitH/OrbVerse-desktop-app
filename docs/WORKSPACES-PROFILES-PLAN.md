@@ -1023,11 +1023,18 @@ Round 2 (2026-12-28):
 
 1. Compile in CI and fix what the compiler finds (see hotspots below).
 2. `scripts/smoke_test.py` itself does not exist yet (PLAN 9.2, other lane); the M2 steps are written in `docs/TESTING.md` 2.1. Export/import are manual (no test-only path switch).
-3. Opening a workspace in a **new** window (`LoadIntoEmptyWindow`) inserts all tabs at once (not batched).
+3. ~~Opening a workspace in a **new** window inserts all tabs at once~~: batched since round 3 (see below).
 4. Tabs whose unload dialog is still open when another page cancels may still close later (rollback only re-creates what is already gone at that moment).
-5. The profile button does not appear in already open windows when a second profile is added (decided when the toolbar is built).
+5. ~~The profile button does not appear in already open windows when a second profile is added~~: fixed in round 3 (see below).
 6. The C++ unit tests do not read the JSON fixtures (they are outside the Chromium tree); the fixtures are checked by the Python mirror only.
 7. Owner questions still open (defaults kept): shortcuts off (19.2), "Ask before closing" = confirm delete (19.3), new windows start unsaved (19.4), Clear browsing data keeps workspaces (19.5), Guest removed from the picker and menu, initials avatars (19.6).
+
+### Round 3 (2026-12-28)
+
+- **Batched open in a new window** (10.7): `LoadIntoEmptyWindow()` inserts a workspace with more than 100 tabs 50 per task (`ContinueLoadIntoEmptyWindow()`), like a switch. The window is bound at once (no second window can open the same workspace); snapshots, switches and the destructor's save wait for the last batch (`load_job_`), so a half-filled window is never saved over the workspace. Closing the window pauses the batches without saving; if a page keeps the window open (`CloseAllTabsStopped`, canceled), they continue.
+- **Profile button in open windows** (P04): `orbverse_avatar_button_updater.cc` (views target) observes `ProfileAttributesStorage` (added/removed) and shows or hides the toolbar profile button of every open regular window with the same rule as profiles/0004 (2+ profiles and `AvatarToolbarButtonInterface::CanShowForProfile`); nothing happens when `--show-avatar-button` is given. Started from `RegisterAppMenuSection()`; stops observing on `OnProfileManagerDestroying()`. New deps of the views target: `//chrome/browser/ui/views/toolbar`, `//chrome/browser/ui/views/profiles:avatar_toolbar_button`.
+- **Type-aware ESLint on** for orbverse://workspaces and orbverse://profiles (docs/M1-IMPLEMENTATION.md "Round 5 (WebUI)"): icon helpers inlined, `onConfirmCancel_` / `onConfirmCancelClick_` / `onConfirmDeleteClick_`, `onNewBlur_`.
+- Still open: 4 (tabs whose unload dialog is still open when another page cancels may close later), 6 (C++ unit tests do not read the JSON fixtures; the fixtures stay outside the Chromium tree and are checked by the Python mirror), 7 (owner questions; defaults kept).
 
 ### Compile-risk hotspots
 

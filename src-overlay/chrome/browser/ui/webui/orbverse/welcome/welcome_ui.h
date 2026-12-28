@@ -5,11 +5,17 @@
 #ifndef CHROME_BROWSER_UI_WEBUI_ORBVERSE_WELCOME_WELCOME_UI_H_
 #define CHROME_BROWSER_UI_WEBUI_ORBVERSE_WELCOME_WELCOME_UI_H_
 
-#include "content/public/browser/web_ui_controller.h"
+#include <memory>
+
+#include "chrome/browser/ui/webui/orbverse/welcome/welcome.mojom.h"
 #include "content/public/browser/webui_config.h"
+#include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "mojo/public/cpp/bindings/receiver.h"
+#include "ui/webui/mojo_web_ui_controller.h"
 
 namespace orbverse::welcome {
 
+class WelcomePageHandler;
 class WelcomeUI;
 
 // chrome://welcome. Not for the system profile.
@@ -24,12 +30,26 @@ class WelcomeUIConfig : public content::DefaultWebUIConfig<WelcomeUI> {
 
 // The Welcome page (design/pictures/Welcome.png), shown in the first tab on
 // first run. First choices on one page; nothing here needs an account.
-class WelcomeUI : public content::WebUIController {
+class WelcomeUI : public ui::MojoWebUIController,
+                  public mojom::PageHandlerFactory {
  public:
   explicit WelcomeUI(content::WebUI* web_ui);
   WelcomeUI(const WelcomeUI&) = delete;
   WelcomeUI& operator=(const WelcomeUI&) = delete;
   ~WelcomeUI() override;
+
+  // Registered in chrome_browser_interface_binders_webui_parts_desktop.cc
+  // (patch webui/0020).
+  void BindInterface(
+      mojo::PendingReceiver<mojom::PageHandlerFactory> receiver);
+
+ private:
+  // mojom::PageHandlerFactory:
+  void CreatePageHandler(
+      mojo::PendingReceiver<mojom::PageHandler> receiver) override;
+
+  std::unique_ptr<WelcomePageHandler> page_handler_;
+  mojo::Receiver<mojom::PageHandlerFactory> page_factory_receiver_{this};
 
   WEB_UI_CONTROLLER_TYPE_DECL();
 };
