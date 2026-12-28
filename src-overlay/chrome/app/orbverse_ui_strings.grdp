@@ -121,4 +121,26 @@
   <message name="IDS_ORBVERSE_SAD_TAB_OOM_CODE" desc="Short technical reason shown in a monospace font under the Reload button when a tab's page ran out of memory.">
     Out of memory
   </message>
+
+  <!-- Round 4 (Views). Permission prompts: equal buttons
+       (design/pictures-new/AskCamera.png, AskClipboard.png) -->
+  <message name="IDS_ORBVERSE_PERMISSION_THIS_TIME" desc="Permission prompt: button that allows the site to use the permission only until the user leaves the site. Shown between 'Block' and 'Always'; keep it short.">
+    This time
+  </message>
+  <message name="IDS_ORBVERSE_PERMISSION_ALWAYS" desc="Permission prompt: button that allows the site to use the permission now and on later visits. Shown after 'Block' and 'This time'; keep it short.">
+    Always
+  </message>
+
+  <!-- Find bar (design/pictures/Find.png, pictures-new/FindNone.png) -->
+  <message name="IDS_ORBVERSE_FIND_PLACEHOLDER" desc="Placeholder text in the empty find-in-page field.">
+    Find in page
+  </message>
+  <message name="IDS_ORBVERSE_FIND_NO_MATCHES" desc="Find bar: shown instead of the match count when the page has no matches for the typed text.">
+    No matches
+  </message>
+
+  <!-- Zoom bubble (design/pictures-new/Zoom.png) -->
+  <message name="IDS_ORBVERSE_ZOOM_ONLY_ON_SITE" desc="Zoom bubble: second line under the zoom level, saying the zoom level only applies to this site.">
+    Only on <ph name="SITE">$1<ex>tidelines.example</ex></ph>
+  </message>
 </grit-part>

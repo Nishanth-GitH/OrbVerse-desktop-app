@@ -582,6 +582,190 @@ rules stay untouched:
   close button size, omnibox popup bounds tests, app menu tests) will fail
   if built; CI does not build tests.
 
+## Round 4 (Views)
+
+Fourth UI pass: the native (Views) surfaces that were still in Chromium's
+style. Owner rule for this round: surfaces that already match the design
+are left alone. Same rules as before: every patch applies with
+`python3 scripts/check_patches.py`, `python3 -m unittest discover -s
+scripts -p 'test_*.py'` passes, nothing compiled yet. The round-4 patches
+sit **at the end of `patches/series`** and are written against the state
+every earlier patch leaves behind, so other lanes' context never moves
+under them. New strings are in `src-overlay/chrome/app/orbverse_ui_strings.grdp`;
+two new icons in `src-overlay/components/vector_icons/orbverse/`.
+
+Central levers first (one patch changes every bubble and dialog), then a
+few surfaces whose layout the design really changes.
+
+### Patches
+
+| Patch | What it does | Files | Design screens |
+|---|---|---|---|
+| `ui/0016-prompt-card-metrics.patch` | Prompt card metrics for every bubble/dialog: 18 padding, 14 gaps, second line under the title, pill buttons 14 padding / 6 apart, 34 high buttons, 32 high round fields and drop-downs; 13/20 medium titles; Lucide x close button; 12 px rounded row highlight in `HoverButton`; tonal buttons `sel`; find bar radius 22 | `chrome_layout_provider.cc`, `ui/views/bubble/bubble_frame_view.cc`, `title_origin_label.cc`, `controls/hover_button.cc`, `chrome_color_mixers.cc` | Dialogs, every prompt |
+| `ui/0017-permission-prompt-equal-buttons.patch` | Permission prompts 340 wide, one row of equal `sel` buttons Block / This time / Always (or Block / Allow), 16 px request icons | `permissions/permission_prompt_bubble_base_view.cc`, `permission_prompt_bubble_one_origin_view.cc` | AskCamera, AskClipboard, AskNotify, Permission |
+| `ui/0018-find-bar-pill.patch` | Find bar 44 high pill, placeholder "Find in page", no separator, Lucide chevrons / x, "No matches" | `find_bar_view.cc`, `components/vector_icons/BUILD.gn` | Find, FindNone |
+| `ui/0019-zoom-bubble-card.patch` | Zoom bubble as a 300 wide card: level as title, "Only on <site>", equal "−" / "+" / "Reset" buttons | `location_bar/zoom_bubble_view.cc` | Zoom |
+| `ui/0020-tab-hover-card.patch` | Hover card 18 px corners, picture first, 8 px inside the card with 12 px corners | `tabs/hovercard/tab_hover_card_bubble_view.{h,cc}` | TabPreview, Sleeping |
+| `ui/0021-download-rows-no-illustrations.patch` | Download rows: 12 px rounded highlight inset 8, 2 px progress line; no header illustration in the password save/update and save-address bubbles | `download/bubble/download_bubble_row_view.cc`, `passwords/password_bubble_view_base.cc`, `autofill/save_address_profile_view.cc` | DownloadBubble, SavePassword, UpdatePassword |
+| `ui/0022-autofill-dropdown.patch` | Autofill drop-down 18 px corners, 12 px row highlight | `autofill/popup/popup_base_view.cc`, `popup_row_view.cc` | Autofill |
+| `ui/0023-unresponsive-card.patch` | "Page unresponsive" as a 320 wide card without the page table | `hung_renderer_view.cc` | Unresponsive |
+| `ui/0024-side-panel-header.patch` | Side panel title 13/20 medium, Lucide x | `side_panel/side_panel_header_controller.cc` | SideList |
+
+### How each part works
+
+**Prompt card (ui/0016).** `ChromeLayoutProvider` now answers a handful of
+*views* metrics itself before falling back to `LayoutProvider`:
+`DISTANCE_DIALOG_CONTENT_MARGIN_{TOP,BOTTOM}_CONTROL`, `..._BOTTOM_TEXT`
+and `DISTANCE_UNRELATED_CONTROL_VERTICAL` are 14 (the design's gap),
+`..._TOP_TEXT` is 2 (the second line sits under the title),
+`DISTANCE_RELATED_BUTTON_HORIZONTAL` 6, `DISTANCE_BUTTON_HORIZONTAL_PADDING`
+14 and `DISTANCE_CONTROL_VERTICAL_TEXT_PADDING` 8. `MdTextButton` sizes
+itself from the last two (`GetControlHeightForFont`), so buttons are
+18 + 2 × 8 = 34 high with Segoe UI 13 and fields (Segoe UI 12) 32; the
+design asks for 32 buttons, 34 permission buttons and 34 fields, so 8 is the
+compromise (7 would give 32 / 30). `INSETS_DIALOG` is 18 on all sides.
+`kTextfieldRadius` and `kComboboxRadius` return 18 (Skia clamps a radius
+larger than half the height, so any field or drop-down is a pill, also for
+`Combobox`, which asks without a size). `BubbleFrameView`'s default title
+is `STYLE_BODY_3_MEDIUM` (13/20 medium) instead of Headline 4 (16), and its
+close button is `kOrbverseXIcon` at 16 px in `kColorIconSecondary` (`dim`).
+`CreateTitleOriginLabel()` ("site wants to …" titles of permission and
+similar prompts) is 13/20 with the site name medium. `HoverButton` (page
+info rows, profile menu, extensions menu, cast sinks, tab group editor
+items, …) highlights a 12 px rounded rect inset 8 px from the card edges.
+The mixer maps `kColorButtonBackgroundTonal` to `sel`: tonal buttons sit on
+`pop` cards, where `fill` (#272727 on #242424) was nearly invisible. The
+sad tab (ui/0013) also uses a tonal button and now gets `sel` on `base`
+instead of `fill` (slightly brighter than the error-page CSS buttons).
+
+**Permission prompts (ui/0017).** In the one-time branch (camera,
+microphone, location, clipboard, …) the three buttons go into one
+horizontal row in the order Block / This time / Always; each gets a fixed
+preferred width of a third of the row (`(row − 2 × 6) / 3`), style
+`kDefault` (`sel`), centred text. The labels are short Orbverse strings
+(`IDS_ORBVERSE_PERMISSION_THIS_TIME`, `_ALWAYS`) and `IDS_PERMISSION_DENY`
+("Block"); Chromium's per-request custom labels ("Allow while visiting the
+site", …) are no longer used in this row. The two-button branch
+(notifications) keeps the dialog buttons and makes both `kDefault`. Width
+340. Chromium's camera/microphone device pickers stay and pick up the round
+drop-downs.
+
+**Find bar (ui/0018).** The textfield's vertical margin is 6, so the bar is
+6 + 32 + 6 = 44 high; radius 22 comes from ui/0016 (`kFindBarViewRadius`).
+24 characters wide (the bar comes out near the design's 320), regular
+weight, placeholder "Find in page". The separator is hidden. Previous /
+next / close use the new `kOrbverseChevronUpIcon`, `kOrbverseChevronDownIcon`
+and `kOrbverseXIcon`. `FindBarMatchCountLabel::SetResult()` shows "No
+matches" when the final result has no matches (the accessible name is
+unchanged).
+
+**Zoom bubble (ui/0019).** `Init()` builds a vertical card: the percentage
+(`ZoomValue`, now created in `STYLE_BODY_3_MEDIUM` so its fixed width is
+measured in the title font), "Only on <host>" (13 `dim`, `www.` stripped;
+only in `ZOOM_MODE_DEFAULT`, where Chromium stores the level per host),
+then a row of three `MdTextButton`s ("−", "+", "Reset", tooltips and
+accessible names from Chromium's strings) with equal fixed widths. An
+extension's icon button, if any, stays first in the row. `set_fixed_width(300)`
+and dialog margins instead of the compact margins.
+
+**Hover card (ui/0020).** Corner radius 18. In `TabCardView` the thumbnail
+is added before the title with 8 px margins (no bottom margin; the title's
+own 12 px top margin gives the gap). `ThumbnailView` paints to a layer with
+12 px fast rounded corners, which clips both the target image and the
+cross-fading image layer; `SetRoundedCorners()` now always rounds all four
+corners of the fading layer to 12. The card's width is the preview width
+plus 16 (236 with 220 px tabs). The sleeping footer line from speed/0010 is
+unchanged.
+
+**Rows and illustrations (ui/0021, ui/0022).** Download bubble rows use a
+rounded highlight path (12, inset 8 px horizontally) and a 2 px progress
+bar. `PasswordBubbleViewBase::SetBubbleHeader{,Lottie}()` and
+`SaveAddressProfileView::AddedToWidget()` return early
+(`if ((true)) return;`, upstream code kept and still compiled), so those
+bubbles have no illustration. The autofill drop-down uses `kMenuRadius`
+(18) for the popup and 12 for the picked row.
+
+**Unresponsive (ui/0023).** The hung-pages `TableView` (inside its scroll
+view) is still created and fed (the title, text and "Exit page(s)" label
+count its rows) but hidden; `set_fixed_width(320)`.
+
+**Side panel header (ui/0024).** Title `STYLE_BODY_3_MEDIUM`; close button
+`vector_icons::kOrbverseXIcon` (`//components/vector_icons` is already a
+dep of the side panel target).
+
+### Left alone because it already matches (owner rule)
+
+Colour mixer palette and ids (except the one tonal-button line), layout
+metrics of round 1 (tab row, address row, toolbar buttons, menu / dialog
+radius 18), pill tabs, menus (ui/0003, ui/0005, ui/0007, ui/0010), JS
+dialog card and scrim / position (ui/0008, ui/0011; HTTP auth and
+beforeunload use the same tab-modal host), the centred address bar, lock,
+private mark, popup card / radius / detached position (omnibox/0001–0007),
+the adblock shield and panel, the page-info "Protections" row
+(security/0007), sleeping-tab visuals and hover-card line (speed/0010),
+workspaces and profiles views (incl. the profile menu / picker), the
+default-browser bubble, sad tab (ui/0013).
+
+### Still not done (after round 4)
+
+* Page info: per-permission segmented "Ask / Allow / Block" picks
+  (SiteSecure.png) need a new segmented control view and wiring into
+  `PermissionToggleRowView`; rows keep Chromium's toggles (with the new
+  metrics and row highlight).
+* One soft shadow (`0 12 48`): bubbles keep Chromium's elevation shadows
+  (changing the blur changes every bubble's window insets and anchoring).
+* Download toolbar button: Chromium's progress ring (drawn by the shared
+  pinned-action toolbar button code) instead of the design's 2 px line;
+  dangerous-download subpage gets only the shared metrics.
+* Pop-up blocked bubble: Chromium's radio buttons ("Always allow" /
+  "Continue blocking") and Manage / Done stay; the design has two buttons.
+* Omnibox suggestion rows (Typing.png): left to the omnibox lane (the
+  popup card is omnibox/0005–0006; in 159 the popup may be WebUI).
+* Tab search bubble (WebUI), print preview (WebUI) and the side panel
+  contents (reading list / bookmarks / history WebUI): WebUI lane.
+* Saved tab groups bar, tab group editor, cast dialog, share / QR bubble,
+  extensions menu and extension popup frame, save card bubble, HTTP auth:
+  only the shared metrics, title style, round fields and row highlight; no
+  surface-specific layout.
+* Extensions menu width stays 448 (`DISTANCE_EXTENSIONS_MENU_WIDTH`).
+
+### Compile-risk hotspots (round 4)
+
+* `chrome_layout_provider.cc`: a `switch` on views distance metrics inside
+  `GetDistanceMetric()` before the `LayoutProvider` fallback (enumerators
+  of `views::DistanceMetric`, switch on `int`); behaviour: every dialog's
+  spacing changes at once, so dense dialogs (certificate viewer, task
+  manager, settings-like modal dialogs) need a look on the first build.
+* `bubble_frame_view.cc` (`//ui/views`): uses `vector_icons::kOrbverseXIcon`
+  (generated by ui/0004 in `//components/vector_icons`, already a dep and
+  include of this file) and `ui::kColorIconSecondary`.
+* `permission_prompt_bubble_base_view.cc`: new include
+  `chrome/grit/generated_resources.h` (already used by
+  `permission_prompt_base_view.cc` in the same `:impl` target), range-for
+  over an initializer list of `views::MdTextButton*`; the
+  `allow_always_text` / `block_text` parameters are now unused in the
+  one-time branch (no `-Wunused-parameter` in Chromium).
+* `zoom_bubble_view.cc`: `ZoomController::zoom_mode()`,
+  `std::u16string::starts_with` (C++20), `DialogDelegate::fixed_width()`,
+  `views::BoxLayoutView` setters; `CreateZoomButton()` marked
+  `[[maybe_unused]]`.
+* `tab_hover_card_bubble_view.cc`: `ThumbnailView` now paints to a layer
+  (`Layer::SetRoundedCornerRadius`, `SetIsFastRoundedCorner`); behaviour to
+  check: the cross-fade and the card's fade-in with the extra layer.
+* `password_bubble_view_base.cc`, `save_address_profile_view.cc`:
+  `if ((true)) { return; }` before upstream code (parentheses silence
+  `-Wunreachable-code`).
+* `hung_renderer_view.cc`, `popup_base_view.cc` (`views::ShapeContextTokens::kMenuRadius`
+  through `ChromeLayoutProvider`'s `using` of the base overloads),
+  `popup_row_view.cc`, `side_panel_header_controller.cc`,
+  `download_bubble_row_view.cc`, `hover_button.cc`
+  (`InstallRoundRectHighlightPathGenerator(View*, const Insets&, int)`),
+  `find_bar_view.cc` (`Textfield` builder `SetPlaceholderText`): small,
+  existing APIs only.
+* Upstream tests that check button labels/order of permission prompts,
+  the zoom bubble's children, find bar strings or hover card layout would
+  fail if built; CI does not build tests.
+
 ## Default browser
 
 Patches `defaultbrowser/0001`-`0006`, new files in

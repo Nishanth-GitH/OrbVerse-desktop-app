@@ -1,0 +1,110 @@
+Orbverse tab hover card: picture first, 18 px corners.
+
+design/pictures/TabPreview.png and design/pictures-new/Sleeping.png: the
+card has the 18 px menu / prompt corners; the page picture comes first,
+8 px inside the card with its own 12 px corners (the picture view paints
+to a layer with fast rounded corners, so both cross-fading images are
+clipped); title, host and the footer (sleeping line from speed/0010)
+follow under it. The picture keeps Chromium's size (the 220 px tab width,
+16:9), so the card is 236 wide.
+
+--- a/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_bubble_view.h
++++ b/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_bubble_view.h
+@@ -128,8 +128,8 @@
+   raw_ptr<GroupCardView> group_card_view_ = nullptr;
+   const raw_ptr<const TabStyle> tab_style_;
+   const InitParams bubble_params_;
+-  int corner_radius_ = ChromeLayoutProvider::Get()->GetCornerRadiusMetric(
+-      views::Emphasis::kHigh);
++  // Orbverse: hover cards have the 18 px menu / prompt corners (TabPreview.png).
++  int corner_radius_ = 18;
+ };
+ 
+ #endif  // CHROME_BROWSER_UI_VIEWS_TABS_HOVERCARD_TAB_HOVER_CARD_BUBBLE_VIEW_H_
+--- a/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_bubble_view.cc
++++ b/chrome/browser/ui/views/tabs/hovercard/tab_hover_card_bubble_view.cc
+@@ -64,6 +64,10 @@
+ // Margins space surrounding each text element for the tab group header
+ // hovercard.
+ constexpr auto kGroupTitleMargins = gfx::Insets::VH(6, 0);
++// Orbverse (TabPreview.png, Sleeping.png): the page picture sits first, 8 px
++// inside the card, with 12 px corners; the text follows under it.
++constexpr int kOrbverseThumbnailPadding = 8;
++constexpr float kOrbverseThumbnailRadius = 12.0f;
+ 
+ // Calculates an appropriate size to display a preview image in the hover card.
+ // For the vast majority of images, the `preferred_size` is used, but extremely
+@@ -121,6 +125,13 @@
+     image_fading_out_->SetPaintToLayer();
+     image_fading_out_->layer()->SetOpacity(0.0f);
+ 
++    // Orbverse: clip both images to the picture's own rounded corners.
++    SetPaintToLayer();
++    layer()->SetFillsBoundsOpaquely(false);
++    layer()->SetRoundedCornerRadius(
++        gfx::RoundedCornersF(kOrbverseThumbnailRadius));
++    layer()->SetIsFastRoundedCorner(true);
++
+     SetLayoutManager(std::make_unique<views::FillLayout>());
+   }
+ 
+@@ -132,10 +143,9 @@
+   // where layers must be explicitly clipped (because they are not clipped by
+   // the widget).
+   void SetRoundedCorners(bool round_corners, float radius) {
+-    const gfx::RoundedCornersF corners =
+-        round_corners ? gfx::RoundedCornersF(0, 0, radius, radius)
+-                      : gfx::RoundedCornersF(0, 0, 0, 0);
+-    image_fading_out_->layer()->SetRoundedCornerRadius(corners);
++    // Orbverse: the picture is inset, so all four corners are always round.
++    image_fading_out_->layer()->SetRoundedCornerRadius(
++        gfx::RoundedCornersF(kOrbverseThumbnailRadius));
+   }
+ 
+   // Sets the new preview image. The old image will be faded out.
+@@ -380,22 +390,26 @@
+     CHECK(bubble_view_);
+     SetProperty(views::kElementIdentifierKey, kTabCardElementId);
+ 
+-    title_label_ = AddChildView(std::make_unique<FadeLabelView>(
+-        kHoverCardTitleMaxLines, CONTEXT_TAB_HOVER_CARD_TITLE,
+-        views::style::STYLE_BODY_3_EMPHASIS));
+-
+-    domain_label_ = AddChildView(std::make_unique<FadeLabelView>(
+-        1, views::style::CONTEXT_DIALOG_BODY_TEXT, views::style::STYLE_BODY_4));
+-    domain_label_->SetEnabledColor(kColorTabHoverCardSecondaryText);
+-
++    // Orbverse: the picture comes first (TabPreview.png).
+     if (bubble_view_->bubble_params().show_image_preview) {
+       thumbnail_view_ =
+           AddChildView(std::make_unique<ThumbnailView>(bubble_view_));
+       thumbnail_view_->SetAnimationEnabled(
+           bubble_view_->bubble_params().use_animation);
+       thumbnail_view_->SetRoundedCorners(true, bubble_view_->corner_radius());
++      thumbnail_view_->SetProperty(
++          views::kMarginsKey,
++          gfx::Insets(kOrbverseThumbnailPadding).set_bottom(0));
+     }
+ 
++    title_label_ = AddChildView(std::make_unique<FadeLabelView>(
++        kHoverCardTitleMaxLines, CONTEXT_TAB_HOVER_CARD_TITLE,
++        views::style::STYLE_BODY_3_EMPHASIS));
++
++    domain_label_ = AddChildView(std::make_unique<FadeLabelView>(
++        1, views::style::CONTEXT_DIALOG_BODY_TEXT, views::style::STYLE_BODY_4));
++    domain_label_->SetEnabledColor(kColorTabHoverCardSecondaryText);
++
+     footer_view_ = AddChildView(std::make_unique<FooterView>());
+     footer_view_->SetProperty(
+         views::kFlexBehaviorKey,
+@@ -813,7 +827,9 @@
+ 
+ gfx::Size TabHoverCardBubbleView::CalculatePreferredSize(
+     const views::SizeBounds& available_size) const {
+-  const int width = tab_style_->GetPreviewImageSize().width();
++  // Orbverse: the picture keeps its size, 8 px inside the card on each side.
++  const int width = tab_style_->GetPreviewImageSize().width() +
++                    2 * kOrbverseThumbnailPadding;
+   const int height =
+       GetLayoutManager()->GetPreferredHeightForWidth(this, width);
+   const gfx::Size preferred_size(width, height);

@@ -132,3 +132,15 @@ orbverse/search/0004-suggestions-on.patch
 orbverse/search/0005-google-params-clean-results.patch
 orbverse/search/0006-settings-search-rows.patch
 orbverse/search/0007-private-window-color-scheme.patch
+# orbverse/ui round 4 (Views surfaces; docs/M1-IMPLEMENTATION.md "Round 4").
+# Last in the series: they are written against the state every earlier
+# patch leaves behind.
+orbverse/ui/0016-prompt-card-metrics.patch
+orbverse/ui/0017-permission-prompt-equal-buttons.patch
+orbverse/ui/0018-find-bar-pill.patch
+orbverse/ui/0019-zoom-bubble-card.patch
+orbverse/ui/0020-tab-hover-card.patch
+orbverse/ui/0021-download-rows-no-illustrations.patch
+orbverse/ui/0022-autofill-dropdown.patch
+orbverse/ui/0023-unresponsive-card.patch
+orbverse/ui/0024-side-panel-header.patch
