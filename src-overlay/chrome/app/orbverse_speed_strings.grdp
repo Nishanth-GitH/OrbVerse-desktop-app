@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+     Use of this source code is governed by a BSD-style license that can be
+     found in the LICENSE file. -->
+<!-- Orbverse speed strings (included from generated_resources.grd by patch
+     speed/0008, docs/SPEED-PLAN.md). British spelling, short plain
+     sentences (docs/DESIGN.md 1.2). -->
+<grit-part>
+  <!-- Tab context menu (speed/0008) -->
+  <message name="IDS_ORB_SPEED_TAB_CXMENU_KEEP_AWAKE" desc="Tab context menu item. Adds the tab's site to the list of sites whose tabs are never put to sleep (unloaded to save memory) by memory saver.">
+    Keep this site awake
+  </message>
+  <message name="IDS_ORB_SPEED_TAB_CXMENU_LET_SLEEP" desc="Tab context menu item shown instead of 'Keep this site awake' when the site is already on the list. Removes it, so memory saver may put its tabs to sleep again.">
+    Let this site sleep
+  </message>
+
+  <!-- Settings > Performance (speed/0009) -->
+  <message name="IDS_ORB_SPEED_SETTINGS_HOW_SOON" desc="Label of the row that chooses how soon memory saver puts unused tabs to sleep. Followed by three choices: Later, Balanced, Sooner.">
+    How soon
+  </message>
+  <message name="IDS_ORB_SPEED_SETTINGS_HOW_SOON_BALANCED" desc="Short label of the middle choice of 'How soon' (tabs go to sleep after 1 hour). Shown in a small pill button.">
+    Balanced
+  </message>
+  <message name="IDS_ORB_SPEED_SETTINGS_REPORT_ROW" desc="Settings row that opens the Speed report page, a local summary of how fast the browser is on this computer.">
+    Speed report
+  </message>
+  <message name="IDS_ORB_SPEED_SETTINGS_REPORT_ROW_SUBLABEL" desc="Second line of the Speed report row in settings.">
+    Startup time, memory and sleeping tabs on this PC
+  </message>
+
+  <!-- Tab hover card (speed/0010) -->
+  <message name="IDS_ORB_SPEED_HOVERCARD_SLEEPING_FREED" desc="Line in the tab hover card for a tab that memory saver put to sleep (unloaded). The amount is the memory this freed, for example '140 MB'.">
+    Sleeping. <ph name="MEMORY_SAVINGS">$1<ex>140 MB</ex></ph> freed
+  </message>
+  <message name="IDS_ORB_SPEED_HOVERCARD_SLEEPING" desc="Line in the tab hover card for a tab that memory saver put to sleep, when the freed memory is not known.">
+    Sleeping.
+  </message>
+
+  <!-- chrome://speed-report (speed/0011) -->
+  <message name="IDS_ORB_SPEED_REPORT_TITLE" desc="Title of the Speed report page.">
+    Speed report
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_LOCAL_NOTE" desc="Note under the Speed report title: the numbers are measured on this computer and are never sent anywhere.">
+    Measured on this PC. Nothing is sent anywhere.
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_COPY" desc="Button that copies the Speed report as plain text to the clipboard.">
+    Copy report
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_COPIED" desc="Button text shown for two seconds after the report was copied to the clipboard.">
+    Copied
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_REFRESH" desc="Button that measures again and updates the Speed report.">
+    Refresh
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_SETTINGS_LINK" desc="Button on the Speed report page that opens Settings > Performance.">
+    Performance settings
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_NOT_MEASURED" desc="Shown instead of a time on the Speed report when the value was not measured in this session.">
+    Not measured
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_STARTUP_TITLE" desc="Heading of the startup section of the Speed report (times from launching the browser this time).">
+    Startup
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_STARTUP_WINDOW" desc="Speed report row: time from launching the browser until its window was first drawn.">
+    Window shown
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_STARTUP_FIRST_PAGE" desc="Speed report row: time from launching the browser until the first page showed content.">
+    First page shown
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_PAGE_LOADS_TITLE" desc="Heading of the page loading section of the Speed report.">
+    Page loads
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_PAGE_LOADS_FCP" desc="Speed report row: average time until a page shows its first content (first contentful paint).">
+    First content, average
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_PAGE_LOADS_LCP" desc="Speed report row: average time until a page shows its main content (largest contentful paint).">
+    Main content, average
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_PAGE_LOADS_COUNT" desc="Next to the Page loads heading: how many page loads the averages are based on.">
+    <ph name="COUNT">$1<ex>42</ex></ph> pages since start
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_MEMORY_TITLE" desc="Heading of the memory section of the Speed report.">
+    Tab memory
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_MEMORY_AWAKE_TABS" desc="Next to the Tab memory heading: how many tabs are open and not asleep, and how much memory they use together.">
+    <ph name="COUNT">$1<ex>12</ex></ph> awake tabs, <ph name="MEMORY">$2<ex>1.4 GB</ex></ph>
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_MEMORY_MEASURING" desc="Shown in the Tab memory section while per-tab memory is still being measured.">
+    Measuring…
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_SLEEPING_TITLE" desc="Heading of the sleeping tabs section of the Speed report (tabs unloaded by memory saver).">
+    Sleeping tabs
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_SLEEPING_FREED" desc="Next to the Sleeping tabs heading: memory freed by tabs that are asleep.">
+    <ph name="MEMORY">$1<ex>600 MB</ex></ph> freed
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_SLEEPING_NONE" desc="Shown when no tab is asleep.">
+    No tabs are asleep right now.
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_SLEEPING_OFF" desc="Shown when memory saver is turned off, so tabs do not go to sleep on their own.">
+    Memory saver is off, so tabs don't go to sleep.
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_KEEP_AWAKE" desc="Button next to a sleeping tab: never put this tab's site to sleep again.">
+    Keep awake
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_LET_SLEEP" desc="Button next to a site on the 'keep awake' list: take it off the list so its tabs may sleep again.">
+    Let sleep
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_KEPT_AWAKE_TITLE" desc="Sub-heading of the list of sites whose tabs never go to sleep.">
+    Kept awake
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_ADBLOCK_TITLE" desc="Heading of the Speed report section about what the built-in ad blocker stopped.">
+    Blocked by the ad blocker
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_ADBLOCK_WEEK" desc="Speed report row: number of ads, trackers and cookie notices blocked in the last 7 days.">
+    This week
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_ADBLOCK_ADS" desc="Speed report row: number of ads blocked so far.">
+    Ads, all time
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_ADBLOCK_TRACKERS" desc="Speed report row: number of trackers blocked so far.">
+    Trackers, all time
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_ADBLOCK_COOKIES" desc="Speed report row: number of cookie notices hidden so far.">
+    Cookie notices, all time
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_ADBLOCK_UNAVAILABLE" desc="Shown in a private window, where ad blocker counts are not kept.">
+    Not counted in private windows.
+  </message>
+</grit-part>
