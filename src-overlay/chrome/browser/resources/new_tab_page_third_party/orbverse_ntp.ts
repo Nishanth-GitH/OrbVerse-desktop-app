@@ -15,7 +15,9 @@ import type {CrToggleElement} from 'chrome://resources/cr_elements/cr_toggle/cr_
 import {getFaviconForPageURL} from 'chrome://resources/js/icon.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 
-import type {OrbverseClosedTab, OrbverseHandlerRemote, OrbversePageCallbackRouter, OrbverseSavedGroup, OrbverseSuggestion} from './new_tab_page_third_party.mojom-webui.js';
+import type {OrbverseClosedTab, OrbverseHandlerRemote, OrbversePageCallbackRouter, OrbverseSavedGroup} from './new_tab_page_third_party.mojom-webui.js';
+import {OrbverseSearchBox} from './orbverse_search_box.js';
+import type {SearchBoxMode, SearchBoxSuggestion} from './orbverse_search_box.js';
 
 // Page switches kept on this device, in the page's own storage. The shortcut
 // switches are NTP prefs instead (shared with the shortcuts component).
@@ -70,19 +72,32 @@ function makeText(className: string, text: string): HTMLSpanElement {
 
 export class OrbverseNtp {
   private handler_: OrbverseHandlerRemote;
-  private input_: HTMLInputElement;
-  private suggestions_: HTMLElement;
-  private rows_: OrbverseSuggestion[] = [];
-  private selected_: number = -1;
-  private query_: string = '';
+  private searchBox_: OrbverseSearchBox;
   private customLinks_: boolean = true;
   private shortcutsVisible_: boolean = true;
 
   constructor(
       handler: OrbverseHandlerRemote, router: OrbversePageCallbackRouter) {
     this.handler_ = handler;
-    this.input_ = getElement<HTMLInputElement>('searchInput');
-    this.suggestions_ = getElement('suggestions');
+    // The search box is its own component (orbverse_search_box.ts/.css);
+    // this is its whole contract with the browser.
+    this.searchBox_ = new OrbverseSearchBox(
+        getElement('searchBox'), {
+          submit: (query: string, mode: SearchBoxMode) => {
+            this.handler_.search(query, mode === 'ai');
+          },
+          openUrl: (url: string) => this.handler_.openUrl(url),
+          getSuggestions: async(query: string):
+              Promise<SearchBoxSuggestion[]> => {
+                const {suggestions} =
+                    await this.handler_.getSuggestions(query);
+                return suggestions;
+              },
+        },
+        {
+          placeholder: loadTimeData.getString('orbverseSearchHint'),
+          searchRow: loadTimeData.getString('orbverseSearchRow'),
+        });
 
     router.listsChanged.addListener(() => this.refreshLists_());
     document.addEventListener('visibilitychange', () => {
@@ -91,138 +106,14 @@ export class OrbverseNtp {
       }
     });
 
-    this.setUpSearch_();
     this.setUpCustomise_();
     this.setUpShortcuts_();
     this.applySwitches_();
     this.applyBackground_();
     this.refreshLists_();
     if (readFlag('search', true)) {
-      this.input_.focus();
+      this.searchBox_.focus();
     }
-  }
-
-  // Search box ---------------------------------------------------------------
-
-  private setUpSearch_() {
-    this.input_.addEventListener('input', () => this.onInput_());
-    this.input_.addEventListener('keydown', e => this.onKeydown_(e));
-    this.input_.addEventListener('blur', () => {
-      // Let a click on a suggestion land first.
-      setTimeout(() => this.closeSuggestions_(), 150);
-    });
-  }
-
-  private async onInput_() {
-    const query = this.input_.value.trim();
-    this.query_ = query;
-    if (!query) {
-      this.closeSuggestions_();
-      return;
-    }
-    const {suggestions} = await this.handler_.getSuggestions(query);
-    if (query !== this.query_) {
-      return;
-    }
-    this.rows_ = suggestions;
-    this.selected_ = -1;
-    this.renderSuggestions_();
-  }
-
-  private onKeydown_(e: KeyboardEvent) {
-    const count = this.rows_.length + (this.query_ ? 1 : 0);
-    if (e.key === 'ArrowDown' && count > 0) {
-      e.preventDefault();
-      this.selected_ = (this.selected_ + 1) % count;
-      this.renderSuggestions_();
-    } else if (e.key === 'ArrowUp' && count > 0) {
-      e.preventDefault();
-      this.selected_ = this.selected_ <= 0 ? count - 1 : this.selected_ - 1;
-      this.renderSuggestions_();
-    } else if (e.key === 'Enter') {
-      e.preventDefault();
-      this.runSelected_();
-    } else if (e.key === 'Escape') {
-      this.input_.value = '';
-      this.query_ = '';
-      this.closeSuggestions_();
-    }
-  }
-
-  private runSelected_() {
-    // Row 0 is "Search", then the pages from history.
-    const row = this.selected_ > 0 ? this.rows_[this.selected_ - 1] : undefined;
-    if (row) {
-      this.handler_.openUrl(row.url);
-    } else if (this.input_.value.trim()) {
-      this.handler_.search(this.input_.value);
-    }
-  }
-
-  private renderSuggestions_() {
-    this.suggestions_.replaceChildren();
-    if (!this.query_) {
-      this.closeSuggestions_();
-      return;
-    }
-    const search = this.makeSuggestion_(0, null);
-    this.suggestions_.appendChild(search);
-    this.rows_.forEach((row, index) => {
-      this.suggestions_.appendChild(this.makeSuggestion_(index + 1, row));
-    });
-    this.suggestions_.hidden = false;
-    this.input_.setAttribute('aria-expanded', 'true');
-  }
-
-  private makeSuggestion_(index: number, row: OrbverseSuggestion|null):
-      HTMLButtonElement {
-    const button = document.createElement('button');
-    button.className = 'suggestion';
-    button.tabIndex = -1;
-    button.setAttribute('role', 'option');
-    button.setAttribute(
-        'aria-selected', index === this.selected_ ? 'true' : 'false');
-    if (row) {
-      button.appendChild(makeFavicon(row.url));
-      button.appendChild(makeText('title', row.title || hostOf(row.url)));
-      button.appendChild(makeText('host', hostOf(row.url)));
-    } else {
-      button.appendChild(this.makeSearchIcon_());
-      button.appendChild(makeText('title', this.query_));
-      button.appendChild(makeText('host', ''));
-      button.appendChild(
-          makeText('kind', loadTimeData.getString('orbverseSearchRow')));
-    }
-    button.addEventListener('mousedown', e => e.preventDefault());
-    button.addEventListener('click', () => {
-      this.selected_ = index;
-      this.runSelected_();
-    });
-    return button;
-  }
-
-  private makeSearchIcon_(): SVGSVGElement {
-    const svgNs = 'http://www.w3.org/2000/svg';
-    const svg = document.createElementNS(svgNs, 'svg');
-    svg.setAttribute('class', 'icon');
-    svg.setAttribute('viewBox', '0 0 24 24');
-    svg.setAttribute('aria-hidden', 'true');
-    const circle = document.createElementNS(svgNs, 'circle');
-    circle.setAttribute('cx', '11');
-    circle.setAttribute('cy', '11');
-    circle.setAttribute('r', '8');
-    const path = document.createElementNS(svgNs, 'path');
-    path.setAttribute('d', 'm21 21-4.3-4.3');
-    svg.appendChild(circle);
-    svg.appendChild(path);
-    return svg;
-  }
-
-  private closeSuggestions_() {
-    this.suggestions_.hidden = true;
-    this.suggestions_.replaceChildren();
-    this.input_.setAttribute('aria-expanded', 'false');
-    this.selected_ = -1;
   }
 
   // Shortcuts ----------------------------------------------------------------

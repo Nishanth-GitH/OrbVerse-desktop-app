@@ -29,6 +29,11 @@ hover/press is off.
     MostVisitedPrefObserver instead of top sites only, the Orbverse
     handler (desktop).
   * BUILD.gn: orbverse_ntp_handler.{h,cc} (src-overlay) on desktop.
+  * The search box is a self-contained component (orbverse_search_box.ts
+    and .css, src-overlay) behind a small contract (submit(query, mode),
+    openUrl(url), getSuggestions(query)), so it can be swapped for the
+    prompt-box design. Mode 'ai' opens Google AI Mode (udm=50) when the
+    default engine is Google, the normal results page otherwise.
   * resources: the page (HTML, orbverse_ntp.ts, orbverse_ntp.css, the
     official wordmark files from design/logo and the three drawn
     backgrounds, all src-overlay).
@@ -64,7 +69,7 @@ the page's localStorage; the shortcut switches are the NTP prefs.
  };
  
  // Browser-side handler for requests from WebUI page.
-@@ -46,3 +51,59 @@
+@@ -46,3 +51,60 @@
    // Sets the current theme.
    SetTheme(Theme theme);
  };
@@ -100,8 +105,9 @@ the page's localStorage; the shortcut switches are the NTP prefs.
 +
 +interface OrbverseHandler {
 +  // Searches with the default search engine in this tab. The engine's own
-+  // results page opens (Google by default).
-+  Search(string query);
++  // results page opens (Google by default). With `ai_mode`, Google's AI
++  // Mode page opens instead (other engines: their normal results page).
++  Search(string query, bool ai_mode);
 +  // Pages from history whose title or address match, most recent first.
 +  GetSuggestions(string query) => (array<OrbverseSuggestion> suggestions);
 +  // Opens an http(s) address from a suggestion in this tab.
@@ -126,7 +132,7 @@ the page's localStorage; the shortcut switches are the NTP prefs.
 +};
 --- a/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn
 +++ b/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn
-@@ -71,5 +71,31 @@
+@@ -71,5 +71,32 @@
        "//chrome/browser/ui/webui/ntp:ntp_resource_cache",
        "//chrome/browser/ui/webui/util",
      ]
@@ -154,6 +160,7 @@ the page's localStorage; the shortcut switches are the NTP prefs.
 +      "//components/search_engines",
 +      "//components/sessions",
 +      "//components/tabs:public",
++      "//net",
 +      "//url",
 +    ]
    }
@@ -315,7 +322,7 @@ the page's localStorage; the shortcut switches are the NTP prefs.
  }
 --- a/chrome/browser/resources/new_tab_page_third_party/BUILD.gn
 +++ b/chrome/browser/resources/new_tab_page_third_party/BUILD.gn
-@@ -9,14 +9,28 @@
+@@ -9,14 +9,30 @@
  
  build_webui("build") {
    grd_prefix = "new_tab_page_third_party"
@@ -331,10 +338,12 @@ the page's localStorage; the shortcut switches are the NTP prefs.
 +    "images/orbverse_wordmark_dark.svg",
 +    "images/orbverse_wordmark_light.svg",
 +    "orbverse_ntp.css",
++    "orbverse_search_box.css",
 +  ]
 +  ts_files = [
 +    "new_tab_page_third_party.ts",
 +    "orbverse_ntp.ts",
++    "orbverse_search_box.ts",
 +  ]
  
    mojo_files_deps = [ "//chrome/browser/ui/webui/new_tab_page_third_party:mojo_bindings_ts__generator" ]
@@ -348,7 +357,7 @@ the page's localStorage; the shortcut switches are the NTP prefs.
    ]
 --- a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
 +++ b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
-@@ -4,55 +4,142 @@
+@@ -4,55 +4,131 @@
    <head>
      <meta charset="utf-8">
      <title>$i18n{title}</title>
@@ -406,6 +415,7 @@ the page's localStorage; the shortcut switches are the NTP prefs.
      </style>
 +    <link rel="stylesheet" href="chrome://resources/css/text_defaults_md.css">
 +    <link rel="stylesheet" href="orbverse_ntp.css">
++    <link rel="stylesheet" href="orbverse_search_box.css">
    </head>
    <body>
 +    <div id="backdrop" aria-hidden="true"></div>
@@ -416,21 +426,9 @@ the page's localStorage; the shortcut switches are the NTP prefs.
 +        <img id="logoLight" src="images/orbverse_wordmark_light.svg"
 +            alt="$i18n{orbverseLogo}" width="163" height="28">
 +      </div>
-+      <div id="searchBox" role="search">
-+        <div id="searchField">
-+          <svg class="icon" width="18" height="18" viewBox="0 0 24 24"
-+              aria-hidden="true">
-+            <circle cx="11" cy="11" r="8"></circle>
-+            <path d="m21 21-4.3-4.3"></path>
-+          </svg>
-+          <input id="searchInput" type="search" autocomplete="off"
-+              spellcheck="false" placeholder="$i18n{orbverseSearchHint}"
-+              aria-label="$i18n{orbverseSearchHint}" role="combobox"
-+              aria-expanded="false" aria-controls="suggestions"
-+              aria-autocomplete="list" autofocus>
-+        </div>
-+        <div id="suggestions" role="listbox" hidden></div>
-+      </div>
++      <!-- The search box is a self-contained component built by
++           orbverse_search_box.ts and styled by orbverse_search_box.css. -->
++      <div id="searchBox" role="search"></div>
 +      <div id="shortcuts">
 +        <cr-most-visited></cr-most-visited>
 +      </div>

@@ -28,6 +28,7 @@
 #include "components/saved_tab_groups/public/saved_tab_group.h"
 #include "components/saved_tab_groups/public/tab_group_sync_service.h"
 #include "components/saved_tab_groups/public/types.h"
+#include "components/search_engines/search_engine_type.h"
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/sessions/core/session_id.h"
@@ -35,6 +36,7 @@
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/page_navigator.h"
 #include "content/public/browser/web_contents.h"
+#include "net/base/url_util.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
@@ -80,7 +82,7 @@ OrbverseNtpHandler::OrbverseNtpHandler(
 
 OrbverseNtpHandler::~OrbverseNtpHandler() = default;
 
-void OrbverseNtpHandler::Search(const std::string& query) {
+void OrbverseNtpHandler::Search(const std::string& query, bool ai_mode) {
   const std::u16string terms =
       base::CollapseWhitespace(base::UTF8ToUTF16(query), false);
   if (terms.empty()) {
@@ -96,8 +98,15 @@ void OrbverseNtpHandler::Search(const std::string& query) {
       !engine->url_ref().SupportsReplacement(service->search_terms_data())) {
     return;
   }
-  const GURL url(engine->url_ref().ReplaceSearchTerms(
+  GURL url(engine->url_ref().ReplaceSearchTerms(
       TemplateURLRef::SearchTermsArgs(terms), service->search_terms_data()));
+  // AI mode: Google's AI Mode is its results page with udm=50. Other
+  // engines have no such page here, so they get their normal results.
+  if (ai_mode && url.is_valid() &&
+      engine->GetEngineType(service->search_terms_data()) ==
+          SEARCH_ENGINE_GOOGLE) {
+    url = net::AppendOrReplaceQueryParameter(url, "udm", "50");
+  }
   if (url.is_valid()) {
     Navigate(url);
   }

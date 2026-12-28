@@ -161,94 +161,6 @@ html[orbverse-picture='own'] #logo {
   padding: 14px 26px;
 }
 
-/* Search bar: 56 high, fully round. Suggestions open right below it. */
-#searchBox {
-  position: relative;
-  width: 100%;
-}
-
-#searchField {
-  align-items: center;
-  background: var(--orbverse-field);
-  border-radius: 28px;
-  box-sizing: border-box;
-  color: var(--orbverse-text);
-  display: flex;
-  gap: 14px;
-  height: 56px;
-  padding: 0 20px 0 18px;
-}
-
-#searchField:focus-within {
-  background: var(--orbverse-field-focus);
-}
-
-#searchField .icon {
-  color: var(--orbverse-text-dim);
-}
-
-#searchInput {
-  appearance: none;
-  background: transparent;
-  border: 0;
-  color: inherit;
-  flex: 1;
-  font: inherit;
-  font-size: 15px;
-  height: 56px;
-  min-width: 0;
-  outline: none;
-  padding: 0;
-}
-
-#searchInput::placeholder {
-  color: var(--orbverse-text-dim);
-  opacity: 1;
-}
-
-#searchInput::-webkit-search-cancel-button {
-  display: none;
-}
-
-#suggestions {
-  background: var(--orbverse-pop);
-  border-radius: 22px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, .24);
-  box-sizing: border-box;
-  color: var(--orbverse-ink);
-  display: flex;
-  flex-direction: column;
-  left: 0;
-  max-height: 340px;
-  overflow: auto;
-  padding: 8px;
-  position: absolute;
-  right: 0;
-  top: 64px;
-  z-index: 5;
-}
-
-.suggestion {
-  align-items: center;
-  background: transparent;
-  border: 0;
-  border-radius: 14px;
-  color: inherit;
-  cursor: pointer;
-  display: flex;
-  flex: none;
-  font: inherit;
-  gap: 12px;
-  height: 36px;
-  padding: 0 12px;
-  text-align: start;
-}
-
-.suggestion[aria-selected='true'],
-.suggestion:hover {
-  background: var(--orbverse-sel);
-}
-
 .favicon {
   background-position: center;
   background-repeat: no-repeat;
@@ -256,34 +168,6 @@ html[orbverse-picture='own'] #logo {
   flex: none;
   height: 16px;
   width: 16px;
-}
-
-.suggestion .icon {
-  color: var(--orbverse-dim);
-  height: 16px;
-  width: 16px;
-}
-
-.suggestion .title {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.suggestion .host {
-  color: var(--orbverse-dim);
-  flex: 1 1 0;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.suggestion .kind {
-  color: var(--orbverse-dim);
-  flex: none;
 }
 
 /* Shortcuts: <cr-most-visited orbverse>, styled in most_visited.css. */

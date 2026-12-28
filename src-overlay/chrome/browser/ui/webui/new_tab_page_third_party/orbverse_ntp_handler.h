@@ -52,7 +52,7 @@ class OrbverseNtpHandler
   ~OrbverseNtpHandler() override;
 
   // new_tab_page_third_party::mojom::OrbverseHandler:
-  void Search(const std::string& query) override;
+  void Search(const std::string& query, bool ai_mode) override;
   void GetSuggestions(const std::string& query,
                       GetSuggestionsCallback callback) override;
   void OpenUrl(const std::string& url) override;
