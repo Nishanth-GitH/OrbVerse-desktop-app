@@ -1,0 +1,37 @@
+Orbverse profiles P04 (docs/WORKSPACES-PROFILES-PLAN.md 11.5): the toolbar
+profile button of a regular window is hidden while there is only one local
+profile. With two or more profiles it shows as before; Incognito and Guest
+windows keep it. ungoogled's --show-avatar-button flag
+(add-flag-to-show-avatar-button.patch, same hunk) still overrides the
+default. The check runs when a window's toolbar is built, so a profile
+added later shows the button in windows opened after that.
+
+diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.cc
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+@@ -38,7 +38,9 @@
+ #include "chrome/browser/glic/public/service/legacy_glic_activity_manager.h"
+ #include "chrome/browser/media/router/media_router_feature.h"
+ #include "chrome/browser/performance_manager/public/user_tuning/user_tuning_utils.h"
++#include "chrome/browser/browser_process.h"  // ORBVERSE
+ #include "chrome/browser/profiles/profile.h"
++#include "chrome/browser/profiles/profile_manager.h"  // ORBVERSE
+ #include "chrome/browser/profiles/profiles_state.h"
+ #include "chrome/browser/themes/theme_properties.h"
+ #include "chrome/browser/ui/actions/chrome_action_id.h"
+@@ -733,6 +735,15 @@
+                                    browser_->GetProfile()->IsGuestSession();
+     else if (sab_value == "never")
+       show_avatar_toolbar_button = false;
++    // ORBVERSE: by default the profile button of a regular window shows only
++    // when there is more than one local profile; Incognito and Guest windows
++    // keep it (docs/WORKSPACES-PROFILES-PLAN.md 11.5, PLAN 6.2). The flag
++    // above still wins.
++    else if (sab_value.empty() && show_avatar_toolbar_button &&
++             browser_->GetProfile()->IsRegularProfile() &&
++             g_browser_process->profile_manager() &&
++             g_browser_process->profile_manager()->GetNumberOfProfiles() < 2)
++      show_avatar_toolbar_button = false;
+ 
+     avatar_->SetVisible(show_avatar_toolbar_button);
+   }
