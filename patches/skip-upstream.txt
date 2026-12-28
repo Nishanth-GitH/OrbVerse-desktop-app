@@ -19,3 +19,18 @@ ungoogled-chromium/patches/extra/ungoogled-chromium/disable-download-quarantine.
 # to DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS, so no dangerous-download warning can
 # ever show.
 ungoogled-chromium-windows/patches/ungoogled-chromium/windows/windows-disable-download-warning-prompt.patch
+
+# NOT skipped (docs/SECURITY-SPEED-PLAN.md C9, "Implementation status",
+# phase 2): ungoogled's Bromite-derived fingerprinting patches
+#   extra/bromite/fingerprinting-flags-client-rects-and-measuretext.patch
+#   extra/bromite/flag-fingerprinting-canvas-image-data-noise.patch
+# stay applied. Skipping them alone is not clean: flag-max-connections-per-
+# host.patch (also Bromite-derived) then fails on chrome/browser/
+# bromite_flag_entries.h. Skipping all three extra/bromite patches applies
+# cleanly (checked with check_patches.py), but would also drop the unrelated
+# --max-connections-per-host flag, which Orbverse's own fingerprinting code
+# (security/0013-0016) does not replace. Their flags are off by default and
+# Orbverse's farbling does not use their code. To drop them (licence
+# question L1), add all three lines here, re-run check_patches.py and
+# rebase security/0014 (some of its hunks sit next to the Bromite lines in
+# base_rendering_context_2d.cc, element.cc and range.cc).
