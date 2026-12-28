@@ -124,3 +124,8 @@ orbverse/defaultbrowser/0006-welcome-page.patch
 # Last in the series: they are written against the state every earlier
 # patch leaves behind.
 orbverse/ui/0016-prompt-card-metrics.patch
+orbverse/ui/0017-permission-prompt-equal-buttons.patch
+orbverse/ui/0018-find-bar-pill.patch
+orbverse/ui/0019-zoom-bubble-card.patch
+orbverse/ui/0020-tab-hover-card.patch
+orbverse/ui/0021-download-rows-no-illustrations.patch

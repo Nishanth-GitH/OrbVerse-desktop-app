@@ -1,0 +1,70 @@
+Orbverse bubbles: rounded download rows, no illustrations.
+
+  * Download bubble rows (DownloadBubble.png): 12 px rounded highlight
+    inset 8 px inside the card, 2 px progress line;
+  * password save / update bubble (SavePassword.png, UpdatePassword.png)
+    and the save address bubble: no header illustration or animation; the
+    prompt card is just title, fields and buttons (Dialogs.png). The
+    upstream code is kept behind `if ((true)) return;`.
+
+--- a/chrome/browser/ui/views/download/bubble/download_bubble_row_view.cc
++++ b/chrome/browser/ui/views/download/bubble/download_bubble_row_view.cc
+@@ -95,7 +95,8 @@
+ constexpr int kDownloadSubpageIconMargin = 2;
+ // Padding between elements in the row (except icon and label).
+ constexpr gfx::Insets kRowInterElementPadding = gfx::Insets::TLBR(0, 8, 0, 0);
+-constexpr int kProgressBarHeight = 3;
++// Orbverse: a 2 px progress line under the second line (DownloadBubble.png).
++constexpr int kProgressBarHeight = 2;
+ // Num of columns in the table layout, the width of which progress bar will
+ // span. The 5 columns are Download Icon, Padding, Status text,
+ // Main Button, Subpage Icon.
+@@ -354,7 +355,10 @@
+   SetBorder(views::CreateEmptyBorder(GetLayoutInsets(DOWNLOAD_ROW)));
+ 
+   views::InkDrop::Install(this, std::make_unique<views::InkDropHost>(this));
+-  views::InstallRectHighlightPathGenerator(this);
++  // Orbverse: rows highlight as 12 px rounded fills inside the card
++  // (DESIGN.md 1.3, two-line rows), not edge to edge.
++  views::InstallRoundRectHighlightPathGenerator(this, gfx::Insets::VH(0, 8),
++                                                12);
+   views::InkDrop::Get(this)->SetMode(views::InkDropHost::InkDropMode::ON);
+   views::InkDrop::UseInkDropForFloodFillRipple(views::InkDrop::Get(this),
+                                                /*highlight_on_hover=*/true,
+--- a/chrome/browser/ui/views/passwords/password_bubble_view_base.cc
++++ b/chrome/browser/ui/views/passwords/password_bubble_view_base.cc
+@@ -263,6 +263,10 @@
+ 
+ void PasswordBubbleViewBase::SetBubbleHeader(int light_image_id,
+                                              int dark_image_id) {
++  // Orbverse: prompt cards carry no illustrations (SavePassword.png).
++  if ((true)) {
++    return;
++  }
+   ui::ResourceBundle& bundle = ui::ResourceBundle::GetSharedInstance();
+   auto image_view = std::make_unique<ThemeTrackingNonAccessibleImageView>(
+       *bundle.GetImageSkiaNamed(light_image_id),
+@@ -281,6 +285,10 @@
+ }
+ 
+ void PasswordBubbleViewBase::SetBubbleHeaderLottie(int lottie_image_id) {
++  // Orbverse: prompt cards carry no illustrations (SavePassword.png).
++  if ((true)) {
++    return;
++  }
+   ui::ResourceBundle& bundle = ui::ResourceBundle::GetSharedInstance();
+   auto image_view = std::make_unique<views::ImageView>(
+       bundle.GetThemedLottieImageNamed(lottie_image_id));
+--- a/chrome/browser/ui/views/autofill/save_address_profile_view.cc
++++ b/chrome/browser/ui/views/autofill/save_address_profile_view.cc
+@@ -265,6 +265,10 @@
+ }
+ 
+ void SaveAddressProfileView::AddedToWidget() {
++  // Orbverse: prompt cards carry no illustrations (Dialogs.png).
++  if ((true)) {
++    return;
++  }
+   std::optional<SaveAddressBubbleController::HeaderImages> images =
+       controller_->GetHeaderImages();
+   if (images) {
