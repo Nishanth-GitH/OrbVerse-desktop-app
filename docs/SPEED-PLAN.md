@@ -669,7 +669,7 @@ experiment for frameworks [V]).
 | Site speculation rules, same-site prerender/prefetch | Site's own rules | On |
 | Site speculation rules, cross-site prefetch | Chromium only does it without cookies unless a private prefetch proxy is used (Google's proxy = Extended mode) | On as Chromium Standard (no proxy, no cookies) [U: confirm 159 rule] |
 | Omnibox prerender | Local predictor database | On |
-| Search prefetch (default search engine) | Needs the engine to support it; ungoogled's default engine is "No search" | No effect unless the user picks an engine that supports it |
+| Search prefetch / prerender (default search engine) | With Google as the default (docs/SEARCH.md): upstream behaviour, gated by "Preload pages" like the rest. Prefetches only what Google's suggestion response marks (if the public `client=chrome` endpoint sends such hints [U]) and the suggestion the user presses or arrows to; the query was already sent for suggestions. Requests carry `pf=cs` (no searchbox stats) | On (upstream rules, not widened) |
 | Extended preloading | Sends to Google's prefetch proxy | **Not offered** (remove the option from the Performance page) |
 | DNS prefetch / preconnect on hover and navigation | Local | On |
 

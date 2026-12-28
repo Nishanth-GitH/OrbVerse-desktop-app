@@ -13,6 +13,13 @@
 - Scriptlet signing key created; bundle signed and published (dist/resources.signed).
 - Widevine: component download on by default (Settings > Site settings > Protected content); licence + VMP signing pending (docs/WIDEVINE.md).
 - Default browser: one-time offer, MSIX detection fix, chrome://welcome first-run page.
+- Search (on branch, not compiled yet): Google is the default engine in every
+  country, suggestions on, engine list Google / Bing / DuckDuckGo / Brave /
+  Ecosia (+ Perplexity if defined), AI Mode off, "Clean results (Web view)"
+  (Google udm=14) on by default, private windows follow Appearance > Mode
+  for prefers-color-scheme (docs/SEARCH.md, patches/orbverse/search/).
+  check_patches.py now fetches DEPS-repo files (prepopulated_engines.json)
+  from chromium.googlesource.com; the CI patch-check job must reach it.
 - Owner steps pending:
   Microsoft Partner Center identity values (docs/PACKAGING.md), lawyer
   review of licences before sale.
