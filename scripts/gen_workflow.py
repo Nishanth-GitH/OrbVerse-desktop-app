@@ -111,6 +111,8 @@ STAGE = '''  build-{n}:
           # bypasses it; repository variable ORBVERSE_BUILD_CACHE=off disables it.
           ORBVERSE_FORCE_FULL_BUILD: ${{{{ inputs.force_full_build }}}}
           ORBVERSE_BUILD_CACHE: ${{{{ vars.ORBVERSE_BUILD_CACHE }}}}
+          # ninja -j (default 4 = all vCPUs; docs/BUILD.md "Parallel jobs").
+          ORBVERSE_NINJA_JOBS: ${{{{ vars.ORBVERSE_NINJA_JOBS }}}}
         with:
           finished: {finished}
           from_artifact: {from_artifact}
@@ -128,6 +130,39 @@ FOOTER = '''  complete:
             echo "Build did not finish after {last} stages."
             exit 1
           fi
+  smoke:
+    # Smoke test of the packaged build (docs/TESTING.md section 3). Never
+    # blocks anything: release depends on complete only, the job may fail
+    # without failing the run, and scripts/smoke_test.py exits 0 anyway.
+    needs: complete
+    runs-on: windows-2022
+    timeout-minutes: 40
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v8
+        with:
+          name: orbverse-x64
+          path: dl
+      - name: Install test tooling (selenium; not shipped)
+        continue-on-error: true
+        run: python -m pip install --disable-pip-version-check "selenium==4.*"
+      - name: Smoke test
+        continue-on-error: true
+        run: python scripts/smoke_test.py --artifact-dir dl --out smoke
+      - uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: orbverse-smoke
+          path: smoke
+          retention-days: 14
+          if-no-files-found: warn
   release:
     needs: complete
     if: startsWith(github.ref, 'refs/tags/')

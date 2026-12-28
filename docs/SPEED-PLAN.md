@@ -138,7 +138,7 @@ Thorium flags) is a one-off measurement build, not shipped.
 | BFCache | On | [V] `content_features.cc` `kBackForwardCache` |
 | Skia Graphite | On by default on Windows except Intel GPUs (`kSkiaGraphiteWinIntel` disabled) | [V] `gpu/config/gpu_finch_features.cc` |
 | SwiftShader | `enable_swiftshader=false` (no software WebGL fallback from SwiftShader) | [V] `flags.windows.gn`; fallback behaviour on blocklisted GPUs [U] |
-| Ninja | `-j 2` (RAM bound) | [V] `.github/actions/stage/index.js` |
+| Ninja | `-j 4` since 2026-12 (was `-j 2`; links stay at 1 via ThinLTO's computed `concurrent_links`, docs/BUILD.md "Parallel jobs") | [V] `.github/actions/stage/index.js` |
 | chromedriver | Built (`ninja chrome chromedriver mini_installer`) but **not packaged** | [V] `build.py`; `package.py` has no chromedriver |
 
 ---
