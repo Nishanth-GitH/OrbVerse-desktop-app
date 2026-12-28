@@ -110,3 +110,4 @@ orbverse/adblock/0009-clear-data-stats.patch
 # 0006 next to the WebUI registrations of workspaces/profiles/speed/adblock.
 orbverse/defaultbrowser/0001-strings.patch
 orbverse/defaultbrowser/0002-one-time-prompt-policy.patch
+orbverse/defaultbrowser/0003-bubble-restyle.patch
