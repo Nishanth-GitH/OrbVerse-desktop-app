@@ -32,6 +32,11 @@ export function getHtml(this: SettingsOrbversePrivacyElement) {
     label="$i18n{orbverseStripUtm}"
     sub-label="$i18n{orbverseStripUtmSub}">
 </settings-toggle-button>
+<settings-toggle-button id="globalPrivacyControl" class="hr"
+    pref-key="universal_optout.enabled"
+    label="$i18n{orbverseGpc}"
+    sub-label="$i18n{orbverseGpcSub}">
+</settings-toggle-button>
 <div class="cr-row" id="protectionsExceptionsRow">
   <div class="flex cr-padded-text">
     <div>$i18n{orbverseProtectionsExceptions}</div>

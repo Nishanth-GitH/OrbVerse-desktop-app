@@ -6,8 +6,11 @@
 
 # "Protections for this site" row in the lock-icon bubble. Used by
 # //chrome/browser/ui/views/page_info:impl.
+# Also the "Forget this site when I close it" row (A19) under it.
 source_set("protections_row") {
   sources = [
+    "orbverse_forget_site_row_view.cc",
+    "orbverse_forget_site_row_view.h",
     "orbverse_protections_row_view.cc",
     "orbverse_protections_row_view.h",
   ]
@@ -15,7 +18,12 @@ source_set("protections_row") {
     "//base",
     "//chrome/app:generated_resources",
     "//chrome/app/vector_icons",
+    "//chrome/browser/content_settings:content_settings_factory",
     "//chrome/browser/orbverse/protections",
+    "//chrome/browser/orbverse/security:forget_on_close",
+    "//components/content_settings/core/browser",
+    "//components/content_settings/core/common",
+    "//components/vector_icons",
     "//chrome/browser/ui/views:layout_provider",
     "//chrome/browser/ui/views/controls",
     "//chrome/browser/ui/views/page_info",

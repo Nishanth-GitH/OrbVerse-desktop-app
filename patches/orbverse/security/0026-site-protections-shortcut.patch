@@ -1,0 +1,85 @@
+# ORBVERSE security (docs/SECURITY-SPEED-PLAN.md §4.3, lock-switch details):
+# IDC_ORB_TOGGLE_SITE_PROTECTIONS (55301, security owns 55300-55399) with the
+# keyboard shortcut Alt+Shift+S (free in Chromium 159's Windows accelerator
+# table): turns "Protections for this site" on/off for the current tab and
+# reloads it, like the lock-icon bubble's switch
+# (orbverse::protections::ToggleForWebContents in src-overlay).
+
+diff --git a/chrome/app/chrome_command_ids.h b/chrome/app/chrome_command_ids.h
+--- a/chrome/app/chrome_command_ids.h
++++ b/chrome/app/chrome_command_ids.h
+@@ -594,6 +594,11 @@
+ // preview").
+ #define IDC_CONTENT_CONTEXT_ORBVERSE_PREVIEW_LINK 55800
+ 
++// ORBVERSE: security and privacy (55300-55399, docs/SECURITY-SPEED-PLAN.md).
++// Turns "Protections for this site" on/off for the current tab and reloads
++// it (the lock-icon bubble's switch). Shortcut: Alt+Shift+S.
++#define IDC_ORB_TOGGLE_SITE_PROTECTIONS  55301
++
+ 
+ // NOTE: The last valid command value is 57343 (0xDFFF)
+ // See http://msdn.microsoft.com/en-us/library/t2zechd4(VS.71).aspx
+diff --git a/chrome/browser/ui/BUILD.gn b/chrome/browser/ui/BUILD.gn
+--- a/chrome/browser/ui/BUILD.gn
++++ b/chrome/browser/ui/BUILD.gn
+@@ -678,6 +678,7 @@ if (!is_android) {
+     sources = [ "browser_command_controller.cc" ]
+     public_deps = [ ":browser_command_controller" ]
+     deps = [
++      "//chrome/browser/orbverse/protections",  # ORBVERSE
+       "//chrome/browser/orbverse/workspaces",  # ORBVERSE
+       ":accelerator_table",
+       ":browser_actions",
+diff --git a/chrome/browser/ui/accelerator_table.cc b/chrome/browser/ui/accelerator_table.cc
+--- a/chrome/browser/ui/accelerator_table.cc
++++ b/chrome/browser/ui/accelerator_table.cc
+@@ -275,6 +275,11 @@ constexpr AcceleratorMapping kLinuxAndWinAcceleratorMap[] = {
+      IDC_ORB_WORKSPACE_NEXT},
+     {ui::VKEY_PRIOR, ui::EF_SHIFT_DOWN | ui::EF_ALT_DOWN,
+      IDC_ORB_WORKSPACE_PREVIOUS},
++    // ORBVERSE: "Protections for this site" on/off (security/0026). Alt+Shift+S
++    // is free in Chromium 159's Windows table; pages that handle it first
++    // keep it (accelerators only see unhandled keys).
++    {ui::VKEY_S, ui::EF_SHIFT_DOWN | ui::EF_ALT_DOWN,
++     IDC_ORB_TOGGLE_SITE_PROTECTIONS},
+ };
+ #endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
+ 
+diff --git a/chrome/browser/ui/browser_command_controller.cc b/chrome/browser/ui/browser_command_controller.cc
+--- a/chrome/browser/ui/browser_command_controller.cc
++++ b/chrome/browser/ui/browser_command_controller.cc
+@@ -43,6 +43,7 @@
+ #include "chrome/browser/glic/public/service/glic_instance_coordinator.h"
+ #include "chrome/browser/lifetime/application_lifetime.h"
+ #include "chrome/browser/prefs/incognito_mode_prefs.h"
++#include "chrome/browser/orbverse/protections/orbverse_protections.h"
+ #include "chrome/browser/orbverse/workspaces/workspace_commands.h"  // nogncheck
+ #include "chrome/browser/orbverse/workspaces/workspace_prefs.h"  // nogncheck
+ #include "chrome/browser/profiles/profile.h"
+@@ -695,6 +696,14 @@ void BrowserCommandController::HandleCommandWithDisposition(
+     base::TimeTicks time_stamp) {
+   DCHECK(IsCommandEnabled(id)) << "Invalid/disabled command " << id;
+ 
++  // ORBVERSE: Alt+Shift+S, "Protections for this site" on/off
++  // (docs/SECURITY-SPEED-PLAN.md section 4.3).
++  if (id == IDC_ORB_TOGGLE_SITE_PROTECTIONS) {
++    orbverse::protections::ToggleForWebContents(
++        browser_->tab_strip_model()->GetActiveWebContents());
++    return;
++  }
++
+   // ORBVERSE: workspaces and profiles commands (55100-55199).
+   if (orbverse::workspaces::IsWorkspaceCommand(id)) {
+     orbverse::workspaces::ExecuteWorkspaceCommand(browser_, id);
+@@ -2016,6 +2025,10 @@ void BrowserCommandController::InitCommandState() {
+   // ORBVERSE: workspaces and profiles commands.
+   orbverse::workspaces::UpdateWorkspaceCommands(command_updater_.get(),
+                                                 browser_);
++  // ORBVERSE: "Protections for this site" shortcut (no-op on pages that
++  // can't have per-site protections).
++  command_updater_->UpdateCommandEnabled(IDC_ORB_TOGGLE_SITE_PROTECTIONS,
++                                         true);
+ 
+   if (profile()->IsIncognitoProfile()) {
+     command_updater_->UpdateCommandEnabled(IDC_CLEAR_BROWSING_DATA, true);

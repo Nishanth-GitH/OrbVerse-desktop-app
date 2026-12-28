@@ -1,0 +1,57 @@
+# ORBVERSE security A3 (docs/SECURITY-SPEED-PLAN.md): Global Privacy Control
+# on by default. Chromium 159 already implements GPC (Sec-GPC: 1 on
+# navigations, subresources, workers and prefetches; navigator.
+# globalPrivacyControl) behind the Blink feature GlobalPrivacyControlApi and
+# reads the profile setting universal_optout.enabled only while
+# kUniversalOptOutSettings is on. This turns both on; the setting's default
+# becomes true in src-overlay orbverse_pref_defaults.cc, and a switch is added
+# to Settings > Privacy and security (settings-orbverse-privacy, string
+# orbverseGpc). Chromium's own switch on the Third-party cookies page shows
+# too (it appears whenever the setting is on). One request header, no extra
+# work per request.
+
+diff --git a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+--- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
++++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+@@ -4632,6 +4632,9 @@ void AddOrbverseSecurityStrings(content::WebUIDataSource* html_source) {
+       {"orbverseClearOnExitHistory",
+        IDS_ORBVERSE_SETTINGS_CLEAR_ON_EXIT_HISTORY},
+       {"orbverseClearOnExitCache", IDS_ORBVERSE_SETTINGS_CLEAR_ON_EXIT_CACHE},
++      // ORBVERSE security/0021: Global Privacy Control row.
++      {"orbverseGpc", IDS_ORBVERSE_SETTINGS_GPC},
++      {"orbverseGpcSub", IDS_ORBVERSE_SETTINGS_GPC_SUB},
+   };
+   html_source->AddLocalizedStrings(kLocalizedStrings);
+ }
+diff --git a/components/universal_optout/features.cc b/components/universal_optout/features.cc
+--- a/components/universal_optout/features.cc
++++ b/components/universal_optout/features.cc
+@@ -26,7 +26,11 @@ BASE_FEATURE(kUniversalOptOutExtension, base::FEATURE_ENABLED_BY_DEFAULT);
+ BASE_FEATURE(kUniversalOptOutExtensionSilent,
+              base::FEATURE_DISABLED_BY_DEFAULT);
+ 
+-BASE_FEATURE(kUniversalOptOutSettings, base::FEATURE_DISABLED_BY_DEFAULT);
++// ORBVERSE: enabled, so the profile setting universal_optout.enabled (Global
++// Privacy Control: Sec-GPC header + navigator.globalPrivacyControl) is read
++// and shown in Settings (docs/SECURITY-SPEED-PLAN.md A3). Default on through
++// orbverse_pref_defaults.cc.
++BASE_FEATURE(kUniversalOptOutSettings, base::FEATURE_ENABLED_BY_DEFAULT);
+ 
+ BASE_FEATURE(kUniversalOptOutUpdateOnGeoLocationChanged,
+              base::FEATURE_ENABLED_BY_DEFAULT);
+diff --git a/third_party/blink/renderer/platform/runtime_enabled_features.json5 b/third_party/blink/renderer/platform/runtime_enabled_features.json5
+--- a/third_party/blink/renderer/platform/runtime_enabled_features.json5
++++ b/third_party/blink/renderer/platform/runtime_enabled_features.json5
+@@ -3699,8 +3699,11 @@
+     },
+     {
+       // Gates the navigator.globalPrivacyControl JavaScript API.
++      // ORBVERSE: stable (docs/SECURITY-SPEED-PLAN.md A3): Global Privacy
++      // Control on by default; the value still follows the profile setting
++      // (universal_optout.enabled, Settings > Privacy and security).
+       name: "GlobalPrivacyControlApi",
+-      status: "experimental",
++      status: "stable",
+     },
+     {
+       name: "GlobalPrivacyControlForce",

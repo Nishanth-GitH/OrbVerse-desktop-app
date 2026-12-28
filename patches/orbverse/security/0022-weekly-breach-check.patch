@@ -1,0 +1,55 @@
+# ORBVERSE security O3 (docs/SECURITY-SPEED-PLAN.md §13.3): weekly automatic
+# breach check. Safety Hub's PasswordStatusCheckService already runs a
+# background password check through BulkLeakCheckServiceFactory, which
+# security/0011 points at the Have I Been Pwned k-anonymity service. Make it
+# weekly (Chromium: every 2 days) and skip the leak part when Settings >
+# "Check passwords for breaches" (orbverse.security.breach_check_enabled) is
+# off; the local weak / reused checks still run.
+
+diff --git a/chrome/browser/ui/safety_hub/password_status_check_service.cc b/chrome/browser/ui/safety_hub/password_status_check_service.cc
+--- a/chrome/browser/ui/safety_hub/password_status_check_service.cc
++++ b/chrome/browser/ui/safety_hub/password_status_check_service.cc
+@@ -16,6 +16,7 @@
+ #include "base/time/time.h"
+ #include "base/values.h"
+ #include "chrome/browser/affiliations/affiliation_service_factory.h"
++#include "chrome/browser/orbverse/security/orbverse_security_prefs.h"  // nogncheck
+ #include "chrome/browser/password_manager/factories/account_password_store_factory.h"
+ #include "chrome/browser/password_manager/factories/bulk_leak_check_service_factory.h"
+ #include "chrome/browser/password_manager/factories/profile_password_store_factory.h"
+@@ -435,9 +436,16 @@ void PasswordStatusCheckService::RunPasswordCheckAsync() {
+   saved_credential_count_ =
+       GetSavedPasswordsCount(saved_passwords_presenter_.get());
+ 
+-  bulk_leak_check_service_adapter_->StartBulkLeakCheck(
+-      password_manager::LeakDetectionInitiator::
+-          kDesktopProactivePasswordCheckup);
++  // ORBVERSE (docs/SECURITY-SPEED-PLAN.md O3): the weekly automatic breach
++  // check honours Settings > "Check passwords for breaches"
++  // (orbverse.security.breach_check_enabled); when it is off nothing is sent
++  // and only the local weak / reused checks below run.
++  if (profile_->GetPrefs()->GetBoolean(
++          orbverse::security::prefs::kBreachCheckEnabled)) {
++    bulk_leak_check_service_adapter_->StartBulkLeakCheck(
++        password_manager::LeakDetectionInitiator::
++            kDesktopProactivePasswordCheckup);
++  }
+ 
+   // In case there is a running check, do not start checks again.
+   RunWeakReusedCheckAsync();
+diff --git a/components/safety_check/features.cc b/components/safety_check/features.cc
+--- a/components/safety_check/features.cc
++++ b/components/safety_check/features.cc
+@@ -11,8 +11,11 @@ namespace safety_check::features {
+ BASE_FEATURE(kSafetyHub, base::FEATURE_ENABLED_BY_DEFAULT);
+ 
+ // Time between automated runs of the password check.
++// ORBVERSE: weekly (docs/SECURITY-SPEED-PLAN.md owner decision O3). The leak
++// part goes to Have I Been Pwned's k-anonymity range API (security/0011), so
++// a weekly run costs one small HTTPS request per distinct hash prefix.
+ const base::FeatureParam<base::TimeDelta> kBackgroundPasswordCheckInterval{
+-    &kSafetyHub, "background-password-check-interval", base::Days(2)};
++    &kSafetyHub, "background-password-check-interval", base::Days(7)};
+ 
+ // When the password check didn't run at its scheduled time (e.g. client was
+ // offline) it will be scheduled to run within this time frame. Changing the

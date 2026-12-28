@@ -19,6 +19,7 @@
 #include "components/pref_registry/pref_registry_syncable.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_store.h"
+#include "components/universal_optout/prefs.h"
 #include "third_party/blink/public/common/peerconnection/webrtc_ip_handling_policy.h"
 
 namespace orbverse::security {
@@ -58,6 +59,7 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterBooleanPref(prefs::kClearOnExitCookies, false);
   registry->RegisterBooleanPref(prefs::kClearOnExitHistory, false);
   registry->RegisterBooleanPref(prefs::kClearOnExitCache, false);
+  registry->RegisterListPref(prefs::kForgetOnCloseSites);
   // The shared per-site "Protections for this site" setting.
   orbverse::protections::RegisterProfilePrefs(registry);
 }
@@ -105,6 +107,16 @@ void OverrideProfilePrefDefaults(user_prefs::PrefRegistrySyncable* registry) {
   // which also counted as user approval and suppressed every danger warning.
   SetDefaultIfRegistered(registry, ::prefs::kPromptForDownload,
                          base::Value(false));
+
+  // Global Privacy Control (A3): send `Sec-GPC: 1` and expose
+  // navigator.globalPrivacyControl = true. Chromium 159 implements both and
+  // reads this profile setting (Settings > Privacy and security, and the
+  // Chromium row on the Third-party cookies page); Orbverse turns the setting
+  // on by default (patch orbverse/security/0021 enables the feature flags).
+  // Chromium: false. A one-header, no-request-cost signal.
+  SetDefaultIfRegistered(registry,
+                         universal_optout::prefs::kUniversalOptOutEnabled,
+                         base::Value(true));
 
   // Enhanced security "Balanced" (C4, E2): V8 optimisers off on sites the
   // user is not familiar with. ungoogled: false. Read through

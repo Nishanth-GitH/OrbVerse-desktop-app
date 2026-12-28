@@ -1,0 +1,19 @@
+zxcvbn dictionaries bundled with Orbverse
+=========================================
+
+zxcvbn_dicts.txt: word lists for Chromium's zxcvbn-cpp password strength
+estimator, loaded by ../zxcvbn_dictionaries.cc from browser_resources.pak
+(IDR_ORBVERSE_ZXCVBN_DICTS, patch orbverse/security/0023). Chrome downloads
+these lists with Google's component updater, which this build never contacts.
+
+Source: https://github.com/rianhunter/zxcvbn-cpp/tree/cf092c952cd2325ce390b2691231a8f1cb195d59/data
+(the revision named in Chromium's third_party/zxcvbn-cpp/README.chromium),
+files passwords.txt, surnames.txt, male_names.txt, female_names.txt.
+Licence: MIT, see LICENSE.txt (Copyright (c) 2016 Rian Hunter,
+Copyright (c) 2012-2016 Dan Wheeler and Dropbox, Inc.). zxcvbn's README
+credits Mark Burnett's password corpus and US Census data for these lists
+[unverified: the corpus' own terms were not checked from this machine].
+The Wikipedia and Wiktionary (TV and film) lists are NOT included because
+their source texts are CC BY-SA.
+
+Regenerate: python3 scripts/make_zxcvbn_dicts.py <zxcvbn-cpp>/data
