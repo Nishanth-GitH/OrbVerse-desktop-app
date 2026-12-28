@@ -79,6 +79,7 @@ orbverse/workspaces/0006-tab-restore-rebind.patch
 # orbverse/profiles (docs/WORKSPACES-PROFILES-PLAN.md 11)
 orbverse/profiles/0001-local-only-picker.patch
 orbverse/profiles/0002-profiles-page.patch
+orbverse/profiles/0003-picker-restyle-private-window.patch
 # orbverse/security phase 2 (docs/SECURITY-SPEED-PLAN.md "Implementation
 # status"); last, so it applies on top of every other area's patches.
 orbverse/security/0013-fingerprinting-farbling-seed.patch
