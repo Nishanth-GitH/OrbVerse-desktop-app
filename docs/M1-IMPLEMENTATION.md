@@ -812,6 +812,13 @@ lives in `orbverse_search_box.ts` / `.css` (src-overlay, next to the page)
 and is swapped by changing only those two files and the few lines in
 `orbverse_ntp.ts` that construct it.
 
+**"+" menu (added 2026-12-28, owner approved).** See docs/NTP-PROMPT-BOX.md
+"'+' menu". A "+" button before the chips opens Add images / Add files /
+Create images / Canvas; the page calls `OrbverseHandler.OpenTool(OrbverseTool,
+query)` and the handler builds the Google Lens / AI Mode / Gemini address
+(never a URL from the renderer). The private page has the same menu as
+plain links set up in `incognito_tab.js`.
+
 **Shortcuts.** `<cr-most-visited orbverse>` keeps Chromium's behaviour (up to
 10 own links or 8 most visited, add / edit / remove / drag / undo toast);
 `MostVisitedPrefObserver` replaces the old "top sites only" so "Shortcuts"
@@ -916,7 +923,19 @@ design's pictures for those were not changed by the update.
   no new GN dep (comes through `//chrome/common` public deps).
 * `ntp_resource_cache.cc` is in `domain_substitution.list`: the Google AI
   Mode URL is therefore built in `incognito_tab.js` (not listed) and in the
-  overlay handler, never in that file.
+  overlay handler, never in that file. The same holds for the "+" menu's
+  Lens / AI Mode / Gemini URLs.
+* "+" menu: `OrbverseNtpHandler::OpenTool(mojom::OrbverseTool, ...)` switches
+  over the four enumerators with no `default` (the generated
+  `kMinValue` / `kMaxValue` alias existing values, so `-Wswitch` is
+  satisfied); the TS side imports the generated `OrbverseTool` enum as a
+  value from `new_tab_page_third_party.mojom-webui.js`. tsc (strict, stubs)
+  passes for `orbverse_ntp.ts` / `orbverse_search_box.ts`; Stylelint 17.15
+  reports nothing for `orbverse_search_box.css`. `incognito_tab.css` still
+  shows upstream's `no-duplicate-selectors` (`.content`, `.icon`, `h1`) and
+  the earlier Orbverse `body` block; since unmodified upstream already
+  fails that rule, the file cannot be linted in the build. The new rules
+  add no new findings.
 
 ## Default browser
 

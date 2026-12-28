@@ -5,7 +5,13 @@ Status: **approved 2026-12-28, implemented in `patches/orbverse/ntp/0001-orbvers
 and `.css`, data in `src-overlay/chrome/browser/ui/webui/new_tab_page_third_party/orbverse_ntp_handler.cc`)
 and `patches/orbverse/ntp/0002-private-new-tab-page.patch` (private window page, no suggestion list).
 Not compiled yet (CI). The "Possible improvements" below are still not approved and not built. Mock-ups: `design/pictures-new/NtpPrompt_idle_dark.png`,
-`NtpPrompt_typing_dark.png`, `NtpPrompt_idle_light.png`.
+`NtpPrompt_typing_dark.png`, `NtpPrompt_idle_light.png`, `NtpPrompt_plus_dark.png`.
+
+**+ menu: approved and implemented 2026-12-28** in the same files
+(`orbverse_search_box.ts` / `.css`, `orbverse_ntp.ts`, `OrbverseNtpHandler::OpenTool`,
+the `OrbverseTool` enum in ntp/0001's mojom) and, for the private window, in
+ntp/0002 (`incognito_tab.{html,css,js}`). Not compiled yet (CI). See
+"'+' menu" below.
 
 ## Design
 Replaces only the new tab page's search field; everything else stays as in the
@@ -55,7 +61,7 @@ latest design (logo, shortcuts, Recently closed, Tab groups, Customise).
   `incognito_tab.js` (not in `domain_substitution.list`), Search URL from
   `ntp_resource_cache.cc`.
 
-## Planned: "+" menu in the new tab prompt box (not built yet)
+## "+" menu in the new tab prompt box (approved and implemented)
 
 Owner request 2026-12-28: a "+" button in the **new tab page prompt box only**
 (not in the address bar; no extra AI Mode button). Each item hands off to a
@@ -84,5 +90,33 @@ reduced motion respected). Esc / click outside closes it.
   live in a file that is not on domain_substitution.list.
 - No Orbverse server, no API keys, ₹0.
 
-**Open questions:** none blocking; confirm the exact Lens/Gemini URLs and that
-Google does not block them for Orbverse's user agent on the first build.
+**Implementation**
+- New tab page: `OrbverseSearchBox` puts a `.prompt-start` group (the "+"
+  button, the chips, the menu) at the left of the bottom row. "+" is 34 px
+  round on `sel` with a `dim` Lucide `plus`, `aria-label` "Add",
+  `aria-haspopup="menu"`, `aria-expanded`. The menu (`role="menu"`, two
+  `role="group"`s 8 px apart) is a 240 px `pop` card 8 px under the box,
+  18 px corners, 8 px padding, 32 px rows with 12 px highlights, Lucide
+  `image-plus`, `paperclip`, `palette`, `file-pen-line` (lucide-static
+  1.96 paths). Opens with a fade and 6 px slide in 150 ms ease-out,
+  closes in 120 ms; no motion with reduced motion. Esc, click outside or
+  Tab away close it; Up/Down (wrapping), Home/End move; Esc and picking an
+  item return focus to "+"; Up/Down on "+" opens at the last/first item.
+  Opening the menu closes the suggestion list.
+- The page sends only `OpenTool(OrbverseTool, query)`; the enum is
+  non-extensible, so mojo drops unknown values. `OrbverseNtpHandler::OpenTool`
+  builds the URL from constants in `orbverse_ntp_handler.cc` (overlay, not
+  on domain_substitution.list) and navigates the tab like Search: Add
+  images `https://lens.google.com/`; Add files
+  `https://www.google.com/search?udm=50` plus `&q=<typed text>` when
+  something is typed; Create images and Canvas `https://gemini.google.com/app`
+  (typed text not passed).
+- Private window: the same button and menu in `incognito_tab.html`, items
+  are `<a role="menuitem">` links whose `href` `incognito_tab.js` sets when
+  the menu opens (same URLs; `ntp_resource_cache.cc`, which is on
+  domain_substitution.list, only adds the five strings).
+- Strings: `IDS_ORBVERSE_NTP_PLUS` ("Add"), `_ADD_IMAGES`, `_ADD_FILES`,
+  `_CREATE_IMAGES`, `_CANVAS` in `orbverse_webui_strings.grdp`.
+
+**Open questions:** none blocking; confirm on the first build that Google
+does not block the Lens/Gemini pages for Orbverse's user agent.

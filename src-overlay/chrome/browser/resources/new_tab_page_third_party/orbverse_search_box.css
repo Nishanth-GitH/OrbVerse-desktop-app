@@ -63,6 +63,102 @@
   justify-content: space-between;
 }
 
+/* "+" and the chips on the left of the bottom row; the "+" menu hangs
+ * from here (NtpPrompt_plus_dark.png). */
+.prompt-start {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  position: relative;
+}
+
+/* "+": 34 px round, `sel` with a `dim` Lucide plus. */
+.prompt-plus {
+  align-items: center;
+  background: var(--orbverse-sel);
+  border: 0;
+  border-radius: 50%;
+  color: var(--orbverse-text-dim);
+  cursor: pointer;
+  display: flex;
+  flex: none;
+  height: 34px;
+  justify-content: center;
+  padding: 0;
+  width: 34px;
+}
+
+.prompt-plus:hover,
+.prompt-plus[aria-expanded='true'] {
+  color: var(--orbverse-text);
+}
+
+html[orbverse-picture] .prompt-plus {
+  background: rgba(255, 255, 255, .14);
+}
+
+/* The "+" menu: a `pop` card under the box, 18 px corners, 32 px rows, a
+ * small gap between the two groups. Fades in and slides 6 px down. */
+.prompt-menu {
+  background: var(--orbverse-pop);
+  border-radius: 18px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .32);
+  box-sizing: border-box;
+  color: var(--orbverse-text);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  inset-inline-start: 0;
+  opacity: 0;
+  padding: 8px;
+  pointer-events: none;
+  position: absolute;
+  top: calc(100% + 20px);
+  transform: translateY(-6px);
+  visibility: hidden;
+  width: 240px;
+  z-index: 10;
+}
+
+.prompt-menu[open] {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+  visibility: visible;
+}
+
+.prompt-menu-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.prompt-menu-item {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 12px;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  flex: none;
+  font: inherit;
+  font-size: 14px;
+  gap: 12px;
+  height: 32px;
+  outline: none;
+  padding: 0 12px;
+  text-align: start;
+}
+
+.prompt-menu-item .prompt-icon {
+  color: var(--orbverse-text-dim);
+}
+
+.prompt-menu-item:hover,
+.prompt-menu-item:focus {
+  background: var(--orbverse-sel);
+}
+
 /* AI Mode | Search: a darker pill holding two chips; the picked one on
  * `sel`. */
 .prompt-modes {
@@ -204,10 +300,27 @@ html[orbverse-picture] .prompt-row:hover {
   .prompt-send {
     transition: background-color 120ms ease-out, color 120ms ease-out;
   }
+
+  /* "+" menu: closes in 120 ms (visibility flips at the end), opens in
+   * 150 ms. */
+  .prompt-menu {
+    transition: opacity 120ms ease-out, transform 120ms ease-out,
+        visibility 0s linear 120ms;
+  }
+
+  .prompt-menu[open] {
+    transition: opacity 150ms ease-out, transform 150ms ease-out,
+        visibility 0s;
+  }
+
+  .prompt-plus {
+    transition: color 120ms ease-out;
+  }
 }
 
 /* Keyboard focus ring only for keyboard use. */
 .prompt-chip:focus-visible,
+.prompt-plus:focus-visible,
 .prompt-send:focus-visible {
   outline: 2px solid var(--orbverse-ink);
   outline-offset: 2px;

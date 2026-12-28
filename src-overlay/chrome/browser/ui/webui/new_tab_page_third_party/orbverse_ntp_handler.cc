@@ -56,6 +56,12 @@ constexpr size_t kMaxListRows = 4;
 constexpr int kMaxSuggestions = 6;
 // Google's results page; with udm=50 it is AI Mode.
 constexpr char kGoogleSearchUrl[] = "https://www.google.com/search";
+// The prompt box "+" menu (docs/NTP-PROMPT-BOX.md): Google Lens upload page
+// and the Gemini app (Create images; Canvas is chosen inside Gemini). Kept
+// here, in an overlay file, because overlay files are not on
+// ungoogled-chromium's domain_substitution.list.
+constexpr char kGoogleLensUrl[] = "https://lens.google.com/";
+constexpr char kGeminiAppUrl[] = "https://gemini.google.com/app";
 
 BrowserWindowInterface* BrowserFor(content::WebContents* contents) {
   if (tabs::TabInterface* tab = tabs::TabInterface::MaybeGetFromContents(
@@ -122,6 +128,43 @@ void OrbverseNtpHandler::Search(const std::string& query, bool ai_mode) {
   }
   const GURL url(engine->url_ref().ReplaceSearchTerms(
       TemplateURLRef::SearchTermsArgs(terms), service->search_terms_data()));
+  if (url.is_valid()) {
+    Navigate(url);
+  }
+}
+
+void OrbverseNtpHandler::OpenTool(
+    new_tab_page_third_party::mojom::OrbverseTool tool,
+    const std::string& query) {
+  // The page only says which item was picked (mojo rejects unknown enum
+  // values); the addresses are built here. Each item hands off to a Google
+  // page in this tab; Orbverse uploads nothing itself.
+  using new_tab_page_third_party::mojom::OrbverseTool;
+  StopAutocomplete();
+  GURL url;
+  switch (tool) {
+    case OrbverseTool::kAddImages:
+      url = GURL(kGoogleLensUrl);
+      break;
+    case OrbverseTool::kAddFiles: {
+      // AI Mode, where Google offers the upload; typed words go along.
+      url = net::AppendOrReplaceQueryParameter(GURL(kGoogleSearchUrl), "udm",
+                                               "50");
+      const std::u16string terms =
+          base::CollapseWhitespace(base::UTF8ToUTF16(query), false);
+      if (!terms.empty()) {
+        url = net::AppendOrReplaceQueryParameter(url, "q",
+                                                 base::UTF16ToUTF8(terms));
+      }
+      break;
+    }
+    case OrbverseTool::kCreateImages:
+    case OrbverseTool::kCanvas:
+      // Gemini has no documented way to prefill a prompt, so typed words
+      // are not passed.
+      url = GURL(kGeminiAppUrl);
+      break;
+  }
   if (url.is_valid()) {
     Navigate(url);
   }
