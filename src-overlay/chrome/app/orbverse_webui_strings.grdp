@@ -39,6 +39,21 @@
   <message name="IDS_ORBVERSE_NTP_SEND" desc="Accessible name of the round button that sends the prompt.">
     Send
   </message>
+  <message name="IDS_ORBVERSE_NTP_PLUS" desc="Accessible name and tooltip of the round '+' button in the new tab page prompt box, and of the menu it opens (add images or files, create images, Canvas).">
+    Add
+  </message>
+  <message name="IDS_ORBVERSE_NTP_ADD_IMAGES" desc="Item in the prompt box '+' menu: opens Google Lens, where the person picks a picture to ask about.">
+    Add images
+  </message>
+  <message name="IDS_ORBVERSE_NTP_ADD_FILES" desc="Item in the prompt box '+' menu: opens Google's AI Mode page, where the person can upload a file.">
+    Add files
+  </message>
+  <message name="IDS_ORBVERSE_NTP_CREATE_IMAGES" desc="Item in the prompt box '+' menu: opens Google Gemini to create pictures.">
+    Create images
+  </message>
+  <message name="IDS_ORBVERSE_NTP_CANVAS" desc="Item in the prompt box '+' menu: opens Google Gemini, where Canvas (Gemini's writing and coding space; product name) is chosen.">
+    Canvas
+  </message>
   <message name="IDS_ORBVERSE_NTP_RECENTLY_CLOSED" desc="Heading of the list of recently closed tabs on the new tab page.">
     Recently closed
   </message>

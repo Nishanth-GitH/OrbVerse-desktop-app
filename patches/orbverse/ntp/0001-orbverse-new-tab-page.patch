@@ -26,6 +26,12 @@ bookmarks). Apart from those suggestion requests the page fetches
 nothing: icons come from the local favicon database (chrome://favicon2,
 no Google server fallback), prefetch/prerender on hover/press is off.
 
+The prompt box's "+" button (docs/NTP-PROMPT-BOX.md "+ menu") opens a menu
+whose items hand off to Google's own pages in this tab: Add images (Google
+Lens), Add files (AI Mode, with the typed words), Create images and Canvas
+(Gemini). The page sends only which item (OrbverseTool enum); the handler
+builds the address.
+
   * new_tab_page_third_party.mojom: CreateOrbverseHandler() on the factory
     (after CreatePageHandler, so the generated TS browserProxyFactory is
     unchanged) and the OrbverseHandler / OrbversePage interfaces.
@@ -73,7 +79,7 @@ the page's localStorage; the shortcut switches are the NTP prefs.
  };
  
  // Browser-side handler for requests from WebUI page.
-@@ -46,3 +51,74 @@
+@@ -46,3 +51,90 @@
    // Sets the current theme.
    SetTheme(Theme theme);
  };
@@ -114,11 +120,27 @@ the page's localStorage; the shortcut switches are the NTP prefs.
 +  string url;
 +};
 +
++// An item of the prompt box "+" menu (docs/NTP-PROMPT-BOX.md). The browser
++// builds the Google address for each; the page never sends one.
++enum OrbverseTool {
++  // Google Lens, to pick a picture.
++  kAddImages,
++  // Google's AI Mode page, to upload a file.
++  kAddFiles,
++  // Gemini, to create pictures.
++  kCreateImages,
++  // Gemini, where Canvas is chosen.
++  kCanvas,
++};
++
 +interface OrbverseHandler {
 +  // Runs the prompt box in this tab. `ai_mode`: Google's AI Mode page
 +  // (google.com/search?udm=50). Otherwise the default search engine's own
 +  // results page (Google by default, with its Orbverse parameters).
 +  Search(string query, bool ai_mode);
++  // Opens the Google page of a "+" menu item in this tab. `query` (what is
++  // typed, may be empty) is passed only where Google takes it (AI Mode).
++  OpenTool(OrbverseTool tool, string query);
 +  // Starts Chromium's autocomplete (search suggestions when the suggestions
 +  // setting is on, history, bookmarks) for `query`; results arrive through
 +  // OrbversePage.SuggestionsChanged.
@@ -238,7 +260,7 @@ the page's localStorage; the shortcut switches are the NTP prefs.
  #include "chrome/browser/ui/webui/ntp/ntp_resource_cache.h"
  #include "chrome/browser/ui/webui/util/webui_util_desktop.h"
  #endif
-@@ -90,6 +92,45 @@
+@@ -90,6 +92,50 @@
  
    source->AddLocalizedStrings(kStrings);
  
@@ -255,6 +277,11 @@ the page's localStorage; the shortcut switches are the NTP prefs.
 +      {"orbverseEnterHint", IDS_ORBVERSE_NTP_ENTER_HINT},
 +      {"orbverseHistoryHint", IDS_ORBVERSE_NTP_HISTORY_HINT},
 +      {"orbverseSend", IDS_ORBVERSE_NTP_SEND},
++      {"orbversePlus", IDS_ORBVERSE_NTP_PLUS},
++      {"orbverseAddImages", IDS_ORBVERSE_NTP_ADD_IMAGES},
++      {"orbverseAddFiles", IDS_ORBVERSE_NTP_ADD_FILES},
++      {"orbverseCreateImages", IDS_ORBVERSE_NTP_CREATE_IMAGES},
++      {"orbverseCanvas", IDS_ORBVERSE_NTP_CANVAS},
 +      {"orbverseRecentlyClosed", IDS_ORBVERSE_NTP_RECENTLY_CLOSED},
 +      {"orbverseTabGroups", IDS_ORBVERSE_NTP_TAB_GROUPS},
 +      {"orbverseOneTab", IDS_ORBVERSE_NTP_ONE_TAB},
@@ -284,7 +311,7 @@ the page's localStorage; the shortcut switches are the NTP prefs.
  #if BUILDFLAG(IS_ANDROID)
    // TODO(crbug.com/572046023): Add support for custom background images.
    // The ThemeProvider lookup methods are not available for Android, as they
-@@ -161,22 +202,14 @@
+@@ -161,22 +207,14 @@
                       base::FeatureList::IsEnabled(
                           ntp_features::kNtpMostVisitedHighDpiFavicons));
  
@@ -315,7 +342,7 @@ the page's localStorage; the shortcut switches are the NTP prefs.
  
    webui::SetupWebUIDataSource(
        source, kNewTabPageThirdPartyResources,
-@@ -239,12 +272,27 @@
+@@ -239,12 +277,27 @@
          pending_page_handler) {
    CHECK(pending_page.is_valid(), base::NotFatalUntil::M162);
  

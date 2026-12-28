@@ -16,8 +16,9 @@ import {getFaviconForPageURL} from 'chrome://resources/js/icon.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 
 import type {OrbverseClosedTab, OrbverseHandlerRemote, OrbversePageCallbackRouter, OrbverseSavedGroup, OrbverseSuggestion} from './new_tab_page_third_party.mojom-webui.js';
+import {OrbverseTool} from './new_tab_page_third_party.mojom-webui.js';
 import {OrbverseSearchBox} from './orbverse_search_box.js';
-import type {SearchBoxMode} from './orbverse_search_box.js';
+import type {SearchBoxMode, SearchBoxTool} from './orbverse_search_box.js';
 
 // Page switches kept on this device, in the page's own storage. The shortcut
 // switches are NTP prefs instead (shared with the shortcuts component).
@@ -26,6 +27,14 @@ const BACKGROUNDS = ['none', 'winter', 'dusk', 'pines', 'own'];
 // A picture of the person's own is scaled to fit this many pixels wide
 // before it is kept, so it fits in the page's storage.
 const OWN_PICTURE_MAX_WIDTH = 2560;
+// The prompt box's "+" menu items, as the browser knows them (the browser
+// builds the Google addresses; docs/NTP-PROMPT-BOX.md "+ menu").
+const TOOLS: Record<SearchBoxTool, OrbverseTool> = {
+  addImages: OrbverseTool.kAddImages,
+  addFiles: OrbverseTool.kAddFiles,
+  createImages: OrbverseTool.kCreateImages,
+  canvas: OrbverseTool.kCanvas,
+};
 // Tile column width (648 / 6) and the most per row.
 const SHORTCUT_COLUMN = 108;
 const SHORTCUT_COLUMNS = 6;
@@ -86,6 +95,9 @@ export class OrbverseNtp {
           submit: (query: string, mode: SearchBoxMode) => {
             this.handler_.search(query, mode === 'ai');
           },
+          openTool: (tool: SearchBoxTool, query: string) => {
+            this.handler_.openTool(TOOLS[tool], query);
+          },
           openUrl: (url: string) => this.handler_.openUrl(url),
           queryAutocomplete: (query: string) => {
             this.handler_.queryAutocomplete(query);
@@ -102,6 +114,11 @@ export class OrbverseNtp {
           enter: loadTimeData.getString('orbverseEnterHint'),
           history: loadTimeData.getString('orbverseHistoryHint'),
           send: loadTimeData.getString('orbverseSend'),
+          plus: loadTimeData.getString('orbversePlus'),
+          addImages: loadTimeData.getString('orbverseAddImages'),
+          addFiles: loadTimeData.getString('orbverseAddFiles'),
+          createImages: loadTimeData.getString('orbverseCreateImages'),
+          canvas: loadTimeData.getString('orbverseCanvas'),
         });
     router.suggestionsChanged.addListener(
         (query: string, suggestions: OrbverseSuggestion[]) => {

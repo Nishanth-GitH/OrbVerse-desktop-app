@@ -17,9 +17,13 @@ the words) into the page, and the page is now built on every request so a change
 engine is picked up. This patch keeps the ungoogled-chromium hunks in
 incognito_tab.html and ntp_resource_cache.cc (it applies on top).
 
+The prompt box's "+" menu (Add images, Add files, Create images, Canvas)
+is the same as on the new tab page, as plain links whose Google addresses
+are also set in incognito_tab.js.
+
 --- a/chrome/browser/resources/new_tab_page_incognito_guest/incognito_tab.html
 +++ b/chrome/browser/resources/new_tab_page_incognito_guest/incognito_tab.html
-@@ -19,29 +19,63 @@
+@@ -19,29 +19,125 @@
  <link rel="stylesheet" href="incognito_tab.css">
  </head>
  <body>
@@ -49,25 +53,87 @@ incognito_tab.html and ntp_resource_cache.cc (it applies on top).
 +        placeholder="$i18n{orbversePromptHint}"
 +        aria-label="$i18n{orbversePromptHint}"></textarea>
 +    <div class="orbverse-prompt-bar">
-+      <div class="orbverse-prompt-modes" role="radiogroup"
-+          aria-label="$i18n{orbversePromptModes}">
-+        <button id="orbverse-mode-ai" class="orbverse-prompt-chip" role="radio"
-+            aria-checked="true">
++      <div class="orbverse-prompt-start">
++        <!-- "+" menu (docs/NTP-PROMPT-BOX.md): plain links to Google's pages;
++             incognito_tab.js sets their addresses. -->
++        <button id="orbverse-plus" aria-label="$i18n{orbversePlus}"
++            title="$i18n{orbversePlus}" aria-haspopup="menu"
++            aria-expanded="false" aria-controls="orbverse-menu">
 +          <svg class="orbverse-icon" width="16" height="16" viewBox="0 0 24 24"
 +              aria-hidden="true">
-+            <path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"></path>
++            <path d="M5 12h14"></path>
++            <path d="M12 5v14"></path>
 +          </svg>
-+          <span>$i18n{orbverseModeAi}</span>
 +        </button>
-+        <button id="orbverse-mode-search" class="orbverse-prompt-chip"
-+            role="radio" aria-checked="false">
-+          <svg class="orbverse-icon" width="16" height="16" viewBox="0 0 24 24"
-+              aria-hidden="true">
-+            <path d="m21 21-4.34-4.34"></path>
-+            <circle cx="11" cy="11" r="8"></circle>
-+          </svg>
-+          <span>$i18n{orbverseModeSearch}</span>
-+        </button>
++        <div class="orbverse-prompt-modes" role="radiogroup"
++            aria-label="$i18n{orbversePromptModes}">
++          <button id="orbverse-mode-ai" class="orbverse-prompt-chip" role="radio"
++              aria-checked="true">
++            <svg class="orbverse-icon" width="16" height="16" viewBox="0 0 24 24"
++                aria-hidden="true">
++              <path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"></path>
++            </svg>
++            <span>$i18n{orbverseModeAi}</span>
++          </button>
++          <button id="orbverse-mode-search" class="orbverse-prompt-chip"
++              role="radio" aria-checked="false">
++            <svg class="orbverse-icon" width="16" height="16" viewBox="0 0 24 24"
++                aria-hidden="true">
++              <path d="m21 21-4.34-4.34"></path>
++              <circle cx="11" cy="11" r="8"></circle>
++            </svg>
++            <span>$i18n{orbverseModeSearch}</span>
++          </button>
++        </div>
++        <div id="orbverse-menu" role="menu" aria-label="$i18n{orbversePlus}">
++          <div class="orbverse-menu-group" role="group">
++            <a class="orbverse-menu-item" data-tool="addImages" role="menuitem"
++                tabindex="-1">
++              <svg class="orbverse-icon" width="16" height="16"
++                  viewBox="0 0 24 24" aria-hidden="true">
++                <path d="M16 5h6"></path>
++                <path d="M19 2v6"></path>
++                <path d="M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5"></path>
++                <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"></path>
++                <circle cx="9" cy="9" r="2"></circle>
++              </svg>
++              <span>$i18n{orbverseAddImages}</span>
++            </a>
++            <a class="orbverse-menu-item" data-tool="addFiles" role="menuitem"
++                tabindex="-1">
++              <svg class="orbverse-icon" width="16" height="16"
++                  viewBox="0 0 24 24" aria-hidden="true">
++                <path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"></path>
++              </svg>
++              <span>$i18n{orbverseAddFiles}</span>
++            </a>
++          </div>
++          <div class="orbverse-menu-group" role="group">
++            <a class="orbverse-menu-item" data-tool="createImages"
++                role="menuitem" tabindex="-1">
++              <svg class="orbverse-icon" width="16" height="16"
++                  viewBox="0 0 24 24" aria-hidden="true">
++                <path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"></path>
++                <circle class="orbverse-dot" cx="13.5" cy="6.5" r=".5"></circle>
++                <circle class="orbverse-dot" cx="17.5" cy="10.5" r=".5"></circle>
++                <circle class="orbverse-dot" cx="6.5" cy="12.5" r=".5"></circle>
++                <circle class="orbverse-dot" cx="8.5" cy="7.5" r=".5"></circle>
++              </svg>
++              <span>$i18n{orbverseCreateImages}</span>
++            </a>
++            <a class="orbverse-menu-item" data-tool="canvas" role="menuitem"
++                tabindex="-1">
++              <svg class="orbverse-icon" width="16" height="16"
++                  viewBox="0 0 24 24" aria-hidden="true">
++                <path d="M14.364 13.634a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506l4.013-4.009a1 1 0 0 0-3.004-3.004z"></path>
++                <path d="M14.487 7.858A1 1 0 0 1 14 7V2"></path>
++                <path d="M20 19.645V20a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l2.516 2.516"></path>
++                <path d="M8 18h1"></path>
++              </svg>
++              <span>$i18n{orbverseCanvas}</span>
++            </a>
++          </div>
++        </div>
 +      </div>
 +      <button id="orbverse-prompt-send" aria-label="$i18n{orbverseSend}"
 +          title="$i18n{orbverseSend}" disabled>
@@ -102,7 +168,7 @@ incognito_tab.html and ntp_resource_cache.cc (it applies on top).
  <!-- Lazy-load cr_elements to avoid performance penalty introduced by loading Polymer -->
 --- a/chrome/browser/resources/new_tab_page_incognito_guest/incognito_tab.css
 +++ b/chrome/browser/resources/new_tab_page_incognito_guest/incognito_tab.css
-@@ -322,3 +322,196 @@
+@@ -322,3 +322,297 @@
      padding-inline-start: 24px;
    }
  }
@@ -207,6 +273,106 @@ incognito_tab.html and ntp_resource_cache.cc (it applies on top).
 +  justify-content: space-between;
 +}
 +
++/* "+" and the chips; the "+" menu hangs from here
++ * (NtpPrompt_plus_dark.png, as on the new tab page). */
++.orbverse-prompt-start {
++  align-items: center;
++  display: flex;
++  gap: 8px;
++  position: relative;
++}
++
++#orbverse-plus {
++  align-items: center;
++  background: rgb(50, 50, 50);
++  border: 0;
++  border-radius: 50%;
++  color: rgb(160, 160, 160);
++  cursor: pointer;
++  display: flex;
++  flex: none;
++  height: 34px;
++  justify-content: center;
++  padding: 0;
++  width: 34px;
++}
++
++#orbverse-plus:hover,
++#orbverse-plus[aria-expanded='true'] {
++  color: rgb(242, 242, 242);
++}
++
++#orbverse-menu {
++  background: rgb(36, 36, 36);
++  border-radius: 18px;
++  box-shadow: 0 8px 24px rgba(0, 0, 0, .32);
++  box-sizing: border-box;
++  display: flex;
++  flex-direction: column;
++  gap: 8px;
++  inset-inline-start: 0;
++  opacity: 0;
++  padding: 8px;
++  pointer-events: none;
++  position: absolute;
++  top: calc(100% + 20px);
++  transform: translateY(-6px);
++  visibility: hidden;
++  width: 240px;
++  z-index: 10;
++}
++
++#orbverse-menu[open] {
++  opacity: 1;
++  pointer-events: auto;
++  transform: none;
++  visibility: visible;
++}
++
++.orbverse-menu-group {
++  display: flex;
++  flex-direction: column;
++}
++
++.orbverse-menu-item {
++  align-items: center;
++  border-radius: 12px;
++  color: rgb(242, 242, 242);
++  cursor: pointer;
++  display: flex;
++  font-size: 14px;
++  gap: 12px;
++  height: 32px;
++  outline: none;
++  padding: 0 12px;
++  text-decoration: none;
++}
++
++.orbverse-menu-item .orbverse-icon {
++  color: rgb(160, 160, 160);
++}
++
++.orbverse-menu-item .orbverse-dot {
++  fill: currentColor;
++}
++
++.orbverse-menu-item:hover,
++.orbverse-menu-item:focus {
++  background: rgb(50, 50, 50);
++}
++
++@media (prefers-reduced-motion: no-preference) {
++  #orbverse-menu {
++    transition: opacity 120ms ease-out, transform 120ms ease-out,
++        visibility 0s linear 120ms;
++  }
++
++  #orbverse-menu[open] {
++    transition: opacity 150ms ease-out, transform 150ms ease-out,
++        visibility 0s;
++  }
++}
++
 +.orbverse-prompt-modes {
 +  background: rgb(25, 25, 25);
 +  border-radius: 18px;
@@ -255,6 +421,7 @@ incognito_tab.html and ntp_resource_cache.cc (it applies on top).
 +}
 +
 +.orbverse-prompt-chip:focus-visible,
++#orbverse-plus:focus-visible,
 +#orbverse-prompt-send:focus-visible {
 +  outline: 2px solid rgb(242, 242, 242);
 +  outline-offset: 2px;
@@ -301,7 +468,7 @@ incognito_tab.html and ntp_resource_cache.cc (it applies on top).
 +}
 --- a/chrome/browser/resources/new_tab_page_incognito_guest/incognito_tab.js
 +++ b/chrome/browser/resources/new_tab_page_incognito_guest/incognito_tab.js
-@@ -15,4 +15,52 @@
+@@ -15,4 +15,143 @@
          'chrome://theme/css/incognito_tab_theme.css?' + Date.now();
    });
    chrome.send('observeThemeChanges');
@@ -352,6 +519,97 @@ incognito_tab.html and ntp_resource_cache.cc (it applies on top).
 +      run();
 +    }
 +  });
++
++  // "+" menu (docs/NTP-PROMPT-BOX.md): plain links to Google's pages. The
++  // addresses live here, not in ntp_resource_cache.cc (that file is on
++  // ungoogled-chromium's domain_substitution.list). Add files takes the
++  // typed words to AI Mode; Gemini has no documented way to prefill them.
++  const plus = $('orbverse-plus');
++  const menu = $('orbverse-menu');
++  const items = Array.from(menu.querySelectorAll('.orbverse-menu-item'));
++  const toolUrl = tool => {
++    switch (tool) {
++      case 'addImages':
++        return 'https://lens.google.com/';
++      case 'addFiles': {
++        const words = field.value.trim();
++        return 'https://www.google.com/search?udm=50' +
++            (words ? '&q=' + encodeURIComponent(words) : '');
++      }
++      case 'createImages':
++      case 'canvas':
++        return 'https://gemini.google.com/app';
++    }
++    return '';
++  };
++  const isMenuOpen = () => menu.hasAttribute('open');
++  const focusItem = index => {
++    items[(index + items.length) % items.length].focus();
++  };
++  const openMenu = index => {
++    for (const item of items) {
++      item.href = toolUrl(item.dataset.tool);
++    }
++    menu.setAttribute('open', '');
++    plus.setAttribute('aria-expanded', 'true');
++    focusItem(index);
++  };
++  const closeMenu = refocusPlus => {
++    menu.removeAttribute('open');
++    plus.setAttribute('aria-expanded', 'false');
++    if (refocusPlus) {
++      plus.focus();
++    }
++  };
++
++  plus.addEventListener('click', () => {
++    if (isMenuOpen()) {
++      closeMenu(true);
++    } else {
++      openMenu(0);
++    }
++  });
++  plus.addEventListener('keydown', event => {
++    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
++      event.preventDefault();
++      openMenu(event.key === 'ArrowDown' ? 0 : -1);
++    } else if (event.key === 'Escape' && isMenuOpen()) {
++      event.preventDefault();
++      closeMenu(true);
++    }
++  });
++  menu.addEventListener('keydown', event => {
++    const current = items.indexOf(document.activeElement);
++    if (event.key === 'ArrowDown') {
++      focusItem(current + 1);
++    } else if (event.key === 'ArrowUp') {
++      focusItem(current < 0 ? -1 : current - 1);
++    } else if (event.key === 'Home') {
++      focusItem(0);
++    } else if (event.key === 'End') {
++      focusItem(-1);
++    } else if (event.key === 'Escape') {
++      closeMenu(true);
++    } else if (event.key === ' ' && current >= 0) {
++      items[current].click();
++    } else {
++      return;
++    }
++    event.preventDefault();
++  });
++  menu.addEventListener('focusout', event => {
++    const next = event.relatedTarget;
++    if (isMenuOpen() && next && !menu.contains(next) && next !== plus) {
++      closeMenu(false);
++    }
++  });
++  document.addEventListener('pointerdown', event => {
++    if (isMenuOpen() && !menu.contains(event.target) &&
++        !plus.contains(event.target)) {
++      closeMenu(false);
++    }
++  });
++
 +  field.focus();
  });
 --- a/chrome/browser/ui/webui/ntp/ntp_resource_cache.cc
@@ -386,7 +644,7 @@ incognito_tab.html and ntp_resource_cache.cc (it applies on top).
        return new_tab_incognito_html_.get();
  
      case ISOLATED:
-@@ -286,6 +289,50 @@
+@@ -286,6 +289,60 @@
            chrome::kUserBypassHelpCenterURL,
            l10n_util::GetStringUTF16(IDS_NEW_TAB_OPENS_HC_ARTICLE_IN_NEW_TAB)));
  
@@ -418,6 +676,16 @@ incognito_tab.html and ntp_resource_cache.cc (it applies on top).
 +  replacements["orbverseModeSearch"] =
 +      l10n_util::GetStringUTF8(IDS_ORBVERSE_NTP_MODE_SEARCH);
 +  replacements["orbverseSend"] = l10n_util::GetStringUTF8(IDS_ORBVERSE_NTP_SEND);
++  // The "+" menu; its Google addresses are built in incognito_tab.js.
++  replacements["orbversePlus"] = l10n_util::GetStringUTF8(IDS_ORBVERSE_NTP_PLUS);
++  replacements["orbverseAddImages"] =
++      l10n_util::GetStringUTF8(IDS_ORBVERSE_NTP_ADD_IMAGES);
++  replacements["orbverseAddFiles"] =
++      l10n_util::GetStringUTF8(IDS_ORBVERSE_NTP_ADD_FILES);
++  replacements["orbverseCreateImages"] =
++      l10n_util::GetStringUTF8(IDS_ORBVERSE_NTP_CREATE_IMAGES);
++  replacements["orbverseCanvas"] =
++      l10n_util::GetStringUTF8(IDS_ORBVERSE_NTP_CANVAS);
 +  // The engine's results URL with ORBVERSEQUERY in place of the words;
 +  // incognito_tab.js puts the typed words in. Empty when there is no default
 +  // search engine (Search then also opens AI Mode).
