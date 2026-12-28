@@ -259,23 +259,7 @@ diff --git a/chrome/browser/resources/signin/profile_picker/profile_picker_main_
 diff --git a/chrome/browser/resources/signin/profile_picker/profile_picker_main_view.html.ts b/chrome/browser/resources/signin/profile_picker/profile_picker_main_view.html.ts
 --- a/chrome/browser/resources/signin/profile_picker/profile_picker_main_view.html.ts
 +++ b/chrome/browser/resources/signin/profile_picker/profile_picker_main_view.html.ts
-@@ -7,11 +7,23 @@
- import {isGlicVersion} from './profile_picker_flags.js';
- import type {ProfilePickerMainViewElement} from './profile_picker_main_view.js';
- 
-+// ORBVERSE: Lucide "plus" and "hat-glasses" (16 px, stroke 1.5) for the
-+// "Add profile" and "Private window" rows (ProfilePicker.png).
-+const orbPlusIcon = html`<svg class="orb-row-icon" viewBox="0 0 24 24"
-+    aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path>
-+    </svg>`;
-+const orbPrivateIcon = html`<svg class="orb-row-icon" viewBox="0 0 24 24"
-+    aria-hidden="true"><path d="M14 18a2 2 0 0 0-4 0"></path>
-+    <path d="m19 11-2.11-6.657a2 2 0 0 0-2.752-1.148l-1.276.61A2 2 0 0 1 12 4H8.5a2 2 0 0 0-1.925 1.456L5 11"></path>
-+    <path d="M2 11h20"></path><circle cx="17" cy="18" r="3"></circle>
-+    <circle cx="7" cy="18" r="3"></circle></svg>`;
-+
- export function getHtml(this: ProfilePickerMainViewElement) {
-   return html`<!--_html_template_start_-->
+@@ -12,6 +12,7 @@
  ${isGlicVersion() ? html`
    <link href="glic_profile_branding.css" rel="stylesheet">
  ` : ''}
@@ -283,11 +267,15 @@ diff --git a/chrome/browser/resources/signin/profile_picker/profile_picker_main_
  <div class="flex-container">
    <div class="title-container">
      <img id="pickerLogo" @click="${this.onProductLogoClick_}"
-@@ -36,12 +48,21 @@
+@@ -36,12 +37,31 @@
            ?hidden="${!this.profileCreationAllowed_}"
            ?disabled="${this.pickerButtonsDisabled_}"
            aria-labelledby="addProfileButtonLabel">
-+        ${orbPlusIcon}
++        <!-- ORBVERSE: Lucide "plus" (16 px, stroke 1.5), ProfilePicker.png.
++             Inline: Lit templates may not hold local constants. -->
++        <svg class="orb-row-icon" viewBox="0 0 24 24" aria-hidden="true">
++          <path d="M5 12h14"></path><path d="M12 5v14"></path>
++        </svg>
          <div id="addProfileButtonLabel"
              class="profile-card-info prominent-text">
            $i18n{addSpaceButton}
@@ -297,7 +285,13 @@ diff --git a/chrome/browser/resources/signin/profile_picker/profile_picker_main_
 +      <cr-button id="orbPrivateWindow" class="profile-item orb-action-row"
 +          @click="${this.onOrbPrivateWindowClick_}"
 +          ?disabled="${this.pickerButtonsDisabled_}">
-+        ${orbPrivateIcon}
++        <!-- ORBVERSE: Lucide "hat-glasses" (16 px, stroke 1.5). -->
++        <svg class="orb-row-icon" viewBox="0 0 24 24" aria-hidden="true">
++          <path d="M14 18a2 2 0 0 0-4 0"></path>
++          <path d="m19 11-2.11-6.657a2 2 0 0 0-2.752-1.148l-1.276.61A2 2 0 0 1 12 4H8.5a2 2 0 0 0-1.925 1.456L5 11"></path>
++          <path d="M2 11h20"></path><circle cx="17" cy="18" r="3"></circle>
++          <circle cx="7" cy="18" r="3"></circle>
++        </svg>
 +        <div class="profile-card-info prominent-text">
 +          $i18n{orbPrivateWindowButton}
 +        </div>
@@ -305,7 +299,7 @@ diff --git a/chrome/browser/resources/signin/profile_picker/profile_picker_main_
      </div>
    </div>
    <div id="footer-text" class="subtitle"
-@@ -62,23 +83,17 @@
+@@ -62,23 +82,17 @@
      $i18n{browseAsGuestButton}
    </cr-button>
  
@@ -342,11 +336,13 @@ diff --git a/chrome/browser/resources/signin/profile_picker/profile_picker_main_
 diff --git a/chrome/browser/resources/signin/profile_picker/profile_picker_main_view.css b/chrome/browser/resources/signin/profile_picker/profile_picker_main_view.css
 --- a/chrome/browser/resources/signin/profile_picker/profile_picker_main_view.css
 +++ b/chrome/browser/resources/signin/profile_picker/profile_picker_main_view.css
-@@ -186,3 +186,204 @@
+@@ -186,3 +186,206 @@
      --iron-icon-stroke-color: rgb(48, 48, 50);
    }
  }
 +
++/* stylelint-disable no-duplicate-selectors -- ORBVERSE overrides below
++ * restate upstream selectors on purpose (Stylelint runs in the build). */
 +/* ORBVERSE: ProfilePicker.png (docs/WORKSPACES-PROFILES-PLAN.md 11.2,
 + * docs/DESIGN.md 1). One 400-wide card in `pop`, radius 18, on `base`;
 + * two-line profile rows with initials avatars, then "Add profile" and
@@ -373,7 +369,7 @@ diff --git a/chrome/browser/resources/signin/profile_picker/profile_picker_main_
 +@media (prefers-color-scheme: light) {
 +  :host {
 +    --orb-base: #f7f7f7;
-+    --orb-pop: #ffffff;
++    --orb-pop: #fff;
 +    --orb-sel: #efefef;
 +    --orb-ink: #171717;
 +    --orb-dim: #5e5e5e;
@@ -550,47 +546,16 @@ diff --git a/chrome/browser/resources/signin/profile_picker/profile_picker_main_
 diff --git a/chrome/browser/resources/signin/profile_picker/profile_card.html.ts b/chrome/browser/resources/signin/profile_picker/profile_card.html.ts
 --- a/chrome/browser/resources/signin/profile_picker/profile_card.html.ts
 +++ b/chrome/browser/resources/signin/profile_picker/profile_card.html.ts
-@@ -4,9 +4,30 @@
- 
- import {html} from '//resources/lit/v3_0/lit.rollup.js';
- 
-+import type {ProfileState} from './manage_profiles_browser_proxy.js';
- import type {ProfileCardElement} from './profile_card.js';
- import {isGlicVersion} from './profile_picker_flags.js';
- 
-+// ORBVERSE: initials avatar on one of the nine group hues (docs/DESIGN.md
-+// 1.1, ProfilePicker.png). The hue is stable per profile directory.
-+function orbInitial(state: ProfileState): string {
-+  const name = state.localProfileName.trim();
-+  if (!name) {
-+    return '';
-+  }
-+  // First code point (not a half of a surrogate pair).
-+  const first = Array.from(name)[0];
-+  return first ? first.toLocaleUpperCase() : '';
-+}
-+
-+function orbHue(state: ProfileState): number {
-+  let hash = 0;
-+  for (const char of state.profilePath) {
-+    hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-+  }
-+  return hash % 9;
-+}
-+
- export function getHtml(this: ProfileCardElement) {
-   return html`<!--_html_template_start_-->
- <div id="profileCardContainer">
-@@ -14,6 +35,8 @@
+@@ -14,6 +14,8 @@
        ?disabled="${this.disabled}"
        aria-label="${this.profileState.profileCardButtonLabel}">
      <div id="avatarContainer">
-+      <div class="orb-avatar" data-hue="${orbHue(this.profileState)}"
-+          aria-hidden="true">${orbInitial(this.profileState)}</div>
++      <div class="orb-avatar" data-hue="${this.getOrbHue_()}"
++          aria-hidden="true">${this.getOrbInitial_()}</div>
        <img
            class="profile-avatar ${
                this.profileState.hasAvatarRing ? 'with-avatar-ring' : ''}"
-@@ -23,6 +46,13 @@
+@@ -23,6 +25,13 @@
          <cr-icon icon="${this.profileState.avatarBadge}"></cr-icon>
        </div>
      </div>
@@ -604,14 +569,48 @@ diff --git a/chrome/browser/resources/signin/profile_picker/profile_card.html.ts
      <div id="gaiaName" class="profile-card-info secondary-text"
          ?hidden="${this.profileState.needsSignin}">
        ${this.profileState.gaiaName}
+diff --git a/chrome/browser/resources/signin/profile_picker/profile_card.ts b/chrome/browser/resources/signin/profile_picker/profile_card.ts
+--- a/chrome/browser/resources/signin/profile_picker/profile_card.ts
++++ b/chrome/browser/resources/signin/profile_picker/profile_card.ts
+@@ -128,6 +128,28 @@
+     return this.profileState.localProfileName;
+   }
+ 
++  // ORBVERSE: initials avatar on one of the nine group hues (docs/DESIGN.md
++  // 1.1, ProfilePicker.png). Kept here, not in the template file: the Lit
++  // template rules of the build allow no helper functions there.
++  protected getOrbInitial_(): string {
++    const name = this.profileState.localProfileName.trim();
++    if (!name) {
++      return '';
++    }
++    // First code point (not a half of a surrogate pair).
++    const first = Array.from(name)[0];
++    return first ? first.toLocaleUpperCase() : '';
++  }
++
++  // The hue is stable per profile directory.
++  protected getOrbHue_(): number {
++    let hash = 0;
++    for (const char of this.profileState.profilePath) {
++      hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
++    }
++    return hash % 9;
++  }
++
+   private isNameTruncated_(element: HTMLElement): boolean {
+     return !!element && element.scrollWidth > element.offsetWidth;
+   }
 diff --git a/chrome/browser/resources/signin/profile_picker/profile_card.css b/chrome/browser/resources/signin/profile_picker/profile_card.css
 --- a/chrome/browser/resources/signin/profile_picker/profile_card.css
 +++ b/chrome/browser/resources/signin/profile_picker/profile_card.css
-@@ -136,3 +136,120 @@
+@@ -136,3 +136,129 @@
      border-color: var(--google-grey-700);
    }
  }
 +
++/* stylelint-disable no-duplicate-selectors -- ORBVERSE overrides below
++ * restate upstream selectors on purpose (Stylelint runs in the build). */
 +/* ORBVERSE: two-line profile row (ProfilePicker.png, docs/DESIGN.md 2.3):
 + * 44 px initials avatar on the profile's hue at 20 % (15 % in light), name
 + * in `ink`, "Last used today" in `dim`. Renaming and the card menu live on
@@ -673,12 +672,19 @@ diff --git a/chrome/browser/resources/signin/profile_picker/profile_card.css b/c
 +}
 +
 +.orb-avatar[data-hue='1'] { --orb-hue: #7fb0ff; }
++
 +.orb-avatar[data-hue='2'] { --orb-hue: #ff8a80; }
++
 +.orb-avatar[data-hue='3'] { --orb-hue: #e9c46a; }
++
 +.orb-avatar[data-hue='4'] { --orb-hue: #7fd1a0; }
++
 +.orb-avatar[data-hue='5'] { --orb-hue: #f29ac0; }
++
 +.orb-avatar[data-hue='6'] { --orb-hue: #bfa2ff; }
++
 +.orb-avatar[data-hue='7'] { --orb-hue: #74d3dc; }
++
 +.orb-avatar[data-hue='8'] { --orb-hue: #f2a268; }
 +
 +@media (prefers-color-scheme: light) {

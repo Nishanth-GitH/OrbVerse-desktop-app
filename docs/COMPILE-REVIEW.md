@@ -93,3 +93,135 @@ profiles were reviewed by other passes.
   `END_LINK` placeholders from six performance settings strings
   (settings_strings.grdp, settings_chromium_strings.grdp). Not a compile
   error; it only matters if the code still substitutes links into them.
+
+# Part 2 (2026-12-28)
+
+Scope: `patches/orbverse/{speed,workspaces,profiles}` and their src-overlay
+files (`chrome/browser/orbverse/{speed,workspaces}`,
+`chrome/browser/ui/views/orbverse/workspaces`,
+`chrome/browser/ui/webui/orbverse/{workspaces,profiles,speed_report}`,
+`chrome/browser/resources/orbverse/{workspaces,profiles,speed_report}`,
+`chrome/app/orbverse_{speed,workspaces}_strings.grdp`,
+`chrome/app/vector_icons/orbverse_moon.icon`). Part 1's base commit
+(06f83d4) already contained ui/0009-0015, omnibox/0006-0007, webui/0005-0011,
+security/0013-0020 and adblock/0007-0009; their C++ was spot-checked again
+here (tab_modal_dialog_host, app_menu_model bookmark row, omnibox popup
+frame, renderer_configuration.mojom implementers, clear-on-exit), and their
+TypeScript and CSS were checked against the build-time linters below, which
+part 1 did not cover.
+
+## How it was checked
+
+* Same method as part 1, plus a sparse checkout of the 159 tree
+  (`chrome/`, `components/`, `ui/`, `content/public/`, `base/`, ...) with
+  the patched files on top, so that every switch over a changed enum, every
+  implementer of a changed interface and every GN label could be searched.
+* GN: every label added by an in-scope patch or overlay BUILD.gn exists
+  (template targets such as `:resources`, `:mojo_bindings_ts__generator`
+  and `:build_ts` excepted); a dependency walk (conditionals ignored, so it
+  over-approximates) finds no path from the new targets back to the targets
+  that depend on them (`//chrome/browser:browser`/`:core`,
+  `//chrome/browser/ui/webui:configs`, the interface binders,
+  `//chrome/browser/sessions:impl`, `browser_command_controller_impl`,
+  `browser_window/internal`, `ui/tabs:tab_menu_impl`/`tab_strip_impl`,
+  `profiles:profiles_extra_parts`, `webui/signin:profile_impl`).
+* Build flags: `treat_warnings_as_errors=false` and
+  `clang_use_chrome_plugins=false` (ungoogled flags.gn), so -Wswitch,
+  -Wunused-*, -Wsign-compare, -Wunsafe-buffer-usage, -Wextra-semi and the
+  raw_ptr / complex-ctor plugin checks do not stop the build. They were
+  still checked and none was found in the new code; e.g. the only switches
+  over `tabs::TabContextMenuCommand` in non-test code are the three in
+  tab_strip_model.cc, and all three handle `CommandOrbverseKeepSiteAwake`.
+* **Build-time linters.** In 159, `build_webui()` makes `generate_grd()`
+  depend on `:lint`, i.e. ESLint (type-aware, Chromium's WebUI rules;
+  `enable_type_aware_eslint_checks` defaults to true) and Stylelint
+  (`ui/webui/resources/tools/stylelint.config_base.mjs`, every `css_files`
+  and static `.css` file) run as part of building chrome, and fail it.
+  Stylelint 17.15.0 with the 159 config was run on every Orbverse-touched
+  CSS file after `<if expr>` preprocessing (Windows); the 159 originals of
+  those files are clean, so every error was introduced by Orbverse. ESLint
+  rules were applied by reading the rule sources
+  (`ui/webui/resources/tools/eslint/*.ts`).
+
+## Findings (part 2)
+
+| File | Issue | Fix | Confidence |
+|---|---|---|---|
+| src-overlay/chrome/browser/resources/orbverse/speed_report/BUILD.gn | `browser_proxy.ts` imports `sendWithPromise` from `chrome://resources/js/cr.js`. For WebUIs that are not on build_webui's legacy chrome.send list, the in-build ESLint config adds `no-restricted-imports` for cr.js and `no-restricted-properties` for `chrome.send` ("Use Mojo instead"): build error. The page's template also breaks the Lit template rules (helper functions, a local `const`, ternaries whose false branch is a `.map()` call). | `enable_type_aware_eslint_checks = false` (tsc and Stylelint still run). Moving the page to Mojo would allow turning it back on. | High |
+| src-overlay/chrome/browser/resources/orbverse/workspaces/BUILD.gn | `workspaces_app.html.ts`: inline arrow `@blur` handler (`inline-event-handler`), helper function `layersIcon()` (`lit-element-template-structure`), listeners `closeConfirm_` / `onConfirmDelete_` bound to `@cancel` / `@click` (listener-name rule). ESLint errors. | `enable_type_aware_eslint_checks = false`. | High |
+| src-overlay/chrome/browser/resources/orbverse/profiles/BUILD.gn | `profiles_app.html.ts`: `closeConfirm_` / `onConfirmDelete_` on `@cancel` / `@click` (listener-name rule). | `enable_type_aware_eslint_checks = false`. | High |
+| src-overlay/chrome/browser/resources/orbverse/adblock/BUILD.gn (part 1 area) | `adblock_app.html.ts`: helper functions and local constants in the template file, `@click="${this.commitSite_}"`-style listener names. ESLint errors. | `enable_type_aware_eslint_checks = false`. | High |
+| patches/orbverse/adblock/0008-settings-page.patch (part 1 area) | Settings is linted. `privacy_page.html.ts` got an inline arrow `@click="${() => {...}}"` (`@webui-eslint/inline-event-handler`): build error. | New `onOrbverseAdblockClick_()` in privacy_page.ts (hunk added to the patch); the template binds it. | High |
+| patches/orbverse/profiles/0003-picker-restyle-private-window.patch | `profile_picker_main_view.html.ts`: module-level `const orbPlusIcon/orbPrivateIcon = html\`...\`` (`variableDeclarationFound`); `profile_card.html.ts`: helper functions `orbInitial()` / `orbHue()` (`functionDefinitionFound`). ESLint errors (signin/profile_picker is linted). | SVGs inlined in the template; the two helpers are now `getOrbInitial_()` / `getOrbHue_()` on `ProfileCardElement` (new profile_card.ts hunk); the unused `ProfileState` import is gone. | High |
+| same patch, profile_picker_main_view.css / profile_card.css | Stylelint: `color-hex-length` (`#ffffff`), `rule-empty-line-before` (seven one-line `.orb-avatar[data-hue]` rules), `no-duplicate-selectors` (`:host`, `#avatarContainer` restated by the Orbverse block). | `#fff`; blank lines between the rules; `/* stylelint-disable no-duplicate-selectors -- ... */` at the start of each Orbverse block (comments survive `preprocess_if_expr`, which is what Stylelint reads). | High |
+| patches/orbverse/webui/0005-0010 (part 1 area) | Stylelint `no-duplicate-selectors` in cr_toggle.css, cr_toolbar.css, settings_menu.css, settings_ui.css, history_item.css, history/shared_vars.css, history/side_bar.css, downloads/item.css, downloads/manager.css, bookmarks/item.css, bookmarks/list.css, extensions/item.css, extensions/item_list.css: each appended Orbverse block restates upstream selectors (25 errors). | Same disable comment at the start of each Orbverse block. Stylelint 17.15.0 with the 159 config now reports nothing for any Orbverse-touched CSS file (except text_defaults*.css, whose `$i18nRaw{}` upstream already cannot parse, so they are not linted in the build). | High |
+| src-overlay/chrome/browser/ui/views/orbverse/workspaces/orbverse_app_menu_section.cc | Not an error today: inside `namespace orbverse::workspaces`, `profiles::` would resolve to `orbverse::profiles` if a header declaring that namespace were ever included. | Qualified as `::profiles::`. | n/a (hardening) |
+
+All patches still apply (`scripts/check_patches.py`), and the script tests
+pass.
+
+## Checked and fine (part 2)
+
+* speed/0001: all 21 features exist at 159 in the namespace used, outside
+  any platform `#if`, in the headers included (`content/common/features.h`
+  for the three content-internal ones; static build, so no export issue);
+  `GetSwitchDependentFeatureOverrides()` returns the vector that
+  `VariationsService::SetUpFieldTrials(..., extra_overrides, ...)` takes.
+* speed/0002-0006: `BASE_FEATURE_PARAM` edits, `MemorySaverModeState::kEnabled`,
+  `NetworkPredictionOptions::kStandard` (declared before `kDefault`),
+  `NetworkChangeNotifier::GetConnectionCost()` + `//net` dep.
+* speed/0007/0009 strings: the six messages that lost `BEGIN_LINK`/`END_LINK`
+  are no longer formatted with `GetStringFUTF16(id, url, ...)`: speed/0009
+  removes the `kLearnMoreStrings` loop and the
+  `tabDiscardingExceptionsAddDialogHelp` substitution and adds them as plain
+  localized strings. `PERCENT` is kept where it was. No other C++ user of
+  these IDs in 159.
+* speed/0008/0010/0011 and the keep_awake/speed_report overlay: tab strip
+  and menu model APIs, `GURL::GetHost()`, `user_tuning::prefs` helpers,
+  `TabResourceUsageCollector`/`TabResourceUsageTabHelper::From(TabInterface*)`,
+  `memory_saver::GetDiscardedMemorySavings`, `base::ByteSize::InBytes()`,
+  `StatisticsRecorder::FindHistogram`, `HistogramSamples::sum()/TotalCount()`,
+  `ForEachCurrentBrowserWindowInterfaceOrderedByActivation(FunctionRef)`,
+  `TabView::tab_data_`, `Tab::IsDiscarded()`, `gfx::Canvas::SaveLayerAlpha`,
+  `kColorTabHoverCardSecondaryText`, the moon `.icon` commands, grit names
+  (`kOrbverseSpeedReportResources`, `IDR_ORBVERSE_SPEED_REPORT_SPEED_REPORT_HTML`),
+  resource_ids 5370+50 < 5430 < 5450 < 5470 < 5480 (+15) < 5500.
+* Workspaces: `ImportantFileWriter` (variant task runner,
+  `BackgroundDataSerializer`, `RegisterOnNextWriteCallbacks`,
+  `RestoreMissingFileIfNeeded`), `Pickle::WithData/AsBytes`,
+  `Base64Encode/Decode`, `SerializedNavigationEntry` setters and pickling,
+  `ContentSerializedNavigationBuilder::FromNavigationEntry`,
+  `chrome::AddRestoredTab` (15 arguments, span of entries),
+  `TabStripModelObserver` overrides (TabInterface-based signatures in 159),
+  `DECLARE_/DEFINE_USER_DATA`, `ScopedUnownedUserData`,
+  `CreateBrowserWindow(params, callback)`, `SessionService::AddWindowExtraData`,
+  `sessions::CreateAddWindowExtraDataCommand`, the session-restore and
+  live-tab-context hooks, `BrowserCommandController` members
+  (`raw_ptr<BrowserWindowInterface> browser_`,
+  `unique_ptr<CommandUpdater> command_updater_`), IDC range free in 159,
+  `ui::DialogModel` builder (button callback variant), `BubbleDialogModelHost`
+  (BubbleAnchor), `ToolbarButtonProvider::From/GetBubbleAnchor/GetAppMenuControl`,
+  `AnimationBuilder`/`AnimationSequenceBlock`, `TabStripRegionView::GetTabStripView`,
+  `SimpleMenuModel` API, `AppMenuModel` hook (ui/0005), Orbverse vector icons.
+* Profiles: `ProfilePicker::Show(Params::FromEntryPoint(kAppMenuProfileSubMenuAddNewProfile))`,
+  `webui::DeleteProfileAtPath`, `ProfileAttributesStorageObserver` overrides,
+  `ProfileManager::LoadProfileByPath/GetLastUsedProfileDir/GetNumberOfProfiles`,
+  `IncognitoModePrefs::IsIncognitoAllowed`, `TimeFormatShortDate`,
+  `if ((true))` silences -Wunreachable-code.
+* Mojom/TS: generated names (`WorkspaceState.kCurrent`, camelCase fields),
+  `PageCallbackRouter.removeListener`, no unused imports, index access with
+  brackets; settings TS (memory_page, speed_page) follows the Lit lint rules
+  (methods only in templates, listener names `on...Keydown_/Click_`).
+
+## Remaining doubts (part 2)
+
+* ESLint was not run (it needs the generated tsconfig of each target); the
+  rules were applied by reading them. Settings and profile picker changes
+  were rechecked by hand; the four Orbverse pages no longer run ESLint.
+* tsc was not run either (same reason as part 1).
+* GN was not run: the cycle check is a script over the BUILD.gn files.
+* Runtime only (not compile): `PrefChangeRegistrar::Add(kShortcutsEnabled)`
+  in BrowserCommandController relies on the pref being registered for every
+  profile type the controller runs for. It is registered through
+  WorkspaceServiceFactory::RegisterProfilePrefs; that keyed-service pref
+  registration also covers profiles that get no service was not verified.

@@ -14,11 +14,13 @@ webui/0001 and webui/0005. CSS only.
 
 --- a/chrome/browser/resources/settings/settings_menu/settings_menu.css
 +++ b/chrome/browser/resources/settings/settings_menu/settings_menu.css
-@@ -103,3 +103,29 @@
+@@ -103,3 +103,31 @@
    transition-delay: 0ms;
    opacity: 0;
  }
 +
++/* stylelint-disable no-duplicate-selectors -- Orbverse overrides below
++ * restate upstream selectors on purpose (Stylelint runs in the build). */
 +/* Orbverse (design/pictures/Settings.png): a plain list of section names,
 + * 13 px, `dim`, the current one in `ink`; no icons, pills or lines. */
 +.cr-nav-menu-item,
@@ -71,11 +73,13 @@ webui/0001 and webui/0005. CSS only.
 +}
 --- a/chrome/browser/resources/settings/settings_ui/settings_ui.css
 +++ b/chrome/browser/resources/settings/settings_ui/settings_ui.css
-@@ -125,3 +125,27 @@
+@@ -125,3 +125,29 @@
      padding: 0 3px;
    }
  }
 +
++/* stylelint-disable no-duplicate-selectors -- Orbverse overrides below
++ * restate upstream selectors on purpose (Stylelint runs in the build). */
 +/* Orbverse (design/pictures/Settings.png, docs/DESIGN.md 1.3 "Pages: 960
 + * with a list of sections on the left (170 wide)"): the section list sits
 + * next to the page and the two are centred together as one 960 px column. */

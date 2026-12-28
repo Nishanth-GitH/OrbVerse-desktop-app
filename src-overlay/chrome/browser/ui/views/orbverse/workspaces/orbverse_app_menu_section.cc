@@ -202,7 +202,7 @@ ProfilesMenuModel::ProfilesMenuModel(
   }
 
   AddSeparator(ui::NORMAL_SEPARATOR);
-  if (profiles::IsProfileCreationAllowed()) {
+  if (::profiles::IsProfileCreationAllowed()) {
     AddItemWithIcon(IDC_ADD_NEW_PROFILE,
                     l10n_util::GetStringUTF16(IDS_ORB_PROFILES_ADD),
                     MenuIcon(vector_icons::kOrbversePlusIcon));
@@ -241,7 +241,7 @@ bool ProfilesMenuModel::GetAcceleratorForCommandId(
 void ProfilesMenuModel::ExecuteCommand(int command_id, int event_flags) {
   auto it = other_profiles_.find(command_id);
   if (it != other_profiles_.end()) {
-    profiles::SwitchToProfile(it->second, /*always_create=*/false);
+    ::profiles::SwitchToProfile(it->second, /*always_create=*/false);
     return;
   }
   if (command_id == current_command_) {

@@ -10,11 +10,13 @@ search field styled by webui/0005). CSS only.
 
 --- a/chrome/browser/resources/bookmarks/item.css
 +++ b/chrome/browser/resources/bookmarks/item.css
-@@ -161,3 +161,23 @@
+@@ -161,3 +161,25 @@
    text-overflow: ellipsis;
    white-space: nowrap;
  }
 +
++/* stylelint-disable no-duplicate-selectors -- Orbverse overrides below
++ * restate upstream selectors on purpose (Stylelint runs in the build). */
 +/* Orbverse (design/pictures/Bookmarks.png, pictures-new/BookmarksEmpty.png):
 + * 44 px rows with 12 px corners; `sel` under the pointer and when picked;
 + * the address in `dim`. */
@@ -36,11 +38,13 @@ search field styled by webui/0005). CSS only.
 +}
 --- a/chrome/browser/resources/bookmarks/list.css
 +++ b/chrome/browser/resources/bookmarks/list.css
-@@ -50,3 +50,9 @@
+@@ -50,3 +50,11 @@
  [role='row']:focus-within {
    z-index: 1;
  }
 +
++/* stylelint-disable no-duplicate-selectors -- Orbverse overrides below
++ * restate upstream selectors on purpose (Stylelint runs in the build). */
 +/* Orbverse (design/pictures/Bookmarks.png, docs/DESIGN.md 1.3): the list is
 + * one 704 px column on the page, not a card. */
 +.card {

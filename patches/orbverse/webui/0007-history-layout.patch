@@ -12,11 +12,13 @@ domain, menu); the design's "Open" / "x" buttons are not added. CSS only.
 
 --- a/chrome/browser/resources/history/history_item.css
 +++ b/chrome/browser/resources/history/history_item.css
-@@ -509,3 +509,25 @@
+@@ -509,3 +509,27 @@
    outline: none;
  }
  </if>
 +
++/* stylelint-disable no-duplicate-selectors -- Orbverse overrides below
++ * restate upstream selectors on purpose (Stylelint runs in the build). */
 +/* Orbverse (design/pictures/History.png): rows are plain (no card or
 + * shadow); the row under the pointer gets a `sel` fill with 12 px corners.
 + * Time and domain in `dim`. */
@@ -40,11 +42,13 @@ domain, menu); the design's "Open" / "x" buttons are not added. CSS only.
 +}
 --- a/chrome/browser/resources/history/shared_vars.css
 +++ b/chrome/browser/resources/history/shared_vars.css
-@@ -74,3 +74,11 @@
+@@ -74,3 +74,13 @@
    }
  }
  </if>
 +
++/* stylelint-disable no-duplicate-selectors -- Orbverse overrides below
++ * restate upstream selectors on purpose (Stylelint runs in the build). */
 +/* Orbverse (design/pictures/History.png, docs/DESIGN.md 1.3): a 704 px page
 + * of plain 44 px rows, a 170 px list of sections. */
 +html {
@@ -54,11 +58,13 @@ domain, menu); the design's "Open" / "x" buttons are not added. CSS only.
 +}
 --- a/chrome/browser/resources/history/side_bar.css
 +++ b/chrome/browser/resources/history/side_bar.css
-@@ -145,3 +145,23 @@
+@@ -145,3 +145,25 @@
    margin-inline-end: 16px;
  }
  </if>
 +
++/* stylelint-disable no-duplicate-selectors -- Orbverse overrides below
++ * restate upstream selectors on purpose (Stylelint runs in the build). */
 +/* Orbverse (design/pictures/History.png, Settings.png): sections as a plain
 + * list, 13 px `dim`, the current one `ink`; no icons, pills or lines. */
 +.cr-nav-menu-item {

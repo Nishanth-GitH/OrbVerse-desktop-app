@@ -134,7 +134,7 @@ chrome/browser/resources/orbverse/adblock). The Privacy settings page gets an
    # START chrome/ miscellaneous section.
 --- a/chrome/browser/resources/settings/privacy_page/privacy_page.html.ts
 +++ b/chrome/browser/resources/settings/privacy_page/privacy_page.html.ts
-@@ -19,7 +19,17 @@
+@@ -19,7 +19,15 @@
          @close="${this.onPrivacyGuideDialogClose_}">
      </settings-privacy-guide-dialog>
    ` : ''}
@@ -144,12 +144,25 @@ chrome/browser/resources/orbverse/adblock). The Privacy settings page gets an
 +       English only, like the rest of the Orbverse v1 UI. -->
 +  <cr-link-row id="orbverseAdblockLinkRow" label="Ad blocker"
 +      sub-label="Blocks ads, trackers and cookie notices"
-+      @click="${() => {
-+        window.location.href = 'chrome://adblock/';
-+      }}"
++      @click="${this.onOrbverseAdblockClick_}"
 +      role-description="$i18n{subpageArrowRoleDescription}">
 +  </cr-link-row>
 +  <cr-link-row id="clearBrowsingData" class="hr" start-icon="cr:delete"
        label="$i18n{clearBrowsingData}"
        sub-label="$i18n{clearBrowsingDataDescription}"
        @click="${this.onClearBrowsingDataClick_}">
+--- a/chrome/browser/resources/settings/privacy_page/privacy_page.ts
++++ b/chrome/browser/resources/settings/privacy_page/privacy_page.ts
+@@ -113,6 +113,12 @@
+         this.isPrivacyGuideAvailable;
+   }
+ 
++  // ORBVERSE: opens the Ad blocker page (chrome://adblock). A method, not an
++  // inline arrow function: the build's ESLint rejects inline event handlers.
++  protected onOrbverseAdblockClick_() {
++    window.location.href = 'chrome://adblock/';
++  }
++
+   protected onClearBrowsingDataClick_() {
+     this.interactedWithPage_();
+ 
