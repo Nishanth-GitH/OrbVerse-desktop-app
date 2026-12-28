@@ -66,7 +66,8 @@ class AdblockListUpdater {
   struct Job;
 
   void OnTimer();
-  void QueueDueJobs(bool force);
+  // `security_only`: only the safety lists (the ad blocker is off).
+  void QueueDueJobs(bool force, bool security_only);
   void StartNextJobs();
   void OnDownloaded(std::unique_ptr<Job> job,
                     std::optional<std::string> body);

@@ -72,6 +72,13 @@ inline constexpr char kClearOnExitHistory[] =
 inline constexpr char kClearOnExitCache[] =
     "orbverse.security.clear_on_exit.cache";
 
+// Profile, list of strings, default empty. "Forget this site when I close
+// it" (A19): site keys (orbverse::protections::GetSiteKey(): eTLD+1, or the
+// host for IP addresses and intranet names) whose cookies, storage and cache
+// are deleted when their last tab closes (forget_on_close/).
+inline constexpr char kForgetOnCloseSites[] =
+    "orbverse.security.forget_on_close_sites";
+
 // Local state, time. When the build-age warning was last shown (so it is shown
 // at most once per day).
 inline constexpr char kBuildAgeWarningLastShown[] =

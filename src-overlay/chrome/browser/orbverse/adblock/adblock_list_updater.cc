@@ -228,20 +228,24 @@ void AdblockListUpdater::Start() {
 }
 
 void AdblockListUpdater::OnTimer() {
-  if (!AutoUpdateEnabled() || !service_->IsEnabled()) {
+  if (!AutoUpdateEnabled()) {
     return;
   }
-  QueueDueJobs(/*force=*/false);
+  // While the ad blocker is off, keep the safety (phishing / malware) lists
+  // fresh for the dangerous-site warning page, which works without it
+  // (docs/SECURITY-SPEED-PLAN.md 12.3); ad and tracker lists wait until the
+  // ad blocker is turned back on.
+  QueueDueJobs(/*force=*/false, /*security_only=*/!service_->IsEnabled());
   StartNextJobs();
 }
 
 void AdblockListUpdater::UpdateNow(bool force) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  QueueDueJobs(force);
+  QueueDueJobs(force, /*security_only=*/false);
   StartNextJobs();
 }
 
-void AdblockListUpdater::QueueDueJobs(bool force) {
+void AdblockListUpdater::QueueDueJobs(bool force, bool security_only) {
   const base::Time now = base::Time::Now();
   const base::DictValue& state = local_state_->GetDict(prefs::kListsState);
   auto is_queued = [this](const std::string& key) {
@@ -260,7 +264,7 @@ void AdblockListUpdater::QueueDueJobs(bool force) {
   for (const std::string& id : service_->EnabledListIds()) {
     const CatalogEntry* entry = FindCatalogEntry(id);
     if (!entry || std::string_view(entry->url).empty() || is_queued(id) ||
-        !is_due(id)) {
+        !is_due(id) || (security_only && !entry->security)) {
       continue;
     }
     const base::DictValue* s = state.FindDict(id);
@@ -277,6 +281,10 @@ void AdblockListUpdater::QueueDueJobs(bool force) {
     job->min_refresh_hours = entry->min_refresh_hours;
     job->max_refresh_hours = entry->max_refresh_hours;
     queue_.push_back(std::move(job));
+  }
+
+  if (security_only) {
+    return;  // Custom lists and scriptlet resources only serve the ad blocker.
   }
 
   for (const base::Value& url : local_state_->GetList(prefs::kCustomLists)) {

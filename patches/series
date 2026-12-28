@@ -167,3 +167,15 @@ orbverse/ntp/0003-focus-page-search-bar.patch
 orbverse/webui/0013-settings-segmented-picks-colour-page.patch
 orbverse/webui/0014-history-open-remove-rows.patch
 orbverse/webui/0015-extensions-details-link.patch
+# orbverse/security phase 3 (docs/SECURITY-SPEED-PLAN.md "Done in phase 3"):
+# GPC, weekly breach check, password strength, fingerprinting gaps, forget
+# site on close, Alt+Shift+S shortcut. Kept together at the end: 0021/0023
+# edit lines added by security/0020 and adblock/0002, 0025 edits lines of
+# security/0007/0008 and adblock/0006, 0026 edits lines of workspaces/0003 and
+# linkpreview/0004.
+orbverse/security/0021-global-privacy-control.patch
+orbverse/security/0022-weekly-breach-check.patch
+orbverse/security/0023-password-strength-warning.patch
+orbverse/security/0024-fingerprinting-gaps.patch
+orbverse/security/0025-forget-site-on-close.patch
+orbverse/security/0026-site-protections-shortcut.patch

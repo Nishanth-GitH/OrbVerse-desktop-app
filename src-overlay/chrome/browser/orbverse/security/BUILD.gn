@@ -19,6 +19,7 @@ source_set("prefs") {
     "//components/password_manager/core/common",
     "//components/pref_registry",
     "//components/prefs",
+    "//components/universal_optout",
     "//third_party/blink/public/common",
   ]
 }
@@ -127,6 +128,44 @@ source_set("safety_interstitial") {
     "//components/user_prefs",
     "//net",
     "//ui/base",
+    "//url",
+  ]
+}
+
+# Password strength (zxcvbn) with the bundled dictionaries (SEC-P4): the
+# "easy to guess" warning in the "Save password?" bubble and better weak
+# password detection in Password Checkup / Safety Hub. Used by
+# //chrome/browser/ui/views/passwords:impl and //chrome/browser/ui/safety_hub.
+source_set("password_strength") {
+  sources = [
+    "passwords/password_strength.cc",
+    "passwords/password_strength.h",
+  ]
+  deps = [
+    "//base",
+    "//chrome/browser:resources",
+    "//components/password_manager/core/browser:password_string",
+    "//components/password_manager/core/browser/ui",
+    "//third_party/zxcvbn-cpp",
+    "//ui/base",
+  ]
+}
+
+# "Forget this site when I close it" (A19). Components-only deps, so
+# //chrome/browser:core (navigation throttle registration) can depend on it;
+# the page-info switch lives in //chrome/browser/ui/views/orbverse.
+source_set("forget_on_close") {
+  sources = [
+    "forget_on_close/forget_on_close.cc",
+    "forget_on_close/forget_on_close.h",
+  ]
+  public_deps = [ ":prefs" ]
+  deps = [
+    "//base",
+    "//chrome/browser/orbverse/protections",
+    "//components/prefs",
+    "//components/user_prefs",
+    "//content/public/browser",
     "//url",
   ]
 }

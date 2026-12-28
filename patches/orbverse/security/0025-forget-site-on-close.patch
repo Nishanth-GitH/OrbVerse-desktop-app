@@ -1,0 +1,66 @@
+# ORBVERSE security A19 (docs/SECURITY-SPEED-PLAN.md): "Forget this site when
+# I close it". Counts each tab's site (src-overlay orbverse/security/
+# forget_on_close, attached from the navigation throttle registration, adds
+# no throttle) and deletes the site's cookies, storage and cache 3 s after its
+# last tab closes or leaves the site, if the user picked the site. The switch
+# is a row in the lock-icon bubble under "Protections for this site"
+# (src-overlay ui/views/orbverse/orbverse_forget_site_row_view.cc), which also
+# sets the site's cookies to Chromium's session-only "Delete when Orbverse
+# closes" so a browser exit forgets it too. Not shown in Private windows.
+
+diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
+--- a/chrome/browser/BUILD.gn
++++ b/chrome/browser/BUILD.gn
+@@ -1395,6 +1395,7 @@ source_set("core") {
+     "//components/safe_browsing/content/browser:safe_browsing_service",
+     "//components/safe_browsing/content/browser/password_protection",
+     "//chrome/browser/orbverse/security:query_filter",  # ORBVERSE
++    "//chrome/browser/orbverse/security:forget_on_close",  # ORBVERSE
+     "//components/safe_browsing/core/browser",
+     "//components/safe_browsing/core/browser:referring_app_info",
+     "//components/safe_browsing/core/browser/db:v5_get_hash_protocol_manager",
+diff --git a/chrome/browser/chrome_content_browser_client_navigation_throttles.cc b/chrome/browser/chrome_content_browser_client_navigation_throttles.cc
+--- a/chrome/browser/chrome_content_browser_client_navigation_throttles.cc
++++ b/chrome/browser/chrome_content_browser_client_navigation_throttles.cc
+@@ -25,6 +25,7 @@
+ #include "chrome/browser/lookalikes/lookalike_url_navigation_throttle.h"
+ #include "chrome/browser/omnibox/geolocation_navigation_throttle.h"
+ #include "chrome/browser/orbverse/adblock/adblock_document_throttle.h"  // nogncheck
++#include "chrome/browser/orbverse/security/forget_on_close/forget_on_close.h"
+ #include "chrome/browser/orbverse/security/query_filter/query_filter_throttle.h"
+ #include "chrome/browser/plugins/pdf_iframe_navigation_throttle.h"
+ #include "chrome/browser/policy/chrome_policy_blocklist_service_factory.h"
+@@ -325,6 +326,10 @@ void CreateAndAddChromeThrottlesForNavigation(
+     // ad blocker's $document rules (docs/SECURITY-SPEED-PLAN.md 12.3).
+     orbverse_adblock::AdblockDocumentThrottle::MaybeCreateAndAdd(registry);
+ 
++    // ORBVERSE: count the tab for "Forget this site when I close it"
++    // (docs/SECURITY-SPEED-PLAN.md A19). Adds no throttle.
++    orbverse::security::forget_on_close::MaybeTrackNavigation(handle);
++
+ #if BUILDFLAG(IS_ANDROID)
+     CrossDeviceSigninFlowNavigationThrottle::MaybeCreateAndAdd(registry);
+ #endif  // BUILDFLAG(IS_ANDROID)
+diff --git a/chrome/browser/ui/views/page_info/page_info_main_view.cc b/chrome/browser/ui/views/page_info/page_info_main_view.cc
+--- a/chrome/browser/ui/views/page_info/page_info_main_view.cc
++++ b/chrome/browser/ui/views/page_info/page_info_main_view.cc
+@@ -21,6 +21,7 @@
+ #include "chrome/browser/ui/views/accessibility/non_accessible_image_view.h"
+ #include "chrome/browser/ui/views/chrome_layout_provider.h"
+ #include "chrome/browser/ui/views/chrome_typography.h"
++#include "chrome/browser/ui/views/orbverse/orbverse_forget_site_row_view.h"
+ #include "chrome/browser/ui/views/orbverse/orbverse_protections_row_view.h"
+ #include "chrome/browser/ui/views/controls/rich_hover_button.h"
+ #include "chrome/browser/ui/views/page_info/chosen_object_view.h"
+@@ -175,6 +176,11 @@ PageInfoMainView::PageInfoMainView(
+           ui_delegate_->GetWebContents())) {
+     AddChildView(std::move(protections_row));
+   }
++  // ORBVERSE: "Forget this site when I close it" (A19, security/0025).
++  if (auto forget_row = orbverse::ForgetSiteRowView::CreateForWebContents(
++          ui_delegate_->GetWebContents())) {
++    AddChildView(std::move(forget_row));
++  }
+ 
+ #if BUILDFLAG(IS_WIN) && BUILDFLAG(ENABLE_VR)
+   page_feature_info_view_ = AddChildView(std::make_unique<views::View>());

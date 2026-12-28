@@ -26,5 +26,13 @@ This repository contains or builds on third-party work:
   patches/ are Orbverse's own proprietary work; Chromium's BSD-3-Clause
   notices are kept and reproduced in the built browser (chrome://credits).
 
+* zxcvbn word lists (rianhunter/zxcvbn-cpp data, from Dropbox's zxcvbn)
+  https://github.com/rianhunter/zxcvbn-cpp
+  Copyright (c) 2016 Rian Hunter, Copyright (c) 2012-2016 Dan Wheeler and
+  Dropbox, Inc. MIT. A subset is committed in
+  src-overlay/chrome/browser/orbverse/security/passwords/resources/
+  (zxcvbn_dicts.txt, with LICENSE.txt and README.orbverse) and bundled in
+  the browser for password strength checks.
+
 "Chrome" and "Google" are trademarks of Google LLC. Orbverse is not
 affiliated with or endorsed by Google.

@@ -19,7 +19,8 @@ namespace orbverse_adblock {
 // list, through the ad blocker's `$document` rules
 // (docs/SECURITY-SPEED-PLAN.md 12.3, docs/ADBLOCK-PLAN.md phase A5).
 // Applies unless the user turned Protections off for the site (Feature::kAll
-// / kSafetyLists); ads and trackers being allowed does not matter.
+// / kSafetyLists) or "Warn about dangerous sites" off; ads and trackers
+// being allowed, or the ad blocker being off, does not matter.
 // Shows the Orbverse warning page (orbverse/security/safety: Dangerous.png,
 // "Go back" / "Details" / "Open the site anyway").
 class AdblockDocumentThrottle : public content::NavigationThrottle {

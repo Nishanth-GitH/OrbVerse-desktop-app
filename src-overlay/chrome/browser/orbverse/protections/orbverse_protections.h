@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_ORBVERSE_PROTECTIONS_ORBVERSE_PROTECTIONS_H_
 #define CHROME_BROWSER_ORBVERSE_PROTECTIONS_ORBVERSE_PROTECTIONS_H_
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -13,7 +14,8 @@ class PrefService;
 
 namespace content {
 class BrowserContext;
-}
+class WebContents;
+}  // namespace content
 
 namespace user_prefs {
 class PrefRegistrySyncable;
@@ -95,6 +97,13 @@ void SetEnabled(PrefService& prefs,
 
 // Forgets every choice for the site of `top_level_url` (back to all ON).
 void ResetSite(content::BrowserContext* context, const GURL& top_level_url);
+
+// Flips "Protections for this site" (Feature::kAll) for the page shown in
+// `web_contents` and reloads it, like the switch in the lock-icon bubble.
+// Used by the Alt+Shift+S shortcut (IDC_ORB_TOGGLE_SITE_PROTECTIONS, patch
+// orbverse/security/0026). No-op for non-http(s) pages. Returns the new
+// state, or nullopt when nothing changed.
+std::optional<bool> ToggleForWebContents(content::WebContents* web_contents);
 
 // Sites with at least one protection turned off (for Settings).
 std::vector<std::string> GetSitesWithExceptions(const PrefService& prefs);

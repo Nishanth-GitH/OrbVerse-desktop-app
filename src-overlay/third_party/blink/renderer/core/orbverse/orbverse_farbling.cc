@@ -48,6 +48,9 @@ constexpr uint64_t kTagAudio = 0x6f72622d61756469;   // "orb-audi"
 constexpr uint64_t kTagText = 0x6f72622d74657874;    // "orb-text"
 constexpr uint64_t kTagRectX = 0x6f72622d72656378;   // "orb-recx"
 constexpr uint64_t kTagRectY = 0x6f72622d72656379;   // "orb-recy"
+constexpr uint64_t kTagAudioBytes = 0x6f72622d61756462;  // "orb-audb"
+constexpr uint64_t kTagGpu = 0x6f72622d67707572;         // "orb-gpur"
+constexpr uint64_t kTagDevices = 0x6f72622d64657673;     // "orb-devs"
 
 // ---------------------------------------------------------------------------
 // SipHash-2-4 (Aumasson & Bernstein, public-domain reference algorithm),
@@ -126,6 +129,24 @@ uint64_t ContentHash(base::span<const uint8_t> data) {
   }
   for (uint8_t byte : data) {
     h ^= byte;
+    h *= 0x100000001b3ULL;
+  }
+  return h;
+}
+
+// ContentHash() with the lowest bit of every byte ignored, so farbling that
+// only sets lowest bits doesn't change which pixels get farbled.
+uint64_t ContentHashHighBits(base::span<const uint8_t> data) {
+  constexpr uint64_t kHighBits = 0xfefefefefefefefeULL;
+  uint64_t h = 0xcbf29ce484222325ULL;
+  while (data.size() >= 8u) {
+    h ^= base::U64FromLittleEndian(data.first<8u>()) & kHighBits;
+    h *= 0x100000001b3ULL;
+    h ^= h >> 29;
+    data = data.subspan(8u);
+  }
+  for (uint8_t byte : data) {
+    h ^= byte & 0xfeu;
     h *= 0x100000001b3ULL;
   }
   return h;
@@ -505,6 +526,80 @@ void OrbverseFarbling::FarbleAudio(const ExecutionContext* context,
     const uint32_t high = bits & ~mask;
     const uint32_t noise = static_cast<uint32_t>(Mix(key ^ high)) & mask;
     sample = std::bit_cast<float>(high | noise);
+  }
+}
+
+// static
+void OrbverseFarbling::FarbleAudioBytes(const ExecutionContext* context,
+                                        base::span<uint8_t> values) {
+  if (values.empty()) {
+    return;
+  }
+  const Params params = GetParams(context);
+  if (params.level == Level::kOff) {
+    return;
+  }
+  const uint64_t key = Mix(params.seed ^ kTagAudioBytes);
+  for (uint8_t& value : values) {
+    if (value == 0u || value == 255u) {
+      continue;  // Silence and full scale stay exact.
+    }
+    const uint8_t high = value & 0xfeu;
+    value = high | static_cast<uint8_t>(Mix(key ^ high) & 1u);
+  }
+}
+
+// static
+void OrbverseFarbling::FarbleGpuReadback(const ExecutionContext* context,
+                                         base::span<uint8_t> bytes) {
+  const size_t pixel_count = bytes.size() / 4u;
+  if (pixel_count < 16u) {
+    return;
+  }
+  const Params params = GetParams(context);
+  if (params.level == Level::kOff) {
+    return;
+  }
+  uint64_t state =
+      Mix(params.seed ^ kTagGpu ^ ContentHashHighBits(bytes));
+  const size_t changes = std::clamp<size_t>(pixel_count / 2048u, 8u, 64u);
+  for (size_t i = 0; i < changes; ++i) {
+    state = Mix(state);
+    const size_t index = static_cast<size_t>(state % pixel_count);
+    const size_t channel = static_cast<size_t>((state >> 40) % 3u);
+    base::span<uint8_t> pixel = bytes.subspan(index * 4u, 4u);
+    // Opaque pixels only (alpha is byte 3 in RGBA and BGRA; padding bytes
+    // between rows are normally 0 and skipped too).
+    if (pixel[3] != 255u) {
+      continue;
+    }
+    // Set (not flip) the lowest bit: idempotent.
+    pixel[channel] = static_cast<uint8_t>((pixel[channel] & 0xfeu) |
+                                          ((state >> 21) & 1u));
+  }
+}
+
+// static
+void OrbverseFarbling::ShuffleDeviceOrder(const ExecutionContext* context,
+                                          uint32_t kind,
+                                          size_t keep_first,
+                                          base::span<uint32_t> order) {
+  if (order.size() <= keep_first + 1u) {
+    return;
+  }
+  const Params params = GetParams(context);
+  if (params.level == Level::kOff) {
+    return;
+  }
+  base::span<uint32_t> rest = order.subspan(keep_first);
+  uint64_t state = Mix(params.seed ^ kTagDevices ^ (uint64_t{kind} << 32) ^
+                       rest.size());
+  // Fisher-Yates with the keyed generator: the same site gets the same order
+  // for the same device list during a session.
+  for (size_t i = rest.size() - 1u; i > 0u; --i) {
+    state = Mix(state);
+    const size_t j = static_cast<size_t>(state % (i + 1u));
+    std::swap(rest[i], rest[j]);
   }
 }
 

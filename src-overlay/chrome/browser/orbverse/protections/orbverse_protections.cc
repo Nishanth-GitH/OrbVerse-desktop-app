@@ -14,6 +14,9 @@
 #include "components/prefs/scoped_user_pref_update.h"
 #include "components/user_prefs/user_prefs.h"
 #include "content/public/browser/browser_context.h"
+#include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/reload_type.h"
+#include "content/public/browser/web_contents.h"
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
 #include "url/gurl.h"
 #include "url/url_constants.h"
@@ -168,6 +171,24 @@ std::vector<std::string> GetSitesWithFeatureOff(const PrefService& prefs,
   // DictValue iterates in key order already; keep the promise explicit.
   std::sort(sites.begin(), sites.end());
   return sites;
+}
+
+std::optional<bool> ToggleForWebContents(content::WebContents* web_contents) {
+  if (!web_contents) {
+    return std::nullopt;
+  }
+  const GURL& url = web_contents->GetLastCommittedURL();
+  if (GetSiteKey(url).empty()) {
+    return std::nullopt;
+  }
+  content::BrowserContext* context = web_contents->GetBrowserContext();
+  const bool enabled = !IsEnabled(context, url, Feature::kAll);
+  SetEnabled(context, url, enabled, Feature::kAll);
+  // Protections apply when the page loads (ad blocker, link cleaning,
+  // fingerprinting), so reload to apply the new choice.
+  web_contents->GetController().Reload(content::ReloadType::NORMAL,
+                                       /*check_for_repost=*/true);
+  return enabled;
 }
 
 }  // namespace orbverse::protections

@@ -25,9 +25,13 @@ namespace orbverse_adblock {
 void AdblockDocumentThrottle::MaybeCreateAndAdd(
     content::NavigationThrottleRegistry& registry) {
   content::NavigationHandle& handle = registry.GetNavigationHandle();
+  // Not tied to the ad blocker being on (globally or in Private windows):
+  // dangerous-site warnings are a security feature with their own switch
+  // (Settings > "Warn about dangerous sites", checked per URL in Check()).
+  // The engine and the safety lists stay loaded and updated while the ad
+  // blocker is off (security/SECURITY-SPEED-PLAN "Safety lists").
   if (!handle.IsInPrimaryMainFrame() || !handle.GetURL().SchemeIsHTTPOrHTTPS() ||
-      !AdblockService::Get() ||
-      !IsActiveForContext(handle.GetWebContents()->GetBrowserContext())) {
+      !AdblockService::Get()) {
     return;
   }
   registry.AddThrottle(std::make_unique<AdblockDocumentThrottle>(registry));

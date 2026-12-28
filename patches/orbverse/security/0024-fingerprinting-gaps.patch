@@ -1,0 +1,191 @@
+# ORBVERSE security SEC-FP (docs/SECURITY-SPEED-PLAN.md §7.3), fingerprinting
+# gaps after security/0013-0014, same per-site farbling seed
+# (src-overlay orbverse_farbling.cc):
+#  * AnalyserNode getByteFrequencyData() / getByteTimeDomainData(): lowest bit
+#    keyed on the other 7 (idempotent, +-1 of 255; 0 and 255 exact).
+#  * enumerateDevices(): devices after the system defaults are shuffled per
+#    site; ids, labels and the default device unchanged.
+#  * WebGPU: buffers written by copyTextureToBuffer() from an 8-bit RGBA/BGRA
+#    texture get a few keyed lowest bits on getMappedRange() of a READ
+#    mapping (idempotent). Compute results, integer / float / depth textures
+#    and buffer-to-buffer copies are never changed.
+# Cost: nothing unless a page calls these APIs; then one pass over the bytes.
+
+diff --git a/third_party/blink/renderer/modules/mediastream/media_devices.cc b/third_party/blink/renderer/modules/mediastream/media_devices.cc
+--- a/third_party/blink/renderer/modules/mediastream/media_devices.cc
++++ b/third_party/blink/renderer/modules/mediastream/media_devices.cc
+@@ -51,6 +51,7 @@
+ #include "third_party/blink/renderer/core/frame/settings.h"
+ #include "third_party/blink/renderer/core/frame/web_feature.h"
+ #include "third_party/blink/renderer/core/html/html_element.h"
++#include "third_party/blink/renderer/core/orbverse/orbverse_farbling.h"  // ORBVERSE
+ #include "third_party/blink/renderer/modules/mediastream/crop_target.h"
+ #include "third_party/blink/renderer/modules/mediastream/input_device_info.h"
+ #include "third_party/blink/renderer/modules/mediastream/media_stream.h"
+@@ -1462,7 +1463,28 @@ void MediaDevices::DevicesEnumerated(
+        i < static_cast<wtf_size_t>(
+                mojom::blink::MediaDeviceType::kNumMediaDeviceTypes);
+        ++i) {
+-    for (wtf_size_t j = 0; j < enumeration[i].size(); ++j) {
++    // ORBVERSE: fingerprinting protection (docs/SECURITY-SPEED-PLAN.md 7.3,
++    // security/0024): the order of devices after the system defaults
++    // ("default" / "communications" audio entries, or the first device) is
++    // shuffled per site, so it can't link the same machine across sites.
++    // Device ids, labels and the default device are unchanged.
++    Vector<uint32_t> orbverse_order(enumeration[i].size());
++    size_t orbverse_keep_first = 0;
++    for (wtf_size_t k = 0; k < enumeration[i].size(); ++k) {
++      orbverse_order[k] = k;
++      if (orbverse_keep_first == k &&
++          (enumeration[i][k].device_id == "default" ||
++           enumeration[i][k].device_id == "communications")) {
++        ++orbverse_keep_first;
++      }
++    }
++    OrbverseFarbling::ShuffleDeviceOrder(
++        ExecutionContext::From(script_state), i,
++        std::max<size_t>(orbverse_keep_first, 1u),
++        base::span<uint32_t>(orbverse_order));
++    for (wtf_size_t order_index = 0; order_index < enumeration[i].size();
++         ++order_index) {
++      const wtf_size_t j = orbverse_order[order_index];
+       mojom::blink::MediaDeviceType device_type =
+           static_cast<mojom::blink::MediaDeviceType>(i);
+       WebMediaDeviceInfo device_info = enumeration[i][j];
+diff --git a/third_party/blink/renderer/modules/webaudio/analyser_node.cc b/third_party/blink/renderer/modules/webaudio/analyser_node.cc
+--- a/third_party/blink/renderer/modules/webaudio/analyser_node.cc
++++ b/third_party/blink/renderer/modules/webaudio/analyser_node.cc
+@@ -135,6 +135,9 @@ void AnalyserNode::getFloatFrequencyData(NotShared<DOMFloat32Array> array) {
+ void AnalyserNode::getByteFrequencyData(NotShared<DOMUint8Array> array) {
+   GetAnalyserHandler().GetByteFrequencyData(array.Get(),
+                                             context()->currentTime());
++  // ORBVERSE: fingerprinting protection, 8-bit data (security/0024).
++  OrbverseFarbling::FarbleAudioBytes(context()->GetExecutionContext(),
++                                     array->AsSpan());
+ }
+ 
+ void AnalyserNode::getFloatTimeDomainData(NotShared<DOMFloat32Array> array) {
+@@ -146,6 +149,9 @@ void AnalyserNode::getFloatTimeDomainData(NotShared<DOMFloat32Array> array) {
+ 
+ void AnalyserNode::getByteTimeDomainData(NotShared<DOMUint8Array> array) {
+   GetAnalyserHandler().GetByteTimeDomainData(array.Get());
++  // ORBVERSE: fingerprinting protection, 8-bit data (security/0024).
++  OrbverseFarbling::FarbleAudioBytes(context()->GetExecutionContext(),
++                                     array->AsSpan());
+ }
+ 
+ void AnalyserNode::ReportDidCreate() {
+diff --git a/third_party/blink/renderer/modules/webgpu/gpu_buffer.cc b/third_party/blink/renderer/modules/webgpu/gpu_buffer.cc
+--- a/third_party/blink/renderer/modules/webgpu/gpu_buffer.cc
++++ b/third_party/blink/renderer/modules/webgpu/gpu_buffer.cc
+@@ -7,6 +7,8 @@
+ #include <cinttypes>
+ #include <utility>
+ 
++#include "base/compiler_specific.h"
++#include "base/containers/span.h"
+ #include "base/numerics/checked_math.h"
+ #include "base/numerics/safe_conversions.h"
+ #include "gpu/command_buffer/client/webgpu_interface.h"
+@@ -15,6 +17,7 @@
+ #include "third_party/blink/renderer/bindings/modules/v8/v8_gpu_buffer_map_state.h"
+ #include "third_party/blink/renderer/core/dom/dom_exception.h"
+ #include "third_party/blink/renderer/core/execution_context/execution_context.h"
++#include "third_party/blink/renderer/core/orbverse/orbverse_farbling.h"  // ORBVERSE
+ #include "third_party/blink/renderer/core/typed_arrays/dom_array_buffer.h"
+ #include "third_party/blink/renderer/modules/webgpu/dawn_conversions.h"
+ #include "third_party/blink/renderer/modules/webgpu/gpu.h"
+@@ -331,6 +334,10 @@ void GPUBuffer::MapSyncImpl(ScriptState* script_state,
+       static_cast<size_t>(std::min(offset, kGuaranteedBufferOOMSize));
+   size_t map_size =
+       static_cast<size_t>(std::min(size_defaulted, kGuaranteedBufferOOMSize));
++  // ORBVERSE: remember whether this is a READ mapping (security/0024).
++  orbverse_map_read_ =
++      (static_cast<uint64_t>(mode) &
++       static_cast<uint64_t>(wgpu::MapMode::Read)) != 0;
+ 
+   auto future = GetHandle().MapAsync(
+       static_cast<wgpu::MapMode>(mode), map_offset, map_size,
+@@ -381,6 +388,10 @@ ScriptPromise<IDLUndefined> GPUBuffer::MapAsyncImpl(
+       static_cast<size_t>(std::min(offset, kGuaranteedBufferOOMSize));
+   size_t map_size =
+       static_cast<size_t>(std::min(size_defaulted, kGuaranteedBufferOOMSize));
++  // ORBVERSE: remember whether this is a READ mapping (security/0024).
++  orbverse_map_read_ =
++      (static_cast<uint64_t>(mode) &
++       static_cast<uint64_t>(wgpu::MapMode::Read)) != 0;
+ 
+   auto* resolver = MakeGarbageCollected<ScriptPromiseResolver<IDLUndefined>>(
+       script_state, exception_state.GetContext());
+@@ -493,6 +504,17 @@ DOMArrayBuffer* GPUBuffer::GetMappedRangeImpl(ScriptState* script_state,
+       const_cast<uint8_t*>(static_cast<const uint8_t*>(map_data_const));
+ 
+   mapped_ranges_.push_back(std::make_pair(range_offset, range_end));
++  // ORBVERSE: fingerprinting protection for pixels read back from an 8-bit
++  // colour texture (docs/SECURITY-SPEED-PLAN.md 7.3, security/0024).
++  // Ranges of one mapping never overlap and the noise is idempotent, so
++  // each byte is farbled at most once per mapping. range_offset is a
++  // multiple of 8 (WebGPU rule), so 4-byte pixels stay aligned.
++  if (orbverse_texture_readback_ && orbverse_map_read_) {
++    // SAFETY: Dawn returned `range_size` mapped bytes at `map_data`.
++    OrbverseFarbling::FarbleGpuReadback(
++        ExecutionContext::From(script_state),
++        UNSAFE_BUFFERS(base::span<uint8_t>(map_data, range_size)));
++  }
+   return CreateArrayBufferForMappedData(script_state->GetIsolate(), map_data,
+                                         range_size);
+ }
+diff --git a/third_party/blink/renderer/modules/webgpu/gpu_buffer.h b/third_party/blink/renderer/modules/webgpu/gpu_buffer.h
+--- a/third_party/blink/renderer/modules/webgpu/gpu_buffer.h
++++ b/third_party/blink/renderer/modules/webgpu/gpu_buffer.h
+@@ -83,6 +83,11 @@ class GPUBuffer : public DawnObject<wgpu::Buffer> {
+ 
+   scoped_refptr<WebGPUMailboxBuffer> GetMailboxBuffer();
+ 
++  // ORBVERSE (security/0024): a copyTextureToBuffer() from an 8-bit colour
++  // texture wrote to this buffer; readbacks through getMappedRange() of a
++  // READ mapping get fingerprinting noise (OrbverseFarbling).
++  void OrbverseMarkTextureReadback() { orbverse_texture_readback_ = true; }
++
+  private:
+   void MapSyncImpl(ScriptState* script_state,
+                    uint32_t mode,
+@@ -122,6 +127,11 @@ class GPUBuffer : public DawnObject<wgpu::Buffer> {
+   // List of ranges currently returned by getMappedRange, to avoid overlaps.
+   Vector<std::pair<size_t, size_t>> mapped_ranges_;
+ 
++  // ORBVERSE: see OrbverseMarkTextureReadback(); whether the current mapping
++  // is a READ mapping.
++  bool orbverse_texture_readback_ = false;
++  bool orbverse_map_read_ = false;
++
+   // Buffer created from a shared image.
+   scoped_refptr<WebGPUMailboxBuffer> mailbox_buffer_;
+ };
+diff --git a/third_party/blink/renderer/modules/webgpu/gpu_command_encoder.cc b/third_party/blink/renderer/modules/webgpu/gpu_command_encoder.cc
+--- a/third_party/blink/renderer/modules/webgpu/gpu_command_encoder.cc
++++ b/third_party/blink/renderer/modules/webgpu/gpu_command_encoder.cc
+@@ -387,6 +387,23 @@ void GPUCommandEncoder::copyTextureToBuffer(GPUTexelCopyTextureInfo* source,
+     return;
+   }
+ 
++  // ORBVERSE: fingerprinting protection (security/0024). Reading rendered
++  // pixels back through a buffer is the WebGPU twin of canvas readback; mark
++  // the buffer so getMappedRange() farbles it. Only 8-bit colour formats:
++  // integer / float / depth data (picking ids, compute results) stays exact.
++  if (GPUTexture* texture = source->texture()) {
++    switch (texture->Format()) {
++      case wgpu::TextureFormat::RGBA8Unorm:
++      case wgpu::TextureFormat::RGBA8UnormSrgb:
++      case wgpu::TextureFormat::BGRA8Unorm:
++      case wgpu::TextureFormat::BGRA8UnormSrgb:
++        destination->buffer()->OrbverseMarkTextureReadback();
++        break;
++      default:
++        break;
++    }
++  }
++
+   GetHandle().CopyTextureToBuffer(&dawn_source, &dawn_destination,
+                                   &dawn_copy_size);
+ }

@@ -146,7 +146,7 @@
     Check passwords for breaches
   </message>
   <message name="IDS_ORBVERSE_SETTINGS_BREACH_CHECK_SUB" desc="Explanation under the 'Check passwords for breaches' switch.">
-    Password Checkup looks up your saved passwords with Have I Been Pwned. Only the start of a scrambled form of each password leaves this device.
+    Once a week, and when you run Password Checkup, your saved passwords are looked up with Have I Been Pwned. Only the start of a scrambled form of each password leaves this device.
   </message>
   <message name="IDS_ORBVERSE_SETTINGS_CLEAR_ON_EXIT" desc="Heading of the settings that delete data when the browser closes.">
     Delete when Orbverse closes
@@ -159,5 +159,26 @@
   </message>
   <message name="IDS_ORBVERSE_SETTINGS_CLEAR_ON_EXIT_CACHE" desc="Settings switch: delete cached images and files when the browser closes.">
     Cached images and files
+  </message>
+  <!-- Global Privacy Control (docs/SECURITY-SPEED-PLAN.md A3). -->
+  <message name="IDS_ORBVERSE_SETTINGS_GPC" desc="Settings switch: send the Global Privacy Control signal to websites.">
+    Ask sites not to sell or share my data
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_GPC_SUB" desc="Explanation under the Global Privacy Control switch.">
+    Sends the Global Privacy Control signal with every visit. In some places, sites are required by law to honour it.
+  </message>
+  <!-- Weak password warning when saving (zxcvbn, SEC-P4). -->
+  <message name="IDS_ORBVERSE_PASSWORD_WEAK_WARNING" desc="Warning shown in the 'Save password?' bubble when the password the user typed is easy to guess.">
+    This password is easy to guess. Change it on this site to a stronger one.
+  </message>
+  <!-- Forget this site on close (A19). -->
+  <message name="IDS_ORBVERSE_FORGET_SITE_TITLE" desc="Title of a switch in the site information bubble (lock icon): delete this site's cookies and data when its last tab is closed.">
+    Forget this site when I close it
+  </message>
+  <message name="IDS_ORBVERSE_FORGET_SITE_ON_SUBTITLE" desc="Line under the 'Forget this site when I close it' switch when it is on.">
+    Cookies and site data are deleted when its last tab closes
+  </message>
+  <message name="IDS_ORBVERSE_FORGET_SITE_OFF_SUBTITLE" desc="Line under the 'Forget this site when I close it' switch when it is off.">
+    Keeps you signed in and remembers settings
   </message>
 </grit-part>

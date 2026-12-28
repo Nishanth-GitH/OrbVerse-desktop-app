@@ -103,6 +103,31 @@ class CORE_EXPORT OrbverseFarbling {
   static void FarbleAudio(const ExecutionContext* context,
                           base::span<float> samples);
 
+  // AnalyserNode getByteFrequencyData()/getByteTimeDomainData() (8-bit).
+  // The lowest bit of every value except 0 and 255 becomes a keyed function
+  // of the other 7 bits: idempotent, at most +-1 of 255, like FarbleAudio.
+  static void FarbleAudioBytes(const ExecutionContext* context,
+                               base::span<uint8_t> values);
+
+  // WebGPU readback: bytes a page maps from a MAP_READ buffer that a
+  // copyTextureToBuffer() from an 8-bit RGBA/BGRA texture wrote (rows may
+  // be padded). A few opaque pixels get a keyed lowest bit in one colour
+  // channel, chosen from the site seed and the content with lowest bits
+  // ignored, so farbling twice gives the same bytes. Same for Standard and
+  // Strict. Buffers filled by compute shaders or other copies are never
+  // touched.
+  static void FarbleGpuReadback(const ExecutionContext* context,
+                                base::span<uint8_t> bytes);
+
+  // navigator.mediaDevices.enumerateDevices(): reorders `order` (indices
+  // into one device kind's list) with a per-site keyed shuffle, keeping the
+  // first `keep_first` entries (the system default devices) in place. No
+  // change when protection is off. `kind` separates the device kinds.
+  static void ShuffleDeviceOrder(const ExecutionContext* context,
+                                 uint32_t kind,
+                                 size_t keep_first,
+                                 base::span<uint32_t> order);
+
   // Factor for canvas measureText() results (1.0 when off).
   static double TextMetricsFactor(const ExecutionContext* context);
 
