@@ -6,7 +6,7 @@ This guide stands alone. It explains the design of Orbverse, a desktop web brows
 
 1. Read this guide.
 2. Look through `pictures/`. There is one PNG for each of the 113 screens, named as in the screen list below.
-3. Open `Orbverse.html` in a browser to click through the design. It needs no internet connection. Add a screen's file name after a `#` to open that screen, such as `Orbverse.html#Cast`. `All screens.html` links to every one.
+3. Open `Orbverse.html` in a browser to click through the design. Since 2026-12-28 it shows Orbverse 1 as built in code (see docs/DESIGN.md section 11, which overrides this guide where they differ). It needs no internet connection. Add a screen's file name after a `#` to open that screen, such as `Orbverse.html#Cast`. `All screens.html` links to every one.
 4. The logo is in `logo/`, as the owner sent it: a wordmark and an icon, in SVG, PNG and ICO.
 5. To read or change the code, use `readable-source/`. The folder `design-files/` holds the same design as separate artboards for Claude's Design canvas, the tool that it was made in. They need that tool's own script, so they stay blank if you open them alone.
 

@@ -40,3 +40,36 @@ a{color:inherit}a:hover{color:inherit}
 @keyframes bone{from{opacity:.55}}
 @media (prefers-reduced-motion:reduce){.rise,.bone{animation:none}.pic img,.hit{transition:none}.pic:hover img,button:hover>.pic img{transform:none}.bar{animation:none}.cut .tile{transition:none}.cut:hover .tile{transform:none}}
 .orbverse input::selection{background:color-mix(in srgb,var(--ink) 26%,transparent)}
+.lpin{animation:lpin .15s ease-out}
+@keyframes lpin{from{opacity:0;transform:scale(.96)}}
+@media (prefers-reduced-motion:reduce){.lpin{animation:none}}
+/* Motion, with the timings the v1 browser code uses (docs/DESIGN.md, "Prototype update 2026-12-28", Animations). */
+.hov,.ico,.ico2,.lit,.veil{transition:background-color .12s ease-out,color .12s ease-out}
+.strip .tab{overflow:hidden;transition:width .2s cubic-bezier(.4,0,.2,1),background-color .12s ease-out,color .12s ease-out,opacity .2s ease-out;animation:tabin .2s cubic-bezier(.4,0,.2,1)}
+.strip .tab[data-on=false]:hover{background:color-mix(in srgb,var(--fill) 70%,transparent)!important}
+@keyframes tabin{from{width:0;opacity:0}}
+.popin{animation:popin .15s ease-out}
+@keyframes popin{from{opacity:0;transform:translateY(-6px)}}
+.fadein{animation:fadein .15s ease-out}
+@keyframes fadein{from{opacity:0}}
+.hovin{animation:hovin .15s ease-out}
+@keyframes hovin{from{opacity:0;transform:translateY(-4px)}}
+[data-leaving=panel] .popin,[data-leaving=panel] .fadein,[data-leaving=panel] .hovin{animation:popout .12s ease-out forwards;pointer-events:none}
+@keyframes popout{to{opacity:0}}
+.ntplist{animation:listin .15s ease-out;overflow:hidden}
+@keyframes listin{from{max-height:0;opacity:0}to{max-height:240px;opacity:1}}
+[data-leaving=list] .ntplist{animation:listout .15s ease-out forwards}
+@keyframes listout{from{max-height:240px;opacity:1}to{max-height:0;opacity:0}}
+.sw{justify-content:flex-start!important}
+.sw>span{transition:transform .15s cubic-bezier(.4,0,.2,1)}
+.sw[style*="flex-end"]>span,.sw.on>span{transform:translateX(14px)}
+.sw{transition:background-color .15s ease-out}
+.bar{animation:bar2 .9s ease-out}
+@keyframes bar2{0%{transform:scaleX(0)}22%{transform:scaleX(.3)}45%{transform:scaleX(.55)}68%{transform:scaleX(.75)}90%,100%{transform:scaleX(.9)}}
+.bar-done{transform:scaleX(1);opacity:0;transition:opacity .22s ease-out,transform .2s ease-out}
+[data-dip=on] .pane{animation:dip .14s linear}
+@keyframes dip{50%{opacity:.85}}
+[data-dip=on] .strip{animation:stripin .28s ease-out}
+@keyframes stripin{0%{opacity:1}35%{opacity:0;transform:none}36%{transform:translateX(-8px)}100%{opacity:1;transform:none}}
+.segglide{position:fixed;z-index:20;pointer-events:none;background:var(--sel);transition:left .15s cubic-bezier(.4,0,.2,1),width .15s cubic-bezier(.4,0,.2,1)}
+@media (prefers-reduced-motion:reduce){.hov,.ico,.ico2,.lit,.veil,.strip .tab,.sw,.sw>span,.bar-done{transition:none}.strip .tab,.popin,.fadein,.hovin,.ntplist,.bar,.pane,.strip{animation:none!important}[data-leaving] .popin,[data-leaving] .fadein,[data-leaving] .hovin,[data-leaving] .ntplist{animation:none!important}.segglide{display:none}}

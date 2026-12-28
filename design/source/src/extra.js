@@ -78,7 +78,7 @@ Object.assign(MORE, {
   },
   extend(v) {
     const st = this.state, d = this.theme() === 'dark' ? 1 : 0, w = this.win(), c = this.cur(), id = this.at(c), s = this.site(id), real = id !== 'new', priv = st.win === 'priv';
-    const centre = this.opt('addr') === 'Centred' && !(st.app && !priv), centred = centre && !st.focus, slide = st.slide || 0;
+    const centre = this.opt('addr') === 'Centred' && !(st.app && !priv), typing = st.focus && !this.mid(), centred = centre && !typing, slide = st.slide || 0;
     const bad = ['cert', 'certdate', 'danger'].includes(s.fault);
     const icons = [v.usesLoc, !!st.camOn, !!st.blocked, !!st.keyIcon, !!st.zoomIcon].filter(Boolean).length;
     // Where the bar sits, for prompts that open under it.
@@ -86,9 +86,9 @@ Object.assign(MORE, {
     const barL = 8 + (centre ? 66 : 100) + (v.hasHome ? 34 : 0) + 8, barR = st.w - 8 - 32 - 8 - right * 40;
     const geo = { barL, barR, mid: (barL + barR) / 2 };
     Object.assign(v, {
-      reloadOut: !centre, fullMode: !centred, isPriv: v.isPriv && !centred, restFull: !st.focus && !centred, centred,
+      reloadOut: !centre, fullMode: !centred, isPriv: v.isPriv && !centred, restFull: !typing && !centred, centred,
       fieldPad: centred ? '0 5px' : '0 14px 0 6px',
-      fieldBg: st.focus ? 'var(--sel)' : centred && st.barHover ? 'color-mix(in srgb, var(--fill) 50%, var(--sel))' : 'var(--fill)',
+      fieldBg: typing ? 'var(--sel)' : centred && st.barHover ? 'color-mix(in srgb, var(--fill) 50%, var(--sel))' : 'var(--fill)',
       barIn: () => { if (!this.state.barHover) this.setState({ barHover: true }); }, barOut: () => { if (this.state.barHover) this.setState({ barHover: false }); },
       cSide: (26 + icons * 30) + 'px', cGrow: String((1 - slide) / (1 + slide)), cPathOp: String(slide), cPath: slide && real ? s.path : '',
       cText: real ? s.host.replace(/^www\./, '') : 'Search or enter address', cInk: real ? 'var(--ink)' : 'var(--dim)',

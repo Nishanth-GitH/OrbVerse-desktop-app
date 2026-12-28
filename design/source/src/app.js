@@ -1,4 +1,4 @@
-const ICONS = ['waves', 'mountain-snow', 'amphora', 'grid-2x2', 'wheat', 'radio', 'ship', 'map', 'globe', 'search', 'arrow-right', 'file', 'settings', 'history', 'download', 'bookmark', 'key-round', 'puzzle', 'flask-conical', 'printer', 'info', 'list-tree', 'cpu', 'shield', 'activity', 'badge-check', 'app-window', 'trash-2', 'film', 'tv', 'speaker', 'house', 'credit-card', 'languages', 'code', 'anchor', 'moon', 'book-open', 'sailboat', 'sparkles', 'terminal', 'lock', 'camera', 'mic', 'bell', 'clipboard', 'user', 'users', 'layers', 'check', 'folder', 'triangle-alert', 'map-pin', 'monitor', 'upload', 'external-link', 'zoom-in', 'hourglass', 'wifi-off', 'ban', 'plus', 'hat-glasses', 'panel-right', 'refresh-cw', 'leaf', 'timer', 'file-warning', 'circle-alert', 'log-in', 'shield-off', 'shield-check', 'arrow-left', 'cookie', 'eye-off', 'list-filter', 'wrench', 'orbverse'];
+const ICONS = ['waves', 'mountain-snow', 'amphora', 'grid-2x2', 'wheat', 'radio', 'ship', 'map', 'globe', 'search', 'arrow-right', 'file', 'settings', 'history', 'download', 'bookmark', 'key-round', 'puzzle', 'flask-conical', 'printer', 'info', 'list-tree', 'cpu', 'shield', 'activity', 'badge-check', 'app-window', 'trash-2', 'film', 'tv', 'speaker', 'house', 'credit-card', 'languages', 'code', 'anchor', 'moon', 'book-open', 'sailboat', 'sparkles', 'terminal', 'lock', 'camera', 'mic', 'bell', 'clipboard', 'user', 'users', 'layers', 'check', 'folder', 'triangle-alert', 'map-pin', 'monitor', 'upload', 'external-link', 'zoom-in', 'hourglass', 'wifi-off', 'ban', 'plus', 'hat-glasses', 'panel-right', 'refresh-cw', 'leaf', 'timer', 'file-warning', 'circle-alert', 'log-in', 'shield-off', 'shield-check', 'arrow-left', 'cookie', 'eye-off', 'list-filter', 'wrench', 'sparkle', 'clock', 'log-out', 'gauge', 'orbverse'];
 const NEW = { icon: 'orbverse', host: '', path: '', title: 'New tab', kind: 'new', bg: ['var(--base)', 'var(--base)'], ink: ['var(--ink)', 'var(--ink)'] };
 const KINDS = ['results', 'article', 'photo', 'shop', 'plain', 'note', 'search', 'missing', 'video', 'pdf', 'source', 'new'];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -57,7 +57,7 @@ class Component extends DCLogic {
     if (id[0] === 'o') {
       const own = Object.assign({}, base, { bg: NEW.bg, ink: NEW.ink, kind: 'kit', own: true }), bits = q.split('/');
       const p = bits[0] === 'settings' ? { icon: 'settings', title: 'Settings' } : bits[0] === 'pages' ? { icon: 'list-tree', title: 'Internal pages' } : PAGES[bits[0]] || { icon: 'orbverse', title: bits[0] };
-      return Object.assign(own, { icon: p.icon, title: p.title, host: 'orbverse://' + bits[0], path: bits[1] ? '/' + bits[1] : '' });
+      return Object.assign(own, { icon: p.icon, title: p.title, host: 'chrome://' + bits[0], path: bits[1] ? '/' + bits[1] : '' });
     }
     if (id[0] === 'd') return Object.assign(base, { bg: NEW.bg, ink: NEW.ink, icon: 'file', host: q, path: '', title: q, kind: 'pdf', own: true });
     if (id[0] === 'v') return Object.assign(base, { bg: NEW.bg, ink: NEW.ink, icon: 'code', host: 'view-source:' + SITES[q].host, path: SITES[q].path, title: 'Source of ' + SITES[q].host, kind: 'source', own: true, of: q });
@@ -224,7 +224,7 @@ class Component extends DCLogic {
     if (r.icon) base.ic = icon(r.icon);
     if (r.more) Object.assign(base, { hasMore: true, moreLabel: 'Details, ' + r.t, more: () => this.visit(r.more) });
     if (k === 'field') return Object.assign(base, { isField: true, tone: 'var(--dim)', v: this.state.form[r.key] || '', ph: r.ph || '', type: (e) => this.setState({ form: Object.assign({}, this.state.form, { [r.key]: e.target.value }) }) });
-    if (k === 'tint') { const d = this.theme() === 'dark' ? 1 : 0; return Object.assign(base, { isTint: true, dots: Object.keys(HUES).map((h) => { const on = this.opt('tint') === h; return { name: h === 'Gray' ? 'None' : h, hex: HUES[h][d], on: on ? 'true' : 'false', ring: on ? 'var(--sel)' : 'transparent', run: () => this.write('tint', h) }; }) }); }
+    if (k === 'tint') { const d = this.theme() === 'dark' ? 1 : 0; return Object.assign(base, { isTint: true, dots: Object.keys(HUES).map((h) => { const on = this.opt('tint') === h; return { name: h === 'Gray' ? 'Grey' : h, hex: HUES[h][d], on: on ? 'true' : 'false', ring: on ? 'var(--sel)' : 'transparent', run: () => this.write('tint', h) }; }) }); }
     if (k === 'toggle') return Object.assign(base, { isToggle: true, on: on ? 'true' : 'false', track: on ? 'var(--ink)' : 'var(--off)', knob: on ? 'var(--base)' : 'var(--pop)', knobAt: on ? 'flex-end' : 'flex-start', run: () => this.write(r.key, !on) });
     if (k === 'pick') { const v = this.read(r.key) === undefined ? r.opts[0] : this.read(r.key); return Object.assign(base, { isPick: true, opts: r.opts.map((o) => this.seg(o, o === v, () => this.write(r.key, o))) }); }
     if (k === 'go') return Object.assign(base, { isGo: true, run: () => this.act(r.to) });
@@ -247,7 +247,7 @@ class Component extends DCLogic {
       nav = NAV.map((k) => { const on = !ql && (k === at || UNDER[at] === k); return { name: SETTINGS[k][0], on: on ? 'true' : 'false', ink: on ? 'var(--ink)' : 'var(--dim)', weight: on ? '500' : '400', run: () => this.visit('settings/' + k) }; });
     } else if (name === 'pages') {
       p = { title: 'Internal pages', find: 'Search pages' };
-      sections = [S('For everyday use', ['settings', 'history', 'downloads', 'bookmarks', 'extensions', 'passwords', 'apps', 'clear', 'print', 'welcome', 'tasks', 'certificates', 'policy', 'flags', 'version', 'gpu'].map((k) => G('orbverse://' + k, '', k, (PAGES[k] || { title: 'Settings' }).title))), S('For fixing and testing', SHARED.map((s) => G('orbverse://' + s[0], '', s[0], s[1])))];
+      sections = [S('For everyday use', ['settings', 'history', 'downloads', 'bookmarks', 'extensions', 'passwords', 'apps', 'clear', 'print', 'welcome', 'tasks', 'certificates', 'policy', 'flags', 'version', 'gpu'].map((k) => G('chrome://' + k, '', k, (PAGES[k] || { title: 'Settings' }).title))), S('For fixing and testing', SHARED.map((s) => G('orbverse://' + s[0], '', s[0], s[1])))];
     } else if (PAGES[name]) {
       p = PAGES[name]; sections = p.sections || [];
       if (name === 'extensions' && bits[1]) { p = Object.assign({}, p, EXTS[bits[1]] ? extPage(bits[1]) : EXTKEYS); sections = p.sections; }
@@ -257,7 +257,7 @@ class Component extends DCLogic {
     } else {
       const s = SHARED.find((x) => x[0] === name);
       p = { title: name, mono: true, acts: s ? [['Copy']] : [] };
-      sections = [S('', s ? [V('Shows', s[1]), V('[NAME]', '[VALUE]'), V('[NAME]', '[VALUE]')] : [V('Page', 'Not found')], s ? 'Uses the shared layout, like orbverse://version and orbverse://gpu.' : '')];
+      sections = [S('', s ? [V('Shows', s[1]), V('[NAME]', '[VALUE]'), V('[NAME]', '[VALUE]')] : [V('Page', 'Not found')], s ? 'Uses the shared layout, like chrome://version and chrome://gpu.' : '')];
     }
     sections = sections.map((s) => ({ h: s.h, d: ql ? '' : s.d || '', rows: s.rows.filter((r) => r.kind === 'cols' || hit(r)).map((r, i) => Object.assign(this.row(s.cols ? Object.assign({ head: i === 0 }, r) : r), p.mono ? { face: 'Geist Mono, monospace' } : {})) })).filter((s) => s.rows.length);
     const thin = w < 760;
