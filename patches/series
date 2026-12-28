@@ -5,6 +5,8 @@
 orbverse/branding/0001-branding-file.patch
 orbverse/branding/0002-product-name-strings.patch
 orbverse/branding/0003-install-modes-names.patch
+# orbverse/install (docs/PACKAGING.md)
+orbverse/install/0001-msix-package-app-user-model-id.patch
 orbverse/theme/0001-color-mixer.patch
 orbverse/ui/0001-layout-metrics.patch
 orbverse/ui/0002-pill-tabs.patch

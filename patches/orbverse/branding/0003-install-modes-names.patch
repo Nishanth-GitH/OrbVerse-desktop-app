@@ -1,5 +1,16 @@
-Install as Orbverse: own install/user-data directory, app name/id and ProgIDs.
-GUIDs/CLSIDs are unchanged for now (planned for M1).
+Install as Orbverse: own install/user-data directory, app name/id, ProgIDs
+and its own GUIDs/CLSIDs, so it never collides with Chromium or Google Chrome.
+
+* kProductPathName, base app name/id (AppUserModelID), ProgID prefixes.
+* New Active Setup GUID, toast activator CLSID, elevator CLSID, tracing
+  service CLSID and sandbox AppContainer SID prefix (docs/PACKAGING.md).
+* Interface IIDs (IElevator2Chromium, ISystemTraceSessionChromium) are kept:
+  they are declared in the IDL files and only registered by system-level
+  installs.
+* supports_system_level = false (as Chrome SxS): Orbverse is per-user only,
+  and an MSIX install under C:\Program Files\WindowsApps would otherwise be
+  detected as system-level (PathIsInProgramFiles).
+* No direct-launch URL scheme ("chromium:" is Chromium's).
 
 --- a/chrome/install_static/chromium_install_modes.h
 +++ b/chrome/install_static/chromium_install_modes.h
@@ -12,7 +23,7 @@ GUIDs/CLSIDs are unchanged for now (planned for M1).
  
  // The brand-specific safe browsing client name.
  inline constexpr char kSafeBrowsingName[] = "chromium";
-@@ -54,15 +54,15 @@
+@@ -54,28 +54,38 @@
          .logo_suffix = L"",  // No logo suffix for the primary install mode.
          .app_guid =
              L"",  // Empty app_guid since no integration with Google Update.
@@ -24,13 +35,93 @@ GUIDs/CLSIDs are unchanged for now (planned for M1).
 +        .browser_prog_id_prefix = L"OrbverseHTM",  // Browser ProgID prefix.
          .browser_prog_id_description =
 -            L"Chromium HTML Document",  // Browser ProgID description.
-+            L"Orbverse HTML Document",  // Browser ProgID description.
-         .direct_launch_url_scheme = "chromium",
+-        .direct_launch_url_scheme = "chromium",
 -        .pdf_prog_id_prefix = L"ChromiumPDF",  // PDF ProgID prefix.
++            L"Orbverse HTML Document",  // Browser ProgID description.
++        // Orbverse: no direct-launch scheme. "chromium:" belongs to Chromium
++        // and orbverse:// is reserved for internal pages (docs/PLAN.md D1);
++        // an empty value skips the registration (shell_util.cc).
++        .direct_launch_url_scheme = "",
 +        .pdf_prog_id_prefix = L"OrbversePDF",  // PDF ProgID prefix.
          .pdf_prog_id_description =
 -            L"Chromium PDF Document",  // PDF ProgID description.
 +            L"Orbverse PDF Document",  // PDF ProgID description.
++        // Orbverse identifiers below are its own, generated for Orbverse so it
++        // never collides with Chromium or Google Chrome (docs/PACKAGING.md).
          .active_setup_guid =
-             L"{7D2B3E1D-D096-4594-9D8F-A6667F12E0AC}",  // Active Setup
+-            L"{7D2B3E1D-D096-4594-9D8F-A6667F12E0AC}",  // Active Setup
++            L"{92E231FF-1DEA-4B8C-8C8F-0B572DE9A4F9}",  // Active Setup
                                                          // GUID.
+-        .toast_activator_clsid = {0x635EFA6F,
+-                                  0x08D6,
+-                                  0x4EC9,
+-                                  {0xBD, 0x14, 0x8A, 0x0F, 0xDE, 0x97, 0x51,
+-                                   0x59}},  // Toast Activator CLSID.
+-        .elevator_clsid = {0xD133B120,
+-                           0x6DB4,
+-                           0x4D6B,
+-                           {0x8B, 0xFE, 0x83, 0xBF, 0x8C, 0xA1, 0xB1,
+-                            0xB0}},  // Elevator CLSID.
++        // {9FD83E14-8E3C-4D5B-8811-09E44239134C}
++        .toast_activator_clsid = {0x9FD83E14,
++                                  0x8E3C,
++                                  0x4D5B,
++                                  {0x88, 0x11, 0x09, 0xE4, 0x42, 0x39, 0x13,
++                                   0x4C}},  // Toast Activator CLSID.
++        // {469245E9-8EDA-4D41-BC73-5328DF205E0A}
++        .elevator_clsid = {0x469245E9,
++                           0x8EDA,
++                           0x4D41,
++                           {0xBC, 0x73, 0x53, 0x28, 0xDF, 0x20, 0x5E,
++                            0x0A}},  // Elevator CLSID.
++        // Interface IIDs stay Chromium's: they name interfaces declared in
++        // elevation_service_idl.idl and tracing_service_idl.idl, and are only
++        // registered by system-level installs, which Orbverse does not support.
+         .elevator_iid = {0xbb19a0e5,
+                          0xc6,
+                          0x4966,
+@@ -83,11 +93,12 @@
+                           0x3a}},  // IElevator IID and TypeLib
+         // {BB19A0E5-00C6-4966-94B2-5AFEC6FED93A}.
+         .old_elevator_iids = {},
+-        .tracing_service_clsid = {0x83f69367,
+-                                  0x442d,
+-                                  0x447f,
+-                                  {0x8b, 0xcc, 0x0e, 0x3f, 0x97, 0xbe, 0x9c,
+-                                   0xf2}},  // SystemTraceSession CLSID.
++        // {735A3E39-601D-4C1A-A208-7AF6D0B8DB58}
++        .tracing_service_clsid = {0x735A3E39,
++                                  0x601D,
++                                  0x4C1A,
++                                  {0xA2, 0x08, 0x7A, 0xF6, 0xD0, 0xB8, 0xDB,
++                                   0x58}},  // SystemTraceSession CLSID.
+         .tracing_service_iid = {0xe0b03e2d,
+                                 0x7682,
+                                 0x4d83,
+@@ -98,7 +109,12 @@
+         .default_channel_name =
+             L"",  // Empty default channel name since no update integration.
+         .channel_strategy = ChannelStrategy::UNSUPPORTED,
+-        .supports_system_level = true,  // Supports system-level installs.
++        // Orbverse is per-user only (installer and MSIX). Without this, an
++        // MSIX install under C:\Program Files\WindowsApps would be detected
++        // as system-level (PathIsInProgramFiles) and look for HKLM state and
++        // the elevation service, which Orbverse never installs.
++        .supports_system_level =
++            false,  // Does not support system-level installs.
+         .supports_set_as_default_browser =
+             true,  // Supports in-product set as default browser UX.
+         .app_icon_resource_index =
+@@ -109,9 +125,9 @@
+         .pdf_doc_icon_resource_index =
+             icon_resources::kPDFDocIndex,  // PDF doc icon resource index.
+         .sandbox_sid_prefix =
+-            L"S-1-15-2-3251537155-1984446955-2931258699-841473695-"
+-            L"1938553385-"
+-            L"924012148-",  // App container sid prefix for sandbox.
++            L"S-1-15-2-2292042227-287551425-2842847180-4196532120-"
++            L"905619550-"
++            L"2684722984-",  // App container sid prefix for sandbox.
+     },
+ });
+ 

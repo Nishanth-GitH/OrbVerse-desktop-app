@@ -1,0 +1,65 @@
+MSIX: use the package's AppUserModelID when running with package identity.
+
+Inside an MSIX package (Microsoft Store install) Windows assigns the
+AppUserModelID "<PackageFamilyName>!Orbverse". Chromium sets its own explicit
+AUMID ("Orbverse" plus a per-user suffix) on the process and every window,
+so windows would not group with the Start menu tile or taskbar pin, and
+toasts would be sent for an AUMID the package does not own.
+ShellUtil::GetBrowserModelId() now returns the package AUMID when
+GetCurrentApplicationUserModelId() succeeds. Without package identity
+(mini_installer, portable zip) it returns APPMODEL_ERROR_NO_APPLICATION and
+nothing changes. See docs/PACKAGING.md.
+
+--- a/chrome/installer/util/shell_util.cc
++++ b/chrome/installer/util/shell_util.cc
+@@ -13,6 +13,7 @@
+ 
+ #include <shobjidl.h>
+ 
++#include <appmodel.h>
+ #include <shellapi.h>
+ #include <shlobj.h>
+ #include <wrl/client.h>
+@@ -81,6 +82,29 @@
+ 
+ namespace {
+ 
++// Orbverse: when chrome.exe runs from an MSIX package (Microsoft Store
++// install), Windows gives the package its own AppUserModelID
++// ("<PackageFamilyName>!<AppId>"). Windows, taskbar pins, jump lists and
++// toasts must use it, or they do not match the package's Start menu tile.
++// Returns an empty string when the process has no package identity (the
++// mini_installer and portable builds), so their behaviour is unchanged.
++std::wstring GetPackageAppUserModelId() {
++  UINT32 length = 0;
++  if (::GetCurrentApplicationUserModelId(&length, nullptr) !=
++          ERROR_INSUFFICIENT_BUFFER ||
++      length == 0) {
++    return std::wstring();
++  }
++  std::wstring app_id(length, L'\0');
++  if (::GetCurrentApplicationUserModelId(&length, app_id.data()) !=
++          ERROR_SUCCESS ||
++      length == 0) {
++    return std::wstring();
++  }
++  app_id.resize(length - 1);  // `length` counts the terminating null.
++  return app_id;
++}
++
+ // An enum used to tell QuickIsChromeRegistered() which level of registration
+ // the caller wants to confirm.
+ enum RegistrationConfirmationLevel {
+@@ -1782,6 +1806,12 @@
+ }
+ 
+ std::wstring ShellUtil::GetBrowserModelId(bool is_per_user_install) {
++  // Orbverse: inside an MSIX package, use the package's AppUserModelID as is
++  // (it may be longer than kMaxAppModelIdLength; Windows allows 130 chars).
++  if (std::wstring package_app_id = GetPackageAppUserModelId();
++      !package_app_id.empty()) {
++    return package_app_id;
++  }
+   std::wstring app_id(install_static::GetBaseAppId());
+   std::wstring suffix;
+ 
