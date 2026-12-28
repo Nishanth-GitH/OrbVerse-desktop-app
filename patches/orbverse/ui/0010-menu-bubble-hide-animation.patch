@@ -1,0 +1,146 @@
+Orbverse motion: menus and bubbles fade out when they close.
+
+docs/DESIGN.md 1.4 (motion nearly absent, none under reduced motion) and the
+round 2 "Not done" list: ui/0007 fades menus and bubbles in; closing was
+instant. Both now fade out in 120 ms.
+
+How: the widget's content window gets the aura FADE visibility animation for
+the hide transition only (wm::SetWindowVisibilityAnimation*), set right after
+the widget is created (MenuHost::InitMenuHost(), BubbleDialogDelegate::
+CreateBubbleInternal()). On Windows, DesktopWindowTreeHostWin::Close() hides
+the content window and destroys the HWND only once that hide animation ends,
+so Widget::Close() already waits. Menus used to Hide() the whole HWND before
+Close(); MenuHost::DestroyMenuHost() now skips that Hide() when it will fade,
+leaving it to Close(). Widget::Hide() (e.g. the tab hover card) stays
+instant. Under reduced motion (gfx::Animation::ShouldRenderRichAnimation()
+false) the transition is ANIMATE_NONE.
+
+--- a/ui/views/bubble/bubble_dialog_delegate_view.cc
++++ b/ui/views/bubble/bubble_dialog_delegate_view.cc
+@@ -78,6 +78,7 @@
+ #else
+ #include "ui/aura/window.h"
+ #include "ui/aura/window_observer.h"
++#include "ui/wm/core/window_animations.h"
+ #endif
+ 
+ #if BUILDFLAG(IS_OZONE)
+@@ -248,6 +249,28 @@
+       .SetTransform(layer, gfx::Transform(), gfx::Tween::EASE_OUT);
+ }
+ 
++// Orbverse: menus and bubbles fade out in 120 ms when they close (docs/
++// DESIGN.md 1.4). This is the aura hide animation of the widget's content
++// window, which DesktopWindowTreeHostWin::Close() already waits for before
++// destroying the HWND; only the hide transition is used (the show animation
++// is OrbverseAnimateShow()). Under reduced motion nothing animates.
++void OrbverseSetUpFadeOut(Widget* widget) {
++#if defined(USE_AURA)
++  aura::Window* window = widget ? widget->GetNativeWindow() : nullptr;
++  if (!window) {
++    return;
++  }
++  if (!gfx::Animation::ShouldRenderRichAnimation()) {
++    wm::SetWindowVisibilityAnimationTransition(window, wm::ANIMATE_NONE);
++    return;
++  }
++  wm::SetWindowVisibilityAnimationType(
++      window, wm::WINDOW_VISIBILITY_ANIMATION_TYPE_FADE);
++  wm::SetWindowVisibilityAnimationTransition(window, wm::ANIMATE_HIDE);
++  wm::SetWindowVisibilityAnimationDuration(window, base::Milliseconds(120));
++#endif
++}
++
+ }  // namespace
+ 
+ class BubbleDialogDelegate::AnchorViewObserver : public ViewObserver {
+@@ -588,6 +611,7 @@
+   }
+ 
+   Widget* const bubble_widget = CreateBubbleWidget(delegate, ownership);
++  OrbverseSetUpFadeOut(bubble_widget);
+ 
+   delegate->SizeToContents();
+   delegate->bubble_widget_observer_ =
+--- a/ui/views/controls/menu/menu_host.cc
++++ b/ui/views/controls/menu/menu_host.cc
+@@ -46,6 +46,7 @@
+ #if defined(USE_AURA)
+ #include "ui/aura/client/aura_constants.h"
+ #include "ui/aura/window.h"
++#include "ui/wm/core/window_animations.h"
+ #endif
+ 
+ #if BUILDFLAG(IS_OZONE)
+@@ -77,6 +78,28 @@
+       .SetTransform(layer, gfx::Transform(), gfx::Tween::EASE_OUT);
+ }
+ 
++// Orbverse: menus and bubbles fade out in 120 ms when they close (docs/
++// DESIGN.md 1.4). This is the aura hide animation of the widget's content
++// window, which DesktopWindowTreeHostWin::Close() already waits for before
++// destroying the HWND; only the hide transition is used (the show animation
++// is OrbverseAnimateShow()). Under reduced motion nothing animates.
++void OrbverseSetUpFadeOut(Widget* widget) {
++#if defined(USE_AURA)
++  aura::Window* window = widget ? widget->GetNativeWindow() : nullptr;
++  if (!window) {
++    return;
++  }
++  if (!gfx::Animation::ShouldRenderRichAnimation()) {
++    wm::SetWindowVisibilityAnimationTransition(window, wm::ANIMATE_NONE);
++    return;
++  }
++  wm::SetWindowVisibilityAnimationType(
++      window, wm::WINDOW_VISIBILITY_ANIMATION_TYPE_FADE);
++  wm::SetWindowVisibilityAnimationTransition(window, wm::ANIMATE_HIDE);
++  wm::SetWindowVisibilityAnimationDuration(window, base::Milliseconds(120));
++#endif
++}
++
+ }  // namespace
+ 
+ namespace internal {
+@@ -221,6 +244,7 @@
+   }
+ 
+   Init(std::move(params));
++  OrbverseSetUpFadeOut(this);
+   std::optional<std::string> show_menu_host_duration_histogram =
+       menu_controller->TakeShowMenuHostDurationHistogram();
+   CHECK(!menu_controller->TakeShowMenuHostDurationHistogram().has_value());
+@@ -336,7 +360,11 @@
+   }
+   ignore_capture_lost_ = true;
+   ReleaseMenuHostCapture();
+-  Hide();
++  // Orbverse: a menu that is being closed stays on screen while its content
++  // window fades out (OrbverseSetUpFadeOut()); Close() hides it.
++  if (!orbverse_fade_out_) {
++    Hide();
++  }
+   ignore_capture_lost_ = false;
+ }
+ 
+@@ -354,6 +382,9 @@
+     menu_controller->DeferWidgetDestruction(GetWeakPtr());
+   }
+ 
++  // Orbverse: let Close() run the fade-out instead of hiding at once.
++  orbverse_fade_out_ = !defer_destruction && IsVisible() &&
++                       gfx::Animation::ShouldRenderRichAnimation();
+   HideMenuHost();
+   submenu_ = nullptr;
+ #if defined(USE_AURA)
+--- a/ui/views/controls/menu/menu_host.h
++++ b/ui/views/controls/menu/menu_host.h
+@@ -157,6 +157,9 @@
+   // If true and capture is lost we don't notify the delegate.
+   bool ignore_capture_lost_ = false;
+ 
++  // Orbverse: DestroyMenuHost() leaves hiding to Close() so the menu fades out.
++  bool orbverse_fade_out_ = false;
++
+ #if defined(USE_AURA)
+   // Handles raw touch events at the moment.
+   std::unique_ptr<internal::PreMenuEventDispatchHandler> pre_dispatch_handler_;

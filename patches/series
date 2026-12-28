@@ -15,6 +15,9 @@ orbverse/ui/0006-private-wording.patch
 orbverse/ui/0007-menu-bubble-show-animation.patch
 orbverse/ui/0008-js-dialog-card.patch
 orbverse/ui/0009-tab-strip-icons.patch
+orbverse/ui/0010-menu-bubble-hide-animation.patch
+orbverse/ui/0011-js-dialog-scrim-position.patch
+orbverse/ui/0012-window-tint.patch
 orbverse/omnibox/0001-centred-address-bar.patch
 orbverse/omnibox/0002-lock-icon.patch
 orbverse/omnibox/0003-icons-private-mark.patch
