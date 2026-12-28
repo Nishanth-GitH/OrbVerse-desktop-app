@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+  Template for the Orbverse MSIX package (Microsoft Store). Rendered by
+  packaging/msix/build_msix.py, which replaces the markers
+  written as @ + KEY + @ (for example the Identity values) at build time.
+  See docs/PACKAGING.md for every value and why it is here.
+-->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap3 desktop com rescap">
+
+  <!-- Name and Publisher come from Partner Center (Product identity page).
+       Version: see msix_version() in build_msix.py; the 4th part must be 0. -->
+  <Identity
+    Name="@IDENTITY_NAME@"
+    Publisher="@PUBLISHER@"
+    Version="@VERSION@"
+    ProcessorArchitecture="@ARCH@" />
+
+  <Properties>
+    <DisplayName>Orbverse</DisplayName>
+    <PublisherDisplayName>@PUBLISHER_DISPLAY_NAME@</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+    <Description>Orbverse web browser</Description>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="en-GB" />
+  </Resources>
+
+  <Applications>
+    <Application Id="Orbverse" Executable="@APP_DIR@\chrome.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="Orbverse"
+        Description="Orbverse web browser"
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png">
+        <uap:DefaultTile
+          ShortName="Orbverse"
+          Wide310x150Logo="Assets\Wide310x150Logo.png"
+          Square71x71Logo="Assets\SmallTile.png"
+          Square310x310Logo="Assets\LargeTile.png">
+          <uap:ShowNameOnTiles>
+            <uap:ShowOn Tile="square150x150Logo" />
+            <uap:ShowOn Tile="wide310x150Logo" />
+            <uap:ShowOn Tile="square310x310Logo" />
+          </uap:ShowNameOnTiles>
+        </uap:DefaultTile>
+      </uap:VisualElements>
+
+      <Extensions>
+        <!-- "orbverse" typed in Run / a terminal starts the browser. -->
+        <uap3:Extension Category="windows.appExecutionAlias" Executable="@APP_DIR@\chrome.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap3:AppExecutionAlias>
+            <desktop:ExecutionAlias Alias="orbverse.exe" />
+          </uap3:AppExecutionAlias>
+        </uap3:Extension>
+
+        <!-- Default-browser registration. Windows lists Orbverse under
+             Settings > Apps > Default apps from these declarations; the
+             installer's registry ProgIDs are not used in MSIX.
+             The "single-argument" switch makes Chromium treat the rest of the
+             command line as one URL or path, never as switches (as in
+             Chromium's own shell-open command). -->
+        <uap3:Extension Category="windows.protocol">
+          <uap3:Protocol Name="http" Parameters="--single-argument %1">
+            <uap:DisplayName>Orbverse HTML Document</uap:DisplayName>
+          </uap3:Protocol>
+        </uap3:Extension>
+        <uap3:Extension Category="windows.protocol">
+          <uap3:Protocol Name="https" Parameters="--single-argument %1">
+            <uap:DisplayName>Orbverse HTML Document</uap:DisplayName>
+          </uap3:Protocol>
+        </uap3:Extension>
+        <uap3:Extension Category="windows.fileTypeAssociation">
+          <uap3:FileTypeAssociation Name="orbversehtml" Parameters="--single-argument %1">
+            <uap:DisplayName>Orbverse HTML Document</uap:DisplayName>
+            <uap:Logo>Assets\Square44x44Logo.png</uap:Logo>
+            <uap:SupportedFileTypes>
+              <uap:FileType>.htm</uap:FileType>
+              <uap:FileType>.html</uap:FileType>
+            </uap:SupportedFileTypes>
+          </uap3:FileTypeAssociation>
+        </uap3:Extension>
+        <uap3:Extension Category="windows.fileTypeAssociation">
+          <uap3:FileTypeAssociation Name="orbversepdf" Parameters="--single-argument %1">
+            <uap:DisplayName>Orbverse PDF Document</uap:DisplayName>
+            <uap:Logo>Assets\Square44x44Logo.png</uap:Logo>
+            <uap:SupportedFileTypes>
+              <uap:FileType ContentType="application/pdf">.pdf</uap:FileType>
+            </uap:SupportedFileTypes>
+          </uap3:FileTypeAssociation>
+        </uap3:Extension>
+
+        <!-- Toast activation: the installer registers notification_helper.exe
+             as a COM local server under the toast activator CLSID; in MSIX the
+             manifest does it. The CLSID must equal toast_activator_clsid in
+             patches/orbverse/branding/0003-install-modes-names.patch
+             (checked by scripts/test_packaging.py). -->
+        <com:Extension Category="windows.comServer">
+          <com:ComServer>
+            <com:ExeServer Executable="@APP_DIR@\notification_helper.exe" DisplayName="Orbverse Notification Helper">
+              <com:Class Id="@TOAST_CLSID@" DisplayName="Orbverse Toast Activator" />
+            </com:ExeServer>
+          </com:ComServer>
+        </com:Extension>
+        <desktop:Extension Category="windows.toastNotificationActivation">
+          <desktop:ToastNotificationActivation ToastActivatorCLSID="@TOAST_CLSID@" />
+        </desktop:Extension>
+
+        <!-- No windows.startupTask: Orbverse does not start with Windows. -->
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <Capability Name="internetClient" />
+    <!-- Restricted: a desktop (Win32) browser must run as full trust.
+         Justification text for Partner Center: docs/PACKAGING.md. -->
+    <rescap:Capability Name="runFullTrust" />
+    <!-- Sites ask for these through Chromium's own permission prompts; the
+         declarations make Orbverse appear in Windows privacy settings. -->
+    <DeviceCapability Name="microphone" />
+    <DeviceCapability Name="webcam" />
+    <DeviceCapability Name="location" />
+  </Capabilities>
+</Package>

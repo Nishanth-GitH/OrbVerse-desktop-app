@@ -9,3 +9,5 @@ series text eol=lf
 # New Chromium files are copied byte for byte (vendored crates carry
 # checksums, and patches may edit these files): never convert line endings.
 src-overlay/** -text
+# Windows batch files: package.py writes them with CRLF in the zip anyway.
+*.cmd text eol=crlf
