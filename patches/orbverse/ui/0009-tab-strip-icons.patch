@@ -1,0 +1,133 @@
+Orbverse tab strip icons: Lucide plus and x, globe for sites with no icon.
+
+design/DESIGN-GUIDE.md (Icons) and design/pictures/Main.png, SeveralTabs.png,
+TabMenu.png: the new-tab button is Lucide `plus` (16 px), the tab close
+button Lucide `x` at 14 px, and a site with no icon shows Lucide `globe` in
+`dim`. The icons are the vector icons added by ui/0004.
+
+The default favicon of a tab comes from TabUIHelper::GetDefaultFavicon();
+it is now a vector icon model (tab foreground colour) in place of the
+rasterised IDR_DEFAULT_FAVICON. Other surfaces (bookmarks, history WebUI)
+keep Chromium's default favicon.
+
+--- a/chrome/browser/ui/BUILD.gn
++++ b/chrome/browser/ui/BUILD.gn
+@@ -254,6 +254,7 @@
+       "//components/favicon_base",
+       "//components/security_interstitials/content:security_interstitial_page",
+       "//components/tabs:public",
++      "//components/vector_icons",
+       "//content/public/common",
+       "//ui/base",
+       "//ui/gfx",
+--- a/chrome/browser/ui/tab_ui_helper.cc
++++ b/chrome/browser/ui/tab_ui_helper.cc
+@@ -39,12 +39,14 @@
+ #include "components/security_interstitials/content/security_interstitial_tab_helper.h"
+ #include "components/tabs/public/tab_interface.h"
+ #include "components/tabs/public/tab_network_state.h"
++#include "components/vector_icons/vector_icons.h"
+ #include "content/public/browser/navigation_controller.h"
+ #include "content/public/browser/navigation_entry.h"
+ #include "content/public/browser/web_contents.h"
+ #include "content/public/common/url_constants.h"
+ #include "ui/base/l10n/l10n_util.h"
+ #include "ui/base/models/image_model.h"
++#include "ui/gfx/favicon_size.h"
+ #include "ui/gfx/image/image_skia.h"
+ #include "ui/resources/grit/ui_resources.h"
+ #include "url/gurl.h"
+@@ -55,7 +57,7 @@
+ // from the tab's active state and the window's active state. Bound into the
+ // favicon model and queried at raster time, so the globe's light/dark variant
+ // tracks both. crbug.com/544891511
+-ui::ColorId GetDefaultFaviconBackgroundColorId(
++[[maybe_unused]] ui::ColorId GetDefaultFaviconBackgroundColorId(
+     base::WeakPtr<tabs::TabInterface> tab) {
+   if (!tab) {
+     return kColorTabBackgroundActiveFrameActive;
+@@ -452,9 +454,12 @@
+   // never compare equal. The bound resolver still re-runs at raster time, so
+   // the variant continues to track the tab's and window's active state.
+   if (default_favicon_model_.IsEmpty()) {
+-    default_favicon_model_ =
+-        favicon::GetDefaultFaviconModel(base::BindRepeating(
+-            &GetDefaultFaviconBackgroundColorId, tab().GetWeakPtr()));
++    // Orbverse: a site with no icon shows the Lucide `globe` in `dim`
++    // (design/DESIGN-GUIDE.md, Icons). A vector icon model also compares
++    // equal by value; the tab-background resolver above is no longer used.
++    default_favicon_model_ = ui::ImageModel::FromVectorIcon(
++        vector_icons::kOrbverseGlobeIcon,
++        kColorTabForegroundInactiveFrameActive, gfx::kFaviconSize);
+   }
+   return default_favicon_model_;
+ }
+--- a/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc
++++ b/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc
+@@ -228,10 +228,9 @@
+         std::make_unique<NewTabButton>(
+             base::BindRepeating(&TabStrip::NewTabButtonPressed,
+                                 base::Unretained(tab_strip_)),
+-            features::IsRoundedIconsEnabled()
+-                ? vector_icons::kAddWeight500CustomIcon
+-                : vector_icons::kAddOldIcon,
+-            Edge::kNone, Edge::kNone, browser);
++            // Orbverse: Lucide `plus` (design/DESIGN-GUIDE.md, Icons).
++            vector_icons::kOrbversePlusIcon, Edge::kNone, Edge::kNone,
++            browser);
+ 
+     new_tab_button_ = AddChildView(std::move(tab_strip_control_button));
+ 
+--- a/chrome/browser/ui/views/tabs/tab/BUILD.gn
++++ b/chrome/browser/ui/views/tabs/tab/BUILD.gn
+@@ -76,6 +76,7 @@
+     "//chrome/browser/ui/window_metadata",
+     "//chrome/common",
+     "//components/feature_engagement/public",
++    "//components/vector_icons",
+     "//content/public/browser",
+     "//ui/base",
+     "//ui/views",
+--- a/chrome/browser/ui/views/tabs/tab/tab_close_button.cc
++++ b/chrome/browser/ui/views/tabs/tab/tab_close_button.cc
+@@ -11,6 +11,7 @@
+ #include "chrome/browser/ui/views/tabs/tab.h"
+ #include "chrome/browser/ui/views/tabs/tab_slot_controller.h"
+ #include "components/strings/grit/components_strings.h"
++#include "components/vector_icons/vector_icons.h"
+ #include "ui/base/l10n/l10n_util.h"
+ #include "ui/base/metadata/metadata_impl_macros.h"
+ #include "ui/base/ui_base_features.h"
+@@ -206,22 +207,23 @@
+   return true;
+ }
+ void TabCloseButton::UpdateIcon() {
+-  const auto& icon = features::IsRoundedIconsEnabled()
+-                         ? kCloseWeight500CustomIcon
+-                         : kCloseTabChromeRefreshOldIcon;
++  // Orbverse: Lucide `x`, 14 px on close buttons (design/DESIGN-GUIDE.md,
++  // Icons; Main.png). Touch UI keeps Chromium's larger size.
++  const auto& icon = vector_icons::kOrbverseXIcon;
++  const int icon_size =
++      GetLayoutConstant(LayoutConstant::kTabCloseButtonSize) > 16
++          ? GetLayoutConstant(LayoutConstant::kTabCloseButtonSize)
++          : 14;
+ 
+   SetImageModel(views::Button::STATE_NORMAL,
+                 ui::ImageModel::FromVectorIcon(
+-                    icon, colors_.foreground_color,
+-                    GetLayoutConstant(LayoutConstant::kTabCloseButtonSize)));
++                    icon, colors_.foreground_color, icon_size));
+   SetImageModel(views::Button::STATE_HOVERED,
+                 ui::ImageModel::FromVectorIcon(
+-                    icon, colors_.foreground_color,
+-                    GetLayoutConstant(LayoutConstant::kTabCloseButtonSize)));
++                    icon, colors_.foreground_color, icon_size));
+   SetImageModel(views::Button::STATE_PRESSED,
+                 ui::ImageModel::FromVectorIcon(
+-                    icon, colors_.foreground_color,
+-                    GetLayoutConstant(LayoutConstant::kTabCloseButtonSize)));
++                    icon, colors_.foreground_color, icon_size));
+ }
+ 
+ BEGIN_METADATA(TabCloseButton)

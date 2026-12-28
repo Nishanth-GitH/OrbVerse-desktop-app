@@ -14,11 +14,14 @@ orbverse/ui/0005-app-menu.patch
 orbverse/ui/0006-private-wording.patch
 orbverse/ui/0007-menu-bubble-show-animation.patch
 orbverse/ui/0008-js-dialog-card.patch
+orbverse/ui/0009-tab-strip-icons.patch
 orbverse/omnibox/0001-centred-address-bar.patch
 orbverse/omnibox/0002-lock-icon.patch
 orbverse/omnibox/0003-icons-private-mark.patch
 orbverse/omnibox/0004-full-address-setting.patch
 orbverse/omnibox/0005-popup-radius.patch
+orbverse/omnibox/0006-popup-detached-card.patch
+orbverse/omnibox/0007-empty-hint-search-icon.patch
 orbverse/webui/0001-shared-styles.patch
 orbverse/webui/0002-empty-new-tab-page.patch
 orbverse/webui/0003-error-pages.patch

@@ -1,0 +1,31 @@
+Orbverse address bar: 14 px search icon before the empty-bar hint.
+
+design/pictures-new/AddrNewTab.png, docs/DESIGN.md 2.1 ("Empty (new tab,
+unfocused)"): a 14 px Lucide `search` in `dim`, then "Search or enter
+address", centred. omnibox/0001 already centres the location icon with the
+hint; Chromium shows the default search engine's favicon there. While the
+bar is empty, unfocused and nothing is being typed, LocationBarView::
+GetLocationIcon() returns the Lucide icon (ui/0004) instead. Focus and
+typing restore Chromium's icons (OnOmniboxBlurred()/OnChanged() refresh the
+location icon).
+
+--- a/chrome/browser/ui/views/location_bar/location_bar_view.cc
++++ b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+@@ -2660,6 +2660,17 @@
+     return GetOmniboxController()->edit_model()->GetAddContextIcon(dip_size);
+   }
+ 
++  // Orbverse: the empty bar (new tab, not focused) shows a 14 px Lucide
++  // `search` in `dim` before the centred "Search or enter address" hint
++  // (pictures-new/AddrNewTab.png, docs/DESIGN.md 2.1 "Empty") instead of the
++  // default search engine's favicon. Typing brings the normal icons back.
++  if (omnibox_view_ && !omnibox_view_->HasFocus() &&
++      omnibox_view_->GetText().empty() &&
++      !GetOmniboxController()->edit_model()->user_input_in_progress()) {
++    return ui::ImageModel::FromVectorIcon(vector_icons::kOrbverseSearchIcon,
++                                          kColorOmniboxTextDimmed, dip_size);
++  }
++
+   return omnibox_view_
+              ? omnibox_view_->GetIcon(
+                    dip_size, location_icon_view_->GetForegroundColor(),
