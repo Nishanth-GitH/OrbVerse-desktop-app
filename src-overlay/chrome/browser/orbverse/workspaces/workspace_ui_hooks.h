@@ -48,6 +48,13 @@ enum class WorkspaceNameBubbleMode {
 void ShowWorkspaceNameBubble(BrowserWindowInterface* browser,
                              WorkspaceNameBubbleMode mode);
 
+// Browser message under the app-menu button after Orbverse closed while it
+// was switching workspaces (plan 10.1): title "Orbverse closed while
+// switching workspaces", `body` ("Home and Work are saved.") and OK. Waits a
+// few seconds for the window to become visible; never shown otherwise.
+void ShowWorkspaceRecoveredMessage(BrowserWindowInterface* browser,
+                                   const std::u16string& body);
+
 // Polite screen reader announcement in `browser` (plan 13).
 void AnnounceWorkspaceText(BrowserWindowInterface* browser,
                            const std::u16string& text);
