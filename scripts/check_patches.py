@@ -14,7 +14,11 @@ ORBVERSE series touches:
      github.com/chromium/chromium mirror), is not pruned and is not created by
      an upstream patch
   4. download every other file the ORBVERSE series touches at that tag, plus
-     every file a skipped upstream patch touches (raw.githubusercontent.com)
+     every file a skipped upstream patch touches (raw.githubusercontent.com;
+     a file inside a DEPS repository that the mirror does not contain, e.g.
+     third_party/search_engines_data/resources/, comes from
+     chromium.googlesource.com at the revision pinned in DEPS, or from
+     --subrepo-dir)
   5. apply, in order, the hunks of every non-skipped ungoogled-chromium and
      ungoogled-chromium-windows patch that touch those files (same order and
      skip list as build.py), so ORBVERSE is checked against the real
@@ -26,10 +30,11 @@ ORBVERSE series touches:
      not pruned
 
 Exit code 0 = everything applies. Needs: python3, GNU patch, network.
-Usage: scripts/check_patches.py [--work DIR] [--keep]
+Usage: scripts/check_patches.py [--work DIR] [--keep] [--subrepo-dir DIR]
 """
 
 import argparse
+import base64
 import collections
 import concurrent.futures
 import random
@@ -49,6 +54,17 @@ sys.path.pop(0)
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = 'https://raw.githubusercontent.com/chromium/chromium/{version}/{path}'
+# Files of DEPS repositories (not in the github mirror): gitiles, base64 text.
+GITILES = 'https://chromium.googlesource.com{repo}/+/{rev}/{path}?format=TEXT'
+# `'src/<dir>': Var('chromium_git') + '/<repo>.git' + '@' + '<sha>',` in DEPS.
+DEPS_ENTRY = re.compile(
+    r"'src/([^']+)':\s*Var\('chromium_git'\)\s*\+\s*'([^']+)'\s*\+\s*'@'"
+    r"\s*\+\s*'([0-9a-f]{40})'")
+
+
+def parse_deps_repos(deps_text):
+    """Map checkout dir (relative to src) -> (repo path, pinned revision)."""
+    return {m.group(1): (m.group(2), m.group(3)) for m in DEPS_ENTRY.finditer(deps_text)}
 
 # One file section of a unified diff. created: old side is /dev/null.
 Section = collections.namedtuple('Section', 'path text created deleted')
@@ -101,11 +117,42 @@ def created_files(patch_paths):
 class RawFetcher:
     """Downloads files of the pinned Chromium tag from the github mirror."""
 
-    def __init__(self, version):
+    def __init__(self, version, subrepo_dir=None):
         self.version = version
+        self.subrepo_dir = Path(subrepo_dir) if subrepo_dir else None
+        self._deps = None
+
+    def deps_repo(self, path):
+        """(dir, repo, rev) of the DEPS repository containing path, or None."""
+        if self._deps is None:
+            data = self._get_url(RAW.format(version=self.version, path='DEPS'))
+            self._deps = parse_deps_repos(data.decode('utf-8')) if data else {}
+        best = None
+        for d, (repo, rev) in self._deps.items():
+            if path.startswith(d + '/') and (best is None or len(d) > len(best[0])):
+                best = (d, repo, rev)
+        return best
+
+    def _get_subrepo(self, path):
+        found = self.deps_repo(path)
+        if not found:
+            return None
+        d, repo, rev = found
+        rel = path[len(d) + 1:]
+        if self.subrepo_dir:
+            local = self.subrepo_dir / path
+            return local.read_bytes() if local.is_file() else None
+        data = self._get_url(GITILES.format(repo=repo, rev=rev, path=rel))
+        return base64.b64decode(data) if data is not None else None
 
     def _get(self, path, method='GET'):
-        url = RAW.format(version=self.version, path=path)
+        data = self._get_url(RAW.format(version=self.version, path=path), method)
+        if data is None:
+            # Not in the mirror: maybe a DEPS repository (gitiles has no HEAD).
+            data = self._get_subrepo(path)
+        return data
+
+    def _get_url(self, url, method='GET'):
         err = None
         # raw.githubusercontent.com sometimes answers 429/503 ("Backend.max_conn
         # reached") when many files are checked in parallel; back off longer
@@ -297,6 +344,10 @@ def main():
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--work', type=Path, help='work dir (default: temp dir)')
     parser.add_argument('--keep', action='store_true', help='keep the work dir')
+    parser.add_argument('--subrepo-dir', type=Path,
+                        help='local copies of DEPS-repository files (paths relative to '
+                             'the Chromium src root), used instead of '
+                             'chromium.googlesource.com, e.g. when that host is blocked')
     args = parser.parse_args()
 
     version = (ROOT / 'ungoogled-chromium' / 'chromium_version.txt').read_text().strip()
@@ -306,7 +357,7 @@ def main():
             orb_version, version))
     work = args.work or Path(tempfile.mkdtemp(prefix='orbverse-patchcheck-'))
     print('Chromium {} / ORBVERSE {} / work dir {}'.format(version, orb_version, work))
-    failures = check(ROOT, work, RawFetcher(version))
+    failures = check(ROOT, work, RawFetcher(version, args.subrepo_dir))
     if not args.keep and not args.work:
         shutil.rmtree(work)
     if failures:

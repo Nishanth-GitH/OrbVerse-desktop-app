@@ -1,0 +1,67 @@
+# ORBVERSE search (docs/SEARCH.md): one search engine list for every country:
+# Google (default), Bing, DuckDuckGo, Brave Search, Ecosia, and Perplexity if
+# Chromium's data defines it. Replaces the regional lists (where Google is
+# missing, e.g. China, Baidu would otherwise be the default) and the EEA
+# shuffle. The search engine choice screen stays off: it is compiled only into
+# Google Chrome (BUILDFLAG(CHOICE_SCREEN_IN_CHROME)). The test override and
+# --search-engine-choice-country list overrides are untouched.
+diff --git a/components/regional_capabilities/regional_capabilities_service.cc b/components/regional_capabilities/regional_capabilities_service.cc
+--- a/components/regional_capabilities/regional_capabilities_service.cc
++++ b/components/regional_capabilities/regional_capabilities_service.cc
+@@ -378,6 +378,43 @@ ActiveRegionalProgram ProgramToActiveRegionalProgram(Program program) {
+   NOTREACHED();
+ }
+ 
++// ORBVERSE (docs/SEARCH.md): the same search engine list in every country
++// and regional program, Google first. Google is the default wherever it is
++// in the list (TemplateURLPrepopulateData::GetPrepopulatedFallbackSearch),
++// so it is the default everywhere. Engines other than Google are picked by
++// SearchEngineType, so a renamed key in prepopulated_engines.json cannot
++// break the build; a type the data does not define is skipped.
++std::vector<raw_ptr<const PrepopulatedEngine>> GetOrbverseEngines() {
++  static constexpr SearchEngineType kOrbverseEngineTypes[] = {
++      SEARCH_ENGINE_BING,  SEARCH_ENGINE_DUCKDUCKGO, SEARCH_ENGINE_BRAVE,
++      SEARCH_ENGINE_ECOSIA, SEARCH_ENGINE_PERPLEXITY,
++  };
++  std::vector<raw_ptr<const PrepopulatedEngine>> engines = {
++      &TemplateURLPrepopulateData::google};
++  // Prefer the definition a regional list references: lookups by ID resolve
++  // to it. Fall back to the full list for engines no region offers.
++  const auto in_regional_lists = GetPrepopulatedEnginesInRegionalLists();
++  const auto all_engines = GetAllPrepopulatedEngines();
++  for (SearchEngineType type : kOrbverseEngineTypes) {
++    const PrepopulatedEngine* found = nullptr;
++    for (const auto& list : {in_regional_lists, all_engines}) {
++      for (const PrepopulatedEngine* engine : list) {
++        if (engine->type == type && engine->migrate_to_id == 0) {
++          found = engine;
++          break;
++        }
++      }
++      if (found) {
++        break;
++      }
++    }
++    if (found) {
++      engines.push_back(found);
++    }
++  }
++  return engines;
++}
++
+ }  // namespace
+ 
+ RegionalCapabilitiesService::RegionalCapabilitiesService(
+@@ -415,9 +452,9 @@ RegionalCapabilitiesService::GetRegionalPrepopulatedEngines() {
+     }
+     CHECK(!engines.empty());
+   } else {
+-    engines = GetPrepopulatedEngines(
+-        GetCountryIdInternal(), profile_prefs_.get(),
+-        GetActiveProgramSettings().search_engine_list_type);
++    // ORBVERSE: one list for every country (no regional lists, no EEA
++    // shuffle; Chromium builds never show the choice screen).
++    engines = GetOrbverseEngines();
+   }
+ 
+   ApplyPrepopulatedEnginesMigration(engines);

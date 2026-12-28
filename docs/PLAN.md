@@ -23,13 +23,13 @@ Decisions the owner made after v1 of this plan. Where they conflict with the bod
 | D5 | **Smooth, subtle animation wherever it applies** (gliding, fading, sliding): 100–220 ms, ease-out, never blocks input, respects reduced motion (`prefers-reduced-motion` / Windows "Show animations" off). Built on Chromium's own animation infrastructure (`gfx::SlideAnimation`, `views::AnimationBuilder`, CSS transitions in WebUI). | §5.6 (new) |
 | D6 | **Tabs on top by default.** Vertical tabs and side-panel position (left \| right) are user settings, using Chromium's native features where possible. | §6.1, §6.3 |
 | D7 | **No accounts, no backend; local profiles only.** Workspaces per the design: an app-menu submenu, a create card, and an `orbverse://workspaces` page with export/import. No workspaces side panel or extra chrome. Detailed plan: `docs/WORKSPACES-PROFILES-PLAN.md` (being written). | §6.5, §6.10 |
-| D8 | **Default search engine is UNDECIDED.** DuckDuckGo (and Google, Kagi) in the designs are placeholders only. | §8, §13 |
+| D8 | **Default search engine: Google** (decided 2026-12-28, owner: "the google thing is fine"). Searches open Google's own results page, as in Chrome; suggestions on. Same list in every country: Google, Bing, DuckDuckGo, Brave Search, Ecosia (+ Perplexity if Chromium's data has it); users switch in Settings > Search. AI Mode stays off (D11). "Clean results (Web view)" (Google `udm=14`) on by default. DuckDuckGo / Kagi in the designs were placeholders. Details: `docs/SEARCH.md`. [Superseded] ~~undecided~~ | §8, §13 |
 | D9 | **Distribution: Microsoft Store (MSIX).** The Store signs the package, which avoids SmartScreen warnings for Store installs. An MSIX packaging step is added later. **No open-source licence, no SignPath:** the project is all rights reserved so it can be sold. Third-party licences must still be honoured with notices (Chromium BSD, ungoogled-chromium BSD, Geist OFL, Lucide ISC, and the rest of `chrome://credits`). The repo stays **public during development** to use free GitHub Actions minutes; the owner plans to make it private later. Consequence: on a private repo, Windows minutes count 2× against the free 2,000 min/month, which is far too little for a Chromium build, so later security-update builds need a temporary public period, paid minutes, or another runner. | §1, §3.6, §3.7, §11, §12 |
 | D10 | **Updates:** ungoogled-chromium has no auto-updater. Store installs are updated by the Store. In-app wording: "A new version is out → Get it". | §3.7, §8, §12 |
 | D11 | **Optional AI:** "AI Mode" as a search/suggestion option and an optional AI side panel. Both **off by default**. | §7.2 |
-| D12 | Still open: see §13 (page dimming behind JS dialogs, default search engine, internal exe name, remaining DESIGN.md §6 items). | §13 |
+| D12 | Still open: see §13 (page dimming behind JS dialogs, internal exe name, remaining DESIGN.md §6 items). | §13 |
 
-Resolved DESIGN.md §6 conflicts: 1 (centred bar: yes, default Centred), 2 (lock icon), 3 (design wins: monochrome, Geist, `#0E7AFF` logo only), 4 (design sizes), 5 (local profiles kept, no accounts), 6 (update wording), 7 (engine placeholder; undecided), 9 (workspaces placement per design). Still open: 8, 10 (see §13).
+Resolved DESIGN.md §6 conflicts: 1 (centred bar: yes, default Centred), 2 (lock icon), 3 (design wins: monochrome, Geist, `#0E7AFF` logo only), 4 (design sizes), 5 (local profiles kept, no accounts), 6 (update wording), 7 (engine placeholder; Google decided 2026-12-28, D8), 9 (workspaces placement per design). Still open: 8, 10 (see §13).
 
 ---
 
@@ -608,7 +608,7 @@ Chromium settings: `chrome://settings` (`chrome/browser/ui/webui/settings/settin
 |---|---|
 | Appearance | existing Appearance page + theme mode, window tint "Colour" (D2; replaces v1 custom accent), **"Address bar: Centred \| Full address"** (D4, default Centred), tab position top \| side (D6), side panel left \| right (D6). [Superseded] ~~custom accent, font choice, density~~ |
 | General | existing "On startup", default browser, language |
-| Search | existing Search engine page (default engine undecided, D8; AI Mode entry off by default, D11); prepopulated engines in `components/search_engines/` (`template_url_prepopulate_data.cc` [V]); ungoogled adds engines collection flag [V] |
+| Search | existing Search engine page (default engine Google, D8; AI Mode entry off by default, D11) plus Orbverse rows "Show search suggestions" and "Clean results (Web view)" (`docs/SEARCH.md`, `patches/orbverse/search/`); prepopulated engines in `third_party/search_engines_data/resources/definitions/prepopulated_engines.json` (DEPS repo) and the per-country list in `components/regional_capabilities/` [V]; ungoogled adds engines collection flag [V] |
 | Privacy & security | existing |
 | Downloads | existing |
 | Tabs | new small page: restore behaviour, scrolling tabs, hover cards, close-window-with-last-tab (ungoogled flags [V] surfaced as prefs) |
@@ -686,7 +686,7 @@ Test 1366×768, 1440×900, 1920×1080 at 100/125/150%. CI smoke test can set win
 - Block third-party cookies.
 - HTTPS-First mode on.
 - Do Not Track off by default (fingerprinting) — open question? Keep Chromium default (off).
-- Search engine default: **undecided (D8).** DuckDuckGo in the designs is a placeholder only. [Superseded] ~~DuckDuckGo proposal~~.
+- Search engine default: **Google (D8, `docs/SEARCH.md`).** Typed text goes to Google for suggestions (switch in Settings > Search). [Superseded] ~~undecided~~, ~~DuckDuckGo proposal~~.
 - Password manager: on, local only.
 - Prefetch/preload: "standard" off (no prediction service anyway).
 - WebRTC IP policy: ungoogled default.
@@ -830,7 +830,7 @@ Ongoing from M0: track upstream releases; security-minor rebuilds take priority 
 
 Still open (2026-12-27):
 
-1. **Default search engine** (D8): DuckDuckGo, Brave Search, Startpage, Bing, Google, or another? The designs' DuckDuckGo is a placeholder.
+1. ~~**Default search engine** (D8)~~ → answered 2026-12-28: Google (see Answered below).
 2. **Internal exe name:** keep `chrome.exe` for v1 (users see "Orbverse" everywhere else), or rename to `orbverse.exe` (XL, risky)? MSIX packaging may make this more visible.
 3. **Page dimming behind JS dialogs** (DESIGN.md §6.10): the design agent's own choice to dim the page area (not the browser chrome) behind alert/confirm/beforeunload/HTTP auth. Confirm or drop.
 4. **Google-dependent surfaces in the design** (DESIGN.md §6.8): dangerous-site page (no Safe Browsing), "Translate" menu lines (no Google Translate), location prompt (no Google geolocation). Remove the Translate lines? Keep the other screens for non-Google sources?
@@ -838,6 +838,8 @@ Still open (2026-12-27):
 6. **CI after going private** (D9, R15): which option — temporary public periods, paid minutes, or another runner?
 
 Answered (kept for history):
+
+- ~~Default search engine~~ → Google, Chrome-like, suggestions on, same engine list everywhere (D8, `docs/SEARCH.md`, 2026-12-28).
 
 - ~~Logo~~ → final logo approved (D3).
 - ~~SignPath Foundation~~ → no; Microsoft Store signing instead (D9).
