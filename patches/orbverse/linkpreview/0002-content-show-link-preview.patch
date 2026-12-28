@@ -1,0 +1,90 @@
+Orbverse link preview 2/5: content forwards the request to the embedder.
+
+docs/M1-IMPLEMENTATION.md, "Link preview". RenderFrameHostImpl implements
+LocalFrameHost.OrbverseShowLinkPreview (linkpreview/0001): only an active,
+user-activated frame outside fenced frames, and only for valid http(s)
+URLs, reaches the new WebContentsDelegate::ShowOrbverseLinkPreview(source,
+url), which defaults to false (Alt+click keeps downloading in every
+WebContents whose delegate does not opt in: guests, apps, devtools, the
+preview itself unless it overrides it). The renderer is told the result.
+
+--- a/content/public/browser/web_contents_delegate.h
++++ b/content/public/browser/web_contents_delegate.h
+@@ -402,6 +402,13 @@
+       const std::string& frame_name,
+       const GURL& target_url);
+ 
++  // ORBVERSE: link preview (docs/M1-IMPLEMENTATION.md, "Link preview").
++  // A frame of `source` asks to show `url` (an http(s) link the user
++  // Alt+clicked) in a preview over the page. Return true if a preview was
++  // shown; false makes the renderer fall back to Chromium's Alt+click
++  // behaviour (download the link). Defaults to false.
++  virtual bool ShowOrbverseLinkPreview(WebContents* source, const GURL& url);
++
+   // Allow delegate to creates a custom WebContents when
+   // WebContents::CreateNewWindow() is called. This function is only called
+   // when IsWebContentsCreationOverridden() returns true.
+--- a/content/public/browser/web_contents_delegate.cc
++++ b/content/public/browser/web_contents_delegate.cc
+@@ -161,6 +161,11 @@
+   return false;
+ }
+ 
++bool WebContentsDelegate::ShowOrbverseLinkPreview(WebContents* source,
++                                                  const GURL& url) {
++  return false;
++}
++
+ WebContents* WebContentsDelegate::CreateCustomWebContents(
+     RenderFrameHost* opener,
+     SiteInstance* source_site_instance,
+--- a/content/browser/renderer_host/render_frame_host_impl.h
++++ b/content/browser/renderer_host/render_frame_host_impl.h
+@@ -2443,6 +2443,9 @@
+   void UpdateFaviconURL(std::vector<blink::mojom::FaviconURLPtr> favicon_urls,
+                         blink::mojom::FaviconUpdateReason reason) override;
+   void DownloadURL(blink::mojom::DownloadURLParamsPtr params) override;
++  void OrbverseShowLinkPreview(
++      const GURL& url,
++      OrbverseShowLinkPreviewCallback callback) override;
+   void ShowCaptionSettings() override;
+   void UpdateToVideoAdFrame() override;
+   void FocusedElementChanged(
+--- a/content/browser/renderer_host/render_frame_host_impl.cc
++++ b/content/browser/renderer_host/render_frame_host_impl.cc
+@@ -230,6 +230,8 @@
+ #include "content/public/browser/tracing_support.h"
+ #include "content/public/browser/user_browser_context.h"
+ #include "content/public/browser/weak_document_ptr.h"
++#include "content/public/browser/web_contents.h"
++#include "content/public/browser/web_contents_delegate.h"
+ #include "content/public/browser/web_ui_url_loader_factory.h"
+ #include "content/public/common/alternative_error_page_override_info.mojom.h"
+ #include "content/public/common/bindings_policy.h"
+@@ -8451,6 +8453,26 @@
+   StartDownload(std::move(parameters), std::move(blob_url_loader_factory));
+ }
+ 
++// ORBVERSE: link preview (docs/M1-IMPLEMENTATION.md, "Link preview"). The
++// renderer sends this instead of DownloadURL() for an Alt+clicked http(s)
++// link. Only an active, user-activated frame outside fenced frames may open a
++// preview; the embedder decides (WebContentsDelegate::ShowOrbverseLinkPreview)
++// and the renderer downloads the link when the answer is false.
++void RenderFrameHostImpl::OrbverseShowLinkPreview(
++    const GURL& url,
++    OrbverseShowLinkPreviewCallback callback) {
++  bool shown = false;
++  if (IsActive() && !IsNestedWithinFencedFrame() &&
++      HasTransientUserActivation() && url.is_valid() &&
++      url.SchemeIsHTTPOrHTTPS()) {
++    WebContents* web_contents = WebContents::FromRenderFrameHost(this);
++    WebContentsDelegate* delegate =
++        web_contents ? web_contents->GetDelegate() : nullptr;
++    shown = delegate && delegate->ShowOrbverseLinkPreview(web_contents, url);
++  }
++  std::move(callback).Run(shown);
++}
++
+ void RenderFrameHostImpl::ShowCaptionSettings() {
+   // Showing caption settings is a user-visible action, so it should not happen
+   // for a frame that is prerendering or in the BFCache.
