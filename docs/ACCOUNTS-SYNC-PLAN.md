@@ -966,3 +966,14 @@ Passkey PRF on Windows [U, third-party]: `https://www.corbado.com/blog/passkeys-
 E-mail free tiers [U]: `https://resend.com/docs/knowledge-base/what-is-resend-pricing`, `https://www.brevo.com/resend/`.
 
 Standards: RFC 5869 (HKDF), RFC 9180 (HPKE), RFC 7636 (PKCE), RFC 8252 (native apps OAuth), RFC 9449 (DPoP), W3C WebAuthn Level 3 (PRF extension), CTAP 2.1 `hmac-secret`.
+
+## Appendix: provisioned identity providers
+
+| Provider | Status | Public identifier | Secret |
+|---|---|---|---|
+| Google (OAuth 2.0 / OIDC, "Web application") | Created 2026-12-28 in Google Cloud project `orbverse`, consent screen External, testing mode | Client ID `318302849844-o3bjvhr1tcrh71g6vsqj0f7qcveokddu.apps.googleusercontent.com` | Client secret held by the owner; goes into Cloudflare Workers secrets (`GOOGLE_CLIENT_SECRET`), never into the repo or chat |
+
+Authorized redirect URIs: `https://accounts.orbverse.in/oauth/google/callback`
+(production) and `http://localhost:8787/oauth/google/callback` (local
+`wrangler dev`). Scopes: `openid email profile`. Before launch: branding,
+privacy policy URL, and Google verification ("Publish app").
