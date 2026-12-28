@@ -1,0 +1,155 @@
+Orbverse adblock: Settings, Privacy, Ad blocker page (docs/ADBLOCK-PLAN.md
+4.5, design AdblockPrivacy.png, AdblockSettings.png, AdblockRules.png).
+
+Registers chrome://adblock (shown as orbverse://adblock; its "Your rules"
+subpage is chrome://adblock/rules) and chrome://adblock-internals, one Lit
+page with a Mojo page handler in src-overlay
+(chrome/browser/ui/webui/orbverse/adblock,
+chrome/browser/resources/orbverse/adblock). The Privacy settings page gets an
+"Ad blocker" row that opens it. Same registration as profiles/0002; grit ids
+5480 (+15). Applies after profiles/0002 (shares its context lines).
+
+--- a/chrome/common/webui_url_constants.h
++++ b/chrome/common/webui_url_constants.h
+@@ -140,6 +140,12 @@
+ inline constexpr char kChromeUIDownloadInternalsHost[] = "download-internals";
+ inline constexpr char kChromeUIDownloadsHost[] = "downloads";
+ inline constexpr char kChromeUIDownloadsURL[] = "chrome://downloads/";
++// ORBVERSE: orbverse://adblock, Settings > Privacy > Ad blocker, and
++// orbverse://adblock-internals (docs/ADBLOCK-PLAN.md 4.5).
++inline constexpr char kChromeUIOrbverseAdblockHost[] = "adblock";
++inline constexpr char kChromeUIOrbverseAdblockURL[] = "chrome://adblock/";
++inline constexpr char kChromeUIOrbverseAdblockInternalsHost[] =
++    "adblock-internals";
+ // ORBVERSE: orbverse://profiles (docs/WORKSPACES-PROFILES-PLAN.md).
+ inline constexpr char kChromeUIOrbverseProfilesHost[] = "profiles";
+ inline constexpr char kChromeUIOrbverseProfilesURL[] = "chrome://profiles/";
+--- a/chrome/common/webui_url_constants.cc
++++ b/chrome/common/webui_url_constants.cc
+@@ -185,6 +185,8 @@
+ #endif
+       kChromeUIBookmarksHost,
+       kChromeUIDownloadsHost,
++      kChromeUIOrbverseAdblockHost,  // ORBVERSE
++      kChromeUIOrbverseAdblockInternalsHost,  // ORBVERSE
+       kChromeUIOrbverseProfilesHost,  // ORBVERSE
+       kChromeUIWorkspacesHost,  // ORBVERSE
+       kChromeUIHelpHost,
+--- a/chrome/browser/ui/webui/chrome_web_ui_configs.cc
++++ b/chrome/browser/ui/webui/chrome_web_ui_configs.cc
+@@ -107,6 +107,7 @@
+ #include "chrome/browser/ui/webui/craft/craft_ui.h"
+ #include "chrome/browser/ui/webui/critical_actions/critical_actions_ui.h"
+ #include "chrome/browser/ui/webui/downloads/downloads_ui.h"
++#include "chrome/browser/ui/webui/orbverse/adblock/adblock_ui.h"  // ORBVERSE
+ #include "chrome/browser/ui/webui/orbverse/profiles/profiles_ui.h"  // ORBVERSE
+ #include "chrome/browser/ui/webui/orbverse/workspaces/workspaces_ui.h"  // ORBVERSE
+ #include "chrome/browser/ui/webui/drive_picker_host/drive_picker_host_ui.h"
+@@ -381,6 +382,8 @@
+   map.AddWebUIConfig(
+       std::make_unique<critical_actions::CriticalActionsInternalsUIConfig>());
+   map.AddWebUIConfig(std::make_unique<DownloadsUIConfig>());
++  map.AddWebUIConfig(std::make_unique<orbverse_adblock::AdblockUIConfig>());  // ORBVERSE
++  map.AddWebUIConfig(std::make_unique<orbverse_adblock::AdblockInternalsUIConfig>());  // ORBVERSE
+   map.AddWebUIConfig(std::make_unique<orbverse::profiles::ProfilesUIConfig>());  // ORBVERSE
+   map.AddWebUIConfig(std::make_unique<orbverse::workspaces::WorkspacesUIConfig>());  // ORBVERSE
+   map.AddWebUIConfig(std::make_unique<DrivePickerHostUIConfig>());
+--- a/chrome/browser/chrome_browser_interface_binders_webui_parts_desktop.cc
++++ b/chrome/browser/chrome_browser_interface_binders_webui_parts_desktop.cc
+@@ -40,6 +40,8 @@
+ #include "chrome/browser/ui/webui/downloads/downloads_ui.h"
+ #include "chrome/browser/ui/webui/orbverse/workspaces/workspaces.mojom.h"  // ORBVERSE
+ #include "chrome/browser/ui/webui/orbverse/workspaces/workspaces_ui.h"  // ORBVERSE
++#include "chrome/browser/ui/webui/orbverse/adblock/adblock_settings.mojom.h"  // ORBVERSE
++#include "chrome/browser/ui/webui/orbverse/adblock/adblock_ui.h"  // ORBVERSE
+ #include "chrome/browser/ui/webui/orbverse/profiles/profiles.mojom.h"  // ORBVERSE
+ #include "chrome/browser/ui/webui/orbverse/profiles/profiles_ui.h"  // ORBVERSE
+ #include "chrome/browser/ui/webui/drive_picker_host/drive_picker_host.mojom.h"
+@@ -231,6 +233,11 @@
+   RegisterWebUIControllerInterfaceBinder<orbverse::workspaces::mojom::PageHandlerFactory,
+                                          orbverse::workspaces::WorkspacesUI>(map);
+ 
++  // ORBVERSE: chrome://adblock and chrome://adblock-internals.
++  RegisterWebUIControllerInterfaceBinder<
++      orbverse_adblock::settings::mojom::PageHandlerFactory,
++      orbverse_adblock::AdblockUI>(map);
++
+   // ORBVERSE: chrome://profiles.
+   RegisterWebUIControllerInterfaceBinder<orbverse::profiles::mojom::PageHandlerFactory,
+                                          orbverse::profiles::ProfilesUI>(map);
+--- a/chrome/browser/BUILD.gn
++++ b/chrome/browser/BUILD.gn
+@@ -543,6 +543,8 @@
+       "//chrome/browser/ui/webui/orbverse/workspaces:mojo_bindings",  # ORBVERSE
+       "//chrome/browser/ui/webui/orbverse/profiles",  # ORBVERSE
+       "//chrome/browser/ui/webui/orbverse/profiles:mojo_bindings",  # ORBVERSE
++      "//chrome/browser/ui/webui/orbverse/adblock",  # ORBVERSE
++      "//chrome/browser/ui/webui/orbverse/adblock:mojo_bindings",  # ORBVERSE
+       "//chrome/browser/ui/webui/drive_picker_host",
+       "//chrome/browser/ui/webui/drive_picker_host:mojo_bindings",
+       "//chrome/browser/ui/webui/drive_picker_host/untrusted",
+--- a/chrome/browser/ui/webui/BUILD.gn
++++ b/chrome/browser/ui/webui/BUILD.gn
+@@ -112,6 +112,7 @@
+     deps += [
+       "//chrome/browser/ui/webui/orbverse/workspaces",  # ORBVERSE
+       "//chrome/browser/ui/webui/orbverse/profiles",  # ORBVERSE
++      "//chrome/browser/ui/webui/orbverse/adblock",  # ORBVERSE
+       "//chrome/browser/actor/ui:actor_overlay_web_view",
+       "//chrome/browser/contextual_cueing/internals",
+       "//chrome/browser/glic/selection",
+--- a/chrome/browser/resources/BUILD.gn
++++ b/chrome/browser/resources/BUILD.gn
+@@ -75,6 +75,7 @@
+       "downloads:resources",
+       "orbverse/workspaces:resources",  # ORBVERSE
+       "orbverse/profiles:resources",  # ORBVERSE
++      "orbverse/adblock:resources",  # ORBVERSE
+       "drive_picker_host:resources",
+       "drive_picker_host/untrusted:resources",
+       "feedback:resources",
+--- a/chrome/chrome_paks.gni
++++ b/chrome/chrome_paks.gni
+@@ -252,6 +252,7 @@
+         "$root_gen_dir/chrome/downloads_resources.pak",
+         "$root_gen_dir/chrome/orbverse_workspaces_resources.pak",  # ORBVERSE
+         "$root_gen_dir/chrome/orbverse_profiles_resources.pak",  # ORBVERSE
++        "$root_gen_dir/chrome/orbverse_adblock_resources.pak",  # ORBVERSE
+         "$root_gen_dir/chrome/drive_picker_host_resources.pak",
+         "$root_gen_dir/chrome/drive_picker_host_untrusted_resources.pak",
+         "$root_gen_dir/chrome/feedback_resources.pak",
+--- a/tools/gritsettings/resource_ids.spec
++++ b/tools/gritsettings/resource_ids.spec
+@@ -949,6 +949,11 @@
+     "META": {"sizes": {"includes": [20]}},
+     "includes": [5450],
+   },
++  # ORBVERSE: orbverse://adblock, orbverse://adblock-internals (src-overlay).
++  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/orbverse/adblock/resources.grd": {
++    "META": {"sizes": {"includes": [15]}},
++    "includes": [5480],
++  },
+   # END chrome/ WebUI resources section
+ 
+   # START chrome/ miscellaneous section.
+--- a/chrome/browser/resources/settings/privacy_page/privacy_page.html.ts
++++ b/chrome/browser/resources/settings/privacy_page/privacy_page.html.ts
+@@ -19,7 +19,17 @@
+         @close="${this.onPrivacyGuideDialogClose_}">
+     </settings-privacy-guide-dialog>
+   ` : ''}
+-  <cr-link-row id="clearBrowsingData" start-icon="cr:delete"
++  <!-- ORBVERSE: Ad blocker settings, chrome://adblock (shown as
++       orbverse://adblock; docs/ADBLOCK-PLAN.md 4.5, AdblockPrivacy.png).
++       English only, like the rest of the Orbverse v1 UI. -->
++  <cr-link-row id="orbverseAdblockLinkRow" label="Ad blocker"
++      sub-label="Blocks ads, trackers and cookie notices"
++      @click="${() => {
++        window.location.href = 'chrome://adblock/';
++      }}"
++      role-description="$i18n{subpageArrowRoleDescription}">
++  </cr-link-row>
++  <cr-link-row id="clearBrowsingData" class="hr" start-icon="cr:delete"
+       label="$i18n{clearBrowsingData}"
+       sub-label="$i18n{clearBrowsingDataDescription}"
+       @click="${this.onClearBrowsingDataClick_}">

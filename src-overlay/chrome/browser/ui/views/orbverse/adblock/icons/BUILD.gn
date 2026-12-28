@@ -1,0 +1,29 @@
+# Copyright 2026 The Orbverse Project. All rights reserved.
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# Lucide shield / shield-off for the ad blocker shield in the address bar
+# (docs/ADBLOCK-PLAN.md 4.2). Generates
+# "chrome/browser/ui/views/orbverse/adblock/icons/vector_icons.h" with
+# orbverse_adblock::kOrbverseAdblockShieldIcon and ...ShieldOffIcon.
+
+import("//components/vector_icons/vector_icons.gni")
+
+aggregate_vector_icons("orbverse_adblock_vector_icons") {
+  icon_directory = "."
+  sources = [
+    "orbverse_adblock_shield.icon",
+    "orbverse_adblock_shield_off.icon",
+  ]
+}
+
+source_set("icons") {
+  sources = get_target_outputs(":orbverse_adblock_vector_icons")
+  deps = [
+    ":orbverse_adblock_vector_icons",
+    "//base",
+    "//components/vector_icons",
+    "//skia",
+    "//ui/gfx",
+  ]
+}

@@ -1,0 +1,29 @@
+// Copyright 2026 The Orbverse Project. All rights reserved.
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+//
+// Lucide "shield-off" (ISC licence: third_party/orbverse_lucide/LICENSE).
+// 24 px canvas, stroke 1.5, round caps and joins, as the other Orbverse
+// icons. Shown when the ad blocker is off for the site (AdblockPanelOff.png).
+
+CANVAS_DIMENSIONS, 24,
+STROKE, 1.5f,
+MOVE_TO, 2, 2,
+LINE_TO, 22, 22,
+NEW_PATH,
+STROKE, 1.5f,
+MOVE_TO, 5, 5,
+R_ARC_TO, 1, 1, 0, 0, 0, -1, 1,
+R_V_LINE_TO, 7,
+R_CUBIC_TO, 0, 5, 3.5f, 7.5f, 7.67f, 8.94f,
+R_ARC_TO, 1, 1, 0, 0, 0, 0.67f, 0.01f,
+R_CUBIC_TO, 2.35f, -0.82f, 4.48f, -1.97f, 5.9f, -3.71f,
+NEW_PATH,
+STROKE, 1.5f,
+MOVE_TO, 9.31f, 3.65f,
+ARC_TO, 12.3f, 12.3f, 0, 0, 0, 11.24f, 2.28f,
+R_ARC_TO, 1.17f, 1.17f, 0, 0, 1, 1.52f, 0,
+CUBIC_TO, 14.51f, 3.81f, 17, 5, 19, 5,
+R_ARC_TO, 1, 1, 0, 0, 1, 1, 1,
+R_V_LINE_TO, 7,
+R_ARC_TO, 10, 10, 0, 0, 1, -0.08f, 1.26f

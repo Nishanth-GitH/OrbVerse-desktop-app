@@ -1,0 +1,121 @@
+// Copyright 2026 The Orbverse Project. All rights reserved.
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+// chrome://adblock (Settings, Privacy, Ad blocker) and
+// chrome://adblock-internals. docs/ADBLOCK-PLAN.md 4.5, design
+// AdblockSettings.png and AdblockRules.png. Shown as orbverse://adblock once
+// the orbverse:// alias lands.
+module orbverse_adblock.settings.mojom;
+
+// One list of the built-in catalog.
+struct FilterList {
+  string id;
+  string title;
+  // orbverse_adblock::ListGroup.
+  int32 group;
+  bool enabled;
+  // Off in both modes unless the user turns it on by itself (not switched by
+  // its group's switch).
+  bool opt_in;
+  // Two-letter language of a regional list, else "".
+  string language;
+  // Last successful download, ms since the Unix epoch; 0 = built-in copy or
+  // never.
+  double updated_ms;
+  int32 rule_lines;
+  // Last update error, "" if the last attempt worked.
+  string error;
+  string license;
+  string homepage;
+};
+
+// A list the user added by its address.
+struct CustomList {
+  string url;
+  double updated_ms;
+  int32 rule_lines;
+  string error;
+};
+
+// A site where ads and trackers are allowed (Protections exception).
+struct AllowedSite {
+  string site;
+  // All protections are off for the site (not only ads and trackers).
+  bool all_off;
+};
+
+struct HostCount {
+  string host;
+  double count;
+};
+
+// "Blocked so far" on this device (docs/ADBLOCK-PLAN.md 4.4).
+struct Totals {
+  // False in private and guest windows (nothing is counted there).
+  bool available;
+  double ads;
+  double trackers;
+  double cookie_notices;
+  double week;
+  // Counting started, ms since the Unix epoch (0 = unknown).
+  double since_ms;
+  array<HostCount> top_hosts;
+};
+
+struct State {
+  bool enabled;
+  // orbverse_adblock::Mode (0 Standard, 1 Aggressive).
+  int32 mode;
+  bool auto_update;
+  // UI language ("en-GB"), for the regional list row.
+  string ui_language;
+  string custom_rules;
+  array<FilterList> lists;
+  array<CustomList> custom_lists;
+  array<AllowedSite> allowed_sites;
+  Totals totals;
+};
+
+// chrome://adblock-internals.
+struct Internals {
+  bool engine_ready;
+  bool has_default_engine;
+  double default_dat_bytes;
+  double resources_bytes;
+  int32 cold_start_pass_through;
+  int32 suspended_sites;
+  string engine_version;
+  string data_dir;
+};
+
+interface PageHandlerFactory {
+  CreatePageHandler(pending_remote<Page> page,
+                    pending_receiver<PageHandler> handler);
+};
+
+interface PageHandler {
+  GetState() => (State state);
+  SetEnabled(bool enabled);
+  SetMode(int32 mode);
+  // Switches every list of a group (except opt-in lists).
+  SetGroupEnabled(int32 group, bool enabled);
+  SetListEnabled(string id, bool enabled);
+  SetAutoUpdate(bool enabled);
+  UpdateNow();
+  ResetTotals();
+  // The user's own rules, one per line (ABP / uBO syntax).
+  SetCustomRules(string rules);
+  // Returns an error message, or "" when the list was added.
+  AddCustomList(string url) => (string error);
+  RemoveCustomList(string url);
+  // `site` is a host name or an address. Returns an error message or "".
+  AddAllowedSite(string site) => (string error);
+  RemoveAllowedSite(string site);
+  GetInternals() => (Internals internals);
+};
+
+interface Page {
+  // Something on the page changed; the page asks for the state again.
+  OnStateChanged();
+};

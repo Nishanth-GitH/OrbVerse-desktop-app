@@ -15,7 +15,7 @@
 #include "chrome/browser/orbverse/protections/orbverse_protections.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/views/orbverse/adblock/adblock_bubble_view.h"
-#include "components/vector_icons/vector_icons.h"
+#include "chrome/browser/ui/views/orbverse/adblock/icons/vector_icons.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/base/models/image_model.h"
@@ -80,10 +80,12 @@ void AdblockShieldView::Refresh() {
   AdblockTabHelper* helper = AdblockTabHelper::FromWebContents(contents);
   const uint32_t count = helper && site_on ? helper->total() : 0;
 
-  // Monochrome by design: `dim` when on, `off` when the site is allowed.
+  // Monochrome by design: Lucide `shield` when on, `shield-off` (dimmed)
+  // when the site is allowed (AdblockPanelOff.png).
   SetImageModel(views::Button::STATE_NORMAL,
                 ui::ImageModel::FromVectorIcon(
-                    vector_icons::kShieldIcon,
+                    site_on ? kOrbverseAdblockShieldIcon
+                            : kOrbverseAdblockShieldOffIcon,
                     site_on ? kColorToolbarButtonIcon
                             : kColorToolbarButtonIconInactive,
                     kIconSize));

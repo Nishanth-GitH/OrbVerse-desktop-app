@@ -1,0 +1,43 @@
+# Copyright 2026 The Orbverse Project. All rights reserved.
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# chrome://adblock (Settings, Privacy, Ad blocker; docs/ADBLOCK-PLAN.md 4.5)
+# and chrome://adblock-internals. Wired in by patch adblock/0008.
+
+import("//mojo/public/tools/bindings/mojom.gni")
+
+assert(!is_android)
+
+mojom("mojo_bindings") {
+  sources = [ "adblock_settings.mojom" ]
+  webui_module_path = "/"
+}
+
+source_set("adblock") {
+  sources = [
+    "adblock_page_handler.cc",
+    "adblock_page_handler.h",
+    "adblock_ui.cc",
+    "adblock_ui.h",
+  ]
+  public_deps = [
+    ":mojo_bindings",
+    "//content/public/browser",
+    "//mojo/public/cpp/bindings",
+    "//ui/webui",
+  ]
+  deps = [
+    "//base",
+    "//chrome/browser:browser_process",
+    "//chrome/browser/orbverse/adblock",
+    "//chrome/browser/orbverse/protections",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/resources/orbverse/adblock:resources",
+    "//chrome/common",
+    "//components/orbverse_adblock/core",
+    "//components/prefs",
+    "//ui/base",
+    "//url",
+  ]
+}

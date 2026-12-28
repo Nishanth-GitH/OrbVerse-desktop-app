@@ -13,6 +13,7 @@ source_set("adblock") {
     "adblock_shield_view.h",
   ]
   deps = [
+    "icons",
     "//base",
     "//base:i18n",
     "//chrome/browser:browser_process",
@@ -22,6 +23,9 @@ source_set("adblock") {
     "//chrome/browser/profiles:profile",
     "//chrome/browser/ui/color:color_headers",
     "//chrome/browser/ui/views/location_bar",
+    "//chrome/common",
+    "//extensions/browser",
+    "//extensions/common",
     "//components/content_settings/core/browser",
     "//components/content_settings/core/common",
     "//components/orbverse_adblock/core",

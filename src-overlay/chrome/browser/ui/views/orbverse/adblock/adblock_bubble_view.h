@@ -20,7 +20,6 @@ class WebContents;
 }
 
 namespace views {
-class Textarea;
 class View;
 }
 
@@ -28,9 +27,9 @@ namespace orbverse_adblock {
 
 // The shield panel (docs/ADBLOCK-PLAN.md 4.3, 4.4; design AdblockPanel*.png,
 // AdblockSnapshot.png, AdblockFix.png): site switch, counts, mode, "Block
-// scripts", "Blocked so far", "Something not working?" and an interim
-// "Ad blocker settings" view (global switch, mode, list groups, updates,
-// your own rules) until the Settings page (plan 4.5) exists. Native Views
+// scripts", "Blocked so far", "Something not working?", a link to the
+// Settings page (chrome://adblock, plan 4.5) and the "another blocker is
+// installed" note (plan 4.8, AdblockOtherBlocker.png). Native Views
 // instead of the planned WebUI bubble: no TypeScript build, and it follows
 // the Orbverse colour mixer like every other bubble.
 class AdblockBubbleView : public LocationBarBubbleDelegateView,
@@ -49,15 +48,18 @@ class AdblockBubbleView : public LocationBarBubbleDelegateView,
   void OnAdblockCountsChanged(AdblockTabHelper* helper) override;
 
  private:
-  enum class Page { kMain, kBlockedSoFar, kFix, kSettings };
+  enum class Page { kMain, kBlockedSoFar, kFix };
 
   void Rebuild();
   void ScheduleRebuild();
   void BuildMain(views::View* root);
   void BuildBlockedSoFar(views::View* root);
   void BuildFix(views::View* root);
-  void BuildSettings(views::View* root);
-  void SaveCustomRules();
+  // Opens chrome://adblock (Settings, Privacy, Ad blocker) in a new tab.
+  void OpenSettings();
+  // Name of an enabled blocker extension, or "" (also once dismissed).
+  std::u16string OtherBlockerName() const;
+  void DismissOtherBlockerNotice();
   views::View* AddRow(views::View* root,
                       const std::u16string& title,
                       std::unique_ptr<views::View> trailing);
@@ -76,7 +78,6 @@ class AdblockBubbleView : public LocationBarBubbleDelegateView,
   GURL url_;
   Page page_ = Page::kMain;
   bool rebuild_pending_ = false;
-  raw_ptr<views::Textarea> rules_editor_ = nullptr;
   base::ScopedObservation<AdblockTabHelper, AdblockTabHelper::Observer>
       tab_observation_{this};
   base::WeakPtrFactory<AdblockBubbleView> weak_factory_{this};

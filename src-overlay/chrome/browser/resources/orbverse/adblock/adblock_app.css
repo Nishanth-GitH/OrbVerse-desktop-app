@@ -1,0 +1,318 @@
+/* Copyright 2026 The Orbverse Project. All rights reserved.
+ * Use of this source code is governed by a BSD-style license that can be
+ * found in the LICENSE file. */
+
+/* #css_wrapper_metadata_start
+ * #type=style-lit
+ * #css_wrapper_metadata_end */
+
+/* docs/DESIGN.md: settings column 704 wide, 44 px rows (two-line 52), no
+ * cards or separator lines, section labels in `dim`, pill buttons; colours
+ * from the Orbverse colour mixer (--color-sys-*), Chromium's own variables
+ * as fallback. Design: AdblockSettings.png, AdblockRules.png. */
+:host {
+  --orb-ink: var(--color-sys-on-surface, var(--cr-primary-text-color));
+  --orb-dim: var(--color-sys-on-surface-subtle, var(--cr-secondary-text-color));
+  --orb-hover: var(--color-sys-state-hover, rgba(127, 127, 127, .12));
+  --orb-fill: var(--color-sys-neutral-container, rgba(127, 127, 127, .16));
+  color: var(--orb-ink);
+  display: block;
+}
+
+main {
+  box-sizing: border-box;
+  margin: 0 auto;
+  max-width: 704px;
+  padding: 48px 32px 64px;
+}
+
+header {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+h1 {
+  font-size: 26px;
+  font-weight: 500;
+  margin: 0;
+}
+
+h2 {
+  color: var(--orb-dim);
+  font-size: inherit;
+  font-weight: 400;
+  margin: 0 0 4px;
+}
+
+section {
+  margin-bottom: 28px;
+}
+
+.back {
+  align-items: center;
+  background: none;
+  border: none;
+  border-radius: 8px;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  height: 32px;
+  justify-content: center;
+  margin-inline-start: -8px;
+  padding: 0;
+  width: 32px;
+}
+
+.back:hover {
+  background-color: var(--orb-hover);
+}
+
+.setting,
+.row {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+  min-height: 44px;
+  padding: 4px 0;
+}
+
+.row {
+  border-radius: 12px;
+  margin: 0 -12px;
+  padding: 4px 4px 4px 12px;
+  transition: background-color 100ms ease-out, opacity 150ms ease-out,
+      transform 150ms ease-out;
+}
+
+.row:hover {
+  background-color: var(--orb-hover);
+}
+
+@starting-style {
+  .row.entering,
+  .setting.entering {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.setting.entering {
+  transition: opacity 150ms ease-out, transform 150ms ease-out;
+}
+
+.setting.small {
+  min-height: 40px;
+  padding-inline-start: 16px;
+}
+
+.details {
+  animation: fade-in 150ms ease-out;
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+}
+
+.sub,
+.note,
+.empty,
+.value,
+.message {
+  color: var(--orb-dim);
+}
+
+.sub {
+  line-height: 20px;
+}
+
+.mono,
+.url {
+  font-family: 'Geist Mono', ui-monospace, monospace;
+  overflow-wrap: anywhere;
+}
+
+.disclosure,
+.setting.link {
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+  text-align: start;
+}
+
+.setting.link {
+  border-radius: 12px;
+  margin: 0 -12px;
+  padding: 4px 12px;
+  width: calc(100% + 24px);
+}
+
+.setting.link:hover {
+  background-color: var(--orb-hover);
+}
+
+.disclosure:focus-visible,
+.setting.link:focus-visible,
+.back:focus-visible,
+.segmented button:focus-visible {
+  outline: 2px solid var(--orb-dim);
+  outline-offset: 1px;
+}
+
+.chevron {
+  fill: none;
+  flex: none;
+  height: 16px;
+  stroke: var(--orb-dim);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+  transition: transform 150ms ease-out;
+  width: 16px;
+}
+
+.chevron.open {
+  transform: rotate(90deg);
+}
+
+.row-icon {
+  fill: none;
+  flex: none;
+  height: 16px;
+  stroke: var(--orb-dim);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+  width: 16px;
+}
+
+.segmented {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+
+.segmented button {
+  background: none;
+  border: none;
+  border-radius: 999px;
+  color: var(--orb-dim);
+  cursor: pointer;
+  font: inherit;
+  padding: 6px 12px;
+  transition: background-color 120ms ease-out, color 120ms ease-out;
+}
+
+.segmented button[aria-pressed='true'] {
+  background-color: var(--orb-fill);
+  color: var(--orb-ink);
+}
+
+cr-button.pill {
+  --cr-button-background-color: var(--orb-fill);
+  --cr-button-border-color: transparent;
+  --cr-button-text-color: var(--orb-ink);
+  border-radius: 999px;
+  flex: none;
+}
+
+cr-button.pill.strong {
+  --cr-button-background-color: var(--orb-ink);
+  --cr-button-text-color: var(--color-sys-base, var(--md-background-color));
+}
+
+cr-button.text {
+  --cr-button-background-color: transparent;
+  --cr-button-border-color: transparent;
+  --cr-button-text-color: var(--orb-ink);
+}
+
+.actions-row {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+
+.actions-row .message {
+  flex: 1;
+}
+
+.grow {
+  flex: 1;
+}
+
+select {
+  background: var(--orb-fill);
+  border: none;
+  border-radius: 8px;
+  color: inherit;
+  font: inherit;
+  max-width: 240px;
+  padding: 6px 8px;
+}
+
+.note {
+  line-height: 20px;
+  margin: 12px 0 0;
+}
+
+.note a {
+  color: inherit;
+}
+
+.empty {
+  padding: 8px 0;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+th,
+td {
+  padding: 6px 8px 6px 0;
+  text-align: start;
+  vertical-align: top;
+}
+
+th {
+  color: var(--orb-dim);
+  font-weight: 400;
+}
+
+.facts th {
+  width: 45%;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row,
+  .setting.entering,
+  .details,
+  .chevron,
+  .segmented button {
+    animation: none;
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .row-icon,
+  .chevron {
+    stroke: CanvasText;
+  }
+  .segmented button[aria-pressed='true'] {
+    outline: 1px solid CanvasText;
+  }
+}

@@ -1,0 +1,43 @@
+# Copyright 2026 The Orbverse Project. All rights reserved.
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# Frontend of chrome://adblock (Settings, Privacy, Ad blocker) and
+# chrome://adblock-internals, docs/ADBLOCK-PLAN.md 4.5. Packed into
+# orbverse_adblock_resources.pak (patch adblock/0008). Lit may be used here:
+# //third_party/lit/v3_0:build_ts allows //chrome/browser/resources/orbverse/*
+# (patch webui/0004).
+
+import("//ui/webui/resources/tools/build_webui.gni")
+
+assert(!is_android)
+
+build_webui("build") {
+  grd_prefix = "orbverse_adblock"
+
+  static_files = [ "adblock.html" ]
+
+  ts_files = [
+    "adblock_app.html.ts",
+    "adblock_app.ts",
+    "adblock_util.ts",
+    "browser_proxy.ts",
+  ]
+
+  css_files = [ "adblock_app.css" ]
+
+  mojo_files_deps = [
+    "//chrome/browser/ui/webui/orbverse/adblock:mojo_bindings_ts__generator",
+  ]
+  mojo_files = [ "$root_gen_dir/chrome/browser/ui/webui/orbverse/adblock/adblock_settings.mojom-webui.ts" ]
+
+  ts_composite = true
+  ts_deps = [
+    "//third_party/lit/v3_0:build_ts",
+    "//ui/webui/resources/cr_elements:build_ts",
+    "//ui/webui/resources/js:build_ts",
+    "//ui/webui/resources/mojo:build_ts",
+  ]
+
+  webui_context_type = "trusted"
+}
