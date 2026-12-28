@@ -4,7 +4,7 @@
 # found in the LICENSE file.
 """Compare benchmark results and apply the regression gates (SPEED-PLAN 9.4-9.5).
 
-Proposal for scripts/bench/compare.py. Reads run.py JSON files, computes per
+Used by .github/workflows/bench-x64.yml. Reads run.py JSON files, computes per
 (suite, metric, browser) the median and a 95 % bootstrap confidence interval
 of the median, and compares a candidate browser with a baseline:
 

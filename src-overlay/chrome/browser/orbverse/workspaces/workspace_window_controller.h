@@ -87,8 +87,8 @@ class WorkspaceWindowController : public TabStripModelObserver,
   const std::optional<base::Uuid>& bound_id() const { return bound_id_; }
   const Workspace* bound_workspace() const;
   bool is_switching() const { return switch_ != nullptr; }
-  // False while loading, switching, closing or when the store can't be
-  // written (plan 10.1).
+  // False while loading, switching, closing, while a crash-journal check is
+  // pending, or when the store can't be written (plan 10.1).
   bool CanSwitch() const;
 
   // Value for the session file (empty = unsaved window). Used by
@@ -117,11 +117,17 @@ class WorkspaceWindowController : public TabStripModelObserver,
 
  private:
   class UnloadWatcher;
+  struct InsertJob;
   struct Snapshot;
   struct SwitchState;
 
   // Startup: session-restore binding, crash journal, first-run "Home".
   void OnStartup();
+  // Crash mid-switch (plan 10.1): runs once per profile shortly after the
+  // restored windows started. Binds the window that was switching to the
+  // workspace whose saved tabs it overlaps most, clears the journal and
+  // shows a message under the menu button.
+  void ResolvePendingSwitch();
   void Bind(const std::optional<base::Uuid>& id);
   bool IsReplaceableWindow() const;
 
@@ -131,6 +137,14 @@ class WorkspaceWindowController : public TabStripModelObserver,
 
   bool StartSwitch(const base::Uuid& to);
   void DoSwap();
+  // Inserts the next batch of the target workspace's tabs (plan 10.7: more
+  // than 100 tabs go in batches of 50, one batch per task, so the window
+  // stays responsive), then closes the old tabs.
+  void ContinueInsert();
+  void CloseOldTabs();
+  // The window is closing during a switch: stop it where it is. The journal
+  // stays for the next start (plan 10.8).
+  void AbandonSwitch();
   void CheckSwitchProgress();
   void FinishSwitch();
   void OnSwitchBlockedByPage();
@@ -143,6 +157,10 @@ class WorkspaceWindowController : public TabStripModelObserver,
   // their handles.
   std::vector<tabs::TabHandle> InsertTabs(const Workspace& workspace,
                                           bool select_active);
+  // Inserts up to `max_tabs` more tabs of `job`; true when all are in.
+  bool InsertSomeTabs(InsertJob& job, size_t max_tabs);
+  // Titles, colours and collapsed state of the groups `job` created.
+  void ApplyGroupVisuals(const InsertJob& job);
   void StartBackgroundLoading(std::vector<tabs::TabHandle> tabs);
   void LoadNextTabs();
   void Announce(const std::u16string& text);
@@ -172,6 +190,13 @@ class WorkspaceWindowController : public TabStripModelObserver,
   // Set when the bound workspace was deleted, so Undo can rebind.
   std::optional<base::Uuid> unbound_by_delete_;
   bool started_ = false;
+  // Set at startup on the window that may have been switching when Orbverse
+  // closed; no snapshots or switches until ResolvePendingSwitch() ran, so
+  // neither workspace is overwritten with a mixed window.
+  bool awaiting_recovery_ = false;
+  // A switch was stopped because the window started closing; if the close
+  // is cancelled the window keeps what it shows.
+  bool switch_abandoned_ = false;
   // Set from WillCloseAllTabs() until the close is cancelled: no snapshots,
   // so closing a window never saves an empty workspace.
   bool closing_ = false;

@@ -1,0 +1,23 @@
+# Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# "Keep this site awake" (docs/SPEED-PLAN.md 4.3.3): reads and edits
+# Chromium's own "always keep these sites active" list
+# (performance_tuning.tab_discarding.exceptions_with_time), the list Settings
+# shows as "Keep these sites awake". Only depends on components and the
+# profile header, so the tab strip, the tab menu and the Speed report page
+# can all depend on it without cycles (patches speed/0008, speed/0011).
+source_set("keep_awake") {
+  sources = [
+    "keep_awake.cc",
+    "keep_awake.h",
+  ]
+  deps = [
+    "//base",
+    "//chrome/browser/profiles:profile",
+    "//components/performance_manager",
+    "//components/prefs",
+    "//url",
+  ]
+}

@@ -1,0 +1,730 @@
+Orbverse profiles P01, second part (docs/WORKSPACES-PROFILES-PLAN.md 11.2):
+profile picker restyle and "Private window" row (ProfilePicker.png).
+
+- Look: one 400-wide card in `pop`, radius 18, `edge` shadow, on `base`
+  (docs/DESIGN.md 1). Title "Who's browsing?" and its subtitle in 13 px;
+  no logo. Profiles are two-line rows (48 px, radius 12): a 44 px initials
+  avatar on one of the nine group hues (initial in the hue, the hue at 20 %
+  behind it; 15 % in light mode), the name, and "Last used today" /
+  "yesterday" / "N days ago" / a date. "Add profile" and "Private window"
+  are 32 px rows with Lucide icons. The "Show this when Orbverse starts"
+  switch is always a switch (no checkbox variant). The card fades in over
+  180 ms; no motion under prefers-reduced-motion.
+- Renaming and the per-card menu are hidden in the picker; they live on
+  orbverse://profiles (profiles/0002).
+- "Private window": new message "orbverseLaunchPrivateWindow" in
+  ProfilePickerHandler loads the last used profile (or the first unlocked
+  one) and opens an Incognito window of it (an ordinary window when policy
+  turns Incognito off), then hides the picker.
+- ProfileState gets an optional "orbLastUsed" string, built from
+  ProfileAttributesEntry::GetActiveTime().
+
+The profile-type choice step is already skipped: profiles/0001 sets
+signInProfileCreationFlowSupported to false, so "Add profile" goes straight
+to the local name/colour step.
+
+diff --git a/chrome/browser/ui/webui/signin/profile_picker_handler.h b/chrome/browser/ui/webui/signin/profile_picker_handler.h
+--- a/chrome/browser/ui/webui/signin/profile_picker_handler.h
++++ b/chrome/browser/ui/webui/signin/profile_picker_handler.h
+@@ -120,6 +120,10 @@
+   void HandleSetProfileName(const base::ListValue& args);
+   void HandleUpdateProfileOrder(const base::ListValue& args);
+   void HandleOnLearnMoreClicked(const base::ListValue& args);
++  // ORBVERSE: "Private window" row (ProfilePicker.png): opens an Incognito
++  // window of the last used profile and closes the picker.
++  void HandleLaunchPrivateWindow(const base::ListValue& args);
++  void OnProfileLoadedForPrivateWindow(Profile* profile);
+ 
+   void HandleSelectNewAccount(const base::ListValue& args);
+   void HandleGetNewProfileSuggestedThemeInfo(const base::ListValue& args);
+diff --git a/chrome/browser/ui/webui/signin/profile_picker_handler.cc b/chrome/browser/ui/webui/signin/profile_picker_handler.cc
+--- a/chrome/browser/ui/webui/signin/profile_picker_handler.cc
++++ b/chrome/browser/ui/webui/signin/profile_picker_handler.cc
+@@ -5,6 +5,7 @@
+ #include "chrome/browser/ui/webui/signin/profile_picker_handler.h"
+ 
+ #include <algorithm>
++#include <cmath>
+ #include <variant>
+ #include <vector>
+ 
+@@ -16,17 +17,21 @@
+ #include "base/files/file_path.h"
+ #include "base/functional/bind.h"
+ #include "base/functional/callback_helpers.h"
++#include "base/i18n/time_formatting.h"
+ #include "base/json/values_util.h"
+ #include "base/metrics/histogram_functions.h"
+ #include "base/notreached.h"
+ #include "base/strings/string_number_conversions.h"
+ #include "base/strings/string_util.h"
+ #include "base/strings/utf_string_conversions.h"
++#include "base/task/sequenced_task_runner.h"
++#include "base/time/time.h"
+ #include "base/trace_event/trace_event.h"
+ #include "base/values.h"
+ #include "chrome/browser/browser_process.h"
+ #include "chrome/browser/new_tab_page/chrome_colors/chrome_colors_service.h"
+ #include "chrome/browser/new_tab_page/chrome_colors/generated_colors_info.h"
++#include "chrome/browser/prefs/incognito_mode_prefs.h"
+ #include "chrome/browser/profiles/keep_alive/profile_keep_alive_types.h"
+ #include "chrome/browser/profiles/keep_alive/scoped_profile_keep_alive.h"
+ #include "chrome/browser/profiles/profile.h"
+@@ -41,6 +46,7 @@
+ #include "chrome/browser/signin/chrome_signin_helper.h"
+ #include "chrome/browser/signin/signin_util.h"
+ #include "chrome/browser/sync/sync_service_factory.h"
++#include "chrome/browser/ui/browser_commands.h"
+ #include "chrome/browser/ui/browser_window.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+ #include "chrome/browser/ui/color/chrome_color_id.h"
+@@ -194,6 +200,33 @@
+   return {webui::GetBitmapDataUrl(icon.AsBitmap()), has_gradient_ring};
+ }
+ 
++// ORBVERSE: second line of a profile row in the picker, "Last used today"
++// (ProfilePicker.png, docs/WORKSPACES-PROFILES-PLAN.md 11.2). Empty when the
++// profile was never used.
++std::u16string GetOrbverseLastUsedText(base::Time last_used) {
++  if (last_used.is_null()) {
++    return std::u16string();
++  }
++  const base::Time today = base::Time::Now().LocalMidnight();
++  const base::Time day = last_used.LocalMidnight();
++  if (day >= today) {
++    return l10n_util::GetStringUTF16(IDS_ORB_PROFILE_PICKER_LAST_USED_TODAY);
++  }
++  // Rounded: a day across a daylight-saving change is 23 or 25 hours.
++  const int days =
++      static_cast<int>(std::lround((today - day) / base::Days(1)));
++  if (days <= 1) {
++    return l10n_util::GetStringUTF16(
++        IDS_ORB_PROFILE_PICKER_LAST_USED_YESTERDAY);
++  }
++  if (days <= 30) {
++    return l10n_util::GetPluralStringFUTF16(
++        IDS_ORB_PROFILE_PICKER_LAST_USED_DAYS, days);
++  }
++  return l10n_util::GetStringFUTF16(IDS_ORB_PROFILE_PICKER_LAST_USED_DATE,
++                                    base::TimeFormatShortDate(last_used));
++}
++
+ // ProfileState is the dictionary used to map a `ProfileAttributesEntry` in JS.
+ // This directly maps to `ProfileState` in
+ // `chrome/browser/resources/signin/profile_picker/manage_profiles_browser_proxy.ts`.
+@@ -238,6 +271,9 @@
+   profile_entry.Set("profileCardButtonLabel", profileCardButtonLabel);
+   profile_entry.Set("hasAvatarRing", has_gradient_ring);
+   profile_entry.Set("avatarIcon", icon_url);
++  // ORBVERSE: "Last used today" line (ProfilePicker.png).
++  profile_entry.Set("orbLastUsed",
++                    GetOrbverseLastUsedText(entry->GetActiveTime()));
+   return profile_entry;
+ }
+ 
+@@ -366,6 +402,11 @@
+       "onLearnMoreClicked",
+       base::BindRepeating(&ProfilePickerHandler::HandleOnLearnMoreClicked,
+                           base::Unretained(this)));
++  // ORBVERSE: "Private window" row.
++  web_ui()->RegisterMessageCallback(
++      "orbverseLaunchPrivateWindow",
++      base::BindRepeating(&ProfilePickerHandler::HandleLaunchPrivateWindow,
++                          base::Unretained(this)));
+   Profile* profile = Profile::FromWebUI(web_ui());
+   content::URLDataSource::Add(profile, std::make_unique<ThemeSource>(profile));
+ }
+@@ -540,6 +581,52 @@
+                      weak_factory_.GetWeakPtr()));
+ }
+ 
++void ProfilePickerHandler::HandleLaunchPrivateWindow(
++    const base::ListValue& args) {
++  ProfileManager* profile_manager = g_browser_process->profile_manager();
++  if (!profile_manager) {
++    return;
++  }
++  ProfileAttributesStorage& storage =
++      profile_manager->GetProfileAttributesStorage();
++  // The last used profile, or the first one shown if it is gone. A locked
++  // profile cannot open windows.
++  base::FilePath path = profile_manager->GetLastUsedProfileDir();
++  ProfileAttributesEntry* entry = storage.GetProfileAttributesWithPath(path);
++  if (!entry || entry->IsSigninRequired()) {
++    entry = nullptr;
++    for (ProfileAttributesEntry* candidate :
++         storage.GetAllProfilesAttributesSortedForDisplay()) {
++      if (!candidate->IsSigninRequired() && !candidate->IsOmitted()) {
++        entry = candidate;
++        break;
++      }
++    }
++  }
++  if (!entry) {
++    return;
++  }
++  profile_manager->LoadProfileByPath(
++      entry->GetPath(), /*incognito=*/false,
++      base::BindOnce(&ProfilePickerHandler::OnProfileLoadedForPrivateWindow,
++                     weak_factory_.GetWeakPtr()));
++}
++
++void ProfilePickerHandler::OnProfileLoadedForPrivateWindow(Profile* profile) {
++  if (!profile) {
++    return;
++  }
++  if (IncognitoModePrefs::IsIncognitoAllowed(profile)) {
++    chrome::NewIncognitoWindow(profile);
++  } else {
++    // Private windows are turned off by policy: open the profile instead.
++    chrome::NewEmptyWindow(profile);
++  }
++  // Posted: hiding the picker destroys this handler.
++  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
++      FROM_HERE, base::BindOnce(&ProfilePicker::Hide));
++}
++
+ void ProfilePickerHandler::HandleAskOnStartupChanged(
+     const base::ListValue& list) {
+   if (list.empty() || !list[0].is_bool()) {
+diff --git a/chrome/browser/ui/webui/signin/profile_picker_ui.cc b/chrome/browser/ui/webui/signin/profile_picker_ui.cc
+--- a/chrome/browser/ui/webui/signin/profile_picker_ui.cc
++++ b/chrome/browser/ui/webui/signin/profile_picker_ui.cc
+@@ -185,6 +185,9 @@
+   html_source->AddLocalizedString(
+       "mainViewTitle", is_glic_version ? GetMainViewTitleId(is_glic_version)
+                                        : IDS_ORB_PROFILE_PICKER_TITLE);
++  // ORBVERSE: "Private window" row (ProfilePicker.png).
++  html_source->AddLocalizedString("orbPrivateWindowButton",
++                                  IDS_ORB_PROFILES_PRIVATE_WINDOW);
+   html_source->AddLocalizedString(
+       "mainViewSubtitle", is_glic_version
+                               ? IDS_PROFILE_PICKER_MAIN_VIEW_SUBTITLE_GLIC
+diff --git a/chrome/browser/ui/webui/signin/BUILD.gn b/chrome/browser/ui/webui/signin/BUILD.gn
+--- a/chrome/browser/ui/webui/signin/BUILD.gn
++++ b/chrome/browser/ui/webui/signin/BUILD.gn
+@@ -356,6 +356,7 @@
+       ":signin_ui_error",
+       ":signin_utils",
+       "//base",
++      "//base:i18n",  # ORBVERSE: "Last used" date
+       "//build:buildflag_header_h",
+       "//chrome/app:branded_strings",
+       "//chrome/app:generated_resources",
+@@ -368,6 +369,7 @@
+       "//chrome/browser/new_tab_page",
+       "//chrome/browser/new_tab_page/chrome_colors:generate_chrome_colors_info",
+       "//chrome/browser/policy",
++      "//chrome/browser/prefs",  # ORBVERSE: private window from the picker
+       "//chrome/browser/profiles",
+       "//chrome/browser/profiles:misc",
+       "//chrome/browser/profiles:profile",
+@@ -379,6 +381,7 @@
+       "//chrome/browser/resources/signin/profile_picker:resources",
+       "//chrome/browser/search/background",
+       "//chrome/browser/themes",
++      "//chrome/browser/ui:browser_commands",  # ORBVERSE
+       "//chrome/browser/ui:browser_element_identifiers",
+       "//chrome/browser/ui:browser_window_header",
+       "//chrome/browser/ui:managed_ui",
+diff --git a/chrome/browser/resources/signin/profile_picker/manage_profiles_browser_proxy.ts b/chrome/browser/resources/signin/profile_picker/manage_profiles_browser_proxy.ts
+--- a/chrome/browser/resources/signin/profile_picker/manage_profiles_browser_proxy.ts
++++ b/chrome/browser/resources/signin/profile_picker/manage_profiles_browser_proxy.ts
+@@ -22,6 +22,9 @@
+   avatarBadge: string;
+   hasEnterpriseLabel: boolean;
+   hasAvatarRing: boolean;
++  // ORBVERSE: "Last used today" (ProfilePicker.png). Set by the picker
++  // handler only.
++  orbLastUsed?: string;
+ }
+ 
+ /**
+diff --git a/chrome/browser/resources/signin/profile_picker/profile_picker_main_view.ts b/chrome/browser/resources/signin/profile_picker/profile_picker_main_view.ts
+--- a/chrome/browser/resources/signin/profile_picker/profile_picker_main_view.ts
++++ b/chrome/browser/resources/signin/profile_picker/profile_picker_main_view.ts
+@@ -267,6 +267,12 @@
+     navigateTo(Routes.NEW_PROFILE);
+   }
+ 
++  // ORBVERSE: "Private window" row (ProfilePicker.png): an Incognito window
++  // of the last used profile; the picker closes.
++  protected onOrbPrivateWindowClick_() {
++    chrome.send('orbverseLaunchPrivateWindow');
++  }
++
+   protected onLaunchGuestProfileClick_() {
+     if (!this.guestModeEnabled_) {
+       return;
+diff --git a/chrome/browser/resources/signin/profile_picker/profile_picker_main_view.html.ts b/chrome/browser/resources/signin/profile_picker/profile_picker_main_view.html.ts
+--- a/chrome/browser/resources/signin/profile_picker/profile_picker_main_view.html.ts
++++ b/chrome/browser/resources/signin/profile_picker/profile_picker_main_view.html.ts
+@@ -7,11 +7,23 @@
+ import {isGlicVersion} from './profile_picker_flags.js';
+ import type {ProfilePickerMainViewElement} from './profile_picker_main_view.js';
+ 
++// ORBVERSE: Lucide "plus" and "hat-glasses" (16 px, stroke 1.5) for the
++// "Add profile" and "Private window" rows (ProfilePicker.png).
++const orbPlusIcon = html`<svg class="orb-row-icon" viewBox="0 0 24 24"
++    aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path>
++    </svg>`;
++const orbPrivateIcon = html`<svg class="orb-row-icon" viewBox="0 0 24 24"
++    aria-hidden="true"><path d="M14 18a2 2 0 0 0-4 0"></path>
++    <path d="m19 11-2.11-6.657a2 2 0 0 0-2.752-1.148l-1.276.61A2 2 0 0 1 12 4H8.5a2 2 0 0 0-1.925 1.456L5 11"></path>
++    <path d="M2 11h20"></path><circle cx="17" cy="18" r="3"></circle>
++    <circle cx="7" cy="18" r="3"></circle></svg>`;
++
+ export function getHtml(this: ProfilePickerMainViewElement) {
+   return html`<!--_html_template_start_-->
+ ${isGlicVersion() ? html`
+   <link href="glic_profile_branding.css" rel="stylesheet">
+ ` : ''}
++<div id="orbCard">
+ <div class="flex-container">
+   <div class="title-container">
+     <img id="pickerLogo" @click="${this.onProductLogoClick_}"
+@@ -36,12 +48,21 @@
+           ?hidden="${!this.profileCreationAllowed_}"
+           ?disabled="${this.pickerButtonsDisabled_}"
+           aria-labelledby="addProfileButtonLabel">
++        ${orbPlusIcon}
+         <div id="addProfileButtonLabel"
+             class="profile-card-info prominent-text">
+           $i18n{addSpaceButton}
+         </div>
+         <cr-icon icon="profiles:add-custom"></cr-icon>
+       </cr-button>
++      <cr-button id="orbPrivateWindow" class="profile-item orb-action-row"
++          @click="${this.onOrbPrivateWindowClick_}"
++          ?disabled="${this.pickerButtonsDisabled_}">
++        ${orbPrivateIcon}
++        <div class="profile-card-info prominent-text">
++          $i18n{orbPrivateWindowButton}
++        </div>
++      </cr-button>
+     </div>
+   </div>
+   <div id="footer-text" class="subtitle"
+@@ -62,23 +83,17 @@
+     $i18n{browseAsGuestButton}
+   </cr-button>
+ 
+-  ${this.isRefreshedUI_ ? html`
+-    <div id="ask-on-startup-container" ?hidden="${this.hideAskOnStartup_}">
+-      <span id="ask-on-startup-label" aria-hidden="true">
+-        $i18n{askOnStartupText}
+-      </span>
+-      <cr-toggle id="askOnStartup" aria-labelledby="ask-on-startup-label"
+-          ?checked="${this.askOnStartup_}"
+-          @checked-changed="${this.onAskOnStartupCheckedChanged_}">
+-      </cr-toggle>
+-    </div>
+-  ` : html`
+-    <cr-checkbox id="askOnStartup" ?checked="${this.askOnStartup_}"
+-        @checked-changed="${this.onAskOnStartupCheckedChanged_}"
+-        ?hidden="${this.hideAskOnStartup_}">
++  <!-- ORBVERSE: always the switch of ProfilePicker.png. -->
++  <div id="ask-on-startup-container" ?hidden="${this.hideAskOnStartup_}">
++    <span id="ask-on-startup-label" aria-hidden="true">
+       $i18n{askOnStartupText}
+-    </cr-checkbox>
+-  `}
++    </span>
++    <cr-toggle id="askOnStartup" aria-labelledby="ask-on-startup-label"
++        ?checked="${this.askOnStartup_}"
++        @checked-changed="${this.onAskOnStartupCheckedChanged_}">
++    </cr-toggle>
++  </div>
++</div>
+ </div>
+ 
+ <signin-error-dialog id="signinErrorDialog"></signin-error-dialog>
+diff --git a/chrome/browser/resources/signin/profile_picker/profile_picker_main_view.css b/chrome/browser/resources/signin/profile_picker/profile_picker_main_view.css
+--- a/chrome/browser/resources/signin/profile_picker/profile_picker_main_view.css
++++ b/chrome/browser/resources/signin/profile_picker/profile_picker_main_view.css
+@@ -186,3 +186,204 @@
+     --iron-icon-stroke-color: rgb(48, 48, 50);
+   }
+ }
++
++/* ORBVERSE: ProfilePicker.png (docs/WORKSPACES-PROFILES-PLAN.md 11.2,
++ * docs/DESIGN.md 1). One 400-wide card in `pop`, radius 18, on `base`;
++ * two-line profile rows with initials avatars, then "Add profile" and
++ * "Private window", then the "Show this when Orbverse starts" switch. */
++:host {
++  --orb-base: #191919;
++  --orb-pop: #242424;
++  --orb-sel: #323232;
++  --orb-ink: #f2f2f2;
++  --orb-dim: #a0a0a0;
++  --orb-off: #6b6b6b;
++  --orb-edge: 0 12px 48px rgba(0, 0, 0, .55);
++  --profile-item-background: transparent;
++  --profile-card-hover-color: var(--orb-sel);
++  align-items: center;
++  background-color: var(--orb-base);
++  box-sizing: border-box;
++  display: flex;
++  height: 100%;
++  justify-content: center;
++  padding: 16px;
++}
++
++@media (prefers-color-scheme: light) {
++  :host {
++    --orb-base: #f7f7f7;
++    --orb-pop: #ffffff;
++    --orb-sel: #efefef;
++    --orb-ink: #171717;
++    --orb-dim: #5e5e5e;
++    --orb-off: #8a8a8a;
++    --orb-edge: 0 12px 48px rgba(0, 0, 0, .16);
++  }
++}
++
++#orbCard {
++  animation: orb-card-in 180ms ease-out;
++  background-color: var(--orb-pop);
++  border-radius: 18px;
++  box-shadow: var(--orb-edge);
++  box-sizing: border-box;
++  display: flex;
++  flex-direction: column;
++  gap: 14px;
++  max-height: 100%;
++  padding: 18px 20px;
++  width: 400px;
++}
++
++@keyframes orb-card-in {
++  from { opacity: 0; }
++  to { opacity: 1; }
++}
++
++#orbCard .flex-container {
++  height: auto;
++  justify-content: flex-start;
++  min-height: 0;
++  row-gap: 12px;
++}
++
++#orbCard .title-container {
++  margin: 0;
++  max-width: none;
++  padding: 0;
++  text-align: start;
++}
++
++#orbCard #pickerLogo {
++  display: none;
++}
++
++#orbCard .title {
++  color: var(--orb-ink);
++  font-size: 13px;
++  font-weight: 500;
++  line-height: 20px;
++  margin: 0;
++}
++
++#orbCard .subtitle {
++  color: var(--orb-dim);
++  font-size: 13px;
++  line-height: 20px;
++  margin: 0;
++}
++
++#orbCard #profilesWrapper {
++  margin: 0 -12px;
++  min-height: 0;
++}
++
++#orbCard #profilesContainer {
++  display: flex;
++  flex-direction: column;
++  gap: 0;
++  padding: 0;
++}
++
++#orbCard .profile-item {
++  align-items: stretch;
++  background-color: transparent;
++  border-radius: 12px;
++  height: auto;
++  margin: 0;
++  min-height: 48px;
++  width: auto;
++}
++
++#orbCard .profile-item:hover,
++#orbCard .profile-item:focus-within {
++  background-color: var(--orb-sel);
++}
++
++#orbCard #addProfile.profile-item,
++#orbCard .orb-action-row {
++  --cr-hover-background-color: transparent;
++  align-items: center;
++  border: none;
++  box-shadow: none;
++  color: var(--orb-ink);
++  flex-direction: row;
++  gap: 12px;
++  justify-content: flex-start;
++  min-height: 32px;
++  padding: 0 12px;
++}
++
++#orbCard #addProfile cr-icon[icon='profiles:add-custom'] {
++  display: none;
++}
++
++#orbCard #addProfile .profile-card-info,
++#orbCard .orb-action-row .profile-card-info {
++  color: var(--orb-ink);
++  font-size: 13px;
++  font-weight: 400;
++  height: auto;
++  line-height: 20px;
++  padding: 0;
++  position: static;
++  text-align: start;
++  width: auto;
++}
++
++.orb-row-icon {
++  fill: none;
++  flex: none;
++  height: 16px;
++  stroke: var(--orb-dim);
++  stroke-linecap: round;
++  stroke-linejoin: round;
++  stroke-width: 1.5;
++  width: 16px;
++}
++
++#orbCard .footer {
++  align-items: center;
++  border-top: none;
++  font-size: 13px;
++  padding: 0;
++  position: static;
++}
++
++#orbCard #ask-on-startup-container {
++  gap: 16px;
++  justify-content: space-between;
++  margin: 0;
++  width: 100%;
++}
++
++#orbCard #ask-on-startup-label {
++  color: var(--orb-ink);
++  line-height: 20px;
++}
++
++#orbCard cr-toggle {
++  --cr-toggle-checked-bar-color: var(--orb-ink);
++  --cr-toggle-checked-bar-opacity: 1;
++  --cr-toggle-checked-button-color: var(--orb-base);
++  --cr-toggle-unchecked-bar-color: var(--orb-off);
++  --cr-toggle-unchecked-button-color: var(--orb-pop);
++}
++
++#orbCard :focus-visible {
++  outline: 2px solid var(--orb-dim);
++  outline-offset: 1px;
++}
++
++@media (prefers-reduced-motion: reduce) {
++  #orbCard {
++    animation: none;
++  }
++}
++
++@media (forced-colors: active) {
++  #orbCard {
++    border: 1px solid CanvasText;
++  }
++}
+diff --git a/chrome/browser/resources/signin/profile_picker/profile_card.html.ts b/chrome/browser/resources/signin/profile_picker/profile_card.html.ts
+--- a/chrome/browser/resources/signin/profile_picker/profile_card.html.ts
++++ b/chrome/browser/resources/signin/profile_picker/profile_card.html.ts
+@@ -4,9 +4,30 @@
+ 
+ import {html} from '//resources/lit/v3_0/lit.rollup.js';
+ 
++import type {ProfileState} from './manage_profiles_browser_proxy.js';
+ import type {ProfileCardElement} from './profile_card.js';
+ import {isGlicVersion} from './profile_picker_flags.js';
+ 
++// ORBVERSE: initials avatar on one of the nine group hues (docs/DESIGN.md
++// 1.1, ProfilePicker.png). The hue is stable per profile directory.
++function orbInitial(state: ProfileState): string {
++  const name = state.localProfileName.trim();
++  if (!name) {
++    return '';
++  }
++  // First code point (not a half of a surrogate pair).
++  const first = Array.from(name)[0];
++  return first ? first.toLocaleUpperCase() : '';
++}
++
++function orbHue(state: ProfileState): number {
++  let hash = 0;
++  for (const char of state.profilePath) {
++    hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
++  }
++  return hash % 9;
++}
++
+ export function getHtml(this: ProfileCardElement) {
+   return html`<!--_html_template_start_-->
+ <div id="profileCardContainer">
+@@ -14,6 +35,8 @@
+       ?disabled="${this.disabled}"
+       aria-label="${this.profileState.profileCardButtonLabel}">
+     <div id="avatarContainer">
++      <div class="orb-avatar" data-hue="${orbHue(this.profileState)}"
++          aria-hidden="true">${orbInitial(this.profileState)}</div>
+       <img
+           class="profile-avatar ${
+               this.profileState.hasAvatarRing ? 'with-avatar-ring' : ''}"
+@@ -23,6 +46,13 @@
+         <cr-icon icon="${this.profileState.avatarBadge}"></cr-icon>
+       </div>
+     </div>
++    <div class="orb-text" aria-hidden="true">
++      <div class="orb-name">${this.profileState.localProfileName}</div>
++      <div class="orb-last-used"
++          ?hidden="${!this.profileState.orbLastUsed}">
++        ${this.profileState.orbLastUsed}
++      </div>
++    </div>
+     <div id="gaiaName" class="profile-card-info secondary-text"
+         ?hidden="${this.profileState.needsSignin}">
+       ${this.profileState.gaiaName}
+diff --git a/chrome/browser/resources/signin/profile_picker/profile_card.css b/chrome/browser/resources/signin/profile_picker/profile_card.css
+--- a/chrome/browser/resources/signin/profile_picker/profile_card.css
++++ b/chrome/browser/resources/signin/profile_picker/profile_card.css
+@@ -136,3 +136,120 @@
+     border-color: var(--google-grey-700);
+   }
+ }
++
++/* ORBVERSE: two-line profile row (ProfilePicker.png, docs/DESIGN.md 2.3):
++ * 44 px initials avatar on the profile's hue at 20 % (15 % in light), name
++ * in `ink`, "Last used today" in `dim`. Renaming and the card menu live on
++ * orbverse://profiles. */
++:host {
++  --orb-ink: #f2f2f2;
++  --orb-dim: #a0a0a0;
++  --orb-hue: #a8a8a8;
++  --orb-hue-amount: 20%;
++}
++
++@media (prefers-color-scheme: light) {
++  :host {
++    --orb-ink: #171717;
++    --orb-dim: #5e5e5e;
++    --orb-hue: #5c5c5c;
++    --orb-hue-amount: 15%;
++  }
++}
++
++#profileCardButton {
++  align-items: center;
++  flex-direction: row;
++  gap: 12px;
++  justify-content: flex-start;
++  min-height: 48px;
++  padding: 6px 12px;
++  text-align: start;
++  transition: background-color 100ms ease-out;
++}
++
++#avatarContainer {
++  flex: none;
++  height: 44px;
++  width: 44px;
++}
++
++#avatarContainer .profile-avatar,
++#iconContainer,
++#gaiaName,
++#forceSigninContainer,
++#profileNameInputWrapper,
++profile-card-menu {
++  display: none;
++}
++
++.orb-avatar {
++  align-items: center;
++  background-color: color-mix(in srgb, var(--orb-hue) var(--orb-hue-amount),
++      transparent);
++  border-radius: 50%;
++  color: var(--orb-hue);
++  display: flex;
++  font-size: 13px;
++  font-weight: 500;
++  height: 44px;
++  justify-content: center;
++  width: 44px;
++}
++
++.orb-avatar[data-hue='1'] { --orb-hue: #7fb0ff; }
++.orb-avatar[data-hue='2'] { --orb-hue: #ff8a80; }
++.orb-avatar[data-hue='3'] { --orb-hue: #e9c46a; }
++.orb-avatar[data-hue='4'] { --orb-hue: #7fd1a0; }
++.orb-avatar[data-hue='5'] { --orb-hue: #f29ac0; }
++.orb-avatar[data-hue='6'] { --orb-hue: #bfa2ff; }
++.orb-avatar[data-hue='7'] { --orb-hue: #74d3dc; }
++.orb-avatar[data-hue='8'] { --orb-hue: #f2a268; }
++
++@media (prefers-color-scheme: light) {
++  .orb-avatar[data-hue='1'] { --orb-hue: #2457c5; }
++  .orb-avatar[data-hue='2'] { --orb-hue: #b3261e; }
++  .orb-avatar[data-hue='3'] { --orb-hue: #7a5a00; }
++  .orb-avatar[data-hue='4'] { --orb-hue: #1e6b3c; }
++  .orb-avatar[data-hue='5'] { --orb-hue: #a3275f; }
++  .orb-avatar[data-hue='6'] { --orb-hue: #6233c4; }
++  .orb-avatar[data-hue='7'] { --orb-hue: #0b6470; }
++  .orb-avatar[data-hue='8'] { --orb-hue: #9a4d00; }
++}
++
++.orb-text {
++  display: flex;
++  flex-direction: column;
++  min-width: 0;
++}
++
++.orb-name,
++.orb-last-used {
++  font-size: 13px;
++  line-height: 20px;
++  overflow: hidden;
++  text-overflow: ellipsis;
++  white-space: nowrap;
++}
++
++.orb-name {
++  color: var(--orb-ink);
++}
++
++.orb-last-used {
++  color: var(--orb-dim);
++}
++
++@media (prefers-reduced-motion: reduce) {
++  #profileCardButton {
++    transition: none;
++  }
++}
++
++@media (forced-colors: active) {
++  .orb-avatar {
++    background-color: Canvas;
++    border: 1px solid CanvasText;
++    color: CanvasText;
++  }
++}

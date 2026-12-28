@@ -1,0 +1,35 @@
+{
+  "format": "orbverse.workspaces",
+  "version": 1,
+  "exported_at": "2026-12-27T10:15:00Z",
+  "app": "Orbverse 159.0.8154.112-orb1",
+  "workspaces": [
+    {
+      "id": "3F6C2A8E-1B2C-4D5E-8F90-A1B2C3D4E5F6",
+      "name": "Work",
+      "tabs": [
+        {
+          "url": "https://a.example/"
+        }
+      ]
+    },
+    {
+      "id": "b0000000-0000-4000-8000-000000000002",
+      "name": "Work",
+      "tabs": [
+        {
+          "url": "https://b.example/"
+        }
+      ]
+    },
+    {
+      "id": "b0000000-0000-4000-8000-000000000002",
+      "name": "Home",
+      "tabs": [
+        {
+          "url": "https://c.example/"
+        }
+      ]
+    }
+  ]
+}
