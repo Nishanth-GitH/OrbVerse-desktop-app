@@ -1,0 +1,32 @@
+{
+  "format": "orbverse.workspaces",
+  "version": 1,
+  "exported_at": "2026-12-27T10:15:00Z",
+  "app": "Orbverse 159.0.8154.112-orb1",
+  "workspaces": [
+    {
+      "name": "One",
+      "tabs": [
+        {
+          "url": "https://one.example/"
+        }
+      ]
+    },
+    {
+      "name": "Two",
+      "tabs": [
+        {
+          "url": "https://two.example/"
+        }
+      ]
+    },
+    {
+      "name": "Three",
+      "tabs": [
+        {
+          "url": "https://three.example/"
+        }
+      ]
+    }
+  ]
+}

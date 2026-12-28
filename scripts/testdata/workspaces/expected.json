@@ -1,0 +1,327 @@
+{
+  "_comment": [
+    "Expected outcome of importing each fixture, worked out by hand from docs/WORKSPACES-PROFILES-PLAN.md 9.3 and ParseImport()/Normalize() (src-overlay/chrome/browser/orbverse/workspaces/workspace_json.cc, workspace.cc).",
+    "Checked by scripts/validate_workspaces_json.py --check and scripts/test_validate_workspaces_json.py. Keys left out of 'result' are not compared.",
+    "Tabs are [url, title, pinned, group]; groups are [key, title, colour, collapsed]; 'id_kept' is false when the browser makes a new id."
+  ],
+  "valid_basic.json": {
+    "result": {
+      "status": "ok",
+      "skipped_tabs": 0,
+      "skipped_workspaces": 0,
+      "workspaces": [
+        {
+          "id_kept": true,
+          "name": "Trip",
+          "color": "blue",
+          "active_tab": 1,
+          "lazy_load": "inherit",
+          "groups": [
+            [
+              "g0",
+              "Ferries",
+              "cyan",
+              false
+            ]
+          ],
+          "tabs": [
+            [
+              "https://maps.example/",
+              "Map",
+              true,
+              null
+            ],
+            [
+              "https://ferry.example/timetable",
+              "Timetable",
+              false,
+              "g0"
+            ],
+            [
+              "https://ferry.example/fares",
+              "Fares",
+              false,
+              "g0"
+            ]
+          ]
+        },
+        {
+          "id_kept": true,
+          "name": "Work",
+          "color": "green",
+          "active_tab": 0,
+          "lazy_load": "off",
+          "groups": [],
+          "tabs": [
+            [
+              "https://mail.example/",
+              "Mail",
+              true,
+              null
+            ],
+            [
+              "https://docs.example/d/1",
+              "Plan",
+              false,
+              null
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  "valid_fixups.json": {
+    "result": {
+      "status": "ok",
+      "skipped_tabs": 0,
+      "skipped_workspaces": 0,
+      "workspaces": [
+        {
+          "id_kept": false,
+          "name": "Reading list",
+          "color": "grey",
+          "active_tab": 2,
+          "lazy_load": "inherit",
+          "groups": [
+            [
+              "g0",
+              "News",
+              "red",
+              true
+            ],
+            [
+              "g2",
+              "Split",
+              "purple",
+              false
+            ]
+          ],
+          "tabs": [
+            [
+              "https://pinned.example/",
+              "Pinned late",
+              true,
+              null
+            ],
+            [
+              "https://a.example/",
+              "A",
+              false,
+              "g0"
+            ],
+            [
+              "https://b.example/",
+              "B",
+              false,
+              null
+            ],
+            [
+              "https://c.example/",
+              "c.example",
+              false,
+              "g2"
+            ],
+            [
+              "https://d.example/",
+              "D",
+              false,
+              null
+            ],
+            [
+              "https://e.example/",
+              "E",
+              false,
+              null
+            ]
+          ]
+        },
+        {
+          "id_kept": false,
+          "name": "Imported workspace",
+          "color": "grey",
+          "active_tab": 0,
+          "lazy_load": "inherit",
+          "groups": [],
+          "tabs": [
+            [
+              "https://x.example/",
+              "X",
+              false,
+              null
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  "bad_urls.json": {
+    "result": {
+      "status": "ok",
+      "skipped_tabs": 19,
+      "skipped_workspaces": 0,
+      "workspaces": [
+        {
+          "name": "Mixed",
+          "active_tab": 0,
+          "groups": [],
+          "tabs": [
+            [
+              "https://ok.example/path?q=1#top",
+              "Kept",
+              false,
+              null
+            ],
+            [
+              "about:blank",
+              "",
+              false,
+              null
+            ],
+            [
+              "chrome://settings/",
+              "Settings",
+              false,
+              null
+            ],
+            [
+              "file:///C:/Users/me/notes.html",
+              "Notes",
+              false,
+              null
+            ],
+            [
+              "http://upper.example/Path",
+              "Upper",
+              false,
+              null
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  "newer_version.json": {
+    "result": {
+      "status": "newer_version",
+      "workspaces": []
+    }
+  },
+  "wrong_format.json": {
+    "result": {
+      "status": "wrong_format",
+      "workspaces": []
+    }
+  },
+  "not_object.json": {
+    "result": {
+      "status": "wrong_format",
+      "workspaces": []
+    }
+  },
+  "not_json.json": {
+    "result": {
+      "status": "not_json",
+      "workspaces": []
+    }
+  },
+  "version_missing.json": {
+    "result": {
+      "status": "invalid",
+      "workspaces": []
+    }
+  },
+  "version_not_integer.json": {
+    "result": {
+      "status": "invalid",
+      "workspaces": []
+    }
+  },
+  "workspaces_not_list.json": {
+    "result": {
+      "status": "invalid",
+      "workspaces": []
+    }
+  },
+  "invalid_entry.json": {
+    "result": {
+      "status": "invalid",
+      "workspaces": []
+    }
+  },
+  "nothing_to_import.json": {
+    "result": {
+      "status": "nothing_to_import",
+      "skipped_tabs": 1,
+      "skipped_workspaces": 3,
+      "workspaces": []
+    }
+  },
+  "collisions.json": {
+    "context": {
+      "existing_ids": [
+        "3f6c2a8e-1b2c-4d5e-8f90-a1b2c3d4e5f6"
+      ],
+      "existing_names": [
+        "Work"
+      ]
+    },
+    "result": {
+      "status": "ok",
+      "skipped_workspaces": 0,
+      "workspaces": [
+        {
+          "id_kept": false,
+          "name": "Work (2)"
+        },
+        {
+          "id_kept": true,
+          "name": "Work (3)"
+        },
+        {
+          "id_kept": false,
+          "name": "Home"
+        }
+      ]
+    }
+  },
+  "room.json": {
+    "context": {
+      "room": 1
+    },
+    "result": {
+      "status": "ok",
+      "skipped_workspaces": 2,
+      "workspaces": [
+        {
+          "name": "One"
+        }
+      ]
+    }
+  },
+  "too_many_tabs.json": {
+    "result": {
+      "status": "ok",
+      "skipped_tabs": 1,
+      "skipped_workspaces": 0,
+      "workspaces": [
+        {
+          "name": "Big",
+          "active_tab": 499
+        }
+      ]
+    }
+  },
+  "long_name.json": {
+    "result": {
+      "status": "ok",
+      "workspaces": [
+        {
+          "name": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN"
+        },
+        {
+          "name": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN (2)"
+        }
+      ]
+    }
+  }
+}

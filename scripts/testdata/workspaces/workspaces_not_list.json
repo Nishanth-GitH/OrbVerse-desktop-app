@@ -1,0 +1,7 @@
+{
+  "format": "orbverse.workspaces",
+  "version": 1,
+  "workspaces": {
+    "a": 1
+  }
+}

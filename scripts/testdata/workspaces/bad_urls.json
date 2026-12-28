@@ -1,0 +1,106 @@
+{
+  "format": "orbverse.workspaces",
+  "version": 1,
+  "exported_at": "2026-12-27T10:15:00Z",
+  "app": "Orbverse 159.0.8154.112-orb1",
+  "workspaces": [
+    {
+      "name": "Mixed",
+      "active_tab": 9,
+      "tabs": [
+        {
+          "url": "javascript:alert(1)",
+          "title": "js"
+        },
+        {
+          "url": "data:text/html,hi",
+          "title": "data"
+        },
+        {
+          "url": "blob:https://a.example/123",
+          "title": "blob"
+        },
+        {
+          "url": "view-source:https://a.example/",
+          "title": "vs"
+        },
+        {
+          "url": "chrome-extension://abcdefghijklmnop/page.html",
+          "title": "ext"
+        },
+        {
+          "url": "filesystem:https://a.example/temporary/x",
+          "title": "fs"
+        },
+        {
+          "url": "ftp://files.example/x",
+          "title": "ftp"
+        },
+        {
+          "url": "chrome://kill",
+          "title": "kill"
+        },
+        {
+          "url": "chrome://crash/",
+          "title": "crash"
+        },
+        {
+          "url": "chrome://hang/",
+          "title": "hang"
+        },
+        {
+          "url": "chrome://quit/",
+          "title": "quit"
+        },
+        {
+          "url": "chrome://inducebrowsercrashforrealz/",
+          "title": "crash browser"
+        },
+        {
+          "url": "chrome://crash/renderer/use-after-free",
+          "title": "asan"
+        },
+        {
+          "url": "about:version",
+          "title": "about version"
+        },
+        {
+          "url": "not a url",
+          "title": "no scheme"
+        },
+        {
+          "url": "https://",
+          "title": "no host"
+        },
+        {
+          "title": "no url"
+        },
+        "not a tab",
+        {
+          "url": 42,
+          "title": "number"
+        },
+        {
+          "url": "https://ok.example/path?q=1#top",
+          "title": "Kept"
+        },
+        {
+          "url": "about:blank",
+          "title": ""
+        },
+        {
+          "url": "chrome://settings/",
+          "title": "Settings"
+        },
+        {
+          "url": "file:///C:/Users/me/notes.html",
+          "title": "Notes"
+        },
+        {
+          "url": "HTTP://Upper.Example/Path",
+          "title": "Upper"
+        }
+      ]
+    }
+  ]
+}
