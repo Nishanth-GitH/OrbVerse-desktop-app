@@ -1,0 +1,173 @@
+Orbverse permission prompts: equal buttons, 340 wide.
+
+design/pictures-new/AskCamera.png, AskClipboard.png, AskNotify.png and
+docs/DESIGN.md 2.2 ("In permission prompts all buttons are equal"):
+  * one row Block | This time | Always, each a third of the row, all
+    `sel` (MdTextButton kDefault), instead of Chromium's stack of three
+    tonal buttons with long labels;
+  * two-button prompts (Allow / Block) use the same style;
+  * 340 wide; request lines with 16 px icons in `dim`, right under the
+    title.
+Chromium's device pickers (media preview) are kept; they get the round
+drop-downs of ui/0016. Strings: IDS_ORBVERSE_PERMISSION_THIS_TIME /
+_ALWAYS (orbverse_ui_strings.grdp); "Block" is IDS_PERMISSION_DENY.
+
+--- a/chrome/browser/ui/views/permissions/permission_prompt_bubble_base_view.cc
++++ b/chrome/browser/ui/views/permissions/permission_prompt_bubble_base_view.cc
+@@ -16,6 +16,7 @@
+ #include "chrome/browser/ui/views/frame/browser_view.h"
+ #include "chrome/browser/ui/views/location_bar/location_bar_view.h"
+ #include "chrome/browser/ui/views/sub_apps_permission_explanation.h"
++#include "chrome/grit/generated_resources.h"
+ #include "components/content_settings/core/common/content_settings_types.h"
+ #include "components/permissions/permission_request.h"
+ #include "components/permissions/permission_uma_util.h"
+@@ -33,6 +34,7 @@
+ #include "ui/views/controls/button/md_text_button.h"
+ #include "ui/views/controls/label.h"
+ #include "ui/views/layout/box_layout.h"
++#include "ui/views/layout/layout_provider.h"
+ #include "ui/views/metadata/view_factory.h"
+ #include "ui/views/view_class_properties.h"
+ #include "ui/views/widget/widget.h"
+@@ -41,6 +43,11 @@
+ 
+ DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(PermissionPromptBubbleBaseView,
+                                       kMainViewId);
++
++namespace {
++// Orbverse: permission prompts are 340 wide (AskCamera.png, AskClipboard.png).
++constexpr int kOrbversePermissionPromptWidth = 340;
++}  // namespace
+ DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(PermissionPromptBubbleBaseView,
+                                       kBlockButtonElementId);
+ DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(PermissionPromptBubbleBaseView,
+@@ -79,8 +86,7 @@
+       DISTANCE_BUTTON_VERTICAL));
+ 
+   set_close_on_deactivate(false);
+-  set_fixed_width(views::LayoutProvider::Get()->GetDistanceMetric(
+-      views::DISTANCE_BUBBLE_PREFERRED_WIDTH));
++  set_fixed_width(kOrbversePermissionPromptWidth);
+ 
+   SetProperty(views::kElementIdentifierKey, kMainViewId);
+ }
+@@ -111,14 +117,25 @@
+   if (is_one_time_permission_) {
+     SetButtons(static_cast<int>(ui::mojom::DialogButton::kNone));
+ 
++    // Orbverse (DESIGN.md 2.2, AskCamera.png): one row of equal buttons,
++    // Block | This time | Always, all `sel`, so none pushes the user.
++    views::LayoutProvider* const layout_provider = views::LayoutProvider::Get();
++    const int button_gap = layout_provider->GetDistanceMetric(
++        views::DISTANCE_RELATED_BUTTON_HORIZONTAL);
++    const int row_width =
++        kOrbversePermissionPromptWidth -
++        layout_provider->GetInsetsMetric(views::INSETS_DIALOG_BUTTON_ROW)
++            .width();
++    const int button_width = (row_width - 2 * button_gap) / 3;
+     auto buttons_container = std::make_unique<views::View>();
+     buttons_container->SetLayoutManager(std::make_unique<views::BoxLayout>(
+-        views::BoxLayout::Orientation::kVertical, gfx::Insets(),
+-        DISTANCE_BUTTON_VERTICAL));
++        views::BoxLayout::Orientation::kHorizontal, gfx::Insets(),
++        button_gap));
+ 
+     auto allow_once_button =
+         views::Builder<views::MdTextButton>()
+-            .SetText(l10n_util::GetStringUTF16(IDS_PERMISSION_ALLOW_THIS_TIME))
++            .SetText(
++                l10n_util::GetStringUTF16(IDS_ORBVERSE_PERMISSION_THIS_TIME))
+             .SetCallback(base::BindRepeating(
+                 &PermissionPromptBubbleBaseView::
+                     FilterUnintenedEventsAndRunCallbacks,
+@@ -134,7 +151,7 @@
+                                 FilterUnintenedEventsAndRunCallbacks,
+                             base::Unretained(this),
+                             GetViewId(PermissionDialogButton::kAccept)),
+-        allow_always_text);
++        l10n_util::GetStringUTF16(IDS_ORBVERSE_PERMISSION_ALWAYS));
+     allow_always_button->SetProperty(views::kElementIdentifierKey,
+                                      kAllowButtonElementId);
+     allow_always_button->SetID(GetViewId(PermissionDialogButton::kAccept));
+@@ -144,26 +161,26 @@
+                                 FilterUnintenedEventsAndRunCallbacks,
+                             base::Unretained(this),
+                             GetViewId(PermissionDialogButton::kDeny)),
+-        block_text);
++        l10n_util::GetStringUTF16(IDS_PERMISSION_DENY));
+     block_button->SetProperty(views::kElementIdentifierKey,
+                               kBlockButtonElementId);
+     block_button->SetID(GetViewId(PermissionDialogButton::kDeny));
+ 
+-    allow_once_button->SetStyle(ui::ButtonStyle::kTonal);
+-    allow_always_button->SetStyle(ui::ButtonStyle::kTonal);
+-    block_button->SetStyle(ui::ButtonStyle::kTonal);
++    for (views::MdTextButton* button :
++         {allow_once_button.get(), allow_always_button.get(),
++          block_button.get()}) {
++      button->SetStyle(ui::ButtonStyle::kDefault);
++      button->SetHorizontalAlignment(gfx::ALIGN_CENTER);
++      button->SetPreferredSize(
++          gfx::Size(button_width, button->GetPreferredSize().height()));
++    }
+ 
+-    buttons_container->AddChildView(std::move(allow_always_button));
+-    buttons_container->AddChildView(std::move(allow_once_button));
+     buttons_container->AddChildView(std::move(block_button));
++    buttons_container->AddChildView(std::move(allow_once_button));
++    buttons_container->AddChildView(std::move(allow_always_button));
+ 
+-    views::LayoutProvider* const layout_provider = views::LayoutProvider::Get();
+-    buttons_container->SetPreferredSize(gfx::Size(
+-        layout_provider->GetDistanceMetric(
+-            views::DISTANCE_BUBBLE_PREFERRED_WIDTH) -
+-            layout_provider->GetInsetsMetric(views::INSETS_DIALOG_BUTTON_ROW)
+-                .width(),
+-        buttons_container->GetPreferredSize().height()));
++    buttons_container->SetPreferredSize(
++        gfx::Size(row_width, buttons_container->GetPreferredSize().height()));
+     SetExtraView(std::move(buttons_container));
+   } else {
+     SetButtonLabel(ui::mojom::DialogButton::kOk,
+@@ -178,8 +195,10 @@
+         &PermissionPromptBubbleBaseView::RunButtonCallback,
+         base::Unretained(this), GetViewId(PermissionDialogButton::kDeny)));
+ 
+-    SetButtonStyle(ui::mojom::DialogButton::kOk, ui::ButtonStyle::kTonal);
+-    SetButtonStyle(ui::mojom::DialogButton::kCancel, ui::ButtonStyle::kTonal);
++    // Orbverse: Block and Allow look the same (AskNotify.png).
++    SetButtonStyle(ui::mojom::DialogButton::kOk, ui::ButtonStyle::kDefault);
++    SetButtonStyle(ui::mojom::DialogButton::kCancel,
++                   ui::ButtonStyle::kDefault);
+   }
+ }
+ 
+--- a/chrome/browser/ui/views/permissions/permission_prompt_bubble_one_origin_view.cc
++++ b/chrome/browser/ui/views/permissions/permission_prompt_bubble_one_origin_view.cc
+@@ -179,11 +179,12 @@
+       provider->GetDistanceMetric(
+           DISTANCE_PERMISSION_PROMPT_HORIZONTAL_ICON_LABEL_PADDING)));
+ 
+-  constexpr int kPermissionIconSize = 20;
++  // Orbverse: 16 px icons in `dim`, as in every other row.
++  constexpr int kPermissionIconSize = 16;
+   auto* icon = line_container->AddChildView(
+       std::make_unique<views::ImageView>(ui::ImageModel::FromVectorIcon(
+-          permissions::GetIconId(request->request_type()), ui::kColorIcon,
+-          kPermissionIconSize)));
++          permissions::GetIconId(request->request_type()),
++          ui::kColorIconSecondary, kPermissionIconSize)));
+   icon->SetVerticalAlignment(views::ImageView::Alignment::kCenter);
+ 
+   auto* label = line_container->AddChildView(
+@@ -207,7 +208,8 @@
+   label->SetEnabledColor(kColorPermissionPromptRequestText);
+ 
+   if (index == 0u) {
+-    constexpr int kPermissionBodyTopMargin = 10;
++    // Orbverse: the request lines read as the card's second line.
++    constexpr int kPermissionBodyTopMargin = 2;
+     line_container->SetProperty(
+         views::kMarginsKey, gfx::Insets().set_top(kPermissionBodyTopMargin));
+   }

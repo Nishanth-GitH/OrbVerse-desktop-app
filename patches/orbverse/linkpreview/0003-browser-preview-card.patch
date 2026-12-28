@@ -1,0 +1,116 @@
+Orbverse link preview 3/5: tabs open the preview card; pref and strings.
+
+docs/M1-IMPLEMENTATION.md, "Link preview".
+  * BrowserWebContentsDelegate::ShowOrbverseLinkPreview() calls
+    orbverse::link_preview::ShowLinkPreview() (src-overlay
+    chrome/browser/orbverse/link_preview/link_preview_hooks.h), defined by
+    the views card in src-overlay
+    chrome/browser/ui/views/orbverse/link_preview, which //chrome/browser
+    now links (same hook pattern as workspaces: the low-level target has no
+    dependency on //chrome/browser, so there is no cycle).
+  * Profile pref orbverse.ui.link_preview_enabled (bool, default true),
+    registered last in RegisterProfilePrefs next to the other Orbverse
+    prefs.
+  * Strings: src-overlay/chrome/app/orbverse_link_preview_strings.grdp.
+
+--- a/chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.h
++++ b/chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.h
+@@ -60,6 +60,9 @@
+       const input::NativeWebKeyboardEvent& event) override;
+   bool HandleKeyboardEvent(content::WebContents* source,
+                            const input::NativeWebKeyboardEvent& event) override;
++  // ORBVERSE: Alt+click link preview (docs/M1-IMPLEMENTATION.md).
++  bool ShowOrbverseLinkPreview(content::WebContents* source,
++                               const GURL& url) override;
+   void RequestPointerLock(content::WebContents* web_contents,
+                           bool user_gesture,
+                           bool last_unlocked_by_target) override;
+--- a/chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.cc
++++ b/chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.cc
+@@ -23,6 +23,7 @@
+ #include "chrome/browser/file_select_helper.h"
+ #include "chrome/browser/headless/headless_mode_util.h"
+ #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
++#include "chrome/browser/orbverse/link_preview/link_preview_hooks.h"
+ #include "chrome/browser/picture_in_picture/picture_in_picture_window_manager.h"
+ #include "chrome/browser/preloading/preloading_prefs.h"
+ #include "chrome/browser/profiles/profile.h"
+@@ -406,6 +407,15 @@
+          window_->HandleKeyboardEvent(event);
+ }
+ 
++// ORBVERSE: Alt+click on a link in a tab opens Orbverse's link preview
++// (docs/M1-IMPLEMENTATION.md, "Link preview"); false keeps Chromium's
++// Alt+click download (previews off, not a normal window, not http(s)).
++bool BrowserWebContentsDelegate::ShowOrbverseLinkPreview(
++    content::WebContents* source,
++    const GURL& url) {
++  return orbverse::link_preview::ShowLinkPreview(source, url);
++}
++
+ void BrowserWebContentsDelegate::RequestPointerLock(
+     content::WebContents* web_contents,
+     bool user_gesture,
+--- a/chrome/browser/ui/browser_web_contents_delegate/BUILD.gn
++++ b/chrome/browser/ui/browser_web_contents_delegate/BUILD.gn
+@@ -22,6 +22,7 @@
+       "//chrome/browser/custom_handlers",
+       "//chrome/browser/devtools",
+       "//chrome/browser/headless",
++      "//chrome/browser/orbverse/link_preview",  # ORBVERSE: link preview
+       "//chrome/browser/picture_in_picture",
+       "//chrome/browser/preloading:prefs",
+       "//chrome/browser/search",
+--- a/chrome/browser/BUILD.gn
++++ b/chrome/browser/BUILD.gn
+@@ -2613,6 +2613,7 @@
+     "//chrome/browser/orbverse/security:build_age_guard",  # ORBVERSE
+     "//chrome/browser/orbverse/workspaces",  # ORBVERSE: workspaces
+     "//chrome/browser/ui/views/orbverse/workspaces",  # ORBVERSE: workspaces
++    "//chrome/browser/ui/views/orbverse/link_preview",  # ORBVERSE: link preview
+     "//chrome/browser/ui/file_system_access",
+     "//chrome/browser/ui/file_system_access:impl",
+     "//chrome/browser/ui/find_bar",
+--- a/chrome/browser/prefs/BUILD.gn
++++ b/chrome/browser/prefs/BUILD.gn
+@@ -468,6 +468,9 @@
+   # ORBVERSE: "Play protected video" (Widevine) pref (docs/WIDEVINE.md).
+   deps += [ "//chrome/browser/orbverse/media:prefs" ]
+ 
++  # ORBVERSE: "Preview links with Alt+click" pref (link preview).
++  deps += [ "//chrome/browser/orbverse/link_preview" ]
++
+   # ORBVERSE: file-type policy prefs are registered without Safe Browsing too.
+   deps += [ "//components/safe_browsing/content/common/file_type_policies" ]
+ 
+--- a/chrome/browser/prefs/browser_prefs.cc
++++ b/chrome/browser/prefs/browser_prefs.cc
+@@ -61,6 +61,7 @@
+ #include "chrome/browser/notifications/notifier_state_tracker.h"
+ #include "chrome/browser/notifications/platform_notification_service_impl.h"
+ #include "chrome/browser/orbverse/adblock/adblock_prefs.h"
++#include "chrome/browser/orbverse/link_preview/link_preview_prefs.h"
+ #include "chrome/browser/orbverse/media/widevine_prefs.h"
+ #include "chrome/browser/orbverse/security/orbverse_pref_defaults.h"
+ #include "chrome/browser/permissions/quiet_notification_permission_ui_state.h"
+@@ -2654,6 +2655,7 @@
+   orbverse::security::RegisterProfilePrefs(registry);
+   orbverse::security::OverrideProfilePrefDefaults(registry);
+   orbverse_adblock::RegisterProfilePrefs(registry);  // ORBVERSE: ad blocker
++  orbverse::link_preview::RegisterProfilePrefs(registry);  // ORBVERSE
+ }
+ 
+ void RegisterUserProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
+--- a/chrome/app/generated_resources.grd
++++ b/chrome/app/generated_resources.grd
+@@ -329,6 +329,10 @@
+ 
+       <!-- ORBVERSE: UI strings (src-overlay) -->
+       <part file="orbverse_ui_strings.grdp" />
++
++      <!-- ORBVERSE: link preview strings (src-overlay) -->
++      <part file="orbverse_link_preview_strings.grdp" />
++
+       <if expr="not is_android">
+         <part file="shared_settings_strings.grdp"/>
+         <part file="settings_search_tag_strings.grdp" />

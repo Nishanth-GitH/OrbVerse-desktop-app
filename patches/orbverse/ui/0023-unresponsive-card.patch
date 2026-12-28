@@ -1,0 +1,30 @@
+Orbverse "Page unresponsive": a plain prompt card.
+
+design/pictures-new/Unresponsive.png: 320 wide card with the title, one
+line and the two buttons ("Wait" is the main button). The table of hung
+pages stays in the view tree as the dialog's model (its row count drives
+the title, text and button) but is hidden. The card sits at y = 220 over
+the page scrim like the other tab-modal dialogs (ui/0011).
+
+--- a/chrome/browser/ui/views/hung_renderer_view.cc
++++ b/chrome/browser/ui/views/hung_renderer_view.cc
+@@ -343,9 +343,16 @@
+ 
+   info_label_ = AddChildView(std::move(info_label));
+ 
+-  AddChildView(
+-      views::TableView::CreateScrollViewWithTable(std::move(hung_pages_table)))
+-      ->SetPreferredSize(gfx::Size(kTableViewWidth, kTableViewHeight));
++  views::View* const hung_pages_list = AddChildView(
++      views::TableView::CreateScrollViewWithTable(std::move(hung_pages_table)));
++  hung_pages_list->SetPreferredSize(
++      gfx::Size(kTableViewWidth, kTableViewHeight));
++
++  // Orbverse (design/pictures-new/Unresponsive.png): a 320 wide prompt card
++  // with the title, one line and the two buttons. The list of pages stays
++  // as the model behind the dialog but is not shown.
++  hung_pages_list->SetVisible(false);
++  set_fixed_width(320);
+ }
+ 
+ HungRendererDialogView::~HungRendererDialogView() {

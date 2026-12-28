@@ -1,0 +1,19 @@
+# ORBVERSE search (docs/SEARCH.md, PLAN D11): AI Mode stays off by default.
+# kAimEnabled is the kill switch of AimEligibilityService: disabled, no AI
+# Mode entry points are built and no eligibility request (/async/folae) is
+# made, now that the default engine is Google.
+diff --git a/components/omnibox/browser/aim_eligibility_service_features.cc b/components/omnibox/browser/aim_eligibility_service_features.cc
+--- a/components/omnibox/browser/aim_eligibility_service_features.cc
++++ b/components/omnibox/browser/aim_eligibility_service_features.cc
+@@ -8,7 +8,10 @@
+ 
+ namespace omnibox {
+ 
+-BASE_FEATURE(kAimEnabled, base::FEATURE_ENABLED_BY_DEFAULT);
++// ORBVERSE (docs/SEARCH.md): AI Mode in the address bar is off by default
++// (PLAN D11). With Google as the default engine, upstream would otherwise
++// build the AI Mode entry points and ask Google whether the user is eligible.
++BASE_FEATURE(kAimEnabled, base::FEATURE_DISABLED_BY_DEFAULT);
+ 
+ BASE_FEATURE(kAimServerEligibilityEnabled, base::FEATURE_ENABLED_BY_DEFAULT);
+ 

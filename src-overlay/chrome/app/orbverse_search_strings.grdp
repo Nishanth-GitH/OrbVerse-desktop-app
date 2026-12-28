@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+     Use of this source code is governed by a BSD-style license that can be
+     found in the LICENSE file. -->
+<!-- Orbverse search strings (included from generated_resources.grd,
+     docs/SEARCH.md). British spelling, short plain sentences
+     (docs/DESIGN.md 1.2). -->
+<grit-part>
+  <message name="IDS_ORBVERSE_SETTINGS_SEARCH_SUGGEST" desc="Label of the switch on Settings > Search that turns search suggestions in the address bar on or off.">
+    Show search suggestions
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_SEARCH_SUGGEST_SUB" desc="Line under the 'Show search suggestions' switch. Explains that what the user types is sent to the search engine. Google is the company and default search engine.">
+    What you type in the address bar is sent to your search engine (Google by default) to suggest searches. Turn off to send nothing until you press Enter.
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_GOOGLE_CLEAN_RESULTS" desc="Label of the switch on Settings > Search, shown when Google is the default search engine. When on, Google shows its 'Web' results view. 'Web view' is the name of that view on Google.">
+    Clean results (Web view)
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_GOOGLE_CLEAN_RESULTS_SUB" desc="Line under the 'Clean results (Web view)' switch. 'AI Overviews' is the name of Google's AI summaries; Google is the company.">
+    Google shows only web links, without AI Overviews or extra panels. Uses Google's own Web view.
+  </message>
+</grit-part>

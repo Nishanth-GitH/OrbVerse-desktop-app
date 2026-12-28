@@ -1,0 +1,61 @@
+Orbverse link preview 5/5: Settings > Appearance, "Preview links with
+Alt+click".
+
+docs/M1-IMPLEMENTATION.md, "Link preview". A switch (on by default) for
+orbverse.ui.link_preview_enabled, after the tab preview rows; the pref is
+allowlisted for settingsPrivate. Off: Alt+click downloads the link again
+(Chromium's behaviour) and "Preview link" is hidden. Markup only, no new
+TypeScript or CSS (nothing new for the build-time ESLint/Stylelint).
+
+--- a/chrome/browser/extensions/api/settings_private/prefs_util.cc
++++ b/chrome/browser/extensions/api/settings_private/prefs_util.cc
+@@ -36,6 +36,7 @@
+ #include "chrome/browser/ui/tabs/tab_strip_prefs.h"
+ #include "chrome/browser/ui/toolbar/toolbar_pref_names.h"
+ #include "chrome/common/extensions/api/settings_private.h"
++#include "chrome/browser/orbverse/link_preview/link_preview_prefs.h"  // nogncheck
+ #include "chrome/browser/orbverse/media/widevine_prefs.h"  // nogncheck
+ #include "chrome/browser/orbverse/protections/orbverse_protections.h"  // nogncheck
+ #include "chrome/browser/orbverse/security/orbverse_security_prefs.h"  // nogncheck
+@@ -468,6 +469,10 @@
+   // (Local State, docs/WIDEVINE.md).
+   (*s_allowlist)[orbverse::media::kWidevineEnabledPref] =
+       settings_api::PrefType::kBoolean;
++  // ORBVERSE: Settings > Appearance, "Preview links with Alt+click"
++  // (docs/M1-IMPLEMENTATION.md, "Link preview").
++  (*s_allowlist)[orbverse::link_preview::kLinkPreviewEnabledPref] =
++      settings_api::PrefType::kBoolean;
+ #if BUILDFLAG(IS_CHROMEOS)
+   (*s_allowlist)[ash::prefs::kDnsOverHttpsSalt] =
+       settings_api::PrefType::kString;
+--- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
++++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+@@ -567,6 +567,10 @@
+       {"orbverseAddressBar", IDS_ORBVERSE_SETTINGS_ADDRESS_BAR},
+       {"orbverseAddressBarCentred", IDS_ORBVERSE_SETTINGS_ADDRESS_BAR_CENTRED},
+       {"orbverseAddressBarFull", IDS_ORBVERSE_SETTINGS_ADDRESS_BAR_FULL},
++      // Orbverse: "Preview links with Alt+click" (link preview).
++      {"orbverseLinkPreview", IDS_ORBVERSE_SETTINGS_LINK_PREVIEW},
++      {"orbverseLinkPreviewSublabel",
++       IDS_ORBVERSE_SETTINGS_LINK_PREVIEW_SUBLABEL},
+       {"ctrlTabMru", IDS_SETTINGS_CTRL_TAB_MRU},
+       {"glassEffect", IDS_SETTINGS_TAB_STYLING},
+       {"glassEffectClassic", IDS_SETTINGS_TAB_STYLING_CLASSIC},
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
+@@ -312,6 +312,15 @@
+       </div>
+     ` : ''}
+ 
++    <!-- Orbverse: link preview (docs/M1-IMPLEMENTATION.md, "Link
++         preview"). Off: Alt+click downloads the link again and the
++         "Preview link" menu item is hidden. -->
++    <settings-toggle-button class="hr" id="orbverseLinkPreview"
++        pref-key="orbverse.ui.link_preview_enabled"
++        label="$i18n{orbverseLinkPreview}"
++        sub-label="$i18n{orbverseLinkPreviewSublabel}">
++    </settings-toggle-button>
++
+ <if expr="is_linux">
+     <div class="hr" ?hidden="${!this.pageVisibility_.bookmarksBar}"></div>
+     <settings-toggle-button ?hidden="${!this.showCustomChromeFrame_}"

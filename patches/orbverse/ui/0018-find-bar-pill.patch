@@ -1,0 +1,112 @@
+Orbverse find bar: 44 high pill with "No matches".
+
+design/pictures/Find.png, design/pictures-new/FindNone.png, DESIGN.md 2.4:
+  * 44 high (6 + 32 + 6), radius 22 (ui/0016), narrower field (24 chars)
+    with a "Find in page" placeholder, regular text;
+  * no separator line; Lucide chevron-up / chevron-down / x (new
+    orbverse_chevron_{up,down}.icon in //components/vector_icons);
+  * "No matches" in `dim` instead of "0/0" once the search is final.
+
+--- a/chrome/browser/ui/views/find_bar_view.cc
++++ b/chrome/browser/ui/views/find_bar_view.cc
+@@ -138,10 +138,16 @@
+     last_result_ = result;
+     // TODO(crbug.com/40939931): Get NO_RESULTS to be announced under Orca and
+     // ChromeVox.
+-    SetText(l10n_util::GetStringFUTF16(
+-        IDS_FIND_IN_PAGE_COUNT,
+-        base::FormatNumber(last_result_->active_match_ordinal()),
+-        base::FormatNumber(last_result_->number_of_matches())));
++    if (last_result_->number_of_matches() < 1 &&
++        last_result_->final_update()) {
++      // Orbverse: "No matches" instead of "0/0" (FindNone.png).
++      SetText(l10n_util::GetStringUTF16(IDS_ORBVERSE_FIND_NO_MATCHES));
++    } else {
++      SetText(l10n_util::GetStringFUTF16(
++          IDS_FIND_IN_PAGE_COUNT,
++          base::FormatNumber(last_result_->active_match_ordinal()),
++          base::FormatNumber(last_result_->number_of_matches())));
++    }
+     UpdateAccessibleName();
+ 
+     if (last_result_->final_update()) {
+@@ -210,6 +216,8 @@
+   // the FindBarView which is lined up with the close button.
+   gfx::Insets textfield_hover_padding = vector_button;
+   textfield_hover_padding.set_top_bottom(0, 0);
++  // Orbverse: the find bar is a 44 high pill (Find.png): 6 + 32 + 6.
++  const auto orbverse_textfield_vertical_margin = gfx::Insets::VH(6, 0);
+ 
+   auto main_container =
+       views::Builder<views::BoxLayoutView>()
+@@ -223,13 +231,15 @@
+                   .SetAccessibleName(
+                       l10n_util::GetStringUTF16(IDS_ACCNAME_FIND))
+                   .SetBorder(views::CreateEmptyBorder(textfield_hover_padding))
+-                  .SetDefaultWidthInChars(30)
++                  .SetDefaultWidthInChars(24)
++                  .SetPlaceholderText(l10n_util::GetStringUTF16(
++                      IDS_ORBVERSE_FIND_PLACEHOLDER))
+                   .SetID(VIEW_ID_FIND_IN_PAGE_TEXT_FIELD)
+                   .SetMinimumWidthInChars(1)
+                   .SetTextInputFlags(ui::TEXT_INPUT_FLAG_AUTOCORRECT_OFF)
+                   .SetProperty(views::kElementIdentifierKey, kTextField)
+                   .SetProperty(views::kMarginsKey,
+-                               toast_control_vertical_margin +
++                               orbverse_textfield_vertical_margin +
+                                    horizontal_margin - textfield_hover_padding)
+                   .SetController(this),
+               views::Builder<FindBarMatchCountLabel>()
+@@ -242,6 +252,8 @@
+                                            horizontal_margin)),
+               views::Builder<views::Separator>()
+                   .CopyAddressTo(&separator_)
++                  // Orbverse: space instead of a line.
++                  .SetVisible(false)
+                   .SetCanProcessEventsWithinSubtree(false)
+                   .SetColorId(ui::kColorSeparator)
+                   .SetProperty(
+@@ -358,17 +370,12 @@
+     SetBorder(std::move(border));
+   }
+ 
+-  find_text_->SetFontList(
+-      views::Textfield::GetDefaultFontList().DeriveWithWeight(
+-          gfx::Font::Weight::MEDIUM));
++  // Orbverse: regular 13 px text; Lucide chevrons and x (Find.png).
++  find_text_->SetFontList(views::Textfield::GetDefaultFontList());
+   SetCommonButtonAttributes(find_previous_button_,
+-                            features::IsRoundedIconsEnabled()
+-                                ? vector_icons::kKeyboardArrowUpIcon
+-                                : kKeyboardArrowUpChromeRefreshOldIcon);
++                            vector_icons::kOrbverseChevronUpIcon);
+   SetCommonButtonAttributes(find_next_button_,
+-                            features::IsRoundedIconsEnabled()
+-                                ? kKeyboardArrowDownIcon
+-                                : kKeyboardArrowDownChromeRefreshOldIcon);
++                            vector_icons::kOrbverseChevronDownIcon);
+   SetCommonButtonAttributes(find_previous_outside_viewport_button_,
+                             kKeyboardDoubleArrowUpIcon);
+   SetCommonButtonAttributes(find_next_outside_viewport_button_,
+@@ -387,9 +394,7 @@
+   match_case_button_->SetToggledBackground(views::CreateRoundedRectBackground(
+       ui::kColorSysTonalContainer,
+       layout_provider->GetCornerRadiusMetric(views::Emphasis::kMaximum)));
+-  SetCommonButtonAttributes(close_button_, features::IsRoundedIconsEnabled()
+-                                               ? kCloseSmallIcon
+-                                               : kCloseChromeRefreshOldIcon);
++  SetCommonButtonAttributes(close_button_, vector_icons::kOrbverseXIcon);
+ }
+ 
+ FindBarView::~FindBarView() = default;
+--- a/components/vector_icons/BUILD.gn
++++ b/components/vector_icons/BUILD.gn
+@@ -539,6 +539,8 @@
+       "orbverse/orbverse_book_open.icon",
+       "orbverse/orbverse_bookmark.icon",
+       "orbverse/orbverse_cast.icon",
++      "orbverse/orbverse_chevron_down.icon",  # Round 4: find bar
++      "orbverse/orbverse_chevron_up.icon",  # Round 4: find bar
+       "orbverse/orbverse_columns_2.icon",
+       "orbverse/orbverse_copy.icon",
+       "orbverse/orbverse_download.icon",
