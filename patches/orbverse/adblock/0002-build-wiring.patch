@@ -2,7 +2,8 @@ Orbverse adblock: link the ad blocker into the browser and renderer.
 
 Adds the new src-overlay targets (//chrome/browser/orbverse/adblock,
 //chrome/renderer/orbverse/adblock, the prefs target) to chrome's build and
-bundles the CC BY-SA filter list snapshot (EasyList, EasyPrivacy) and the
+bundles the CC BY-SA filter list snapshot (EasyList, EasyPrivacy, EasyList
+Cookie) and the
 Orbverse fixes list into browser_resources.pak (docs/ADBLOCK-PLAN.md 3.3).
 
 --- a/chrome/browser/BUILD.gn
@@ -39,14 +40,15 @@ Orbverse fixes list into browser_resources.pak (docs/ADBLOCK-PLAN.md 3.3).
      "//components/supervised_user/core/common:buildflags",
 --- a/chrome/browser/browser_resources.grd
 +++ b/chrome/browser/browser_resources.grd
-@@ -211,6 +211,11 @@
+@@ -211,6 +211,12 @@
          <!-- FedCM -->
          <part file="ui/views/webid/resources/webid_resources.grdp" />
        </if>
 +      <!-- ORBVERSE: bundled ad blocker lists (docs/ADBLOCK-PLAN.md 3.3).
-+           EasyList and EasyPrivacy are used under CC BY-SA 3.0. -->
++           EasyList, EasyPrivacy and EasyList Cookie are used under CC BY-SA 3.0. -->
 +      <include name="IDR_ORBVERSE_ADBLOCK_EASYLIST" file="../../components/orbverse_adblock/resources/default_lists/easylist.txt" type="BINDATA" compress="brotli" />
 +      <include name="IDR_ORBVERSE_ADBLOCK_EASYPRIVACY" file="../../components/orbverse_adblock/resources/default_lists/easyprivacy.txt" type="BINDATA" compress="brotli" />
++      <include name="IDR_ORBVERSE_ADBLOCK_EASYLIST_COOKIE" file="../../components/orbverse_adblock/resources/default_lists/easylist_cookie.txt" type="BINDATA" compress="brotli" />
 +      <include name="IDR_ORBVERSE_ADBLOCK_UNBREAK" file="../../components/orbverse_adblock/resources/default_lists/orbverse_unbreak.txt" type="BINDATA" compress="brotli" />
      </includes>
    </release>

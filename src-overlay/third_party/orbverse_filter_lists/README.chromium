@@ -1,0 +1,57 @@
+Name: EasyList
+URL: https://easylist.to/
+Version: snapshot of 10 Nov 2026
+Update Mechanism: Manual
+License: CC-BY-SA-3.0
+License File: LICENSE
+Shipped: yes
+Security Critical: no
+
+Description: Filter list against ads, by The EasyList authors
+(https://easylist.to/). Dual licensed under GPLv3 and CC BY-SA 3.0
+(https://easylist.to/pages/licence.html); Orbverse ships its built-in copy
+under CC BY-SA 3.0, unmodified, as
+components/orbverse_adblock/resources/default_lists/easylist.txt, and
+downloads updates from easylist.to.
+
+Local Modifications: None. Added by Orbverse (not part of upstream Chromium);
+the list files live in components/orbverse_adblock/resources/default_lists.
+
+-------------------- DEPENDENCY DIVIDER --------------------
+
+Name: EasyPrivacy
+URL: https://easylist.to/
+Version: snapshot of 10 Nov 2026
+Update Mechanism: Manual
+License: CC-BY-SA-3.0
+License File: LICENSE
+Shipped: yes
+Security Critical: no
+
+Description: Filter list against trackers, by The EasyList authors
+(https://easylist.to/). Dual licensed under GPLv3 and CC BY-SA 3.0; Orbverse
+ships its built-in copy under CC BY-SA 3.0, unmodified, as
+components/orbverse_adblock/resources/default_lists/easyprivacy.txt.
+
+Local Modifications: None.
+
+-------------------- DEPENDENCY DIVIDER --------------------
+
+Name: EasyList Cookie List
+URL: https://easylist.to/
+Version: github.com/easylist/easylist commit 259a2bbb3c32db59030e854be58136a0caac674e (28 Dec 2026)
+Update Mechanism: Manual
+License: CC-BY-SA-3.0
+License File: LICENSE
+Shipped: yes
+Security Critical: no
+
+Description: Filter list against cookie notices, by The EasyList authors
+(https://easylist.to/). Dual licensed under GPLv3 and CC BY-SA 3.0 (list
+header "Licence: https://easylist.to/pages/licence.html"); Orbverse ships its
+built-in copy under CC BY-SA 3.0 as
+components/orbverse_adblock/resources/default_lists/easylist_cookie.txt.
+
+Local Modifications: Assembled from the uBO template
+(easylist-cookie-uBO.template) of the source repository, as the published
+list is; the "Last modified" line names the assembly date.

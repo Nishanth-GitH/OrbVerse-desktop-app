@@ -68,7 +68,10 @@ constexpr auto kCatalog = std::to_array<CatalogEntry>({
     {"easylist-cookie", "EasyList Cookie", ListGroup::kCookieNotices,
      "https://secure.fanboy.co.nz/fanboy-cookiemonster_ubo.txt",
      "https://easylist-downloads.adblockplus.org/fanboy-cookiemonster.txt",
-     true, true, false, false, false, 1000, 12, 96, "",
+     // Bundled under CC BY-SA 3.0 (list header: "Licence:
+     // https://easylist.to/pages/licence.html", the same dual licence as
+     // EasyList); built-in copy assembled from github.com/easylist/easylist.
+     true, true, false, false, true, 1000, 12, 96, "",
      "GPL-3.0 or CC BY-SA 3.0", "https://easylist.to/"},
     {"ubo-cookies", "uBlock filters - Cookie notices",
      ListGroup::kCookieNotices, UBO "annoyances-cookies.txt",

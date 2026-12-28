@@ -71,6 +71,9 @@ int BundledResourceId(std::string_view id) {
   if (id == "easyprivacy") {
     return IDR_ORBVERSE_ADBLOCK_EASYPRIVACY;
   }
+  if (id == "easylist-cookie") {
+    return IDR_ORBVERSE_ADBLOCK_EASYLIST_COOKIE;
+  }
   if (id == "orbverse-unbreak") {
     return IDR_ORBVERSE_ADBLOCK_UNBREAK;
   }
