@@ -303,7 +303,7 @@ Scriptlets (`##+js(...)`) and `$redirect` resources come from uBlock Origin (GPL
 * A scheduled GitHub Action (Linux, daily) pulls uBO at its latest release tag and `brave/adblock-resources`, assembles `resources.json` (adblock-rust's `resource-assembler` feature reads uBO's `redirect-resources.js` / `scriptlets.js` [V API]; current uBO splits scriptlets into modules, so the assembler step may need Brave's packaging script [U]), runs adblock-rust's resource validation, and signs the result with Ed25519 (key in repo secrets).
 * It also hosts `list_catalog.json` and the Orbverse unbreak list, signed.
 * The repo carries the GPLv3 and MPL-2.0 texts and the upstream sources (it *is* source), which satisfies those licences for what it distributes (§8).
-* The browser fetches `https://raw.githubusercontent.com/<owner>/orbverse-adblock-resources/main/dist/resources.json` (+ `.sig`), with jsDelivr as a fallback mirror [U: availability of both from all regions].
+* The browser fetches `https://raw.githubusercontent.com/<owner>/orbverse-adblock-resources/main/dist/resources.json` (+ `.sig`), with jsDelivr as a fallback mirror [U: availability of both from all regions]. *(Implemented as one file, `dist` branch: `…/orbverse-adblock-resources/dist/resources.signed`; see Implementation status.)*
 
 This also keeps working if the main Orbverse repo turns private (D9).
 
@@ -724,13 +724,24 @@ The plan's `src/orbverse/` became normal Chromium paths in `src-overlay/` (targe
 * **A5 (part)** `AdblockDocumentThrottle` + `AdblockService::CheckDocument()` for safety lists (plain blocked page).
 * Shared Protections: uses the security agent's `orbverse::protections` (`kAll` turns everything off, `kAdsAndTrackers` is the shield switch, `kSafetyLists` keeps safety lists on when ads are allowed). Catalog `security` flag marks uBO badware, resource abuse and URLhaus.
 
+### Companion repo (`orbverse-adblock-resources`, plan 3.4 / 6.3)
+
+[github.com/Nishanth-GitH/orbverse-adblock-resources](https://github.com/Nishanth-GitH/orbverse-adblock-resources), public (it must stay public: the browser downloads anonymously).
+
+* `scripts/build_resources.py` builds adblock-rust's `resources.json` from uBlock Origin (GPLv3; all scriptlets from `src/js/resources/` as function-style resources with `fn/javascript` helpers, `requiresTrust` → `permission: 1`; redirect resources as adblock-rust's assembler does), Brave adblock-resources (MPL-2.0; minus `brave-*` and names uBO has) and an Orbverse fixes slot (`orbverse/`, overrides by name). Upstreams are pinned by tag and commit in `upstreams.json`. First build (uBO 1.78.2, Brave f86113b): 260 resources, 3.5 MB.
+* `validate/` loads the bundle with adblock-rust 0.14.0 (same as the browser): every scriptlet resolves with its dependencies, `trusted-*` refused for untrusted lists, redirects work.
+* `scripts/sign_bundle.py` writes `orbverse-signed-v1\n<base64 sig>\n<payload>` (signature over the payload bytes, as `StoreSignedResources()` checks). The private key is read only from the Actions secret `ORBVERSE_RESOURCES_SIGNING_KEY`.
+* Workflow: every 6 h (moves pins to the newest stable uBO tag / Brave head and commits them, so every upstream change is a commit), on push, and manual dispatch with an optional uBO tag (quick-fix path). Builds, validates, signs, verifies, publishes to the `dist` branch only when the bundle changed, then checks the anonymous download. Without the key it builds and validates and publishes nothing.
+* URL: `https://raw.githubusercontent.com/Nishanth-GitH/orbverse-adblock-resources/dist/resources.signed` (jsDelivr `cdn.jsdelivr.net/gh/Nishanth-GitH/orbverse-adblock-resources@dist/resources.signed` as a possible mirror; not wired).
+* Not done there yet: signed `list_catalog.json` and Orbverse unbreak list (plan 3.4 second bullet), parse check of every catalog list (6.3), mirroring the adblock-rust crate source for MPL (8).
+
 ### Defaults (owner can change; see 11)
 
 On by default, Standard, on in private windows (nothing counted), only CC BY-SA lists bundled, regional list on for the UI language (`IsOnByDefault()` in `filter_list_catalog.cc`; one line to turn off), name "Ad blocker". uBO's own lists are marked trusted (they need `trusted-*` scriptlets for YouTube), as uBO itself does.
 
 ### Not done / needs follow-up
 
-1. **Signing key and companion repo**: `kResourcesUrl` and `kResourcesPublicKey` in `adblock_list_updater.cc` are empty, so scriptlets and `$redirect` resources are not downloaded yet (network + cosmetic blocking work). The Orbverse fixes list has no download URL yet (bundled copy only).
+1. **Signing key** (companion repo done, see "Companion repo" below): `kResourcesUrl` in `adblock_list_updater.cc` points at the published bundle, but `kResourcesPublicKey` is still all zero because the signing key does not exist yet (this session could not store an Actions secret), so scriptlets and `$redirect` resources are not downloaded yet (network + cosmetic blocking work). Owner: generate the key on your own computer, store it as the secret, commit the public key, then paste `python3 scripts/sign_bundle.py cpp-key` into `kResourcesPublicKey` (steps in the companion repo's README, "Set up or rotate the key"). The Orbverse fixes *list* still has no download URL (bundled copy only); Orbverse fixes for *resources* go in the companion repo's `orbverse/` folder.
 2. Bundled snapshot lacks EasyList Cookie and URLhaus (their hosts were not reachable from the build machine); add them to `default_lists/` + the grd + `bundled = true` in the catalog. No prebuilt `default.dat` (built on first run in ~0.1–1 s in the background instead).
 3. Settings WebUI page (4.5) with allowed-sites list, per-list switches, import/export, custom list URLs (the updater and prefs already support `custom_lists`); Welcome-page row; clear-data hook (0012); credits lines for the bundled lists.
 4. `$removeparam` and `$csp` are computed but not applied (needs a full URLLoader proxy for an internal redirect / response headers); WebSocket hook; CNAME uncloaking; procedural cosmetic filters (needs adblock-rust `css-validation`, plan A5 — such rules are dropped for now); `orbverse://adblock-internals`; extension notice; crash-loop guard; centring spacer for the shield (plan 0010); shield-off icon (the shield is dimmed instead).

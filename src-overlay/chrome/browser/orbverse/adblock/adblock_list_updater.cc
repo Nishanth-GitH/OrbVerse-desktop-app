@@ -41,12 +41,19 @@ namespace orbverse_adblock {
 namespace {
 
 // Signed scriptlet / redirect resources from the public companion repo
-// (docs/ADBLOCK-PLAN.md 3.4). Both values are set once that repo and its
-// signing key exist; until then no resources are downloaded, so scriptlets
-// and $redirect stay off (network and cosmetic blocking still work).
+// https://github.com/Nishanth-GitH/orbverse-adblock-resources
+// (docs/ADBLOCK-PLAN.md 3.4). Its workflow publishes the file to the `dist`
+// branch; the repo must stay public because the download is anonymous.
 // File format: "orbverse-signed-v1\n" + base64(Ed25519 signature of the
 // payload) + "\n" + payload (adblock-rust resources JSON).
-constexpr char kResourcesUrl[] = "";
+constexpr char kResourcesUrl[] =
+    "https://raw.githubusercontent.com/Nishanth-GitH/"
+    "orbverse-adblock-resources/dist/resources.signed";
+// The 32 raw bytes of the companion repo's keys/resources-ed25519.pub
+// (print them with `python3 scripts/sign_bundle.py cpp-key` there). Still
+// all zero: the signing key has not been created yet, so no resources are
+// downloaded and scriptlets / $redirect stay off (network and cosmetic
+// blocking still work). See docs/ADBLOCK-PLAN.md "Implementation status".
 constexpr std::array<uint8_t, 32> kResourcesPublicKey = {};
 constexpr char kSignedMagic[] = "orbverse-signed-v1";
 constexpr char kResourcesStateKey[] = "resources";

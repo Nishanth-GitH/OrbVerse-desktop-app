@@ -108,7 +108,7 @@ constexpr auto kCatalog = std::to_array<CatalogEntry>({
     // Bundled; the download address is set once the companion repo exists
     // (docs/ADBLOCK-PLAN.md 3.4). An empty URL means "bundled copy only".
     {"orbverse-unbreak", "Orbverse fixes", ListGroup::kOrbverse, "", "", true, true, true, false, true, 0, 6, 24, "", "Orbverse",
-     "https://github.com/orbverse/orbverse-adblock-resources"},
+     "https://github.com/Nishanth-GitH/orbverse-adblock-resources"},
 });
 
 #undef UBO
