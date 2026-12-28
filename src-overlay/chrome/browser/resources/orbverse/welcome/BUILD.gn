@@ -1,0 +1,42 @@
+# Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# Frontend of chrome://welcome, the first-run Welcome page
+# (design/pictures/Welcome.png). Packed into orbverse_welcome_resources.pak
+# (patch defaultbrowser/0006).
+
+import("//ui/webui/resources/tools/build_webui.gni")
+
+assert(!is_android)
+
+build_webui("build") {
+  grd_prefix = "orbverse_welcome"
+
+  static_files = [ "welcome.html" ]
+
+  ts_files = [
+    "browser_proxy.ts",
+    "welcome_app.html.ts",
+    "welcome_app.ts",
+  ]
+
+  css_files = [ "welcome_app.css" ]
+
+  ts_composite = true
+  ts_deps = [
+    "//third_party/lit/v3_0:build_ts",
+    "//ui/webui/resources/cr_elements:build_ts",
+    "//ui/webui/resources/js:build_ts",
+  ]
+
+  # As for chrome://speed-report (docs/COMPILE-REVIEW.md part 2): the page
+  # talks to WelcomeHandler with chrome.send (cr.js sendWithPromise), which
+  # the in-build no-chrome-send / no-restricted-imports rules reject for
+  # WebUIs outside their legacy list. Off until the page moves to Mojo; tsc
+  # type checking and Stylelint still run. The template already follows the
+  # Lit template rules (only `this.` members, listener names on...Click_).
+  enable_type_aware_eslint_checks = false
+
+  webui_context_type = "trusted"
+}

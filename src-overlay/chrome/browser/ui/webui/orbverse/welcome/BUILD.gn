@@ -1,0 +1,39 @@
+# Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# chrome://welcome (orbverse://welcome once the orbverse:// alias lands): the
+# first-run Welcome page, design/pictures/Welcome.png. Opened in the first tab
+# on first run instead of ungoogled-chromium's page (patch
+# defaultbrowser/0006). For now it has the "Default browser" row and "Start
+# browsing"; import, mode and search rows can be added by their lanes.
+# chrome.send (WebUIMessageHandler), no mojom.
+
+assert(is_win || is_mac || is_linux)
+
+source_set("welcome") {
+  sources = [
+    "welcome_handler.cc",
+    "welcome_handler.h",
+    "welcome_ui.cc",
+    "welcome_ui.h",
+  ]
+  public_deps = [
+    "//content/public/browser",
+    "//ui/webui",
+  ]
+  deps = [
+    "//base",
+    "//chrome/app:generated_resources",
+    "//chrome/browser:browser_process",
+    "//chrome/browser:shell_integration",
+    "//chrome/browser/orbverse/default_browser",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/resources/orbverse/welcome:resources",
+    "//chrome/common",
+    "//chrome/common:constants",
+    "//components/prefs",
+    "//ui/base",
+    "//url",
+  ]
+}

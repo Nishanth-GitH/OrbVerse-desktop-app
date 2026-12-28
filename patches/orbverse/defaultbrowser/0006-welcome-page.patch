@@ -1,0 +1,118 @@
+Orbverse default browser: chrome://welcome, the first-run Welcome page.
+
+design/pictures/Welcome.png. On first run the first tab is now the
+Orbverse Welcome page instead of ungoogled-chromium's first-run page
+(chrome://ungoogled-first-run is still registered). The page has the
+"Make it yours" section with the "Default browser" row ("Make default"
+opens the system settings; once Orbverse is default the row shows a check
+and "Orbverse is default") and "Start browsing", which replaces the page
+with the new tab page. Import, mode and search rows of the design are left
+to their lanes. Pressing "Make default" here uses up the later one-time
+startup bubble (defaultbrowser/0002).
+Code: src-overlay/chrome/browser/ui/webui/orbverse/welcome (WebUIController
++ chrome.send handler, no mojom) and src-overlay/chrome/browser/resources/
+orbverse/welcome (Lit). Registration as for chrome://speed-report
+(speed/0011): config (win/mac/linux block), URL constants, resources
+group, pak, grit ids 5420 (+10), free between ttc (5370 +50) and
+workspaces (5430).
+
+--- a/chrome/browser/chrome_browser_main.cc
++++ b/chrome/browser/chrome_browser_main.cc
+@@ -1371,7 +1371,10 @@
+   if (first_run::IsChromeFirstRun()) {
+     if (!base::CommandLine::ForCurrentProcess()->HasSwitch(switches::kApp) &&
+         !base::CommandLine::ForCurrentProcess()->HasSwitch(switches::kAppId)) {
+-      browser_creator_->AddFirstRunTabs({GURL("chrome://ungoogled-first-run")});
++      // ORBVERSE: the Orbverse Welcome page (chrome://welcome,
++      // design/pictures/Welcome.png) replaces ungoogled-chromium's first-run
++      // tab; chrome://ungoogled-first-run stays available.
++      browser_creator_->AddFirstRunTabs({GURL("chrome://welcome/")});
+       browser_creator_->AddFirstRunTabs(master_prefs_->new_tabs);
+     }
+   }
+--- a/chrome/browser/resources/BUILD.gn
++++ b/chrome/browser/resources/BUILD.gn
+@@ -72,6 +72,7 @@
+       "contextual_cueing/internals:resources",
+       "craft:resources",
+       "data_sharing:resources",
++      "orbverse/welcome:resources",  # ORBVERSE
+       "downloads:resources",
+       "orbverse/workspaces:resources",  # ORBVERSE
+       "orbverse/profiles:resources",  # ORBVERSE
+--- a/chrome/browser/ui/webui/BUILD.gn
++++ b/chrome/browser/ui/webui/BUILD.gn
+@@ -245,6 +245,7 @@
+   if (is_win || is_mac || is_linux) {
+     deps += [
+       "//chrome/browser/ui/webui/browser_switch",
++      "//chrome/browser/ui/webui/orbverse/welcome",  # ORBVERSE
+       "//chrome/browser/ui/webui/on_device_translation_internals",
+       "//chrome/browser/ui/webui/updater",
+     ]
+--- a/chrome/browser/ui/webui/chrome_web_ui_configs.cc
++++ b/chrome/browser/ui/webui/chrome_web_ui_configs.cc
+@@ -191,6 +191,7 @@
+ #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+ #include "chrome/browser/ui/webui/app_settings/web_app_settings_ui.h"
+ #include "chrome/browser/ui/webui/browser_switch/browser_switch_ui.h"
++#include "chrome/browser/ui/webui/orbverse/welcome/welcome_ui.h"  // ORBVERSE
+ #include "chrome/browser/ui/webui/signin/history_sync_optin/history_sync_optin_ui.h"
+ #include "chrome/browser/ui/webui/updater/updater_ui.h"
+ #include "chrome/browser/ui/webui/whats_new/whats_new_ui.h"
+@@ -475,6 +476,8 @@
+ #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+   map.AddWebUIConfig(std::make_unique<BrowserSwitchUIConfig>());
+   map.AddWebUIConfig(std::make_unique<HistorySyncOptinUIConfig>());
++  map.AddWebUIConfig(  // ORBVERSE: chrome://welcome, first-run Welcome page
++      std::make_unique<orbverse::welcome::WelcomeUIConfig>());
+   map.AddWebUIConfig(std::make_unique<OnDeviceTranslationInternalsUIConfig>());
+   map.AddWebUIConfig(std::make_unique<WebAppSettingsUIConfig>());
+   map.AddWebUIConfig(std::make_unique<WhatsNewUIConfig>());
+--- a/chrome/chrome_paks.gni
++++ b/chrome/chrome_paks.gni
+@@ -248,6 +248,7 @@
+         "$root_gen_dir/chrome/contextual_cueing_internals_resources.pak",
+         "$root_gen_dir/chrome/craft_resources.pak",
+         "$root_gen_dir/chrome/data_sharing_resources.pak",
++        "$root_gen_dir/chrome/orbverse_welcome_resources.pak",  # ORBVERSE
+         "$root_gen_dir/chrome/dev_ui_resources.pak",
+         "$root_gen_dir/chrome/downloads_resources.pak",
+         "$root_gen_dir/chrome/orbverse_workspaces_resources.pak",  # ORBVERSE
+--- a/chrome/common/webui_url_constants.cc
++++ b/chrome/common/webui_url_constants.cc
+@@ -230,6 +230,7 @@
+ #endif
+ #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+       kChromeUIWebAppSettingsHost,
++      kChromeUIOrbverseWelcomeHost,  // ORBVERSE
+ #endif
+ #if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_MAC) && !BUILDFLAG(IS_ANDROID)
+       kChromeUILinuxProxyConfigHost,
+--- a/chrome/common/webui_url_constants.h
++++ b/chrome/common/webui_url_constants.h
+@@ -506,6 +506,10 @@
+ inline constexpr char kChromeUIIntroSignInCelebrationSubPage[] =
+     "sign-in-celebration";
+ inline constexpr char kChromeUIIntroURL[] = "chrome://intro";
++// ORBVERSE: chrome://welcome, the first-run Welcome page
++// (design/pictures/Welcome.png; orbverse://welcome once the alias lands).
++inline constexpr char kChromeUIOrbverseWelcomeHost[] = "welcome";
++inline constexpr char kChromeUIOrbverseWelcomeURL[] = "chrome://welcome/";
+ inline constexpr char kChromeUIIntroWelcomeSubPage[] = "welcome";
+ inline constexpr char kChromeUIManagedUserProfileNoticeHost[] =
+     "managed-user-profile-notice";
+--- a/tools/gritsettings/resource_ids.spec
++++ b/tools/gritsettings/resource_ids.spec
+@@ -939,6 +939,11 @@
+     "META": {"sizes": {"includes": [50]}},
+     "includes": [5370],
+   },
++  # ORBVERSE: chrome://welcome, the first-run Welcome page (src-overlay).
++  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/orbverse/welcome/resources.grd": {
++    "META": {"sizes": {"includes": [10]}},
++    "includes": [5420],
++  },
+   # ORBVERSE: orbverse://workspaces (src-overlay).
+   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/orbverse/workspaces/resources.grd": {
+     "META": {"sizes": {"includes": [20]}},
