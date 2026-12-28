@@ -16,6 +16,8 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
+#include "chrome/browser/orbverse/security/orbverse_security_prefs.h"
+#include "components/prefs/pref_service.h"
 #include "crypto/hash.h"
 #include "net/base/load_flags.h"
 #include "net/http/http_request_headers.h"
@@ -62,8 +64,9 @@ constexpr net::NetworkTrafficAnnotationTag kTrafficAnnotation =
 }  // namespace
 
 PwnedPasswordsLeakCheckService::PwnedPasswordsLeakCheckService(
-    scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory)
-    : url_loader_factory_(std::move(url_loader_factory)) {}
+    scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
+    PrefService* prefs)
+    : url_loader_factory_(std::move(url_loader_factory)), prefs_(prefs) {}
 
 PwnedPasswordsLeakCheckService::~PwnedPasswordsLeakCheckService() = default;
 
@@ -97,6 +100,14 @@ bool PwnedPasswordsLeakCheckService::RangeContainsSuffix(
 void PwnedPasswordsLeakCheckService::CheckUsernamePasswordPairs(
     password_manager::LeakDetectionInitiator initiator,
     std::vector<password_manager::LeakCheckCredential> credentials) {
+  // Settings > "Check passwords for breaches" off: send nothing.
+  if (prefs_ &&
+      !prefs_->GetBoolean(orbverse::security::prefs::kBreachCheckEnabled)) {
+    queue_.clear();
+    range_cache_.clear();
+    SetState(State::kServiceError);
+    return;
+  }
   if (credentials.empty()) {
     // Like Chromium's service: go through kRunning so observers know the
     // (empty) results are available.

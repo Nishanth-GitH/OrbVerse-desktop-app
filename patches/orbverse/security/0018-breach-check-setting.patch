@@ -1,0 +1,21 @@
+# ORBVERSE security (docs/SECURITY-SPEED-PLAN.md §13.3, §15): give the Have I
+# Been Pwned breach check (security/0011) the profile's prefs, so Settings >
+# "Check passwords for breaches" (orbverse.security.breach_check_enabled,
+# default on) can turn it off; when off nothing is sent and Password Checkup
+# reports that the check could not run.
+
+diff --git a/chrome/browser/password_manager/factories/bulk_leak_check_service_factory.cc b/chrome/browser/password_manager/factories/bulk_leak_check_service_factory.cc
+--- a/chrome/browser/password_manager/factories/bulk_leak_check_service_factory.cc
++++ b/chrome/browser/password_manager/factories/bulk_leak_check_service_factory.cc
+@@ -49,7 +49,10 @@
+   // needs a Google account and Google's leak API (both unavailable). Check
+   // saved passwords with Have I Been Pwned's k-anonymity range API instead;
+   // same interface, so Password Checkup and Safety Hub work unchanged.
++  // The profile's prefs carry Settings > "Check passwords for breaches"
++  // (orbverse.security.breach_check_enabled).
+   return std::make_unique<orbverse::passwords::PwnedPasswordsLeakCheckService>(
+       profile->GetDefaultStoragePartition()
+-          ->GetURLLoaderFactoryForBrowserProcess());
++          ->GetURLLoaderFactoryForBrowserProcess(),
++      profile->GetPrefs());
+ }
