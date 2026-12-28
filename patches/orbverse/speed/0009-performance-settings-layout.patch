@@ -1,0 +1,384 @@
+Orbverse speed: Performance settings layout.
+
+docs/SPEED-PLAN.md 7 (layout part of plan ID speed/0008; the copy changes
+are speed/0007), design kit "Performance":
+  * order: Memory saver and "How soon" first, then the general section
+    ("Keep these sites awake" list, tab preview memory), Energy saver,
+    Preload pages, and a new "Speed report" row last (opens
+    chrome://speed-report, patch speed/0011);
+  * "How soon" is one row of 28 px pills, Later / Balanced / Sooner, with
+    the picked option's time under the label (docs/DESIGN.md "Segmented
+    pick"). Arrow keys move the pick; disabled when the pref is enforced by
+    policy. The upstream radio group stays in the DOM, hidden, so existing
+    element ids and tests keep working;
+  * wording: "Memory saver" / "Puts tabs you aren't using to sleep. They wake
+    up when you go back to them.", "Keep these sites awake" / "Sleeping never
+    applies to these sites", "Energy saver" / "Fewer effects when the
+    battery is low: ...", and the Energy saver modes "When the battery is low
+    (20 % or lower)" / "When unplugged" (Chromium already has both modes).
+New strings come from orbverse_speed_strings.grdp (IDS_ORB_SPEED_SETTINGS_*).
+Not changed: the intervention and discard-ring toggles (upstream rows), the
+exception list editor itself.
+
+diff --git a/chrome/app/settings_chromium_strings.grdp b/chrome/app/settings_chromium_strings.grdp
+index b2bc81e..d5a1875 100644
+--- a/chrome/app/settings_chromium_strings.grdp
++++ b/chrome/app/settings_chromium_strings.grdp
+@@ -306,10 +306,10 @@
+ 
+   <!-- Performance Page -->
+   <message name="IDS_SETTINGS_PERFORMANCE_MEMORY_SAVER_MODE_SETTING_DESCRIPTION" desc="Description for the memory saver mode setting">
+-    Chromium frees up memory from inactive tabs. This gives active tabs and other apps more computer resources and keeps Chromium fast. Your inactive tabs automatically become active again when you go back to them.
++    Puts tabs you aren't using to sleep. They wake up when you go back to them.
+   </message>
+   <message name="IDS_SETTINGS_PERFORMANCE_BATTERY_SAVER_MODE_SETTING_DESCRIPTION" desc="Description for the energy saver mode setting">
+-    Chromium conserves battery power by limiting background activity and visual effects, such as smooth scrolling and video frame rates.
++    Fewer effects when the battery is low: less background activity, smooth scrolling and video frame rate.
+   </message>
+   <message name="IDS_SETTINGS_PERFORMANCE_PRELOAD_TOGGLE_SUMMARY" desc="Summary for the preload pages setting">
+     Loads pages you're likely to open next. Sites can tell what you might open. Paused on metered connections.
+diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
+index a87a270..56baa2f 100644
+--- a/chrome/app/settings_strings.grdp
++++ b/chrome/app/settings_strings.grdp
+@@ -1153,7 +1153,7 @@
+       Speed
+     </message>
+     <message name="IDS_SETTINGS_PERFORMANCE_MEMORY_SAVER_MODE_SETTING" desc="Memory saver mode setting label. This mode allows the browser to save memory from background tabs">
+-      Memory Saver
++      Memory saver
+     </message>
+     <message name="IDS_SETTINGS_PERFORMANCE_MEMORY_SAVER_MODE_HEURISTICS_LABEL" desc="Label for the memory saver mode to discard tabs based on a set of heuristics">
+       Free up memory based on usage
+@@ -1195,10 +1195,10 @@
+       Save to the "always keep these sites active" list
+     </message>
+     <message name="IDS_SETTINGS_PERFORMANCE_TAB_DISCARDING_EXCEPTIONS_HEADER" desc="Heading for the exceptions list for tab discarding in the performance settings. Tabs will not be discarded by memory saver mode if on a site matching a rule in this list.">
+-      Always keep these sites active
++      Keep these sites awake
+     </message>
+     <message name="IDS_SETTINGS_PERFORMANCE_TAB_DISCARDING_EXCEPTIONS_DESCRIPTION" desc="Description for the exceptions list for tab discarding in the performance settings. Tabs will not be discarded by memory saver mode if on a site matching a rule in this list.">
+-      Sites you add will always stay active and memory won't be freed up from them
++      Sleeping never applies to these sites
+     </message>
+     <message name="IDS_SETTINGS_PERFORMANCE_TAB_DISCARDING_EXCEPTIONS_ADDITIONAL_SITES" desc="Label for button that expands the tab discarding exceptions list to show all entries. Sites added to the list will not be discarded by memory saver.">
+       Additional sites
+@@ -1222,13 +1222,13 @@
+       Power
+     </message>
+     <message name="IDS_SETTINGS_PERFORMANCE_BATTERY_SAVER_MODE_SETTING" desc="Energy saver mode setting label. This mode allows the browser to conserve battery by reducing energy usage">
+-      Energy Saver
++      Energy saver
+     </message>
+     <message name="IDS_SETTINGS_PERFORMANCE_BATTERY_SAVER_MODE_ON_BATTERY_LABEL" desc="Label for the energy saver mode option which is enabled when unplugged option">
+-      Turn on when your computer is unplugged
++      When unplugged
+     </message>
+     <message name="IDS_SETTINGS_PERFORMANCE_BATTERY_SAVER_MODE_BELOW_THRESHOLD_LABEL" desc="Label for the energy saver mode enabled only when battery is low option">
+-      Turn on only when your battery is at <ph name="PERCENT">$1<ex>20</ex></ph>% or lower
++      When the battery is low (<ph name="PERCENT">$1<ex>20</ex></ph>% or lower)
+     </message>
+     <message name="IDS_SETTINGS_PERFORMANCE_BATTERY_SAVER_MODE_RADIO_GROUP_ARIA_LABEL" desc="Accessibility label which will be read by screen readers when focus enters the energy saver mode radio group. When energy saver mode is enabled, this radio group will be expanded and allow the user to choose between different triggering options.">
+       Energy saver options
+diff --git a/chrome/browser/resources/settings/performance_page/memory_page.css b/chrome/browser/resources/settings/performance_page/memory_page.css
+index 3d56648..d203f45 100644
+--- a/chrome/browser/resources/settings/performance_page/memory_page.css
++++ b/chrome/browser/resources/settings/performance_page/memory_page.css
+@@ -13,3 +13,49 @@
+ .memory-saver-radio-group {
+   padding-block-end: var(--cr-section-vertical-padding);
+ }
++
++/* ORBVERSE: "How soon" pills (docs/DESIGN.md 2, "Segmented pick": 28 high
++ * pills; picked = `sel` and `ink`, others transparent and `dim`). */
++.orb-how-soon {
++  align-items: center;
++  display: flex;
++  gap: 16px;
++  min-height: 44px;
++}
++
++.orb-how-soon-text {
++  flex: 1;
++}
++
++.orb-pills {
++  display: flex;
++  flex-shrink: 0;
++  gap: 4px;
++}
++
++.orb-pill {
++  background: transparent;
++  border: none;
++  border-radius: 14px;
++  color: var(--cr-secondary-text-color);
++  cursor: pointer;
++  font: inherit;
++  height: 28px;
++  padding: 0 12px;
++}
++
++.orb-pill[aria-checked='true'] {
++  background: var(--color-sys-tonal-container,
++      var(--cr-hover-background-color));
++  color: var(--cr-primary-text-color);
++}
++
++.orb-pill:focus-visible {
++  outline: 2px solid var(--cr-focus-outline-color);
++  outline-offset: 1px;
++}
++
++.orb-pill:disabled {
++  cursor: default;
++  opacity: var(--cr-disabled-opacity);
++}
+diff --git a/chrome/browser/resources/settings/performance_page/memory_page.html.ts b/chrome/browser/resources/settings/performance_page/memory_page.html.ts
+index 7b5b476..dbe1056 100644
+--- a/chrome/browser/resources/settings/performance_page/memory_page.html.ts
++++ b/chrome/browser/resources/settings/performance_page/memory_page.html.ts
+@@ -23,7 +23,33 @@ export function getHtml(this: SettingsMemoryPageElement) {
+   </settings-toggle-button>
+   <cr-collapse id="radioGroupCollapse"
+       ?opened="${this.isMemorySaverModeEnabled_()}">
+-    <div class="cr-row continuation memory-saver-radio-group">
++    <!-- ORBVERSE (docs/SPEED-PLAN.md 7, design kit "How soon"): Later,
++         Balanced and Sooner as one row of 28 px pills; the picked option's
++         time is shown under the row. Same pref as the radio group below,
++         which stays in the DOM (hidden) for tests and policy indicators. -->
++    <div class="cr-row continuation orb-how-soon">
++      <div class="orb-how-soon-text">
++        <div class="cr-padded-text">$i18n{orbHowSoonLabel}</div>
++        <div class="cr-secondary-text" id="orbHowSoonNote">
++          ${this.orbHowSoonNote_()}
++        </div>
++      </div>
++      <div class="orb-pills" role="radiogroup"
++          aria-label="$i18n{memorySaverModeRadioGroupAriaLabel}"
++          @keydown="${this.onOrbPillsKeydown_}">
++        ${this.orbHowSoonOptions_().map(option => html`
++          <button class="orb-pill" role="radio"
++              data-value="${option.value}"
++              aria-checked="${this.isOrbPillPicked_(option.value)}"
++              tabindex="${this.isOrbPillPicked_(option.value) ? 0 : -1}"
++              ?disabled="${this.isAggressivenessEnforced_()}"
++              @click="${this.onOrbPillClick_}">
++            ${option.label}
++          </button>
++        `)}
++      </div>
++    </div>
++    <div class="cr-row continuation memory-saver-radio-group" hidden>
+       <settings-radio-group id="radioGroup"
+           @change="${this.onMemorySaverModeAggressivenessChange_}"
+           pref-key="performance_tuning.high_efficiency_mode.aggressiveness"
+diff --git a/chrome/browser/resources/settings/performance_page/memory_page.ts b/chrome/browser/resources/settings/performance_page/memory_page.ts
+index a86ae1b..2c46f4d 100644
+--- a/chrome/browser/resources/settings/performance_page/memory_page.ts
++++ b/chrome/browser/resources/settings/performance_page/memory_page.ts
+@@ -20,7 +20,7 @@ import {getCss} from './memory_page.css.js';
+ import {getHtml} from './memory_page.html.js';
+ import {PerformanceBrowserProxyImpl, PerformanceFeedbackCategory} from './performance_browser_proxy.js';
+ import type {PerformanceMetricsProxy} from './performance_metrics_proxy.js';
+-import {MemorySaverModeState, PerformanceMetricsProxyImpl} from './performance_metrics_proxy.js';
++import {MemorySaverModeAggressiveness, MemorySaverModeState, PerformanceMetricsProxyImpl} from './performance_metrics_proxy.js';
+ 
+ export const MEMORY_SAVER_MODE_PREF =
+     'performance_tuning.high_efficiency_mode.state';
+@@ -54,6 +54,7 @@ export class SettingsMemoryPageElement extends SettingsMemoryPageElementBase {
+       numericUncheckedValues_: {type: Array},
+       numericCheckedValue_: {type: Number},
+       memorySaverStatePref_: {type: Object},
++      aggressivenessPref_: {type: Object},
+     };
+   }
+ 
+@@ -63,6 +64,9 @@ export class SettingsMemoryPageElement extends SettingsMemoryPageElementBase {
+       MemorySaverModeState.ENABLED;
+   private accessor memorySaverStatePref_: chrome.settingsPrivate.PrefObject|
+       undefined;
++  // ORBVERSE: mirrors the "How soon" pref for the pills.
++  private accessor aggressivenessPref_: chrome.settingsPrivate.PrefObject|
++      undefined;
+ 
+   private metricsProxy_: PerformanceMetricsProxy =
+       PerformanceMetricsProxyImpl.getInstance();
+@@ -70,6 +74,94 @@ export class SettingsMemoryPageElement extends SettingsMemoryPageElementBase {
+   override connectedCallback() {
+     super.connectedCallback();
+     this.mirrorPref(MEMORY_SAVER_MODE_PREF, 'memorySaverStatePref_');
++    this.mirrorPref(
++        MEMORY_SAVER_MODE_AGGRESSIVENESS_PREF, 'aggressivenessPref_');
++  }
++
++  // ORBVERSE: "How soon" pills (docs/SPEED-PLAN.md 7). Later = 4 h,
++  // Balanced = 1 h, Sooner = 15 min (speed/0004); the notes are the option
++  // descriptions.
++  protected orbHowSoonOptions_():
++      Array<{value: MemorySaverModeAggressiveness, label: string}> {
++    return [
++      {
++        value: MemorySaverModeAggressiveness.CONSERVATIVE,
++        label: loadTimeData.getString('memorySaverModeConservativeLabel'),
++      },
++      {
++        value: MemorySaverModeAggressiveness.MEDIUM,
++        label: loadTimeData.getString('orbHowSoonBalanced'),
++      },
++      {
++        value: MemorySaverModeAggressiveness.AGGRESSIVE,
++        label: loadTimeData.getString('memorySaverModeAggressiveLabel'),
++      },
++    ];
++  }
++
++  private orbPickedAggressiveness_(): number {
++    return this.aggressivenessPref_ ?
++        this.aggressivenessPref_.value as number :
++        MemorySaverModeAggressiveness.MEDIUM;
++  }
++
++  protected isOrbPillPicked_(value: MemorySaverModeAggressiveness): boolean {
++    return this.orbPickedAggressiveness_() === value;
++  }
++
++  protected isAggressivenessEnforced_(): boolean {
++    return !!this.aggressivenessPref_ &&
++        this.aggressivenessPref_.enforcement ===
++        chrome.settingsPrivate.Enforcement.ENFORCED;
++  }
++
++  protected orbHowSoonNote_(): string {
++    switch (this.orbPickedAggressiveness_()) {
++      case MemorySaverModeAggressiveness.CONSERVATIVE:
++        return loadTimeData.getString('memorySaverModeConservativeDescription');
++      case MemorySaverModeAggressiveness.AGGRESSIVE:
++        return loadTimeData.getString('memorySaverModeAggressiveDescription');
++      default:
++        return loadTimeData.getString('memorySaverModeMediumDescription');
++    }
++  }
++
++  private async setOrbAggressiveness_(value: number) {
++    if (this.isAggressivenessEnforced_() ||
++        value === this.orbPickedAggressiveness_()) {
++      return;
++    }
++    await PrefService.getInstance().setPrefValue(
++        MEMORY_SAVER_MODE_AGGRESSIVENESS_PREF, value);
++    this.onMemorySaverModeAggressivenessChange_();
++  }
++
++  protected onOrbPillClick_(e: Event) {
++    const value = Number((e.currentTarget as HTMLElement).dataset['value']);
++    this.setOrbAggressiveness_(value);
++  }
++
++  // Arrow keys move the pick, as in a radio group.
++  protected onOrbPillsKeydown_(e: KeyboardEvent) {
++    const isRtl = document.documentElement.dir === 'rtl';
++    let step = 0;
++    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
++      step = isRtl && e.key === 'ArrowRight' ? -1 : 1;
++    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
++      step = isRtl && e.key === 'ArrowLeft' ? 1 : -1;
++    }
++    if (step === 0) {
++      return;
++    }
++    e.preventDefault();
++    const count = MemorySaverModeAggressiveness.COUNT as number;
++    const next = (this.orbPickedAggressiveness_() + step + count) % count;
++    this.setOrbAggressiveness_(next);
++    this.updateComplete.then(() => {
++      const pill = this.shadowRoot!.querySelector<HTMLElement>(
++          `.orb-pill[data-value="${next}"]`);
++      pill?.focus();
++    });
+   }
+ 
+   protected onMemorySaverModeChange_() {
+diff --git a/chrome/browser/resources/settings/performance_page/performance_page_index.html.ts b/chrome/browser/resources/settings/performance_page/performance_page_index.html.ts
+index a9f3bdb..1d09fcd 100644
+--- a/chrome/browser/resources/settings/performance_page/performance_page_index.html.ts
++++ b/chrome/browser/resources/settings/performance_page/performance_page_index.html.ts
+@@ -10,6 +10,11 @@ export function getHtml(this: PerformancePageIndexElement) {
+   return html`<!--_html_template_start_-->
+ <cr-view-manager id="viewManager" class="cr-centered-card-container"
+     ?show-all="${this.shouldShowAll}">
++  <!-- ORBVERSE (docs/SPEED-PLAN.md 7): Memory saver and "How soon" first,
++       then "Keep these sites awake" and the tab preview memory row, Energy
++       saver, Preload pages and the Speed report row last. -->
++  <settings-memory-page slot="view" id="memory"></settings-memory-page>
++
+   <settings-performance-page slot="view" id="performance">
+   </settings-performance-page>
+ 
+@@ -18,8 +23,6 @@ export function getHtml(this: PerformancePageIndexElement) {
+     </settings-tab-hover-preview-page>
+   ` : ''}
+ 
+-  <settings-memory-page slot="view" id="memory"></settings-memory-page>
+-
+   <settings-battery-page slot="view" id="battery"
+       ?hidden="${!this.showBatterySettings_}">
+   </settings-battery-page>
+diff --git a/chrome/browser/resources/settings/performance_page/speed_page.html.ts b/chrome/browser/resources/settings/performance_page/speed_page.html.ts
+index dc5d01d..a78ecf0 100644
+--- a/chrome/browser/resources/settings/performance_page/speed_page.html.ts
++++ b/chrome/browser/resources/settings/performance_page/speed_page.html.ts
+@@ -105,6 +105,13 @@ export function getHtml(this: SpeedPageElement) {
+     </div>
+   </cr-collapse>
+ 
++  <!-- ORBVERSE (docs/SPEED-PLAN.md 7, 8): local-only Speed report. -->
++  <cr-link-row id="orbSpeedReportRow"
++      label="$i18n{orbSpeedReportRowLabel}"
++      sub-label="$i18n{orbSpeedReportRowSubLabel}"
++      @click="${this.onOrbSpeedReportClick_}" external>
++  </cr-link-row>
++
+   ${this.cpuPerformanceEnabled_ && !this.settingsRefresh2026Enabled_ ? html`
+     <div class="hr"></div>
+     ${getCpuPerformanceHtml.bind(this)()}
+diff --git a/chrome/browser/resources/settings/performance_page/speed_page.ts b/chrome/browser/resources/settings/performance_page/speed_page.ts
+index 0f56928..41d2ee1 100644
+--- a/chrome/browser/resources/settings/performance_page/speed_page.ts
++++ b/chrome/browser/resources/settings/performance_page/speed_page.ts
+@@ -7,6 +7,7 @@ import '../controls/settings_dropdown_menu.js';
+ import '../controls/settings_radio_group.js';
+ import '../controls/settings_toggle_button.js';
+ import 'chrome://resources/cr_elements/cr_collapse/cr_collapse.js';
++import 'chrome://resources/cr_elements/cr_link_row/cr_link_row.js';
+ import '../settings_page/settings_section.js';
+ 
+ import {PrefService} from '/shared/settings/prefs2/pref_service.js';
+@@ -159,6 +160,11 @@ export class SpeedPageElement extends SpeedPageElementBase {
+         loadTimeData.getString('preloadingLearnMoreUrl'));
+   }
+ 
++  // ORBVERSE: opens the local Speed report (patch speed/0011).
++  protected onOrbSpeedReportClick_() {
++    OpenWindowProxyImpl.getInstance().openUrl('chrome://speed-report');
++  }
++
+   protected showSendFeedbackButton_(): boolean {
+     // <if expr="_google_chrome">
+     return true;
+diff --git a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+index d2de601..3f56bf6 100644
+--- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
++++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+@@ -1385,6 +1385,11 @@ void AddPerformanceStrings(content::WebUIDataSource* html_source) {
+        IDS_SETTINGS_PERFORMANCE_PRELOAD_TOGGLE_SUMMARY},
+       {"tabDiscardingExceptionsAddDialogHelp",
+        IDS_SETTINGS_PERFORMANCE_TAB_DISCARDING_EXCEPTIONS_ADD_DIALOG_HELP},
++      // ORBVERSE: Performance page layout (docs/SPEED-PLAN.md 7).
++      {"orbHowSoonLabel", IDS_ORB_SPEED_SETTINGS_HOW_SOON},
++      {"orbHowSoonBalanced", IDS_ORB_SPEED_SETTINGS_HOW_SOON_BALANCED},
++      {"orbSpeedReportRowLabel", IDS_ORB_SPEED_SETTINGS_REPORT_ROW},
++      {"orbSpeedReportRowSubLabel", IDS_ORB_SPEED_SETTINGS_REPORT_ROW_SUBLABEL},
+   };
+   html_source->AddLocalizedStrings(kLocalizedStrings);
+ 
