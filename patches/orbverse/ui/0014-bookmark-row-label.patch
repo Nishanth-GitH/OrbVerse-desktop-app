@@ -1,0 +1,91 @@
+Orbverse app menu: "Bookmark this tab" / "Remove bookmark".
+
+design/pictures/More.png and the round 2 "Not done" list: the More row
+reads "Remove bookmark" when the tab is already bookmarked. AppMenuModel is
+built each time the menu opens, so OrbverseBuild() picks the label from
+BookmarkTabHelper::is_starred() of the active tab. When the tab is
+bookmarked, the row removes every bookmark of the page
+(bookmarks::RemoveAllBookmarks) instead of opening the edit bubble.
+New string: IDS_ORBVERSE_MENU_REMOVE_BOOKMARK (src-overlay/chrome/app/
+orbverse_ui_strings.grdp).
+
+--- a/chrome/browser/ui/toolbar/app_menu_model.cc
++++ b/chrome/browser/ui/toolbar/app_menu_model.cc
+@@ -24,6 +24,7 @@
+ #include "build/build_config.h"
+ #include "chrome/app/chrome_command_ids.h"
+ #include "chrome/app/vector_icons/vector_icons.h"
++#include "chrome/browser/bookmarks/bookmark_model_factory.h"
+ #include "chrome/browser/browser_process.h"
+ #include "chrome/browser/contextual_tasks/contextual_tasks_utils.h"
+ #include "chrome/browser/defaults.h"
+@@ -57,6 +58,7 @@
+ #include "chrome/browser/themes/theme_service_factory.h"
+ #include "chrome/browser/ttc/core/ttc_keyed_service.h"
+ #include "chrome/browser/ui/actions/chrome_action_id.h"
++#include "chrome/browser/ui/bookmarks/bookmark_tab_helper.h"
+ #include "chrome/browser/ui/bookmarks/bookmark_utils.h"
+ #include "chrome/browser/ui/browser_actions.h"
+ #include "chrome/browser/ui/browser_commands.h"
+@@ -118,6 +120,7 @@
+ #include "chrome/grit/generated_resources.h"
+ #include "chrome/grit/theme_resources.h"
+ #include "components/autofill/core/common/autofill_features.h"
++#include "components/bookmarks/browser/bookmark_utils.h"
+ #include "components/bookmarks/common/bookmark_bar_visibility_state.h"
+ #include "components/bookmarks/common/bookmark_pref_names.h"
+ #include "components/contextual_tasks/public/features.h"
+@@ -1138,6 +1141,21 @@
+   return command_id != IDC_ZOOM_MINUS && command_id != IDC_ZOOM_PLUS;
+ }
+ 
++namespace {
++
++// Orbverse: the active tab's page, if it is bookmarked (More: "Bookmark this
++// tab" turns into "Remove bookmark").
++content::WebContents* OrbverseBookmarkedActiveTab(
++    BrowserWindowInterface* browser) {
++  content::WebContents* contents =
++      browser->GetTabStripModel()->GetActiveWebContents();
++  BookmarkTabHelper* helper =
++      contents ? BookmarkTabHelper::FromWebContents(contents) : nullptr;
++  return helper && helper->is_starred() ? contents : nullptr;
++}
++
++}  // namespace
++
+ void AppMenuModel::ExecuteCommand(int command_id, int event_flags) {
+   GlobalError* error =
+       GlobalErrorServiceFactory::GetForProfile(browser_->GetProfile())
+@@ -1147,6 +1165,17 @@
+     return;
+   }
+ 
++  // Orbverse: "Remove bookmark" removes every bookmark of the page.
++  if (command_id == IDC_BOOKMARK_THIS_TAB) {
++    if (content::WebContents* bookmarked =
++            OrbverseBookmarkedActiveTab(browser_)) {
++      bookmarks::RemoveAllBookmarks(
++          BookmarkModelFactory::GetForBrowserContext(browser_->GetProfile()),
++          bookmarked->GetLastCommittedURL(), FROM_HERE);
++      return;
++    }
++  }
++
+   if (command_id == IDC_VIEW_PASSWORDS) {
+     browser()->GetProfile()->GetPrefs()->SetBoolean(
+         password_manager::prefs::kPasswordsPrefWithNewLabelUsed, true);
+@@ -2490,8 +2519,12 @@
+   ui::SimpleMenuModel* more =
+       OrbverseAdoptSubMenu(std::make_unique<ui::SimpleMenuModel>(this));
+   if (!guest) {
++    // The menu model is built each time the menu opens, so the label can
++    // follow the tab's state here.
+     AddItemWithStringIdAndVectorIcon(more, IDC_BOOKMARK_THIS_TAB,
+-                    IDS_ORBVERSE_MENU_BOOKMARK_TAB,
++                    OrbverseBookmarkedActiveTab(browser_)
++                        ? IDS_ORBVERSE_MENU_REMOVE_BOOKMARK
++                        : IDS_ORBVERSE_MENU_BOOKMARK_TAB,
+                     vector_icons::kOrbverseStarIcon);
+     AddItemWithStringIdAndVectorIcon(more, IDC_READING_LIST_MENU_SHOW_UI,
+                     IDS_ORBVERSE_MENU_READING_LIST,

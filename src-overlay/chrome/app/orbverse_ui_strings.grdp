@@ -99,4 +99,26 @@
   <message name="IDS_ORBVERSE_SETTINGS_ADDRESS_BAR_FULL" desc="Settings, Appearance, Address bar: option that always shows the full web address, left-aligned.">
     Full address
   </message>
+
+  <!-- App menu, More: label when the tab is already bookmarked -->
+  <message name="IDS_ORBVERSE_MENU_REMOVE_BOOKMARK" desc="App menu, More: row that removes the bookmark of the current tab. Shown instead of 'Bookmark this tab' when the tab is bookmarked.">
+    Remove bookmark
+  </message>
+
+  <!-- Sad tab (design/pictures/Stopped.png, pictures-new/ErrMemory.png) -->
+  <message name="IDS_ORBVERSE_SAD_TAB_TITLE" desc="Title of the page shown when a tab's page crashed or was stopped.">
+    This page stopped
+  </message>
+  <message name="IDS_ORBVERSE_SAD_TAB_MESSAGE" desc="Text under the title of the page shown when a tab's page crashed.">
+    It ran out of memory or hit a bug. Your other tabs are fine.
+  </message>
+  <message name="IDS_ORBVERSE_SAD_TAB_OOM_TITLE" desc="Title of the page shown when a tab's page ran out of memory.">
+    This page ran out of memory
+  </message>
+  <message name="IDS_ORBVERSE_SAD_TAB_OOM_MESSAGE" desc="Text under the title of the page shown when a tab's page ran out of memory.">
+    Close a few tabs, then reload it. Your other tabs are fine.
+  </message>
+  <message name="IDS_ORBVERSE_SAD_TAB_OOM_CODE" desc="Short technical reason shown in a monospace font under the Reload button when a tab's page ran out of memory.">
+    Out of memory
+  </message>
 </grit-part>
