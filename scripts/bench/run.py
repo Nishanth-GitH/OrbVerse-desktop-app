@@ -4,7 +4,7 @@
 # found in the LICENSE file.
 """Run browser benchmarks on a Windows runner (docs/SPEED-PLAN.md section 9).
 
-Proposal for scripts/bench/run.py (owned by the pipeline owner). Drives each
+Used by .github/workflows/bench-x64.yml (scripts/gen_workflow.py). Drives each
 browser with chromedriver (Selenium), one fresh profile per run, browsers
 interleaved (A B C A B C ...) so drift on the VM hits all of them equally.
 Benchmarks are served from local directories (no internet in the loop).
