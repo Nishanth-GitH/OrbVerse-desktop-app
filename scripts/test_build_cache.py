@@ -378,7 +378,7 @@ class WorkflowTest(unittest.TestCase):
 
     def test_force_input_and_permissions(self):
         self.assertIn('force_full_build:', self.yml)
-        self.assertIn('actions: read', self.yml)
+        self.assertIn('actions: write', self.yml)
         self.assertEqual(self.yml.count('ORBVERSE_FORCE_FULL_BUILD: ${{ inputs.force_full_build }}'),
                          self.yml.count('uses: ./.github/actions/stage'))
         self.assertIn("- 'scripts/build_cache.py'", self.yml)

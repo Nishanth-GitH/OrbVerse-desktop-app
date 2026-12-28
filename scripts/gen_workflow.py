@@ -58,7 +58,10 @@ on:
 
 permissions:
   contents: read
-  actions: read   # find and download the build cache of earlier runs
+  # find/download the build cache of earlier runs and delete superseded
+  # caches (docs/BUILD.md "Incremental builds"); only the stage action
+  # gets the token, never build.py or the Chromium build
+  actions: write
 
 concurrency:
   group: build-x64-${{{{ github.ref }}}}
@@ -89,6 +92,9 @@ STAGE = '''  build-{n}:
       - uses: actions/checkout@v7
         with:
           submodules: 'recursive'
+          # The job token can delete artifacts (build cache pruning): keep it
+          # out of .git/config, which is copied to C:\\orbverse.
+          persist-credentials: false
       - name: Prepare
         uses: ./.github/actions/prepare
       - name: Run Stage

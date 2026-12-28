@@ -33,6 +33,9 @@ const JOB_MARGIN_MIN = 15;
 // Do not start packing the cache with less time left than this.
 const CACHE_MIN_REMAINING_MIN = 75;
 const CACHE_MIN_FREE_GB = 60;
+// After a new cache upload, keep this many build-cache-* artifacts per branch
+// (the new one included); older ones are deleted to limit artifact storage.
+const CACHE_KEEP = 2;
 const STAGE_START_MS = Date.now();
 
 async function diskReport(label) {
@@ -135,11 +138,7 @@ async function findCacheArtifact(name, token) {
     const api = process.env.GITHUB_API_URL || 'https://api.github.com';
     const repo = process.env.GITHUB_REPOSITORY;
     const url = `${api}/repos/${repo}/actions/artifacts?per_page=100&name=${encodeURIComponent(name)}`;
-    const resp = await fetch(url, {headers: {
-        'Authorization': `Bearer ${token}`,
-        'Accept': 'application/vnd.github+json',
-        'X-GitHub-Api-Version': '2022-11-28',
-    }});
+    const resp = await fetch(url, {headers: apiHeaders(token)});
     if (!resp.ok) {
         throw new Error(`artifact list failed: HTTP ${resp.status}`);
     }
@@ -152,6 +151,47 @@ async function findCacheArtifact(name, token) {
     hits.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
     return hits.length ? {id: hits[0].id, runId: hits[0].workflow_run.id,
         sha: hits[0].workflow_run.head_sha, size: hits[0].size_in_bytes} : null;
+}
+
+function apiHeaders(token) {
+    return {
+        'Authorization': `Bearer ${token}`,
+        'Accept': 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+    };
+}
+
+// Delete all but the newest CACHE_KEEP build caches of this branch. Best effort.
+async function pruneOldCaches(token) {
+    const api = process.env.GITHUB_API_URL || 'https://api.github.com';
+    const repo = process.env.GITHUB_REPOSITORY;
+    const branch = process.env.GITHUB_REF_NAME;
+    try {
+        const caches = [];
+        for (let page = 1; page <= 10; ++page) {
+            const resp = await fetch(`${api}/repos/${repo}/actions/artifacts?per_page=100&page=${page}`,
+                {headers: apiHeaders(token)});
+            if (!resp.ok) {
+                throw new Error(`artifact list failed: HTTP ${resp.status}`);
+            }
+            const body = await resp.json();
+            const list = body.artifacts || [];
+            caches.push(...list.filter(a => a.name.startsWith('build-cache-') && !a.expired &&
+                a.workflow_run && a.workflow_run.head_branch === branch));
+            if (list.length < 100) {
+                break;
+            }
+        }
+        caches.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+        for (const old of caches.slice(CACHE_KEEP)) {
+            const resp = await fetch(`${api}/repos/${repo}/actions/artifacts/${old.id}`,
+                {method: 'DELETE', headers: apiHeaders(token)});
+            console.log(`[orbverse-cache] delete old cache ${old.name} (run ${old.workflow_run.id}): ` +
+                `HTTP ${resp.status}`);
+        }
+    } catch (e) {
+        core.warning(`[orbverse-cache] could not prune old caches: ${e.message}`);
+    }
 }
 
 async function removeTree() {
@@ -224,7 +264,7 @@ async function tryRestoreCache(token) {
 
 // Finishing stage: upload build/src + build/orbverse-cache as the next cache.
 // Never throws and never runs past the job deadline.
-async function produceCache(artifact) {
+async function produceCache(artifact, token) {
     let out = null;
     try {
         if (['off', 'false', '0'].includes(String(process.env.ORBVERSE_BUILD_CACHE || '').toLowerCase())) {
@@ -280,6 +320,7 @@ async function produceCache(artifact) {
         }
         await summary(`Build cache: saved as \`${name}\` (${files.length} files, ` +
             `${CACHE_RETENTION_DAYS} days)`);
+        await pruneOldCaches(token);
     } catch (e) {
         core.warning(`[orbverse-cache] build cache not saved: ${e.message}`);
     } finally {
@@ -302,6 +343,8 @@ async function run() {
 
     const artifact = new DefaultArtifactClient();
     const token = core.getInput('github-token');
+    // Child processes (build.py, the Chromium build) must not see the token.
+    delete process.env['INPUT_GITHUB-TOKEN'];
     await diskReport('stage start');
 
     // Before the cache key: it includes the pinned libclang bindings version.
@@ -342,7 +385,7 @@ async function run() {
         } catch (e) {
             // ignored: stage 1 may finish without a state artifact
         }
-        await produceCache(artifact);
+        await produceCache(artifact, token);
     } else if (retCode === BUILD_TIMEOUT_EXIT_CODE) {
         await new Promise(r => setTimeout(r, 5000));
         // build/orbverse-cache (build cache metadata) travels with the tree.
