@@ -22,6 +22,7 @@
   check_patches.py now fetches DEPS-repo files (prepopulated_engines.json)
   from chromium.googlesource.com; the CI patch-check job must reach it.
 - Budget rule: ₹0 — no paid services (castLabs etc. excluded).
+- New tab page (logo, prompt box with AI Mode/Search, shortcuts, recently closed, tab groups, Customise), private NTP, Settings pickers + Colour page: merged, not compiled.
 - Owner steps pending:
   Microsoft Partner Center identity values (docs/PACKAGING.md), lawyer
   review of licences before sale.
