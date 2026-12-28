@@ -89,7 +89,7 @@ def main():
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--src', type=Path, required=True, help='Chromium checkout')
     parser.add_argument('--patch', type=Path,
-                        default=Path(__file__).resolve().parents[3] /
+                        default=Path(__file__).resolve().parents[2] /
                         'patches/orbverse/speed/0001-feature-defaults.patch')
     parser.add_argument('--platform', default='windows')
     parser.add_argument('--json', type=Path, help='write the result as JSON')

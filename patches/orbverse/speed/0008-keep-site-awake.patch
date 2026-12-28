@@ -1,0 +1,154 @@
+Orbverse speed: "Keep this site awake" in the tab context menu.
+
+docs/SPEED-PLAN.md 4.3.3 (plan ID speed/0006). The tab context menu gets
+"Keep this site awake" (or "Let this site sleep" when the site is already
+on the list), right after "Mute site". It edits Chromium's own tab
+discarding exception list (performance_tuning.tab_discarding.
+exceptions_with_time), the list Settings > Performance shows as "Keep these
+sites awake" and the memory saver bubble's "always keep this site active"
+button writes; memory saver never puts those sites' tabs to sleep. Regular
+profiles and http/https pages only (same rule as the bubble); the host is
+the key, as upstream.
+
+New command tabs::CommandOrbverseKeepSiteAwake, appended last to
+tabs::TabContextMenuCommand so upstream values keep their numbers (32, no
+clash with the sub-menu id ranges from 1000). Every exhaustive switch over
+the enum in 159 is in tab_strip_model.cc (checked:
+ShouldActivateWindowForContextMenuCommand, IsContextMenuCommandEnabled,
+ExecuteContextMenuCommand; ContextMenuCommandToBrowserCommand has a
+default). The web-app tab menu does not offer it.
+
+Helper in src-overlay/chrome/browser/orbverse/speed/keep_awake.{h,cc}
+(//chrome/browser/orbverse/speed:keep_awake, components-only deps). Strings
+in src-overlay/chrome/app/orbverse_speed_strings.grdp, wired into
+generated_resources.grd here.
+
+diff --git a/chrome/app/generated_resources.grd b/chrome/app/generated_resources.grd
+index cc40f96..c5df1f0 100644
+--- a/chrome/app/generated_resources.grd
++++ b/chrome/app/generated_resources.grd
+@@ -374,6 +374,9 @@ are declared in tools/grit/grit_args.gni.
+       <!-- ORBVERSE: workspaces and profiles strings (src-overlay) -->
+       <part file="orbverse_workspaces_strings.grdp" />
+ 
++      <!-- ORBVERSE: speed strings (src-overlay, docs/SPEED-PLAN.md) -->
++      <part file="orbverse_speed_strings.grdp" />
++
+       <!-- Strings that are only used when VR devices are supported -->
+       <if expr="enable_vr">
+         <part file="vr_strings.grdp" />
+diff --git a/chrome/browser/ui/tabs/BUILD.gn b/chrome/browser/ui/tabs/BUILD.gn
+index ef685ba..9c3fdd4 100644
+--- a/chrome/browser/ui/tabs/BUILD.gn
++++ b/chrome/browser/ui/tabs/BUILD.gn
+@@ -184,6 +184,7 @@ if (!is_android) {
+       "//chrome/browser/extensions",
+       "//chrome/browser/glic",
+       "//chrome/browser/glic/browser_ui",
++      "//chrome/browser/orbverse/speed:keep_awake",  # ORBVERSE
+       "//chrome/browser/profiles:profile",
+       "//chrome/browser/send_tab_to_self",
+       "//chrome/browser/ui:ui_features",
+@@ -396,6 +397,7 @@ if (!is_android) {
+       "//chrome/browser/extensions",
+       "//chrome/browser/glic",
+       "//chrome/browser/lifetime",
++      "//chrome/browser/orbverse/speed:keep_awake",  # ORBVERSE
+       "//chrome/browser/profiles:profile",
+       "//chrome/browser/reading_list",
+       "//chrome/browser/resource_coordinator",
+diff --git a/chrome/browser/ui/tabs/tab_menu_model.cc b/chrome/browser/ui/tabs/tab_menu_model.cc
+index 001dffe..999c34a 100644
+--- a/chrome/browser/ui/tabs/tab_menu_model.cc
++++ b/chrome/browser/ui/tabs/tab_menu_model.cc
+@@ -22,6 +22,7 @@
+ #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
+ #include "chrome/browser/glic/public/service/glic_instance_coordinator.h"
+ #include "chrome/browser/glic/resources/grit/glic_browser_resources.h"
++#include "chrome/browser/orbverse/speed/keep_awake.h"  // ORBVERSE
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/send_tab_to_self/send_tab_to_self_util.h"
+ #include "chrome/browser/ui/browser_element_identifiers.h"
+@@ -576,6 +577,21 @@ void TabMenuModel::Build(tabs::TabHandle context_tab) {
+             ui::kColorMenuIcon, ui::SimpleMenuModel::kDefaultIconSize));
+   }
+ 
++  // ORBVERSE (docs/SPEED-PLAN.md 4.3.3): "Keep this site awake" puts the
++  // context tab's site on the list Settings > Performance > "Keep these sites
++  // awake" edits; "Let this site sleep" takes it off. Regular profiles and
++  // http/https pages only. The menu is rebuilt each time it opens, so the
++  // label always matches the list.
++  if (tab_strip_->IsContextMenuCommandEnabled(
++          context_tab, TabStripModel::CommandOrbverseKeepSiteAwake)) {
++    const bool kept_awake = orbverse::speed::IsSiteKeptAwake(
++        tab_strip_->profile(),
++        context_tab_ptr->GetContents()->GetLastCommittedURL());
++    AddItemWithStringId(TabStripModel::CommandOrbverseKeepSiteAwake,
++                        kept_awake ? IDS_ORB_SPEED_TAB_CXMENU_LET_SLEEP
++                                   : IDS_ORB_SPEED_TAB_CXMENU_KEEP_AWAKE);
++  }
++
+   const bool show_glic_items =
+       glic::GlicEnabling::IsReadyForProfile(tab_strip_->profile());
+   const bool show_ai_mode_share = tab_strip_->IsContextMenuCommandEnabled(
+diff --git a/chrome/browser/ui/tabs/tab_strip_model.cc b/chrome/browser/ui/tabs/tab_strip_model.cc
+index 3b25f0e..39afcc8 100644
+--- a/chrome/browser/ui/tabs/tab_strip_model.cc
++++ b/chrome/browser/ui/tabs/tab_strip_model.cc
+@@ -47,6 +47,7 @@
+ #include "chrome/browser/extensions/tab_helper.h"
+ #include "chrome/browser/glic/public/glic_enabling.h"
+ #include "chrome/browser/lifetime/browser_shutdown.h"
++#include "chrome/browser/orbverse/speed/keep_awake.h"  // ORBVERSE
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/reading_list/reading_list_model_factory.h"
+ #include "chrome/browser/resource_coordinator/tab_helper.h"
+@@ -202,6 +203,7 @@ bool ShouldActivateWindowForContextMenuCommand(
+     case TabStripModel::CommandCloseOtherTabs:
+     case TabStripModel::CommandCloseTabsToRight:
+     case TabStripModel::CommandCloseAllTabs:
++    case TabStripModel::CommandOrbverseKeepSiteAwake:  // ORBVERSE: prefs only
+       return false;
+     case TabStripModel::CommandNewTabToRight:
+     case TabStripModel::CommandReload:
+@@ -3041,6 +3043,11 @@ bool TabStripModel::IsContextMenuCommandEnabled(
+ 
+     case CommandToggleVertical:
+       return true;
++
++    // ORBVERSE: "Keep this site awake" acts on the context tab's site.
++    case CommandOrbverseKeepSiteAwake:
++      return orbverse::speed::CanKeepSiteAwake(
++          profile(), context_tab_ptr->GetContents()->GetLastCommittedURL());
+   }
+   SCOPED_CRASH_KEY_NUMBER("TabStripModel", "command_id", command_id);
+   NOTREACHED() << "Unsupported command: " << command_id;
+@@ -3537,6 +3544,14 @@ void TabStripModel::ExecuteContextMenuCommand(tabs::TabHandle context_tab,
+       AddToNewGroupFromTab(context_tab);
+       break;
+     }
++    case CommandOrbverseKeepSiteAwake: {
++      // ORBVERSE: toggles the site on Chromium's tab discarding exception
++      // list (Settings > Performance > "Keep these sites awake").
++      const GURL& url = context_tab_ptr->GetContents()->GetLastCommittedURL();
++      orbverse::speed::SetSiteKeptAwake(
++          profile(), url, !orbverse::speed::IsSiteKeptAwake(profile(), url));
++      break;
++    }
+   }
+ }
+ 
+diff --git a/components/tabs/public/tab_context_menu_command.h b/components/tabs/public/tab_context_menu_command.h
+index 2ea2372..3831056 100644
+--- a/components/tabs/public/tab_context_menu_command.h
++++ b/components/tabs/public/tab_context_menu_command.h
+@@ -42,6 +42,9 @@ enum TabContextMenuCommand {
+   CommandAiModeCreateNewThread,
+   CommandAiModeUnshare,
+   CommandToggleFocusGroup,
++  // ORBVERSE (docs/SPEED-PLAN.md 4.3.3): "Keep this site awake" / "Let this
++  // site sleep". Last, so upstream values keep their numbers.
++  CommandOrbverseKeepSiteAwake,
+ };
+ // LINT.ThenChange(//tools/metrics/histograms/metadata/tab/histograms.xml:TabContextMenuCommand)
+ 

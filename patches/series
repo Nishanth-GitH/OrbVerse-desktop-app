@@ -78,6 +78,12 @@ orbverse/workspaces/0005-webui-page.patch
 # orbverse/profiles (docs/WORKSPACES-PROFILES-PLAN.md 11)
 orbverse/profiles/0001-local-only-picker.patch
 orbverse/profiles/0002-profiles-page.patch
+# orbverse/speed round 2 (docs/SPEED-PLAN.md "Implementation status"); after
+# workspaces/profiles because speed/0011 registers its page next to theirs.
+orbverse/speed/0008-keep-site-awake.patch
+orbverse/speed/0009-performance-settings-layout.patch
+orbverse/speed/0010-sleeping-tab-visuals.patch
+orbverse/speed/0011-speed-report-page.patch
 # orbverse/security phase 2 (docs/SECURITY-SPEED-PLAN.md "Implementation
 # status"); after every other area's patches (only adblock round 2 follows).
 orbverse/security/0013-fingerprinting-farbling-seed.patch
