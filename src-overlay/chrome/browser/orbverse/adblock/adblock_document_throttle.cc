@@ -11,7 +11,8 @@
 #include "base/functional/bind.h"
 #include "chrome/browser/orbverse/adblock/adblock_service.h"
 #include "chrome/browser/orbverse/adblock/adblock_site_settings.h"
-#include "chrome/browser/orbverse/protections/orbverse_protections.h"
+#include "chrome/browser/orbverse/security/safety/safety_interstitial.h"
+#include "components/orbverse_adblock/core/filter_list_catalog.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/navigation_throttle_registry.h"
 #include "content/public/browser/web_contents.h"
@@ -19,24 +20,6 @@
 #include "url/gurl.h"
 
 namespace orbverse_adblock {
-
-namespace {
-
-// Self-contained page (no external resources). Replaced by the security
-// plan's interstitial.
-constexpr char kBlockedPage[] = R"html(<!doctype html>
-<html><head><meta charset="utf-8"><title>Site blocked</title>
-<style>body{font:15px system-ui,sans-serif;max-width:520px;margin:15vh auto;
-padding:0 24px;color:#ddd;background:#1c1c1e}h1{font-size:22px;font-weight:600}
-p{line-height:1.5;color:#aaa}</style></head><body>
-<h1>This site is dangerous</h1>
-<p>It is on a list of sites known for phishing or harmful software, so
-Orbverse did not open it.</p>
-<p>If you trust this site, turn off Protections for it in the lock menu of
-the address bar.</p>
-</body></html>)html";
-
-}  // namespace
 
 // static
 void AdblockDocumentThrottle::MaybeCreateAndAdd(
@@ -74,10 +57,11 @@ content::NavigationThrottle::ThrottleCheckResult
 AdblockDocumentThrottle::Check() {
   AdblockService* service = AdblockService::Get();
   const GURL& url = navigation_handle()->GetURL();
+  // Settings > "Warn about dangerous sites", Protections and the per-site
+  // "Open the site anyway" choice (orbverse/security/safety).
   if (!service || !service->engine_ready() || !url.SchemeIsHTTPOrHTTPS() ||
-      !orbverse::protections::IsEnabled(
-          navigation_handle()->GetWebContents()->GetBrowserContext(), url,
-          orbverse::protections::Feature::kSafetyLists)) {
+      !orbverse::security::ShouldCheckSafetyLists(
+          navigation_handle()->GetWebContents()->GetBrowserContext(), url)) {
     return PROCEED;
   }
   service->CheckDocument(url,
@@ -88,8 +72,15 @@ AdblockDocumentThrottle::Check() {
 
 void AdblockDocumentThrottle::OnChecked(CheckResult result) {
   if (result.block && result.security) {
-    CancelDeferredNavigation(ThrottleCheckResult(
-        BLOCK_REQUEST, net::ERR_BLOCKED_BY_CLIENT, std::string(kBlockedPage)));
+    // The Orbverse warning page (docs/SECURITY-SPEED-PLAN.md 12.5).
+    orbverse::security::SafetyListMatch match;
+    match.list_id = result.list_id;
+    if (const CatalogEntry* entry = FindCatalogEntry(result.list_id)) {
+      match.list_title = entry->title;
+      match.list_homepage = entry->homepage;
+    }
+    CancelDeferredNavigation(
+        orbverse::security::ShowSafetyInterstitial(navigation_handle(), match));
     return;
   }
   Resume();

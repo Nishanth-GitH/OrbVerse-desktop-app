@@ -1,0 +1,145 @@
+# ORBVERSE security SEC-E2 (docs/SECURITY-SPEED-PLAN.md §9.2, E3/E4):
+# Enhanced security "Strict". New ContentBrowserClient hook
+# ShouldDisableJitWhereV8OptimizersAreDisabled(); Chrome returns the profile
+# pref orbverse.security.enhanced_security_strict (default off). When on,
+# renderer processes that run with V8's optimizers off (unfamiliar sites
+# under "Balanced", security/0002, or a Site settings block) are fully
+# JIT-less instead: RenderProcessHostImpl::IsJitDisabled() is true, so they
+# get --jitless plus ungoogled's --wasm_jitless (WebAssembly through the
+# DrumBrake interpreter, built by ungoogled), and Chromium's sandbox adds
+# Arbitrary Code Guard and CET to JIT-less renderers on Windows.
+
+diff --git a/content/public/browser/content_browser_client.h b/content/public/browser/content_browser_client.h
+--- a/content/public/browser/content_browser_client.h
++++ b/content/public/browser/content_browser_client.h
+@@ -2856,6 +2856,14 @@
+   virtual bool IsJitDisabledForSite(BrowserContext* browser_context,
+                                     const GURL& site_url);
+ 
++  // ORBVERSE (Enhanced security "Strict", docs/SECURITY-SPEED-PLAN.md 9): if
++  // true, renderer processes whose V8 optimizers are disabled (sites the user
++  // is not familiar with, or blocked in Site settings) run fully JIT-less
++  // (--jitless, WebAssembly through the DrumBrake interpreter), which also
++  // gives them Arbitrary Code Guard and CET on Windows. Default false.
++  virtual bool ShouldDisableJitWhereV8OptimizersAreDisabled(
++      BrowserContext* browser_context);
++
+   // Whether v8 optimizations should be enabled for the given |browser_context|
+   // and |site_url|. Pass an empty GURL for |site_url| to get the default
+   // optimization policy for |browser_context|. Don't resolve |site_url| to an
+diff --git a/content/public/browser/content_browser_client.cc b/content/public/browser/content_browser_client.cc
+--- a/content/public/browser/content_browser_client.cc
++++ b/content/public/browser/content_browser_client.cc
+@@ -1674,6 +1674,11 @@
+   return false;
+ }
+ 
++bool ContentBrowserClient::ShouldDisableJitWhereV8OptimizersAreDisabled(
++    BrowserContext* browser_context) {
++  return false;  // ORBVERSE
++}
++
+ bool ContentBrowserClient::AreV8OptimizationsEnabledForSite(
+     BrowserContext* browser_context,
+     const std::optional<base::SafeRef<ProcessSelectionUserData>>&
+diff --git a/content/browser/renderer_host/render_process_host_impl.cc b/content/browser/renderer_host/render_process_host_impl.cc
+--- a/content/browser/renderer_host/render_process_host_impl.cc
++++ b/content/browser/renderer_host/render_process_host_impl.cc
+@@ -3766,7 +3766,13 @@
+   return !!(flags_ & RenderProcessFlags::kJitDisabled) ||
+          (base::CommandLine::ForCurrentProcess()->HasSwitch(
+               "disabling-javascript-optimization-disables-jit") &&
+-          RenderProcessHostImpl::AreV8OptimizationsDisabled());
++          RenderProcessHostImpl::AreV8OptimizationsDisabled()) ||
++         // ORBVERSE: Enhanced security "Strict" (docs/SECURITY-SPEED-PLAN.md
++         // 9): no JIT at all where the optimizers are off (unfamiliar sites).
++         (RenderProcessHostImpl::AreV8OptimizationsDisabled() &&
++          GetContentClient()->browser()
++              ->ShouldDisableJitWhereV8OptimizersAreDisabled(
++                  GetBrowserContext()));
+ }
+ 
+ bool RenderProcessHostImpl::AreV8OptimizationsDisabled() {
+@@ -5014,6 +5020,25 @@
+   return FilterURLResult::kAllowed;
+ }
+ 
++// ORBVERSE: the JIT policy a process created for `site_info` ends up with,
++// including the policies IsJitDisabled() derives from the V8-optimizer flag
++// (ungoogled's --disabling-javascript-optimization-disables-jit and Orbverse's
++// Enhanced security "Strict"), so IsSuitableHost() compares like with like
++// and such processes can still be reused for their own sites.
++static bool OrbverseIsJitDisabledForSiteInfo(BrowserContext* browser_context,
++                                             const SiteInfo& site_info) {
++  if (site_info.is_jit_disabled()) {
++    return true;
++  }
++  if (!site_info.are_v8_optimizations_disabled()) {
++    return false;
++  }
++  return base::CommandLine::ForCurrentProcess()->HasSwitch(
++             "disabling-javascript-optimization-disables-jit") ||
++         GetContentClient()->browser()
++             ->ShouldDisableJitWhereV8OptimizersAreDisabled(browser_context);
++}
++
+ // static
+ bool RenderProcessHostImpl::IsSuitableHost(
+     RenderProcessHost* host,
+@@ -5046,8 +5071,10 @@
+ 
+   // If this process has a different JIT policy to the site then it can't be
+   // reused.
+-  if (host->IsJitDisabled() != site_info.is_jit_disabled())
++  if (host->IsJitDisabled() !=
++      OrbverseIsJitDisabledForSiteInfo(browser_context, site_info)) {
+     return false;
++  }
+ 
+   // If this process has a different v8 optimization policy to the site then it
+   // can't be reused.
+diff --git a/chrome/browser/chrome_content_browser_client.h b/chrome/browser/chrome_content_browser_client.h
+--- a/chrome/browser/chrome_content_browser_client.h
++++ b/chrome/browser/chrome_content_browser_client.h
+@@ -1000,6 +1000,8 @@
+       const url::Origin& origin) override;
+   bool IsJitDisabledForSite(content::BrowserContext* browser_context,
+                             const GURL& site_url) override;
++  bool ShouldDisableJitWhereV8OptimizersAreDisabled(
++      content::BrowserContext* browser_context) override;  // ORBVERSE
+   bool AreV8OptimizationsEnabledForSite(
+       content::BrowserContext* browser_context,
+       const std::optional<base::SafeRef<content::ProcessSelectionUserData>>&
+diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
+--- a/chrome/browser/chrome_content_browser_client.cc
++++ b/chrome/browser/chrome_content_browser_client.cc
+@@ -141,6 +141,7 @@
+ #include "chrome/browser/net/system_network_context_manager.h"
+ #include "chrome/browser/orbverse/adblock/adblock_proxying_url_loader_factory.h"  // nogncheck
+ #include "chrome/browser/optimization_guide/optimization_guide_keyed_service.h"
++#include "chrome/browser/orbverse/security/orbverse_security_prefs.h"  // nogncheck
+ #include "chrome/browser/optimization_guide/optimization_guide_keyed_service_factory.h"
+ #include "chrome/browser/payments/payment_request_display_manager_factory.h"
+ #include "chrome/browser/performance_manager/public/chrome_browser_main_extra_parts_performance_manager.h"
+@@ -8642,6 +8643,21 @@
+                      CONTENT_SETTING_BLOCK);
+ }
+ 
++// ORBVERSE: Enhanced security "Strict" (docs/SECURITY-SPEED-PLAN.md 9, E3).
++// Applies where Chromium's "Balanced" familiarity check (or a Site settings
++// rule) turned V8's optimizers off; the pref is
++// orbverse.security.enhanced_security_strict (Settings > Privacy and
++// security > Enhanced security). New renderer processes pick it up.
++bool ChromeContentBrowserClient::ShouldDisableJitWhereV8OptimizersAreDisabled(
++    content::BrowserContext* browser_context) {
++  if (!browser_context) {
++    return false;
++  }
++  Profile* profile = Profile::FromBrowserContext(browser_context);
++  return profile && profile->GetPrefs()->GetBoolean(
++                        orbverse::security::prefs::kEnhancedSecurityStrict);
++}
++
+ bool ChromeContentBrowserClient::AreV8OptimizationsEnabledForSite(
+     content::BrowserContext* browser_context,
+     const std::optional<base::SafeRef<content::ProcessSelectionUserData>>&

@@ -78,3 +78,13 @@ orbverse/workspaces/0005-webui-page.patch
 # orbverse/profiles (docs/WORKSPACES-PROFILES-PLAN.md 11)
 orbverse/profiles/0001-local-only-picker.patch
 orbverse/profiles/0002-profiles-page.patch
+# orbverse/security phase 2 (docs/SECURITY-SPEED-PLAN.md "Implementation
+# status"); last, so it applies on top of every other area's patches.
+orbverse/security/0013-fingerprinting-farbling-seed.patch
+orbverse/security/0014-fingerprinting-farbling-readback.patch
+orbverse/security/0015-client-hints-reduction.patch
+orbverse/security/0016-fingerprinting-strict-fonts.patch
+orbverse/security/0017-enhanced-security-strict.patch
+orbverse/security/0018-breach-check-setting.patch
+orbverse/security/0019-clear-on-exit.patch
+orbverse/security/0020-privacy-settings-ui.patch

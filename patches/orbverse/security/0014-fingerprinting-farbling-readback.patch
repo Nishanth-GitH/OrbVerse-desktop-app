@@ -1,0 +1,340 @@
+# ORBVERSE security SEC-FP2 (docs/SECURITY-SPEED-PLAN.md §7.3), written from
+# scratch: fingerprinting protection phase 2, the readback hooks. Each calls
+# blink::OrbverseFarbling (core/orbverse, src-overlay), which is a no-op when
+# the level is Off or Protections / fingerprinting are off for the top-level
+# site:
+#   * canvas toDataURL()/toBlob(), OffscreenCanvas convertToBlob(): farbled
+#     copy of the snapshot; getImageData(): farbled result;
+#   * WebGL readPixels() (RGBA / UNSIGNED_BYTE);
+#   * Web Audio AudioBuffer getChannelData()/copyFromChannel(), AnalyserNode
+#     float data (idempotent low-mantissa-bit change);
+#   * canvas measureText() (new TextMetrics::OrbverseScale), Element/Range
+#     getClientRects()/getBoundingClientRect() (script-facing only).
+# Coexists with ungoogled's Bromite-derived noise flags (off by default),
+# which are left applied (patches/skip-upstream.txt explains why).
+
+diff --git a/third_party/blink/renderer/core/html/canvas/html_canvas_element.cc b/third_party/blink/renderer/core/html/canvas/html_canvas_element.cc
+--- a/third_party/blink/renderer/core/html/canvas/html_canvas_element.cc
++++ b/third_party/blink/renderer/core/html/canvas/html_canvas_element.cc
+@@ -139,6 +139,7 @@
+ #include "ui/base/resource/resource_scale_factor.h"
+ #include "ui/gfx/geometry/rect_conversions.h"
+ #include "ui/gfx/geometry/rect_f.h"
++#include "third_party/blink/renderer/core/orbverse/orbverse_farbling.h"  // ORBVERSE
+ #include "ui/gfx/geometry/size_conversions.h"
+ #include "ui/gfx/geometry/skia_conversions.h"
+ #include "v8/include/v8.h"
+@@ -1481,6 +1482,9 @@
+       ImageEncoderUtils::ToEncodingMimeType(mime_type);
+ 
+   scoped_refptr<StaticBitmapImage> image_bitmap = Snapshot(source_buffer);
++  // ORBVERSE: fingerprinting protection (docs/SECURITY-SPEED-PLAN.md 7.3).
++  image_bitmap = OrbverseFarbling::FarbleImage(GetExecutionContext(),
++                                               std::move(image_bitmap));
+   if (image_bitmap) {
+     std::unique_ptr<ImageDataBuffer> data_buffer =
+         ImageDataBuffer::Create(image_bitmap);
+@@ -1585,6 +1589,9 @@
+ 
+   CanvasAsyncBlobCreator* async_creator = nullptr;
+   scoped_refptr<StaticBitmapImage> image_bitmap = Snapshot(kBackBuffer);
++  // ORBVERSE: fingerprinting protection (docs/SECURITY-SPEED-PLAN.md 7.3).
++  image_bitmap = OrbverseFarbling::FarbleImage(GetExecutionContext(),
++                                               std::move(image_bitmap));
+   if (image_bitmap) {
+     auto* options = ImageEncodeOptions::Create();
+     options->setType(ImageEncoderUtils::MimeTypeName(encoding_mime_type));
+diff --git a/third_party/blink/renderer/core/offscreencanvas/offscreen_canvas.cc b/third_party/blink/renderer/core/offscreencanvas/offscreen_canvas.cc
+--- a/third_party/blink/renderer/core/offscreencanvas/offscreen_canvas.cc
++++ b/third_party/blink/renderer/core/offscreencanvas/offscreen_canvas.cc
+@@ -71,6 +71,7 @@
+ #include "third_party/blink/renderer/platform/wtf/cross_thread_functional.h"
+ #include "third_party/blink/renderer/platform/wtf/math_extras.h"
+ #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
++#include "third_party/blink/renderer/core/orbverse/orbverse_farbling.h"  // ORBVERSE
+ #include "third_party/skia/include/core/SkSurface.h"
+ #include "ui/accessibility/accessibility_features.h"
+ #include "ui/gfx/geometry/skia_conversions.h"
+@@ -604,6 +605,9 @@
+ 
+   base::TimeTicks start_time = base::TimeTicks::Now();
+   scoped_refptr<StaticBitmapImage> image_bitmap = context_->GetImage();
++  // ORBVERSE: fingerprinting protection (docs/SECURITY-SPEED-PLAN.md 7.3).
++  image_bitmap = OrbverseFarbling::FarbleImage(
++      ExecutionContext::From(script_state), std::move(image_bitmap));
+   if (image_bitmap) {
+     auto* resolver = MakeGarbageCollected<ScriptPromiseResolver<Blob>>(
+         script_state, exception_state.GetContext());
+diff --git a/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc b/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc
+--- a/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc
++++ b/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc
+@@ -85,6 +85,7 @@
+ #include "third_party/blink/renderer/core/html/canvas/shaped_text.h"
+ #include "third_party/blink/renderer/core/html/canvas/text_cluster.h"
+ #include "third_party/blink/renderer/core/html/canvas/text_metrics.h"
++#include "third_party/blink/renderer/core/orbverse/orbverse_farbling.h"  // ORBVERSE
+ #include "third_party/blink/renderer/core/html/canvas/unique_font_selector.h"
+ #include "third_party/blink/renderer/core/inspector/console_message.h"
+ #include "third_party/blink/renderer/core/offscreencanvas/offscreen_canvas.h"
+@@ -1523,6 +1524,11 @@
+     if (read_pixels_successful && RuntimeEnabledFeatures::FingerprintingCanvasImageDataNoiseEnabled()) {
+       StaticBitmapImage::ShuffleSubchannelColorData(image_data_pixmap.addr(), image_data_pixmap.info());
+     }
++    // ORBVERSE: fingerprinting protection (docs/SECURITY-SPEED-PLAN.md 7.3).
++    if (read_pixels_successful) {
++      OrbverseFarbling::FarblePixmap(GetTopExecutionContext(),
++                                     image_data_pixmap);
++    }
+   }
+ 
+   return image_data;
+@@ -2273,6 +2279,9 @@
+       text_metrics->Shuffle(canvas->GetDocument().GetNoiseFactorX());
+     }
+   }
++  // ORBVERSE: fingerprinting protection (docs/SECURITY-SPEED-PLAN.md 7.3).
++  text_metrics->OrbverseScale(
++      OrbverseFarbling::TextMetricsFactor(GetTopExecutionContext()));
+   return text_metrics;
+ }
+ 
+diff --git a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc b/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
+--- a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
++++ b/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
+@@ -100,6 +100,7 @@
+ #include "third_party/blink/renderer/core/typed_arrays/array_buffer/array_buffer_contents.h"
+ #include "third_party/blink/renderer/core/typed_arrays/array_buffer_view_helpers.h"
+ #include "third_party/blink/renderer/core/typed_arrays/dom_array_buffer.h"
++#include "third_party/blink/renderer/core/orbverse/orbverse_farbling.h"  // ORBVERSE
+ #include "third_party/blink/renderer/core/typed_arrays/dom_typed_array.h"
+ #include "third_party/blink/renderer/modules/webcodecs/video_frame.h"
+ #include "third_party/blink/renderer/modules/webgl/angle_instanced_arrays.h"
+@@ -5567,6 +5568,24 @@
+     }
+     ContextGL()->ReadPixels(x, y, width, height, format, type, data);
+   }
++
++  // ORBVERSE: fingerprinting protection (docs/SECURITY-SPEED-PLAN.md 7.3) for
++  // the common RGBA / UNSIGNED_BYTE readback into a caller buffer.
++  if (!buffer && data && format == GL_RGBA && type == GL_UNSIGNED_BYTE &&
++      width > 0 && height > 0) {
++    base::CheckedNumeric<size_t> farble_bytes = width;
++    farble_bytes *= height;
++    farble_bytes *= 4u;
++    if (farble_bytes.IsValid() &&
++        farble_bytes.ValueOrDie() <= buffer_size.ValueOrDie()) {
++      // SAFETY: `data` points into `pixels` at `offset_in_bytes`, with
++      // `buffer_size` bytes left (checked above), and farble_bytes fits.
++      OrbverseFarbling::FarbleRgba8(
++          GetExecutionContext(),
++          UNSAFE_BUFFERS(base::span(data, farble_bytes.ValueOrDie())), width,
++          height);
++    }
++  }
+ }
+ 
+ void WebGLRenderingContextBase::RenderbufferStorageImpl(
+diff --git a/third_party/blink/renderer/modules/webaudio/audio_buffer.cc b/third_party/blink/renderer/modules/webaudio/audio_buffer.cc
+--- a/third_party/blink/renderer/modules/webaudio/audio_buffer.cc
++++ b/third_party/blink/renderer/modules/webaudio/audio_buffer.cc
+@@ -33,18 +33,35 @@
+ #include "base/check_op.h"
+ #include "base/compiler_specific.h"
+ #include "base/containers/span.h"
++#include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
+ #include "third_party/blink/renderer/bindings/modules/v8/v8_audio_buffer_options.h"
++#include "third_party/blink/renderer/core/orbverse/orbverse_farbling.h"  // ORBVERSE
+ #include "third_party/blink/renderer/modules/webaudio/base_audio_context.h"
+ #include "third_party/blink/renderer/platform/audio/audio_bus.h"
+ #include "third_party/blink/renderer/platform/audio/audio_utilities.h"
+ #include "third_party/blink/renderer/platform/bindings/exception_messages.h"
+ #include "third_party/blink/renderer/platform/bindings/exception_state.h"
+ #include "third_party/blink/renderer/platform/wtf/text/strcat.h"
++#include "v8/include/v8-isolate.h"
+ 
+ namespace blink {
+ 
+ namespace {
+ 
++// ORBVERSE: the context of the calling script (AudioBuffer is not tied to
++// one), for fingerprinting protection (docs/SECURITY-SPEED-PLAN.md 7.3).
++ExecutionContext* OrbverseCallingContext() {
++  v8::Isolate* isolate = v8::Isolate::TryGetCurrent();
++  if (!isolate || !isolate->InContext()) {
++    return nullptr;
++  }
++  return CurrentExecutionContext(isolate);
++}
++
++}  // namespace
++
++namespace {
++
+ DOMFloat32Array* CreateFloat32ArrayOrNull(
+     uint32_t length,
+     AudioBuffer::InitializationPolicy policy) {
+@@ -212,7 +229,13 @@
+     return NotShared<DOMFloat32Array>(nullptr);
+   }
+ 
+-  return getChannelData(channel_index);
++  NotShared<DOMFloat32Array> data = getChannelData(channel_index);
++  // ORBVERSE: fingerprinting protection, script-visible reads only.
++  // Idempotent, so repeated reads don't change the buffer further.
++  if (data) {
++    OrbverseFarbling::FarbleAudio(OrbverseCallingContext(), data->AsSpan());
++  }
++  return data;
+ }
+ 
+ NotShared<DOMFloat32Array> AudioBuffer::getChannelData(unsigned channel_index) {
+@@ -266,6 +289,8 @@
+   DCHECK(dst.data());
+ 
+   dst.first(count).copy_from(src.subspan(buffer_offset, count));
++  // ORBVERSE: fingerprinting protection (same values getChannelData() gives).
++  OrbverseFarbling::FarbleAudio(OrbverseCallingContext(), dst.first(count));
+ }
+ 
+ void AudioBuffer::copyToChannel(NotShared<DOMFloat32Array> source,
+diff --git a/third_party/blink/renderer/modules/webaudio/analyser_node.cc b/third_party/blink/renderer/modules/webaudio/analyser_node.cc
+--- a/third_party/blink/renderer/modules/webaudio/analyser_node.cc
++++ b/third_party/blink/renderer/modules/webaudio/analyser_node.cc
+@@ -29,6 +29,7 @@
+ #include "third_party/blink/renderer/modules/webaudio/analyser_handler.h"
+ #include "third_party/blink/renderer/modules/webaudio/audio_graph_tracer.h"
+ #include "third_party/blink/renderer/modules/webaudio/base_audio_context.h"
++#include "third_party/blink/renderer/core/orbverse/orbverse_farbling.h"  // ORBVERSE
+ 
+ namespace blink {
+ 
+@@ -126,6 +127,9 @@
+ void AnalyserNode::getFloatFrequencyData(NotShared<DOMFloat32Array> array) {
+   GetAnalyserHandler().GetFloatFrequencyData(array.Get(),
+                                              context()->currentTime());
++  // ORBVERSE: fingerprinting protection (docs/SECURITY-SPEED-PLAN.md 7.3).
++  OrbverseFarbling::FarbleAudio(context()->GetExecutionContext(),
++                                array->AsSpan());
+ }
+ 
+ void AnalyserNode::getByteFrequencyData(NotShared<DOMUint8Array> array) {
+@@ -135,6 +139,9 @@
+ 
+ void AnalyserNode::getFloatTimeDomainData(NotShared<DOMFloat32Array> array) {
+   GetAnalyserHandler().GetFloatTimeDomainData(array.Get());
++  // ORBVERSE: fingerprinting protection (docs/SECURITY-SPEED-PLAN.md 7.3).
++  OrbverseFarbling::FarbleAudio(context()->GetExecutionContext(),
++                                array->AsSpan());
+ }
+ 
+ void AnalyserNode::getByteTimeDomainData(NotShared<DOMUint8Array> array) {
+diff --git a/third_party/blink/renderer/core/html/canvas/text_metrics.h b/third_party/blink/renderer/core/html/canvas/text_metrics.h
+--- a/third_party/blink/renderer/core/html/canvas/text_metrics.h
++++ b/third_party/blink/renderer/core/html/canvas/text_metrics.h
+@@ -105,6 +105,10 @@
+ 
+   void Shuffle(const double factor);
+ 
++  // ORBVERSE: scale every metric by `factor` (fingerprinting protection,
++  // core/orbverse/orbverse_farbling.h). No-op for 1.0.
++  void OrbverseScale(double factor);
++
+  private:
+   void InitFromShapedText();
+   void PopulateVerticalMetrics(const SimpleFontData& font_data,
+diff --git a/third_party/blink/renderer/core/html/canvas/text_metrics.cc b/third_party/blink/renderer/core/html/canvas/text_metrics.cc
+--- a/third_party/blink/renderer/core/html/canvas/text_metrics.cc
++++ b/third_party/blink/renderer/core/html/canvas/text_metrics.cc
+@@ -134,6 +134,26 @@
+   baselines_->setIdeographic(baselines_->ideographic() * factor);
+ }
+ 
++void TextMetrics::OrbverseScale(double factor) {
++  if (factor == 1.0) {
++    return;
++  }
++  width_ *= factor;
++  actual_bounding_box_left_ *= factor;
++  actual_bounding_box_right_ *= factor;
++  font_bounding_box_ascent_ *= factor;
++  font_bounding_box_descent_ *= factor;
++  actual_bounding_box_ascent_ *= factor;
++  actual_bounding_box_descent_ *= factor;
++  em_height_ascent_ *= factor;
++  em_height_descent_ *= factor;
++  if (baselines_) {
++    baselines_->setAlphabetic(baselines_->alphabetic() * factor);
++    baselines_->setHanging(baselines_->hanging() * factor);
++    baselines_->setIdeographic(baselines_->ideographic() * factor);
++  }
++}
++
+ void TextMetrics::PopulateVerticalMetrics(const SimpleFontData& font_data,
+                                           const gfx::RectF& glyph_bounds) {
+   const FontMetrics& font_metrics = font_data.GetFontMetrics();
+diff --git a/third_party/blink/renderer/core/dom/element.cc b/third_party/blink/renderer/core/dom/element.cc
+--- a/third_party/blink/renderer/core/dom/element.cc
++++ b/third_party/blink/renderer/core/dom/element.cc
+@@ -191,6 +191,7 @@
+ #include "third_party/blink/renderer/core/frame/local_frame_view.h"
+ #include "third_party/blink/renderer/core/frame/settings.h"
+ #include "third_party/blink/renderer/core/frame/visual_viewport.h"
++#include "third_party/blink/renderer/core/orbverse/orbverse_farbling.h"  // ORBVERSE
+ #include "third_party/blink/renderer/core/fullscreen/fullscreen.h"
+ #include "third_party/blink/renderer/core/geometry/dom_point.h"
+ #include "third_party/blink/renderer/core/geometry/dom_quad.h"
+@@ -3517,6 +3518,8 @@
+   for (auto& rect : rects) {
+     GetDocument().AdjustRectForScrollAndAbsoluteZoom(rect,
+                                                      *element_layout_object);
++    // ORBVERSE: fingerprinting protection (docs/SECURITY-SPEED-PLAN.md 7.3).
++    OrbverseFarbling::FarbleRect(GetExecutionContext(), rect);
+   }
+   return MakeGarbageCollected<DOMRectList>(rects);
+ }
+@@ -3620,7 +3623,13 @@
+   // TODO(crbug.com/1499981): This should be removed once synchronized scrolling
+   // impact is understood.
+   SyncScrollAttemptHeuristic::DidAccessScrollOffset();
+-  return GetBoundingClientRect();
++  // ORBVERSE: fingerprinting protection (docs/SECURITY-SPEED-PLAN.md 7.3),
++  // for script only (internal callers use GetBoundingClientRect()).
++  GetDocument().UpdateStyleAndLayoutForNode(this,
++                                            DocumentUpdateReason::kJavaScript);
++  gfx::RectF rect = GetBoundingClientRectNoLifecycleUpdate();
++  OrbverseFarbling::FarbleRect(GetExecutionContext(), rect);
++  return DOMRect::FromRectF(rect);
+ }
+ 
+ ContainerQueryList* Element::matchContainer(const String& query,
+diff --git a/third_party/blink/renderer/core/dom/range.cc b/third_party/blink/renderer/core/dom/range.cc
+--- a/third_party/blink/renderer/core/dom/range.cc
++++ b/third_party/blink/renderer/core/dom/range.cc
+@@ -58,6 +58,7 @@
+ #include "third_party/blink/renderer/core/html/html_body_element.h"
+ #include "third_party/blink/renderer/core/html/html_element.h"
+ #include "third_party/blink/renderer/core/html/html_html_element.h"
++#include "third_party/blink/renderer/core/orbverse/orbverse_farbling.h"  // ORBVERSE
+ #include "third_party/blink/renderer/core/html/parser/fragment_parser.h"
+ #include "third_party/blink/renderer/core/layout/layout_object.h"
+ #include "third_party/blink/renderer/core/layout/layout_text.h"
+@@ -1673,6 +1674,10 @@
+       quad.Scale(owner_document_->GetNoiseFactorX(), owner_document_->GetNoiseFactorY());
+     }
+   }
++  // ORBVERSE: fingerprinting protection (docs/SECURITY-SPEED-PLAN.md 7.3).
++  for (gfx::QuadF& quad : quads) {
++    OrbverseFarbling::FarbleQuad(owner_document_->GetExecutionContext(), quad);
++  }
+ 
+   return MakeGarbageCollected<DOMRectList>(quads);
+ }
+@@ -1685,6 +1690,8 @@
+   if (RuntimeEnabledFeatures::FingerprintingClientRectsNoiseEnabled()) {
+     rect.Scale(owner_document_->GetNoiseFactorX(), owner_document_->GetNoiseFactorY());
+   }
++  // ORBVERSE: fingerprinting protection (docs/SECURITY-SPEED-PLAN.md 7.3).
++  OrbverseFarbling::FarbleRect(owner_document_->GetExecutionContext(), rect);
+   return DOMRect::FromRectF(rect);
+ }
+ 
