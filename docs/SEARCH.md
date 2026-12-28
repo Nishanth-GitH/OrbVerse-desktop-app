@@ -17,7 +17,7 @@ could not be read from this environment).
 | Engine list (Settings > Search) | Google, Bing, DuckDuckGo, Brave Search, Ecosia, Perplexity (if Chromium's data defines it [U]) | Regional list |
 | Search suggestions | On ("Show search suggestions" on Settings > Search) | Off |
 | AI Mode (Google `udm=50`) | Off (PLAN D11) | Off |
-| Clean results (Web view) | On by default: Google searches add `udm=14` | n/a |
+| Clean results (Web view) | Off by default (owner, 2026-12-28: keep Google's knowledge panels); when on, Google searches add `udm=14` | n/a |
 | Choice screen | Never shown (Chromium builds) | Never shown |
 | Websites' dark mode | Follow Appearance > Mode, private windows included | Normal windows follow the browser; private windows follow the device |
 

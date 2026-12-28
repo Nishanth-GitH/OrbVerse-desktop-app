@@ -5,7 +5,7 @@
 #    leaves that out);
 #  * udm=14 (Google's own "Web" results view: links only, no AI Overviews)
 #    while the profile pref orbverse.search.google_clean_results is true
-#    (default true; Settings > Search > "Clean results (Web view)"), unless
+#    (default false; Settings > Search > "Clean results (Web view)"), unless
 #    the caller already asks for a Google mode (additional udm=, e.g. AI Mode
 #    udm=50, images udm=2).
 # The pref reaches TemplateURLRef through SearchTermsData: UIThreadSearchTermsData
@@ -242,8 +242,8 @@ diff --git a/components/search_engines/template_url_service.cc b/components/sear
    registry->RegisterBooleanPref(prefs::kDefaultSearchProviderEnabled, true);
    registry->RegisterBooleanPref(
        prefs::kDefaultSearchProviderContextMenuAccessAllowed, true);
-+  // ORBVERSE (docs/SEARCH.md): "Clean results (Web view)", on by default.
-+  registry->RegisterBooleanPref(prefs::kOrbverseGoogleCleanResults, true);
++  // ORBVERSE (docs/SEARCH.md): "Clean results (Web view)", off by default.
++  registry->RegisterBooleanPref(prefs::kOrbverseGoogleCleanResults, false);
  }
  
  #if BUILDFLAG(IS_ANDROID)

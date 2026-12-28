@@ -235,7 +235,7 @@ class BehaviourTest(unittest.TestCase):
         text = read('0005-google-params-clean-results.patch')
         added = '\n'.join(added_lines(text))
         self.assertIn('"{}"'.format(CLEAN_PREF), added)
-        self.assertIn('RegisterBooleanPref(prefs::kOrbverseGoogleCleanResults, true)', added)
+        self.assertIn('RegisterBooleanPref(prefs::kOrbverseGoogleCleanResults, false)', added)
         self.assertIn('parameter == "orbverse:googleParams"', added)
         self.assertIn('HandleReplacement("udm", "14"', added)
         # Never overrides a Google mode the caller asked for (AI Mode udm=50).
