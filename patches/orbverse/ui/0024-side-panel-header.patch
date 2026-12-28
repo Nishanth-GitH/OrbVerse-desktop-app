@@ -1,0 +1,38 @@
+Orbverse side panel header: 13 / 20 medium title, Lucide x.
+
+design/pictures/SideList.png: the side panel title (reading list,
+bookmarks, history and the others) uses the menu / prompt title style
+instead of Headline 5, and the close button the Lucide x. The panel
+content (WebUI) is not touched here.
+
+--- a/chrome/browser/ui/views/side_panel/side_panel_header_controller.cc
++++ b/chrome/browser/ui/views/side_panel/side_panel_header_controller.cc
+@@ -15,6 +15,7 @@
+ #include "base/metrics/field_trial_params.h"
+ #include "base/time/time.h"
+ #include "chrome/app/vector_icons/vector_icons.h"
++#include "components/vector_icons/vector_icons.h"
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/ui/browser_element_identifiers.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
+@@ -119,7 +120,8 @@
+ 
+   std::unique_ptr<views::Label> title = std::make_unique<views::Label>(
+       GetTitleText(), views::style::CONTEXT_LABEL,
+-      views::style::STYLE_HEADLINE_5);
++      // Orbverse: 13 / 20 medium, as menu and prompt titles (SideList.png).
++      views::style::STYLE_BODY_3_MEDIUM);
+ 
+   title->SetEnabledColor(kColorSidePanelEntryTitle);
+   title->SetBackgroundColor(kColorToolbar);
+@@ -234,8 +236,8 @@
+   auto button = CreateImageButton(
+       base::BindRepeating(&SidePanelHeaderController::Close,
+                           base::Unretained(this)),
+-      features::IsRoundedIconsEnabled() ? views::kCloseIcon
+-                                        : views::kIcCloseOldIcon);
++      // Orbverse: Lucide "x" (SideList.png).
++      vector_icons::kOrbverseXIcon);
+   button->SetTooltipText(
+       l10n_util::GetStringUTF16(IDS_ACCNAME_SIDE_PANEL_CLOSE));
+   button->SetProperty(views::kElementIdentifierKey,

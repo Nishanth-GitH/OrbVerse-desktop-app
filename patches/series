@@ -129,3 +129,6 @@ orbverse/ui/0018-find-bar-pill.patch
 orbverse/ui/0019-zoom-bubble-card.patch
 orbverse/ui/0020-tab-hover-card.patch
 orbverse/ui/0021-download-rows-no-illustrations.patch
+orbverse/ui/0022-autofill-dropdown.patch
+orbverse/ui/0023-unresponsive-card.patch
+orbverse/ui/0024-side-panel-header.patch
