@@ -102,7 +102,15 @@ void CosmeticResourcesHost::HiddenSelectors(
     std::move(callback).Run({});
     return;
   }
-  service->GetHiddenSelectors(classes, ids, exceptions, std::move(callback));
+  // The Mojo callback takes `const std::vector<std::string>&`; the service
+  // answers with a vector by value.
+  service->GetHiddenSelectors(
+      classes, ids, exceptions,
+      base::BindOnce(
+          [](HiddenSelectorsCallback cb, std::vector<std::string> selectors) {
+            std::move(cb).Run(selectors);
+          },
+          std::move(callback)));
 }
 
 void CosmeticResourcesHost::ReportHidden(uint32_t count,
