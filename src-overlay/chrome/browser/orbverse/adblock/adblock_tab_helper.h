@@ -10,6 +10,7 @@
 #include <string>
 
 #include "base/observer_list.h"
+#include "base/process/kill.h"
 #include "base/observer_list_types.h"
 #include "components/orbverse_adblock/core/adblock_types.h"
 #include "content/public/browser/web_contents_observer.h"
@@ -55,6 +56,10 @@ class AdblockTabHelper
   // content::WebContentsObserver:
   void DidFinishNavigation(
       content::NavigationHandle* navigation_handle) override;
+  // Crash-loop guard (docs/ADBLOCK-PLAN.md 3.6): a renderer crash on a page
+  // the blocker injected into counts as a cosmetic failure for the site.
+  void PrimaryMainFrameRenderProcessGone(
+      base::TerminationStatus status) override;
 
  private:
   friend class content::WebContentsUserData<AdblockTabHelper>;

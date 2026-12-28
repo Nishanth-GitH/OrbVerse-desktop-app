@@ -40,6 +40,7 @@ class CosmeticResourcesHost : public mojom::CosmeticResources {
                        const std::vector<std::string>& exceptions,
                        HiddenSelectorsCallback callback) override;
   void ReportHidden(uint32_t count, uint32_t cookie_count) override;
+  void ReportContentScriptError() override;
 
  private:
   const content::GlobalRenderFrameHostId frame_id_;

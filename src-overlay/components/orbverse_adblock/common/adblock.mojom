@@ -37,4 +37,10 @@ interface CosmeticResources {
   // Elements newly hidden since the last report (`cookie_count` of them by
   // cookie-notice rules), for the shield count.
   ReportHidden(uint32 count, uint32 cookie_count);
+
+  // A content script of the ad blocker threw on this page (at most once per
+  // document). After a few failures on a site the browser stops injecting
+  // cosmetic filters there until the next list update (crash-loop guard,
+  // docs/ADBLOCK-PLAN.md 3.6).
+  ReportContentScriptError();
 };

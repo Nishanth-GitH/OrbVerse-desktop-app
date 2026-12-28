@@ -69,10 +69,12 @@ void CosmeticResourcesHost::GetForUrl(const GURL& url,
   content::RenderFrameHost* top = frame->GetOutermostMainFrame();
   const GURL top_url = top == frame ? url : top->GetLastCommittedURL();
   // Cosmetic filtering belongs to "Ads and trackers" (security lists are
-  // network rules only).
+  // network rules only). The crash-loop guard switches it off on sites where
+  // it kept failing.
   if (!orbverse::protections::IsEnabled(
           frame->GetBrowserContext(), top_url,
-          orbverse::protections::Feature::kAdsAndTrackers)) {
+          orbverse::protections::Feature::kAdsAndTrackers) ||
+      service->IsCosmeticSuspended(top_url)) {
     std::move(callback).Run(Disabled());
     return;
   }
@@ -122,6 +124,16 @@ void CosmeticResourcesHost::ReportHidden(uint32_t count,
   AdblockTabHelper::CreateForWebContents(contents);
   AdblockTabHelper::FromWebContents(contents)->OnElementsHidden(new_total,
                                                                 new_cookie);
+}
+
+void CosmeticResourcesHost::ReportContentScriptError() {
+  AdblockService* service = AdblockService::Get();
+  content::RenderFrameHost* frame = content::RenderFrameHost::FromID(frame_id_);
+  if (!service || !frame) {
+    return;
+  }
+  service->RecordCosmeticFailure(
+      frame->GetOutermostMainFrame()->GetLastCommittedURL());
 }
 
 }  // namespace orbverse_adblock

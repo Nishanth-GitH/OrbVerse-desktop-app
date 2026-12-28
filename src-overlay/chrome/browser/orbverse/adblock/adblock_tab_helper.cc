@@ -6,6 +6,7 @@
 
 #include <algorithm>
 
+#include "chrome/browser/orbverse/adblock/adblock_service.h"
 #include "chrome/browser/orbverse/adblock/adblock_stats.h"
 #include "chrome/browser/profiles/profile.h"
 #include "content/public/browser/navigation_handle.h"
@@ -80,6 +81,17 @@ void AdblockTabHelper::DidFinishNavigation(
   ads_ = trackers_ = cookie_notices_ = hidden_ = 0;
   hosts_.clear();
   Notify();
+}
+
+void AdblockTabHelper::PrimaryMainFrameRenderProcessGone(
+    base::TerminationStatus status) {
+  if (status != base::TERMINATION_STATUS_PROCESS_CRASHED &&
+      status != base::TERMINATION_STATUS_ABNORMAL_TERMINATION) {
+    return;
+  }
+  if (AdblockService* service = AdblockService::Get()) {
+    service->RecordCosmeticFailure(web_contents()->GetLastCommittedURL());
+  }
 }
 
 void AdblockTabHelper::Notify() {

@@ -109,3 +109,25 @@ fn bundled_snapshot_dat_round_trip_and_speed() {
     let r = check_engines(&loaded, &c, &req(urls[0], host(urls[0]), "script"), false);
     assert!(r.block);
 }
+
+const EASYLIST_COOKIE: &[u8] = include_bytes!("../../resources/default_lists/easylist_cookie.txt");
+
+#[test]
+fn bundled_cookie_list_parses_and_hides_banners() {
+    INIT.call_once(|| {
+        install(Box::new(SimpleResolver));
+    });
+    let mut set = OrbFilterSet::new();
+    let info = set.add_list(EASYLIST_COOKIE, 0);
+    assert!(info.rule_lines > 5_000, "{info:?}");
+    assert_eq!(info.expires_hours, 96, "{info:?}");
+    let d = OrbEngine::from_filter_set(set);
+    let c = OrbEngine::new_empty();
+    // Generic cookie-banner scripts are blocked as third-party requests.
+    let url = "https://cdn.example/js/cookie-banner.js";
+    let r = check_engines(&d, &c, &req(url, host(url), "script"), false);
+    assert!(r.block, "{r:?}");
+    // The engine survives a DAT round trip.
+    let mut back = OrbEngine::new_empty();
+    assert!(back.deserialize(&d.serialize()));
+}

@@ -373,62 +373,49 @@ pub fn check_engines(
     }
 }
 
-/// uBO / ABP procedural pseudo-classes that are not CSS. Without
-/// adblock-rust's `css-validation` feature (phase A5) such rules arrive as
-/// plain hide selectors and would make a stylesheet rule invalid, so they are
-/// dropped here.
-const PROCEDURAL_OPERATORS: &[&str] = &[
-    ":has-text(",
-    ":-abp-contains(",
-    ":-abp-has(",
-    ":-abp-properties(",
-    ":contains(",
-    ":matches-attr(",
-    ":matches-css(",
-    ":matches-css-before(",
-    ":matches-css-after(",
-    ":matches-media(",
-    ":matches-path(",
-    ":matches-prop(",
-    ":min-text-length(",
-    ":nth-ancestor(",
-    ":others(",
-    ":remove(",
-    ":remove-attr(",
-    ":remove-class(",
-    ":shadow(",
-    ":style(",
-    ":upward(",
-    ":watch-attr(",
-    ":xpath(",
-    ":if(",
-    ":if-not(",
-];
-
-/// True if `selector` uses a procedural operator (see [`PROCEDURAL_OPERATORS`]).
+/// True if `selector` uses a procedural or action operator (`:has-text`,
+/// `:upward`, `:remove`, ...), i.e. it is not plain CSS and must not go into
+/// a stylesheet.
 pub fn is_procedural_selector(selector: &str) -> bool {
-    PROCEDURAL_OPERATORS.iter().any(|op| selector.contains(op))
+    crate::procedural::has_procedural_operator(selector)
 }
 
-/// True if every part of a procedural filter is a plain CSS selector (so it
-/// is safe in Standard mode); procedural operators (`:has-text`, `:upward`,
-/// ...) are Aggressive-only, as in Brave.
-fn is_plain_css_action(json: &str) -> bool {
-    let Ok(value) = serde_json::from_str::<serde_json::Value>(json) else {
-        return false;
-    };
-    match value.get("selector").and_then(|s| s.as_array()) {
-        Some(parts) => parts
-            .iter()
-            .all(|p| p.get("type").and_then(|t| t.as_str()) == Some("css-selector")),
-        None => false,
+/// Splits hide selectors into plain CSS (kept) and procedural rules
+/// (returned as adblock-rust procedural-filter JSON). Without adblock-rust's
+/// `css-validation` feature procedural rules arrive as hide selectors; see
+/// `procedural.rs`. Rules that cannot be parsed are dropped.
+fn split_procedural(hide: &mut Vec<String>) -> Vec<String> {
+    let mut procedural = Vec::new();
+    let mut plain = Vec::with_capacity(hide.len());
+    for selector in hide.drain(..) {
+        if !is_procedural_selector(&selector) {
+            plain.push(selector);
+        } else if let Some(css) = crate::procedural::rewrite_to_css(&selector) {
+            plain.push(css);
+        } else if let Some(json) = crate::procedural::procedural_hide_json(&selector) {
+            procedural.push(json);
+        }
     }
+    *hide = plain;
+    procedural
 }
 
-/// Merged cosmetic resources from both engines. In Standard mode, `:has()`
-/// selectors and procedural filters from the default lists are dropped (they
-/// are the most likely to hide real content); the user's own rules always
-/// apply.
+fn normalize_actions(actions: Vec<String>) -> Vec<String> {
+    actions
+        .iter()
+        .filter_map(|a| crate::procedural::normalize_action_json(a))
+        .collect()
+}
+
+/// Merged cosmetic resources from both engines.
+///
+/// * Procedural rules (`:has-text`, `:upward`, ... and the `:remove()` /
+///   `:style()` actions) apply in both modes: uBlock Origin only accepts them
+///   with a hostname, so they are always site-specific fixes (many defuse
+///   anti-adblock walls).
+/// * In Standard mode, plain `:has()` hide selectors from the default lists
+///   are dropped (they can be generic and are the most likely to hide real
+///   content); Aggressive keeps them. The user's own rules always apply.
 pub fn cosmetic_engines(
     default: &OrbEngine,
     custom: &OrbEngine,
@@ -436,19 +423,20 @@ pub fn cosmetic_engines(
     aggressive: bool,
 ) -> CosmeticOutcome {
     let mut d = default.cosmetic(url);
-    d.hide_selectors.retain(|s| !is_procedural_selector(s));
+    let mut d_procedural = split_procedural(&mut d.hide_selectors);
     if !aggressive {
         d.hide_selectors.retain(|s| !s.contains(":has("));
-        d.procedural_actions.retain(|p| is_plain_css_action(p));
     }
+    d_procedural.extend(normalize_actions(std::mem::take(&mut d.procedural_actions)));
     let mut c = custom.cosmetic(url);
-    c.hide_selectors.retain(|s| !is_procedural_selector(s));
+    let mut c_procedural = split_procedural(&mut c.hide_selectors);
+    c_procedural.extend(normalize_actions(std::mem::take(&mut c.procedural_actions)));
     let mut hide: Vec<String> = d.hide_selectors;
     hide.extend(c.hide_selectors);
     hide.sort();
     hide.dedup();
-    let mut procedural = d.procedural_actions;
-    procedural.extend(c.procedural_actions);
+    let mut procedural = d_procedural;
+    procedural.extend(c_procedural);
     procedural.sort();
     procedural.dedup();
     let mut exceptions = d.exceptions;

@@ -226,10 +226,16 @@ fn cosmetic_standard_vs_aggressive() {
     assert!(std.exceptions.contains(&".not-an-ad".to_string()));
     let aggr = cosmetic_engines(&d, &c, "https://example.com/", true);
     assert!(aggr.hide_selectors.contains(&"div:has(> .sponsored)".to_string()), "{aggr:?}");
-    // Without adblock-rust's css-validation feature, procedural operators are
-    // not parsed; such selectors are dropped instead of breaking the sheet.
+    // Without adblock-rust's css-validation feature, procedural operators
+    // arrive as selectors; the bridge moves them out of the stylesheet list
+    // into procedural filters (both modes: they are site-specific).
     for out in [&std, &aggr] {
         assert!(!out.hide_selectors.iter().any(|s| s.contains(":has-text(")), "{out:?}");
+        assert!(
+            out.procedural_actions.iter().any(|p| p.contains("\"has-text\"")
+                && p.contains("Sponsored")),
+            "{out:?}"
+        );
     }
     let other = cosmetic_engines(&d, &c, "https://other.test/", true);
     assert!(!other.hide_selectors.contains(&".site-ad".to_string()));
@@ -330,4 +336,29 @@ fn invalid_utf8_and_junk_do_not_panic() {
     assert!(r.block);
     let cos = cosmetic_engines(&d, &c, "not a url", false);
     assert!(cos.hide_selectors.is_empty());
+}
+
+#[test]
+fn procedural_actions_are_normalized() {
+    let c = OrbEngine::from_rules(
+        "example.com##.box:has-text(Ad):upward(2):remove()\n\
+         example.com##.x:-abp-has(.ad)\n\
+         example.com##.y:others()\n\
+         example.com##.z:style(color: red)\n",
+        PERMISSION_TRUSTED,
+    );
+    let d = OrbEngine::new_empty();
+    let out = cosmetic_engines(&d, &c, "https://example.com/", false);
+    assert!(out.hide_selectors.contains(&".x:has(.ad)".to_string()), "{out:?}");
+    assert!(!out.hide_selectors.iter().any(|s| s.contains("others")), "{out:?}");
+    let remove = out
+        .procedural_actions
+        .iter()
+        .find(|p| p.contains("remove"))
+        .unwrap_or_else(|| panic!("{out:?}"));
+    let v: serde_json::Value = serde_json::from_str(remove).unwrap();
+    assert_eq!(v["selector"][0]["arg"], ".box");
+    assert_eq!(v["selector"][1]["type"], "has-text");
+    assert_eq!(v["selector"][2]["type"], "upward");
+    assert!(out.procedural_actions.iter().any(|p| p.contains("color: red")), "{out:?}");
 }

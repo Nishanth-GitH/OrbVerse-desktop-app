@@ -24,7 +24,9 @@ namespace orbverse_adblock {
 //      page CSS cannot override;
 //   4. starts a small collector script in an isolated world that records
 //      new classes and ids (MutationObserver); the observer polls it and
-//      asks the browser for matching generic hide selectors.
+//      asks the browser for matching generic hide selectors;
+//   5. runs the page's procedural filters (`:has-text`, `:upward`,
+//      `:remove()`, `:style()`, ...) in the same isolated world.
 // Created for every frame in ChromeContentRendererClient::RenderFrameCreated
 // (patch adblock/0005); deletes itself with the frame.
 class CosmeticFrameObserver : public content::RenderFrameObserver {
@@ -44,7 +46,13 @@ class CosmeticFrameObserver : public content::RenderFrameObserver {
 
   mojom::CosmeticResources* GetResources();
   void InsertHideRules(const std::vector<std::string>& selectors);
+  // Runs `script` in the ad blocker's isolated world; false if it threw.
+  bool RunInIsolatedWorld(const std::string& script);
+  // Tells the browser (once per document) that a content script failed, for
+  // the crash-loop guard (docs/ADBLOCK-PLAN.md 3.6).
+  void ReportScriptError();
   void Poll();
+  void PollProcedural();
   void OnHiddenSelectors(const std::vector<std::string>& selectors);
   void CountAndReport(const std::vector<std::string>& selectors);
 
@@ -55,6 +63,9 @@ class CosmeticFrameObserver : public content::RenderFrameObserver {
   std::vector<std::string> specific_selectors_;
   bool active_ = false;
   bool generic_ = false;
+  // Procedural filters (`:has-text`, `:upward`, `:remove()`, ...) run.
+  bool procedural_ = false;
+  bool script_error_reported_ = false;
   int polls_ = 0;
   base::RepeatingTimer poll_timer_;
   base::WeakPtrFactory<CosmeticFrameObserver> weak_factory_{this};

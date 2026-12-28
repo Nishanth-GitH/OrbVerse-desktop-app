@@ -110,14 +110,271 @@ constexpr char kCollectorScript[] = R"js(
       const i = newIds.splice(0, MAX);
       return (c.length || i.length) ? JSON.stringify([c, i]) : '';
     },
-    count(json) {
-      let n = 0;
-      try {
-        for (const s of JSON.parse(json)) {
-          try { n += document.querySelectorAll(s).length; } catch (e) {}
+  };
+})();
+)js";
+
+// Counts the elements a list of selectors hides (for the shield number).
+// Runs in the isolated world before the other scripts.
+constexpr char kBaseScript[] = R"js(
+(function () {
+  'use strict';
+  if (window.__orbCount) { return; }
+  window.__orbCount = function (json) {
+    let n = 0;
+    try {
+      for (const s of JSON.parse(json)) {
+        try { n += document.querySelectorAll(s).length; } catch (e) {}
+      }
+    } catch (e) {}
+    return String(n);
+  };
+})();
+)js";
+
+// Procedural cosmetic filters (uBO `:has-text`, `:upward`, `:remove()`, ...;
+// docs/ADBLOCK-PLAN.md 2.6). Written for Orbverse. Input: adblock-rust
+// procedural-filter objects `{selector: [{type, arg}...], action?}` (the
+// bridge splits procedural selectors into steps, see rs/src/procedural.rs).
+// Runs in the isolated world: it reads the page's DOM and hides, removes or
+// restyles matching elements, re-running (throttled) when the DOM changes.
+// A filter that throws is switched off; errors are reported so the browser
+// can stop running content scripts on a site that keeps failing.
+constexpr char kProceduralScript[] = R"js(
+(function () {
+  'use strict';
+  if (window.__orbProcedural) { return; }
+  const MAX_NODES = 5000;
+  let filters = [];
+  let handled = [];
+  let hidden = 0;
+  let errors = 0;
+  let scheduled = false;
+  let lastRun = 0;
+  let tmpId = 0;
+
+  function regexOf(arg) {
+    const m = /^\/(.+)\/([imsu]*)$/.exec(arg);
+    return m ? new RegExp(m[1], m[2]) : null;
+  }
+  function textMatcher(arg) {
+    const re = regexOf(arg);
+    return re ? (s) => re.test(s) : (s) => s.includes(arg);
+  }
+  function valueMatcher(arg) {
+    const re = regexOf(arg);
+    return re ? (s) => re.test(s) : (s) => s === arg;
+  }
+  function unquote(s) {
+    s = s.trim();
+    return (s.length >= 2 && s[0] === '"' && s[s.length - 1] === '"') ?
+        s.slice(1, -1) : s;
+  }
+  function uniq(set) { return Array.from(set); }
+
+  function cssStep(nodes, arg) {
+    if (/^\s*[+~]/.test(arg)) {
+      // Sibling combinators: mark each node and query from the document.
+      const out = new Set();
+      for (const el of nodes) {
+        const id = 'p' + (++tmpId);
+        el.setAttribute('data-orb-p', id);
+        try {
+          for (const r of document.querySelectorAll(
+                   '[data-orb-p="' + id + '"]' + arg)) {
+            out.add(r);
+          }
+        } finally {
+          el.removeAttribute('data-orb-p');
         }
-      } catch (e) {}
-      return String(n);
+      }
+      return uniq(out);
+    }
+    if (/^\s/.test(arg) || /^>/.test(arg)) {
+      const out = new Set();
+      for (const el of nodes) {
+        for (const r of el.querySelectorAll(':scope' + arg)) { out.add(r); }
+      }
+      return uniq(out);
+    }
+    return nodes.filter((el) => el.matches(arg));
+  }
+  function matchesCss(nodes, arg, pseudo) {
+    const i = arg.indexOf(':');
+    if (i <= 0) { return []; }
+    const prop = arg.slice(0, i).trim();
+    const match = valueMatcher(arg.slice(i + 1).trim());
+    return nodes.filter((el) =>
+        match(getComputedStyle(el, pseudo).getPropertyValue(prop).trim()));
+  }
+  function matchesAttr(nodes, arg) {
+    let name;
+    let rest;
+    arg = arg.trim();
+    if (arg[0] === '/') {
+      const end = arg.indexOf('/', 1);
+      let j = end;
+      while (j > 0 && arg[j - 1] === '\\') { j = arg.indexOf('/', j + 1); }
+      if (j < 0) { return []; }
+      const flagsEnd = arg.slice(j + 1).search(/[^imsu]/);
+      const k = flagsEnd < 0 ? arg.length : j + 1 + flagsEnd;
+      name = arg.slice(0, k);
+      rest = arg.slice(k);
+    } else {
+      const eq = arg.indexOf('=');
+      name = eq < 0 ? arg : arg.slice(0, eq);
+      rest = eq < 0 ? '' : arg.slice(eq);
+    }
+    const nameMatch = valueMatcher(unquote(name));
+    rest = rest.trim();
+    const valueMatch = rest.startsWith('=') ?
+        valueMatcher(unquote(rest.slice(1))) : null;
+    return nodes.filter((el) => {
+      for (const a of el.attributes) {
+        if (nameMatch(a.name) && (!valueMatch || valueMatch(a.value))) {
+          return true;
+        }
+      }
+      return false;
+    });
+  }
+  function upward(nodes, arg) {
+    const out = new Set();
+    const n = /^\d+$/.test(arg) ? parseInt(arg, 10) : 0;
+    for (const el of nodes) {
+      let p = null;
+      if (n) {
+        p = el;
+        for (let i = 0; i < n && p; i++) { p = p.parentElement; }
+      } else if (el.parentElement) {
+        p = el.parentElement.closest(arg);
+      }
+      if (p && p !== document.documentElement && p !== document.body) {
+        out.add(p);
+      }
+    }
+    return uniq(out);
+  }
+  function xpath(nodes, arg) {
+    const out = new Set();
+    for (const el of nodes) {
+      const r = document.evaluate(
+          arg, el, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
+      for (let i = 0; i < r.snapshotLength; i++) {
+        const x = r.snapshotItem(i);
+        if (x && x.nodeType === 1) { out.add(x); }
+      }
+    }
+    return uniq(out);
+  }
+  const OPS = {
+    'css-selector': cssStep,
+    'has-text': (nodes, arg) => {
+      const m = textMatcher(arg);
+      return nodes.filter((el) => m(el.textContent || ''));
+    },
+    'min-text-length': (nodes, arg) => {
+      const n = parseInt(arg, 10);
+      return nodes.filter((el) => (el.textContent || '').length >= n);
+    },
+    'matches-css': (nodes, arg) => matchesCss(nodes, arg, null),
+    'matches-css-before': (nodes, arg) => matchesCss(nodes, arg, '::before'),
+    'matches-css-after': (nodes, arg) => matchesCss(nodes, arg, '::after'),
+    'matches-attr': matchesAttr,
+    'matches-path': (nodes, arg) =>
+        textMatcher(arg)(location.pathname + location.search) ? nodes : [],
+    'upward': upward,
+    'xpath': xpath,
+  };
+
+  // Returns true if the element no longer shows (counted for the shield).
+  function act(el, action) {
+    if (!action) {
+      el.style.setProperty('display', 'none', 'important');
+      return true;
+    }
+    switch (action.type) {
+      case 'remove':
+        el.remove();
+        return true;
+      case 'style':
+        for (const decl of String(action.arg).split(';')) {
+          const i = decl.indexOf(':');
+          if (i > 0) {
+            el.style.setProperty(
+                decl.slice(0, i).trim(),
+                decl.slice(i + 1).replace(/!\s*important/i, '').trim(),
+                'important');
+          }
+        }
+        return false;
+      case 'remove-attr':
+        el.removeAttribute(String(action.arg));
+        return false;
+      case 'remove-class':
+        el.classList.remove(String(action.arg));
+        return false;
+    }
+    return false;
+  }
+
+  function run() {
+    scheduled = false;
+    lastRun = Date.now();
+    for (let i = 0; i < filters.length; i++) {
+      const f = filters[i];
+      if (!f) { continue; }
+      try {
+        let nodes = Array.from(document.querySelectorAll(f.selector[0].arg));
+        for (let s = 1; s < f.selector.length && nodes.length; s++) {
+          const op = OPS[f.selector[s].type];
+          nodes = op ? op(nodes, f.selector[s].arg) : [];
+          if (nodes.length > MAX_NODES) { nodes = nodes.slice(0, MAX_NODES); }
+        }
+        for (const el of nodes) {
+          if (handled[i].has(el)) { continue; }
+          handled[i].add(el);
+          if (act(el, f.action)) { hidden++; }
+        }
+      } catch (e) {
+        errors++;
+        filters[i] = null;
+      }
+    }
+  }
+  function schedule() {
+    if (scheduled) { return; }
+    scheduled = true;
+    const wait = Math.max(50, 250 - (Date.now() - lastRun));
+    setTimeout(run, wait);
+  }
+
+  window.__orbProcedural = {
+    start(list) {
+      for (const json of list) {
+        try {
+          const f = JSON.parse(json);
+          if (f && Array.isArray(f.selector) && f.selector.length &&
+              f.selector[0].type === 'css-selector') {
+            filters.push(f);
+            handled.push(new WeakSet());
+          }
+        } catch (e) {
+          errors++;
+        }
+      }
+      if (!filters.length) { return; }
+      new MutationObserver(schedule).observe(
+          document.documentElement, {childList: true, subtree: true});
+      document.addEventListener('DOMContentLoaded', run, {once: true});
+      schedule();
+    },
+    // "<hidden> <errors>" since the last call.
+    drain() {
+      const out = hidden + ' ' + errors;
+      hidden = 0;
+      errors = 0;
+      return out;
     },
   };
 })();
@@ -182,6 +439,8 @@ void CosmeticFrameObserver::DidCreateDocumentElement() {
   weak_factory_.InvalidateWeakPtrs();
   active_ = false;
   generic_ = false;
+  procedural_ = false;
+  script_error_reported_ = false;
   polls_ = 0;
   exceptions_.clear();
   specific_selectors_.clear();
@@ -206,25 +465,76 @@ void CosmeticFrameObserver::DidCreateDocumentElement() {
         "(function(){try{\n" + payload->scriptlets + "\n}catch(e){}})();")));
   }
 
+  generic_ = !payload->generichide;
+  procedural_ = !payload->procedural_actions.empty();
+  if (generic_ || procedural_) {
+    // The isolated world is needed for counting, generic hiding and
+    // procedural filters.
+    EnsureIsolatedWorld();
+    if (!RunInIsolatedWorld(kBaseScript)) {
+      ReportScriptError();
+      generic_ = procedural_ = false;
+    }
+  }
+
   InsertHideRules(payload->hide_selectors);
   specific_selectors_ = std::move(payload->hide_selectors);
   exceptions_ = std::move(payload->exceptions);
 
-  if (!payload->generichide) {
-    generic_ = true;
-    EnsureIsolatedWorld();
-    frame->ExecuteScriptInIsolatedWorld(
-        kWorldId,
-        blink::WebScriptSource(blink::WebString::FromUtf8(kCollectorScript)),
-        blink::BackForwardCacheAware::kAllow);
+  if (generic_ && !RunInIsolatedWorld(kCollectorScript)) {
+    ReportScriptError();
+    generic_ = false;
+  }
+  if (procedural_) {
+    // Bound the work one page can get (uBO lists carry at most a few dozen
+    // procedural rules per site).
+    constexpr size_t kMaxProcedural = 500;
+    if (payload->procedural_actions.size() > kMaxProcedural) {
+      payload->procedural_actions.resize(kMaxProcedural);
+    }
+    if (!RunInIsolatedWorld(kProceduralScript) ||
+        !RunInIsolatedWorld("window.__orbProcedural.start(" +
+                            ToJsonList(payload->procedural_actions) + ");")) {
+      ReportScriptError();
+      procedural_ = false;
+    }
+  }
+  if (generic_ || procedural_) {
     poll_timer_.Start(FROM_HERE, kFastPollInterval,
                       base::BindRepeating(&CosmeticFrameObserver::Poll,
                                           base::Unretained(this)));
   }
 }
 
+bool CosmeticFrameObserver::RunInIsolatedWorld(const std::string& script) {
+  blink::WebLocalFrame* frame = render_frame()->GetWebFrame();
+  v8::Isolate* isolate = frame->GetAgentGroupScheduler()->Isolate();
+  v8::HandleScope handle_scope(isolate);
+  // Each script ends by evaluating to undefined; an exception gives an empty
+  // handle.
+  v8::Local<v8::Value> result =
+      frame->ExecuteScriptInIsolatedWorldAndReturnValue(
+          kWorldId,
+          blink::WebScriptSource(blink::WebString::FromUtf8(
+              "(function(){try{" + script +
+              "\n;return 'ok';}catch(e){return 'error';}})()")),
+          blink::BackForwardCacheAware::kAllow);
+  std::string text;
+  return !result.IsEmpty() &&
+         gin::Converter<std::string>::FromV8(isolate, result, &text) &&
+         text == "ok";
+}
+
+void CosmeticFrameObserver::ReportScriptError() {
+  if (script_error_reported_) {
+    return;
+  }
+  script_error_reported_ = true;
+  GetResources()->ReportContentScriptError();
+}
+
 void CosmeticFrameObserver::DidDispatchDOMContentLoadedEvent() {
-  if (generic_) {
+  if (generic_ || procedural_) {
     // The collector world exists now; count the specific rules once.
     std::vector<std::string> specific;
     specific.swap(specific_selectors_);
@@ -234,7 +544,7 @@ void CosmeticFrameObserver::DidDispatchDOMContentLoadedEvent() {
 }
 
 void CosmeticFrameObserver::DidFinishLoad() {
-  if (generic_) {
+  if (generic_ || procedural_) {
     Poll();
   }
 }
@@ -261,13 +571,19 @@ void CosmeticFrameObserver::InsertHideRules(
 }
 
 void CosmeticFrameObserver::Poll() {
-  if (!active_ || !generic_) {
+  if (!active_ || (!generic_ && !procedural_)) {
     return;
   }
   if (++polls_ == kFastPolls) {
     poll_timer_.Start(FROM_HERE, kSlowPollInterval,
                       base::BindRepeating(&CosmeticFrameObserver::Poll,
                                           base::Unretained(this)));
+  }
+  if (procedural_) {
+    PollProcedural();
+  }
+  if (!generic_) {
+    return;
   }
   blink::WebLocalFrame* frame = render_frame()->GetWebFrame();
   v8::Isolate* isolate = frame->GetAgentGroupScheduler()->Isolate();
@@ -315,9 +631,40 @@ void CosmeticFrameObserver::OnHiddenSelectors(
   InsertHideRules(selectors);
 }
 
+void CosmeticFrameObserver::PollProcedural() {
+  blink::WebLocalFrame* frame = render_frame()->GetWebFrame();
+  v8::Isolate* isolate = frame->GetAgentGroupScheduler()->Isolate();
+  v8::HandleScope handle_scope(isolate);
+  v8::Local<v8::Value> result =
+      frame->ExecuteScriptInIsolatedWorldAndReturnValue(
+          kWorldId,
+          blink::WebScriptSource(blink::WebString::FromUtf8(
+              "window.__orbProcedural ? window.__orbProcedural.drain() : ''")),
+          blink::BackForwardCacheAware::kAllow);
+  std::string text;
+  if (result.IsEmpty() ||
+      !gin::Converter<std::string>::FromV8(isolate, result, &text)) {
+    return;
+  }
+  const size_t space = text.find(' ');
+  int hidden = 0;
+  int errors = 0;
+  if (space == std::string::npos ||
+      !base::StringToInt(std::string_view(text).substr(0, space), &hidden) ||
+      !base::StringToInt(std::string_view(text).substr(space + 1), &errors)) {
+    return;
+  }
+  if (hidden > 0) {
+    GetResources()->ReportHidden(static_cast<uint32_t>(hidden), 0);
+  }
+  if (errors > 0) {
+    ReportScriptError();
+  }
+}
+
 void CosmeticFrameObserver::CountAndReport(
     const std::vector<std::string>& selectors) {
-  if (selectors.empty() || !generic_) {
+  if (selectors.empty() || (!generic_ && !procedural_)) {
     // Without the collector there is no isolated world to count in; the
     // count only feeds the shield number, so skipping it is harmless.
     return;
@@ -328,7 +675,7 @@ void CosmeticFrameObserver::CountAndReport(
   v8::Local<v8::Value> result = frame->ExecuteScriptInIsolatedWorldAndReturnValue(
       kWorldId,
       blink::WebScriptSource(blink::WebString::FromUtf8(
-          "window.__orbCosmetic ? window.__orbCosmetic.count(" +
+          "window.__orbCount ? window.__orbCount(" +
           base::WriteJson(base::Value(ToJsonList(selectors))).value_or("'[]'") +
           ") : '0'")),
       blink::BackForwardCacheAware::kAllow);
