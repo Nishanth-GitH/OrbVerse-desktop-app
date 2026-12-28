@@ -68,3 +68,4 @@ orbverse/security/0015-client-hints-reduction.patch
 orbverse/security/0016-fingerprinting-strict-fonts.patch
 orbverse/security/0017-enhanced-security-strict.patch
 orbverse/security/0018-breach-check-setting.patch
+orbverse/security/0019-clear-on-exit.patch

@@ -1,0 +1,76 @@
+# ORBVERSE security A4 (docs/SECURITY-SPEED-PLAN.md §14, §15): "Delete when
+# Orbverse closes". The profile prefs orbverse.security.clear_on_exit.cookies
+# / .history / .cache (default off; Settings > Privacy and security) add their
+# data types to the ClearBrowsingDataOnExitList policy's list inside
+# ChromeBrowsingDataLifetimeManager::ClearBrowsingDataForOnExitPolicy(), so
+# Chromium's existing clear-on-exit machinery deletes them when the last
+# window of the profile closes (and on the next start if that was cut short).
+
+diff --git a/chrome/browser/browsing_data/chrome_browsing_data_lifetime_manager.cc b/chrome/browser/browsing_data/chrome_browsing_data_lifetime_manager.cc
+--- a/chrome/browser/browsing_data/chrome_browsing_data_lifetime_manager.cc
++++ b/chrome/browser/browsing_data/chrome_browsing_data_lifetime_manager.cc
+@@ -8,6 +8,7 @@
+ #include <limits>
+ #include <set>
+ #include <string>
++#include <string_view>
+ #include <utility>
+ 
+ #include "base/command_line.h"
+@@ -23,6 +24,7 @@
+ #include "chrome/browser/browsing_data/chrome_browsing_data_remover_constants.h"
+ #include "chrome/browser/browsing_data/chrome_browsing_data_remover_delegate.h"
+ #include "chrome/browser/lifetime/browser_shutdown.h"
++#include "chrome/browser/orbverse/security/orbverse_security_prefs.h"  // nogncheck
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/sync/sync_service_factory.h"
+ #include "chrome/common/chrome_switches.h"
+@@ -186,6 +188,34 @@
+   return result;
+ }
+ 
++// ORBVERSE: Settings > Privacy and security > "Delete when Orbverse closes"
++// (docs/SECURITY-SPEED-PLAN.md A4). Adds the chosen data types to the
++// ClearBrowsingDataOnExitList policy's, using the policy's type names
++// (components/browsing_data/core/browsing_data_policies_utils.cc).
++base::ListValue WithOrbverseClearOnExitTypes(const PrefService& prefs,
++                                             const base::ListValue& policy) {
++  base::ListValue data_types = policy.Clone();
++  auto add = [&data_types](std::string_view name) {
++    for (const base::Value& value : data_types) {
++      if (value.is_string() && value.GetString() == name) {
++        return;
++      }
++    }
++    data_types.Append(name);
++  };
++  if (prefs.GetBoolean(orbverse::security::prefs::kClearOnExitCookies)) {
++    add("cookies_and_other_site_data");
++  }
++  if (prefs.GetBoolean(orbverse::security::prefs::kClearOnExitHistory)) {
++    add("browsing_history");
++    add("download_history");
++  }
++  if (prefs.GetBoolean(orbverse::security::prefs::kClearOnExitCache)) {
++    add("cached_images_and_files");
++  }
++  return data_types;
++}
++
+ uint64_t GetRemoveMask(const base::ListValue& data_types) {
+   uint64_t result = 0;
+   for (const auto& data_type : data_types) {
+@@ -346,8 +376,11 @@
+ 
+ void ChromeBrowsingDataLifetimeManager::ClearBrowsingDataForOnExitPolicy(
+     bool keep_browser_alive) {
+-  const base::ListValue& data_types = profile_->GetPrefs()->GetList(
+-      browsing_data::prefs::kClearBrowsingDataOnExitList);
++  // ORBVERSE: the policy's list plus Orbverse's clear-on-exit settings.
++  const base::ListValue data_types = WithOrbverseClearOnExitTypes(
++      *profile_->GetPrefs(),
++      profile_->GetPrefs()->GetList(
++          browsing_data::prefs::kClearBrowsingDataOnExitList));
+ 
+   bool cdoe = base::FeatureList::IsEnabled(features::kClearDataOnExit);
+   if (cdoe || (!data_types.empty() &&
