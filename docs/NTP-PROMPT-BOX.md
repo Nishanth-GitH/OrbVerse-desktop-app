@@ -61,6 +61,8 @@ Owner request 2026-12-28: a "+" button in the **new tab page prompt box only**
 (not in the address bar; no extra AI Mode button). Each item hands off to a
 Google page in the current tab; Orbverse never uploads anything itself.
 
+**Mock-up:** `design/pictures-new/NtpPrompt_plus_dark.png`.
+
 **Placement:** a 34 px round "+" button at the left of the bottom row, before
 the [AI Mode | Search] chips. Click opens a menu card above/below it (pop
 colour, 18 px corners, 32 px rows, Lucide icons, fade + 6 px slide 150 ms,
