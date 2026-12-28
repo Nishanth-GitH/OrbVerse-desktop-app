@@ -50,11 +50,16 @@ constexpr char kResourcesUrl[] =
     "https://raw.githubusercontent.com/Nishanth-GitH/"
     "orbverse-adblock-resources/dist/resources.signed";
 // The 32 raw bytes of the companion repo's keys/resources-ed25519.pub
-// (print them with `python3 scripts/sign_bundle.py cpp-key` there). Still
-// all zero: the signing key has not been created yet, so no resources are
-// downloaded and scriptlets / $redirect stay off (network and cosmetic
-// blocking still work). See docs/ADBLOCK-PLAN.md "Implementation status".
-constexpr std::array<uint8_t, 32> kResourcesPublicKey = {};
+// (print them with `python3 scripts/sign_bundle.py cpp-key` there): the
+// Ed25519 public key of the companion repo (keys/resources-ed25519.pub,
+// created 2026-12-28). If it is ever all zero, resources are not downloaded
+// and scriptlets / $redirect stay off. See docs/ADBLOCK-PLAN.md.
+constexpr std::array<uint8_t, 32> kResourcesPublicKey = {
+    0x20, 0x2f, 0xce, 0x0d, 0x4c, 0xd1, 0x2c, 0x76,
+    0xdf, 0x67, 0xb1, 0x71, 0x72, 0x81, 0x08, 0x78,
+    0x25, 0xd9, 0xa0, 0x74, 0xa5, 0x21, 0x64, 0xa3,
+    0x8a, 0xbe, 0x3c, 0x3f, 0xe2, 0x21, 0x98, 0xd4,
+};
 constexpr char kSignedMagic[] = "orbverse-signed-v1";
 constexpr char kResourcesStateKey[] = "resources";
 constexpr char kResourcesFile[] = "resources.json";
