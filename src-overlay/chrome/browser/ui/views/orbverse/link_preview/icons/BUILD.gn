@@ -1,0 +1,26 @@
+# Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# Lucide external-link for the link preview's "Open in tab" button
+# (docs/M1-IMPLEMENTATION.md, "Link preview"). Generates
+# "chrome/browser/ui/views/orbverse/link_preview/icons/vector_icons.h" with
+# orbverse::link_preview::kOrbverseLinkPreviewOpenIcon.
+
+import("//components/vector_icons/vector_icons.gni")
+
+aggregate_vector_icons("orbverse_link_preview_vector_icons") {
+  icon_directory = "."
+  sources = [ "orbverse_link_preview_open.icon" ]
+}
+
+source_set("icons") {
+  sources = get_target_outputs(":orbverse_link_preview_vector_icons")
+  deps = [
+    ":orbverse_link_preview_vector_icons",
+    "//base",
+    "//components/vector_icons",
+    "//skia",
+    "//ui/gfx",
+  ]
+}

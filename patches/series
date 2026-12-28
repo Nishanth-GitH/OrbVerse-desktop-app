@@ -127,3 +127,4 @@ orbverse/defaultbrowser/0006-welcome-page.patch
 # and media/0003 (settings strings, settingsPrivate allowlist).
 orbverse/linkpreview/0001-blink-alt-click-trigger.patch
 orbverse/linkpreview/0002-content-show-link-preview.patch
+orbverse/linkpreview/0003-browser-preview-card.patch
