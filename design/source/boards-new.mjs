@@ -12,6 +12,8 @@ const err = (f) => ({ main: T(['tide', 'e:' + f + '|ferry'], 1), groups: {} });
 const selectAll = `document.querySelector('input[aria-label="Address and search"]').focus();document.querySelector('input[aria-label="Address and search"]').select();`;
 const selectMoon = `(()=>{const p=[...document.querySelectorAll('p')].find(x=>x.textContent.startsWith('The reason'));const t=p.firstChild.firstChild||p.firstChild;const walk=document.createTreeWalker(p,NodeFilter.SHOW_TEXT);let n;while((n=walk.nextNode())){const i=n.data.indexOf('the moon');if(i>=0){const r=document.createRange();r.setStart(n,i);r.setEnd(n,i+8);const s=getSelection();s.removeAllRanges();s.addRange(r);break}}})()`;
 const abPanel = (o = {}) => ({ at: 'barRight', w: 340, title: o.host || 'tidelines.example', text: 'Ads and trackers are blocked', headToggle: true, stats: [[(o.n || [])[0] || '14', 'Ads'], [(o.n || [])[1] || '8', 'Trackers'], [(o.n || [])[2] || '1', ((o.n || [])[2] || '1') === '1' ? 'Cookie notice' : 'Cookie notices']], sub: o.sub || '', note: o.note || '', rows: [{ ic: 'shield', t: 'Blocking', opts: ['Standard', 'Aggressive'], pick: o.mode || 'Standard' }, { ic: 'code', t: 'Block scripts', toggle: false }, 0, { ic: 'shield-check', t: 'Blocked so far', k: '7,932', go: true }, { ic: 'wrench', t: 'Something not working?', go: true }, { ic: 'settings', t: 'Ad blocker settings', go: true }] });
+const saved = [{ id: 'g1', name: 'Trip', hue: 'Blue', ids: ['north', 'ferry', 'tide'] }, { id: 'g9', name: 'Recipes', hue: 'Pink', ids: ['rye'] }];
+const ntp = (o = {}) => ({ main: T(['tide', 'new'], 1), groups: {}, closed: ['north', 'rye', 'maps'], kept: saved, ...o });
 const hoverBar = `(async()=>{})()`;
 
 export default [
@@ -106,5 +108,34 @@ export default [
   { file: 'MenuLight', title: 'The menu, light', theme: 'light', start: { main: four, groups: g, panel: 'menu' } },
   { file: 'NewTabLight', title: 'New tab, light', theme: 'light', start: { main: T(['new'], 0), groups: {}, focus: true } },
   { file: 'SettingsLight', title: 'Settings, appearance, light, with the address bar choice', theme: 'light', start: own('settings/appearance') },
-  { file: 'Laptop', title: 'A 1366 × 768 laptop screen', w: 1366, h: 768, start: { main: many, groups: gg } }
+  { file: 'Laptop', title: 'A 1366 × 768 laptop screen', w: 1366, h: 768, start: { main: many, groups: gg } },
+  // Orbverse 1 as built in code (docs/DESIGN.md, "Prototype update 2026-12-28 (matches v1 code)")
+  { file: 'V1_Main', title: 'v1: the window as built, ad blocker shield and a sleeping tab', start: { main: four, groups: g, sleep: ['t3'] } },
+  { file: 'V1_NewTab', title: 'v1: new tab page with the prompt box', start: ntp({ focus: true }) },
+  { file: 'V1_NewTabTyping', title: 'v1: typing in the prompt box, AI Mode', start: ntp({ focus: true, typed: true, q: 's' }) },
+  { file: 'V1_NewTabSearch', title: 'v1: typing in the prompt box, Search', start: ntp({ focus: true, typed: true, q: 'tide', nmode: 'search' }) },
+  { file: 'V1_NewTabLight', title: 'v1: new tab page, light', theme: 'light', start: ntp({ focus: true }) },
+  { file: 'V1_NewTabPicture', title: 'v1: new tab page on the Dusk picture', start: ntp({ focus: true, set: { nback: 'Dusk' } }) },
+  { file: 'V1_PrivateNewTab', title: 'v1: private window new tab page', start: { win: 'priv', priv: T(['new'], 0), focus: true } },
+  { file: 'V1_AddrTyping', title: 'v1: typing in the address bar, Google suggestions', start: { main: four, groups: g, focus: true, typed: true, up: true, q: 'tide' } },
+  { file: 'V1_Google', title: 'v1: a search opens Google’s own page (stand-in)', start: { main: T(['tide', 'g:why do tides lag the moon'], 1), groups: {} } },
+  { file: 'V1_GoogleAI', title: 'v1: AI Mode opens Google’s AI Mode page (stand-in)', start: { main: T(['tide', 'g:why do tides lag the moon~~ai'], 1), groups: {} } },
+  { file: 'V1_Menu', title: 'v1: the menu, with Exit', start: { main: four, groups: g, panel: 'menu' } },
+  { file: 'V1_ShieldPanel', title: 'v1: ad blocker panel from the shield', start: { main: four, groups: g, abp: true } },
+  { file: 'V1_TabMenu', title: 'v1: right-click a tab, Keep this site awake', start: { main: four, groups: g, panel: 'ctx', of: 't3', x: 700, y: 34 } },
+  { file: 'V1_LinkPreview', title: 'v1: link preview after Alt+click', start: { main: four, groups: g, lp: 'ferry' } },
+  { file: 'V1_LinkPreviewLight', title: 'v1: link preview, light', theme: 'light', start: { main: four, groups: g, lp: 'wave' } },
+  { file: 'V1_LinkMenu', title: 'v1: right-click a link, Preview link', start: { main: four, groups: g, panel: 'ctx', of: 'link', x: 420, y: 300 } },
+  { file: 'V1_Welcome', title: 'v1: chrome://welcome on first run', start: { main: T(['o:welcome'], 0), groups: {} } },
+  { file: 'V1_DefaultBubble', title: 'v1: Open links in Orbverse? (once per install)', start: { main: T(['tide'], 0), groups: {}, pops: [{ at: 'left', title: 'Open links in Orbverse?', text: 'Windows asks you to pick it in its own settings.', btns: ['Not now', '*Make default'] }] } },
+  { file: 'V1_SettingsAppearance', title: 'v1: Settings, Appearance', h: 900, start: own('settings/appearance') },
+  { file: 'V1_SettingsColour', title: 'v1: Settings, Colour, nine hues', start: own('settings/colour') },
+  { file: 'V1_SettingsSearch', title: 'v1: Settings, Search, Google by default', start: own('settings/search') },
+  { file: 'V1_SettingsPrivacy', title: 'v1: Settings, Privacy', h: 1700, start: own('settings/privacy') },
+  { file: 'V1_SettingsPerformance', title: 'v1: Settings, Performance', h: 900, start: own('settings/performance') },
+  { file: 'V1_SettingsProtected', title: 'v1: Site settings, Protected content', start: own('settings/protected') },
+  { file: 'V1_SettingsStartup', title: 'v1: Settings, On startup, default browser', start: own('settings/startup') },
+  { file: 'V1_SpeedReport', title: 'v1: chrome://speed-report', h: 1240, start: own('speed-report') },
+  { file: 'V1_Workspaces', title: 'v1: switch workspace from the menu', start: { main: four, groups: g, panel: 'ws' } },
+  { file: 'V1_Sleeping', title: 'v1: sleeping tabs at 50 %, hover card says so', start: { main: T(['tide', 'north', 'kiln', 'maps', 'wave'], 0), groups: {}, sleep: ['t2', 't3', 't4'], hover: { k: 't2', x: 460, y: 42 } } }
 ].map((b) => ({ ...b, file: b.file + '.dc.html', page: 'new', x: 0, y: 0, w: b.w || 1200, h: b.h || 760 }));

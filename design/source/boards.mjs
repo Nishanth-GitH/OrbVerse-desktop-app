@@ -122,7 +122,7 @@ const pg=grid('pages',[
 // rows with a tall frame push the next row down
 {let y=0;for(let r=0;r<pg.length;r+=4){const row=pg.slice(r,r+4);row.forEach(b=>b.y=y);y+=Math.max(...row.map(b=>b.h))+120}}
 export default {pages:[{id:'window',name:'The window'},{id:'results',name:'Search results'},{id:'pages',name:'Orbverse pages'},{id:'build',name:'Build from this'}],
-boards:[{file:'Main.dc.html',title:'Orbverse, click through it',page:'window',x:0,y:0,w:1280,h:800,start:{addr:'Centred',kept:saved}},...win,...res,...pg,
+boards:[{file:'Main.dc.html',title:'Orbverse, click through it',page:'window',x:0,y:0,w:1280,h:800,start:{addr:'Centred',kept:saved,sleep:['t3']}},...win,...res,...pg,
 {file:'Logo.dc.html',title:'Logo',src:'logo.html',page:'build',x:-1360,y:0,w:1280,h:1500},
 {file:'Foundations.dc.html',title:'Colour, type and size',src:'found.html',page:'build',x:0,y:0,w:1280,h:1880},
 {file:'Icons.dc.html',title:'Icons',src:'icons.html',page:'build',x:0,y:1960,w:1280,h:1120},
