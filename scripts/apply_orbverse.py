@@ -23,6 +23,7 @@ A marker file makes the script a no-op on a second run.
 """
 
 import argparse
+import json
 import shutil
 import sys
 from pathlib import Path
@@ -34,6 +35,8 @@ sys.path.pop(0)
 sys.path.insert(0, str(ROOT / 'scripts'))
 import orbverse_patchlib  # pylint: disable=wrong-import-position
 sys.path.pop(0)
+if str(ROOT / 'scripts') not in sys.path:
+    sys.path.append(str(ROOT / 'scripts'))  # build_cache (lazy import)
 
 MARKER = '.orbverse_applied'
 
@@ -73,22 +76,45 @@ def copy_src_overlay(tree, root=ROOT):
     return files
 
 
+def apply_all(tree, patch_bin=None, root=ROOT):
+    """Steps 1-3 plus the marker. Shared by the full build (main) and the
+    incremental build cache (scripts/build_cache.py), so both apply ORBVERSE
+    with exactly the same code."""
+    copy_overlay(tree, root=root)
+    copy_src_overlay(tree, root=root)
+    series = patches.generate_patches_from_series(root / 'patches', resolve=True)
+    patches.apply_patches(series, tree, patch_bin_path=patch_bin)
+    (tree / MARKER).write_text((root / 'orbverse_version.txt').read_text())
+    print('[orbverse] patch series applied', flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--tree', type=Path, required=True, help='Chromium source root')
     parser.add_argument('--patch-bin', type=Path, default=None, help='patch binary to use')
+    parser.add_argument('--pristine-dir', type=Path, default=None,
+                        help='build cache dir: save the pre-ORBVERSE state of every file '
+                             'about to be touched (scripts/build_cache.py)')
     args = parser.parse_args()
     tree = args.tree.resolve()
     marker = tree / MARKER
     if marker.exists():
         print('[orbverse] already applied, skipping', flush=True)
         return
-    copy_overlay(tree)
-    copy_src_overlay(tree)
-    series = patches.generate_patches_from_series(ROOT / 'patches', resolve=True)
-    patches.apply_patches(series, tree, patch_bin_path=args.patch_bin)
-    marker.write_text((ROOT / 'orbverse_version.txt').read_text())
-    print('[orbverse] patch series applied', flush=True)
+    if args.pristine_dir is not None:
+        # Cache metadata must never fail the build: on error, no cache.
+        try:
+            import build_cache  # pylint: disable=import-outside-toplevel
+            states = build_cache.snapshot_pristine(tree, args.pristine_dir)
+            (args.pristine_dir / 'pristine_states.json').write_text(
+                json.dumps(states, indent=1, sort_keys=True))
+            print('[orbverse-cache] saved pristine state of {} files'.format(len(states)),
+                  flush=True)
+        except Exception as exc:  # pylint: disable=broad-except
+            print('[orbverse-cache] pristine snapshot failed, no build cache: {}'.format(exc),
+                  flush=True)
+            shutil.rmtree(args.pristine_dir, ignore_errors=True)
+    apply_all(tree, patch_bin=args.patch_bin)
 
 
 if __name__ == '__main__':

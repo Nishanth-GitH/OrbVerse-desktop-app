@@ -93,3 +93,78 @@ def overlay_files(root, overlay_rel):
     if not base.is_dir():
         return []
     return sorted(p.relative_to(base).as_posix() for p in base.rglob('*') if p.is_file())
+
+
+_HUNK = None  # compiled lazily (keeps import cheap)
+
+
+def _strip_p1(name):
+    """Path as `patch -p1` sees it: drop the timestamp and the first component."""
+    name = name.split('\t')[0].strip()
+    if name == '/dev/null':
+        return None
+    if '/' not in name:
+        raise PatchToolingError('cannot strip one path component (-p1) from ' + repr(name))
+    return name.split('/', 1)[1]
+
+
+def patch_paths(text):
+    """Return every tree-relative path a unified diff reads or writes, in order.
+
+    Hunk-aware: a removed line starting with `-- ` inside a hunk is not taken
+    for a file header. Both the old and the new name of a section are
+    returned (renames). Binary diffs are refused (PatchToolingError), because
+    their targets could not be tracked reliably.
+    """
+    global _HUNK  # pylint: disable=global-statement
+    if _HUNK is None:
+        import re  # pylint: disable=import-outside-toplevel
+        _HUNK = re.compile(r'^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@')
+    lines = text.splitlines()
+    out = []
+    old_left = new_left = 0
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        if old_left > 0 or new_left > 0:
+            if line.startswith('\\'):
+                pass  # "\ No newline at end of file"
+            elif line.startswith('-'):
+                old_left -= 1
+            elif line.startswith('+'):
+                new_left -= 1
+            elif line.startswith(' ') or line == '':
+                old_left -= 1
+                new_left -= 1
+            else:
+                raise PatchToolingError('malformed hunk near line {}: {!r}'.format(i + 1, line))
+            i += 1
+            continue
+        if line.startswith('GIT binary patch') or line.startswith('Binary files '):
+            raise PatchToolingError('binary diffs are not supported (line {})'.format(i + 1))
+        if line.startswith('--- ') and i + 1 < len(lines) and lines[i + 1].startswith('+++ '):
+            for name in (line[4:], lines[i + 1][4:]):
+                rel = _strip_p1(name)
+                if rel is not None and rel not in out:
+                    out.append(rel)
+            i += 2
+            continue
+        m = _HUNK.match(line)
+        if m:
+            old_left = int(m.group(1)) if m.group(1) is not None else 1
+            new_left = int(m.group(2)) if m.group(2) is not None else 1
+        i += 1
+    if old_left > 0 or new_left > 0:
+        raise PatchToolingError('patch ends inside a hunk')
+    return out
+
+
+def orbverse_touched_files(root):
+    """Every tree-relative path ORBVERSE writes (branding overlay, src-overlay,
+    patches/series), sorted. Used by the incremental build cache."""
+    root = Path(root)
+    touched = set(overlay_files(root, BRANDING_OVERLAY))
+    touched.update(overlay_files(root, SRC_OVERLAY))
+    for patch in parse_series(root / 'patches'):
+        touched.update(patch_paths(patch.read_text(encoding='utf-8')))
+    return sorted(touched)

@@ -12,6 +12,8 @@
 #   * upstream patches listed in patches/skip-upstream.txt are not applied
 #   * flags.orbverse.gn appended to the GN args
 #   * free-disk-space reports after each stage
+#   * incremental build cache metadata (scripts/build_cache.py): pristine
+#     copies, domain substitution cache and manifest in build/orbverse-cache
 """
 ORBVERSE (ungoogled-chromium based) build script for Microsoft Windows
 """
@@ -19,6 +21,7 @@ ORBVERSE (ungoogled-chromium based) build script for Microsoft Windows
 import sys
 import time
 import argparse
+import json
 import os
 import re
 import shutil
@@ -36,6 +39,7 @@ from _common import ENCODING, USE_REGISTRY, ExtractorEnum, get_logger
 sys.path.pop(0)
 sys.path.insert(0, str(Path(__file__).resolve().parent / 'scripts'))
 import orbverse_patchlib
+import build_cache
 sys.path.pop(0)
 
 _ROOT_DIR = Path(__file__).resolve().parent
@@ -160,6 +164,32 @@ def _make_tmp_paths():
         tmp_path.mkdir()
 
 
+def _gn_args(args, source_tree):
+    """Content of out/Default/args.gn."""
+    gn_flags = (_ROOT_DIR / 'ungoogled-chromium' / 'flags.gn').read_text(encoding=ENCODING)
+    gn_flags += '\n'
+    windows_flags = (_GLUE_DIR / 'flags.windows.gn').read_text(encoding=ENCODING)
+    if args.x86:
+        windows_flags = windows_flags.replace('x64', 'x86')
+        windows_flags += '\nv8_enable_drumbrake=false\n'
+    elif args.arm:
+        windows_flags = windows_flags.replace('x64', 'arm64')
+    if args.tarball:
+        windows_flags += '\nchrome_pgo_phase=0\n'
+    # Point V8 metagen at the local libclang and Python cindex bindings
+    clang_spec = importlib.util.find_spec('clang')
+    if clang_spec is None or not clang_spec.submodule_search_locations:
+        get_logger().error('Python clang bindings not found. Install them with: pip install clang')
+        sys.exit(1)
+    libclang_so = source_tree / 'third_party' / 'llvm-build' / 'Release+Asserts' / 'bin' / 'libclang.dll'
+    libclang_bindings_dir = Path(list(clang_spec.submodule_search_locations)[0]).parent
+    windows_flags += f'\nv8_metagen_libclang_so="{libclang_so.resolve().as_posix()}"\n'
+    windows_flags += f'v8_metagen_libclang_bindings_dir="{libclang_bindings_dir.resolve().as_posix()}"\n'
+    gn_flags += windows_flags
+    gn_flags += '\n' + (_ROOT_DIR / 'flags.orbverse.gn').read_text(encoding=ENCODING)
+    return gn_flags
+
+
 def main():
     """CLI Entrypoint"""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -208,6 +238,13 @@ def main():
 
     _report_disk('build.py start')
     if not args.ci or not (source_tree / 'BUILD.gn').exists():
+        # Incremental build cache metadata (scripts/build_cache.py) is only
+        # recorded for fresh CI trees; a stale copy must never survive.
+        cache_dir = _ROOT_DIR / 'build' / build_cache.CACHE_DIR
+        if cache_dir.exists():
+            shutil.rmtree(cache_dir)
+        record_cache = args.ci and not args.tarball and not args.x86 and not args.arm \
+            and not (source_tree / '.orbverse_applied').exists()
         # Setup environment
         source_tree.mkdir(parents=True, exist_ok=True)
         downloads_cache.mkdir(parents=True, exist_ok=True)
@@ -297,9 +334,13 @@ def main():
             patch_bin_path=(source_tree / _PATCH_BIN_RELPATH)
         )
         # Then ORBVERSE overlay files + patch series (before domain substitution)
-        subprocess.run([sys.executable, str(_ROOT_DIR / 'scripts' / 'apply_orbverse.py'),
-                        '--tree', str(source_tree),
-                        '--patch-bin', str(source_tree / _PATCH_BIN_RELPATH)], check=True)
+        apply_cmd = [sys.executable, str(_ROOT_DIR / 'scripts' / 'apply_orbverse.py'),
+                     '--tree', str(source_tree),
+                     '--patch-bin', str(source_tree / _PATCH_BIN_RELPATH)]
+        if record_cache:
+            apply_cmd += ['--pristine-dir', str(cache_dir)]
+        subprocess.run(apply_cmd, check=True)
+        record_cache = record_cache and (cache_dir / 'pristine_states.json').exists()
 
         # Substitute domains
         domain_substitution_list = (_ROOT_DIR / 'ungoogled-chromium' / 'domain_substitution.list') if args.tarball else (_GLUE_DIR / 'domain_substitution.list')
@@ -307,8 +348,19 @@ def main():
             _ROOT_DIR / 'ungoogled-chromium' / 'domain_regex.list',
             domain_substitution_list,
             source_tree,
-            None
+            (cache_dir / build_cache.DOMSUB_CACHE) if record_cache else None
         )
+        if record_cache:
+            # Never fail the build over cache metadata: no manifest = no cache.
+            try:
+                states = json.loads((cache_dir / 'pristine_states.json').read_text())
+                build_cache.write_manifest(source_tree, cache_dir, states,
+                                           build_cache.key_components(_ROOT_DIR),
+                                           root=_ROOT_DIR)
+                get_logger().info('Build cache manifest written (%d tracked files)', len(states))
+            except Exception as exc:  # pylint: disable=broad-except
+                get_logger().warning('Build cache metadata not written: %s', exc)
+                shutil.rmtree(cache_dir, ignore_errors=True)
         _report_disk('after patching and domain substitution')
 
     # Check if rust-toolchain folder has been populated
@@ -352,31 +404,20 @@ def main():
         with open(RUST_FLAG_FILE, 'w') as f:
             subprocess.run([source_tree / 'third_party' / 'rust-toolchain-x64' / 'rustc' / 'bin' / 'rustc.exe', '--version'], stdout=f)
 
+    args_gn = source_tree / 'out/Default/args.gn'
     if not args.ci or not (source_tree / 'out/Default').exists():
         # Output args.gn
         (source_tree / 'out/Default').mkdir(parents=True)
-        gn_flags = (_ROOT_DIR / 'ungoogled-chromium' / 'flags.gn').read_text(encoding=ENCODING)
-        gn_flags += '\n'
-        windows_flags = (_GLUE_DIR / 'flags.windows.gn').read_text(encoding=ENCODING)
-        if args.x86:
-            windows_flags = windows_flags.replace('x64', 'x86')
-            windows_flags += '\nv8_enable_drumbrake=false\n'
-        elif args.arm:
-            windows_flags = windows_flags.replace('x64', 'arm64')
-        if args.tarball:
-            windows_flags += '\nchrome_pgo_phase=0\n'
-        # Point V8 metagen at the local libclang and Python cindex bindings
-        clang_spec = importlib.util.find_spec('clang')
-        if clang_spec is None or not clang_spec.submodule_search_locations:
-            get_logger().error('Python clang bindings not found. Install them with: pip install clang')
-            sys.exit(1)
-        libclang_so = source_tree / 'third_party' / 'llvm-build' / 'Release+Asserts' / 'bin' / 'libclang.dll'
-        libclang_bindings_dir = Path(list(clang_spec.submodule_search_locations)[0]).parent
-        windows_flags += f'\nv8_metagen_libclang_so="{libclang_so.resolve().as_posix()}"\n'
-        windows_flags += f'v8_metagen_libclang_bindings_dir="{libclang_bindings_dir.resolve().as_posix()}"\n'
-        gn_flags += windows_flags
-        gn_flags += '\n' + (_ROOT_DIR / 'flags.orbverse.gn').read_text(encoding=ENCODING)
-        (source_tree / 'out/Default/args.gn').write_text(gn_flags, encoding=ENCODING)
+        args_gn.write_text(_gn_args(args, source_tree), encoding=ENCODING)
+    else:
+        # Resumed relay stage or restored build cache: the flags are part of
+        # the cache key, but the libclang bindings path depends on the Python
+        # install of this runner. Rewrite only on a real difference, so an
+        # unchanged args.gn keeps its mtime (no gn regeneration).
+        wanted = _gn_args(args, source_tree)
+        if args_gn.read_text(encoding=ENCODING) != wanted:
+            get_logger().info('args.gn differs from the one in the tree; rewriting it')
+            args_gn.write_text(wanted, encoding=ENCODING)
 
     # Enter source tree to run build commands
     os.chdir(source_tree)

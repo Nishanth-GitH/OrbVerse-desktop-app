@@ -1,0 +1,540 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+"""Incremental build cache for the build-x64 relay (docs/BUILD.md,
+"Incremental builds").
+
+A finished build leaves C:\\orbverse\\build\\src (patched source tree +
+out/Default) and C:\\orbverse\\build\\orbverse-cache (this module's metadata):
+
+  orbverse-cache/manifest.json      key, key components, ORBVERSE commit, and
+                                    for every file ORBVERSE ever touched: its
+                                    pristine state and the hash it had at the
+                                    end of the build
+  orbverse-cache/pristine/<path>    pre-ORBVERSE content of those files
+                                    (after the ungoogled + windows patches,
+                                    BEFORE domain substitution)
+  orbverse-cache/domsubcache.tar.gz ungoogled's domain substitution cache of
+                                    the full build (original content of every
+                                    substituted file)
+
+The stage action uploads both directories as artifact
+`build-cache-<chromium version>-<key>`. The next run with the SAME key
+(chromium version, ungoogled-chromium + ungoogled-chromium-windows content,
+skip list, flags, build.py, toolchain) restores it and calls `restore`:
+
+  1. check the key and the end-of-build hash of every recorded file
+  2. snapshot (exists, sha256, mtime) of every recorded + currently touched file
+  3. pristine copies for newly touched files (from the domsub cache, else the
+     tree content, which then had no substitution)
+  4. reset every such file to its pristine state (absent = delete)
+  5. re-apply the CURRENT branding overlay, src-overlay and patches/series
+     (scripts/apply_orbverse.py, same code as the full build)
+  6. domain substitution of those files, exactly as the full build does it
+     (same regex list, same file list, same function)
+  7. files whose final content equals the snapshot get their old mtime back,
+     so ninja rebuilds only what really changed
+
+Any error raises; the stage action then deletes the tree and runs the normal
+full build. Commands (all print JSON or plain log lines):
+
+  build_cache.py key     --root DIR              key + artifact name
+  build_cache.py decide                          full | try-cache, with reason
+  build_cache.py restore --root DIR --build DIR  steps 1-7 above
+  build_cache.py name    --root DIR --build DIR  artifact name of a finished
+                                                 tree (exit 3: do not cache)
+"""
+
+import argparse
+import hashlib
+import io
+import json
+import os
+import platform
+import shutil
+import subprocess
+import sys
+import tarfile
+import time
+import zlib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / 'scripts'))
+import orbverse_patchlib as lib  # pylint: disable=wrong-import-position
+sys.path.pop(0)
+
+SCHEMA = 1
+CACHE_DIR = 'orbverse-cache'  # sibling of build/src (never inside the tree)
+MANIFEST = 'manifest.json'
+PRISTINE = 'pristine'
+DOMSUB_CACHE = 'domsubcache.tar.gz'
+NAME_PREFIX = 'build-cache'
+# Paths (repo-relative) build.py uses for domain substitution (non-tarball).
+DOMAIN_REGEX = 'ungoogled-chromium/domain_regex.list'
+DOMAIN_LIST = 'ungoogled-chromium-windows/domain_substitution.list'
+FULL_BUILD_TOKENS = ('[full build]', '[full-build]', '[no cache]')
+# Exit code of `name` when the finished tree must not be cached.
+EXIT_NO_CACHE = 3
+
+
+class CacheError(Exception):
+    """The cache cannot be used; fall back to a full build."""
+
+
+# --------------------------------------------------------------------------
+# Key
+
+
+def sha256_bytes(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for chunk in iter(lambda: f.read(1 << 20), b''):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def hash_tree(path):
+    """sha256 over (relative path, content) of every file under path, .git excluded."""
+    path = Path(path)
+    h = hashlib.sha256()
+    for f in sorted(p for p in path.rglob('*') if p.is_file()):
+        rel = f.relative_to(path).as_posix()
+        if rel == '.git' or rel.startswith('.git/'):
+            continue
+        h.update(rel.encode('utf-8') + b'\0')
+        h.update(sha256_file(f).encode('ascii') + b'\n')
+    return h.hexdigest()
+
+
+def hash_files(root, rels):
+    h = hashlib.sha256()
+    for rel in rels:
+        p = Path(root) / rel
+        h.update(rel.encode('utf-8') + b'\0')
+        h.update((sha256_file(p) if p.is_file() else 'absent').encode('ascii') + b'\n')
+    return h.hexdigest()
+
+
+def _pip_version(name):
+    try:
+        from importlib import metadata  # pylint: disable=import-outside-toplevel
+        return metadata.version(name)
+    except Exception:  # pylint: disable=broad-except
+        return 'absent'
+
+
+def toolchain_info():
+    """What outside the source tree shapes the compiled output.
+
+    On Windows: the MSVC toolset (STL headers/libs, linker environment captured
+    by `gn gen`) and the installed Windows SDKs. ninja does not track headers
+    under Program Files (it drops them from /showIncludes deps), so a toolset
+    change must invalidate the cache. Python major.minor and the pinned
+    libclang bindings (V8 metagen) are included as well.
+    """
+    info = {
+        'platform': sys.platform,
+        'python': '{}.{}'.format(*sys.version_info[:2]),
+        'pip_clang': _pip_version('clang'),
+    }
+    if sys.platform == 'win32':
+        vswhere = Path(os.environ.get('ProgramFiles(x86)', r'C:\Program Files (x86)'),
+                       'Microsoft Visual Studio', 'Installer', 'vswhere.exe')
+        out = subprocess.run([str(vswhere), '-products', '*', '-prerelease', '-latest',
+                              '-property', 'installationPath'],
+                             check=True, stdout=subprocess.PIPE, text=True).stdout.strip()
+        ver = Path(out, 'VC', 'Auxiliary', 'Build', 'Microsoft.VCToolsVersion.default.txt')
+        info['vs_path'] = out
+        info['vc_tools'] = ver.read_text().strip()
+        kits = Path(os.environ.get('ProgramFiles(x86)', r'C:\Program Files (x86)'),
+                    'Windows Kits', '10', 'Include')
+        info['windows_sdks'] = sorted(p.name for p in kits.iterdir()) if kits.is_dir() else []
+    else:
+        info['machine'] = platform.machine()
+    return info
+
+
+def key_components(root=ROOT, toolchain=None):
+    """Everything that must be identical for a cached tree to be reused."""
+    root = Path(root)
+    return {
+        'schema': SCHEMA,
+        'chromium_version': (root / 'ungoogled-chromium' / 'chromium_version.txt')
+                            .read_text().strip(),
+        # Content, not commit ids: works the same in a copied checkout.
+        'ungoogled_chromium': hash_tree(root / 'ungoogled-chromium'),
+        'ungoogled_chromium_windows': hash_tree(root / 'ungoogled-chromium-windows'),
+        'skip_upstream': hash_files(root, [lib.SKIP_LIST]),
+        'flags': hash_files(root, ['ungoogled-chromium/flags.gn',
+                                   'ungoogled-chromium-windows/flags.windows.gn',
+                                   'flags.orbverse.gn']),
+        # Whole files: any doubt means a full build.
+        'build_scripts': hash_files(root, ['build.py', 'scripts/orbverse_patchlib.py']),
+        'toolchain': toolchain if toolchain is not None else toolchain_info(),
+    }
+
+
+def cache_key(components):
+    return sha256_bytes(json.dumps(components, sort_keys=True).encode('utf-8'))
+
+
+def artifact_name(components):
+    return '{}-{}-{}'.format(NAME_PREFIX, components['chromium_version'],
+                             cache_key(components)[:20])
+
+
+def diff_components(old, new):
+    """Names of the key components that differ (for the log)."""
+    return sorted(k for k in set(old) | set(new) if old.get(k) != new.get(k))
+
+
+# --------------------------------------------------------------------------
+# Decision
+
+
+def decide(env, event):
+    """Return (mode, reason); mode is 'full' or 'try-cache'.
+
+    env: os.environ-like; event: the parsed GITHUB_EVENT_PATH payload (or {}).
+    """
+    force = str(env.get('ORBVERSE_FORCE_FULL_BUILD', '')).strip().lower()
+    if force in ('true', '1', 'yes'):
+        return 'full', 'force_full_build input is set'
+    inputs = event.get('inputs') or {}
+    if str(inputs.get('force_full_build', '')).strip().lower() in ('true', '1', 'yes'):
+        return 'full', 'force_full_build input is set'
+    ref = env.get('GITHUB_REF', '')
+    if ref.startswith('refs/tags/'):
+        return 'full', 'tag build ({}): releases are always clean full builds'.format(ref)
+    messages = []
+    if isinstance(event.get('head_commit'), dict):
+        messages.append(event['head_commit'].get('message') or '')
+    for commit in event.get('commits') or []:
+        if isinstance(commit, dict):
+            messages.append(commit.get('message') or '')
+    for msg in messages:
+        low = msg.lower()
+        for token in FULL_BUILD_TOKENS:
+            if token in low:
+                return 'full', 'commit message contains {}'.format(token)
+    if str(env.get('ORBVERSE_BUILD_CACHE', '')).strip().lower() in ('off', 'false', '0'):
+        return 'full', 'ORBVERSE_BUILD_CACHE is off'
+    return 'try-cache', 'no full-build request'
+
+
+# --------------------------------------------------------------------------
+# Full build side (called from build.py)
+
+
+def snapshot_pristine(tree, cache_dir, root=ROOT):
+    """Before apply_orbverse.py: save the pre-ORBVERSE state of every file it
+    will touch. Returns {rel: 'present' | 'absent'}."""
+    tree, cache_dir = Path(tree), Path(cache_dir)
+    pristine_dir = cache_dir / PRISTINE
+    states = {}
+    for rel in lib.orbverse_touched_files(root):
+        src = tree / rel
+        if src.is_file():
+            dst = pristine_dir / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(src, dst)
+            states[rel] = 'present'
+        elif src.exists():
+            raise CacheError('touched path is not a regular file: ' + rel)
+        else:
+            states[rel] = 'absent'
+    return states
+
+
+def _file_hash_or_none(path):
+    return sha256_file(path) if path.is_file() else None
+
+
+def write_manifest(tree, cache_dir, states, components, root=ROOT, generation=0,
+                   base=None):
+    """After domain substitution: record the end state of every tracked file."""
+    tree, cache_dir = Path(tree), Path(cache_dir)
+    manifest = {
+        'schema': SCHEMA,
+        'key': cache_key(components),
+        'components': components,
+        'orbverse_commit': os.environ.get('GITHUB_SHA', 'unknown'),
+        'orbverse_version': (Path(root) / 'orbverse_version.txt').read_text().strip(),
+        'generation': generation,
+        'base_full_build': base or os.environ.get('GITHUB_SHA', 'unknown'),
+        'created': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+        'domain_substitution_list': DOMAIN_LIST,
+        'files': {rel: {'pristine': st, 'final': _file_hash_or_none(tree / rel)}
+                  for rel, st in sorted(states.items())},
+    }
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    tmp = cache_dir / (MANIFEST + '.tmp')
+    tmp.write_text(json.dumps(manifest, indent=1, sort_keys=True))
+    tmp.replace(cache_dir / MANIFEST)
+    return manifest
+
+
+def load_manifest(cache_dir):
+    path = Path(cache_dir) / MANIFEST
+    if not path.is_file():
+        raise CacheError('no manifest at {}'.format(path))
+    manifest = json.loads(path.read_text())
+    if manifest.get('schema') != SCHEMA:
+        raise CacheError('manifest schema {} != {}'.format(manifest.get('schema'), SCHEMA))
+    return manifest
+
+
+def check_compatible(manifest, components):
+    """Raise CacheError unless the manifest was made with exactly these inputs."""
+    if manifest.get('key') != cache_key(components):
+        raise CacheError('cache key differs in: {}'.format(
+            ', '.join(diff_components(manifest.get('components', {}), components)) or 'key'))
+    if manifest.get('key') != cache_key(manifest.get('components', {})):
+        raise CacheError('manifest key does not match its own components')
+
+
+# --------------------------------------------------------------------------
+# Incremental side
+
+
+def read_domsub_originals(cache_tar, wanted):
+    """{rel: original bytes} from ungoogled's domain substitution cache for the
+    wanted paths, after checking each substituted crc32 against the index."""
+    wanted = set(wanted)
+    if not wanted:
+        return {}, {}
+    originals, index = {}, {}
+    with tarfile.open(str(cache_tar), 'r:gz') as tar:
+        for member in tar:
+            name = member.name.replace('\\', '/')
+            if name == 'cache_index.list':
+                for line in tar.extractfile(member).read().decode('utf-8').splitlines():
+                    rel, crc = line.rsplit('|', 1)
+                    index[rel] = int(crc, 16)
+            elif name.startswith('orig/') and name[5:] in wanted:
+                originals[name[5:]] = tar.extractfile(member).read()
+    if set(originals) - set(index):
+        raise CacheError('domain substitution cache has files missing from its index')
+    return originals, index
+
+
+def _stat(path):
+    if path.is_file():
+        st = path.stat()
+        return True, sha256_file(path), st.st_mtime_ns
+    if path.exists():
+        raise CacheError('tracked path is not a regular file: {}'.format(path))
+    return False, None, None
+
+
+def _remove(tree, path):
+    path.unlink()
+    parent = path.parent
+    while parent != tree:
+        try:
+            parent.rmdir()  # only if empty
+        except OSError:
+            break
+        parent = parent.parent
+
+
+def default_apply(tree, root, patch_bin):
+    """Re-apply ORBVERSE exactly like the full build (scripts/apply_orbverse.py)."""
+    sys.path.insert(0, str(ROOT / 'scripts'))
+    import apply_orbverse  # pylint: disable=import-outside-toplevel
+    sys.path.pop(0)
+    apply_orbverse.apply_all(Path(tree), patch_bin=patch_bin, root=Path(root))
+
+
+def default_substitute(root, tree, rels):
+    """Domain substitution of rels, with the same code and lists as build.py."""
+    sys.path.insert(0, str(ROOT / 'ungoogled-chromium' / 'utils'))
+    import domain_substitution  # pylint: disable=import-outside-toplevel
+    sys.path.pop(0)
+    listed = set(filter(len, (Path(root) / DOMAIN_LIST).read_text().splitlines()))
+    regex_pairs = domain_substitution.DomainRegexList(Path(root) / DOMAIN_REGEX).regex_pairs
+    count = 0
+    for rel in rels:
+        path = Path(tree) / rel
+        if rel not in listed or not path.exists() or path.is_symlink():
+            continue
+        crc, _orig = domain_substitution._substitute_path(path, regex_pairs)  # pylint: disable=protected-access
+        if crc is not None:
+            count += 1
+    return count
+
+
+def restore(tree, cache_dir, components, root=ROOT, patch_bin=None, apply_fn=None,
+            substitute_fn=None, log=print, now_ns=None):
+    """Turn a restored cached tree into the tree a full build of the current
+    commit would produce (for ORBVERSE-touched files), keeping the mtime of
+    every file whose content did not change. Returns stats; raises CacheError
+    (or anything else) when the cache must not be used."""
+    tree, cache_dir, root = Path(tree), Path(cache_dir), Path(root)
+    apply_fn = apply_fn or default_apply
+    substitute_fn = substitute_fn or default_substitute
+    manifest = load_manifest(cache_dir)
+    check_compatible(manifest, components)
+    if manifest.get('domain_substitution_list') != DOMAIN_LIST:
+        raise CacheError('cache used another domain substitution list')
+    if not (tree / 'BUILD.gn').is_file() or not (tree / 'out' / 'Default' / 'args.gn').is_file():
+        raise CacheError('restored tree is incomplete (BUILD.gn or out/Default/args.gn missing)')
+    old = manifest['files']
+    new_touched = lib.orbverse_touched_files(root)
+    union = sorted(set(old) | set(new_touched))
+    pristine_dir = cache_dir / PRISTINE
+
+    # 1+2. Verify the recorded end state and snapshot everything we may change.
+    before = {}
+    for rel in union:
+        before[rel] = _stat(tree / rel)
+        if rel in old and before[rel][1] != old[rel]['final']:
+            raise CacheError('cached tree does not match its manifest: ' + rel)
+        if rel in old and old[rel]['pristine'] == 'present' and \
+                not (pristine_dir / rel).is_file():
+            raise CacheError('pristine copy missing: ' + rel)
+
+    # 3. Pristine state of files ORBVERSE touches for the first time. Their
+    # current content is upstream content after domain substitution.
+    fresh = [rel for rel in new_touched if rel not in old]
+    present = [rel for rel in fresh if before[rel][0]]
+    domsub = cache_dir / DOMSUB_CACHE
+    if present and not domsub.is_file():
+        raise CacheError('domain substitution cache missing')
+    originals, index = read_domsub_originals(domsub, present) if present else ({}, {})
+    states = {rel: v['pristine'] for rel, v in old.items()}
+    for rel in fresh:
+        if not before[rel][0]:
+            states[rel] = 'absent'
+            continue
+        current = (tree / rel).read_bytes()
+        if rel in index:
+            if zlib.crc32(current) != index[rel]:
+                raise CacheError('substituted file changed since the full build: ' + rel)
+            if rel not in originals:
+                raise CacheError('original missing from domain substitution cache: ' + rel)
+            content = originals[rel]
+        else:
+            content = current  # domain substitution did not change it
+        dst = pristine_dir / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.write_bytes(content)
+        states[rel] = 'present'
+
+    # 4. Reset to pristine.
+    for rel in union:
+        path = tree / rel
+        if states[rel] == 'present':
+            path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(pristine_dir / rel, path)
+        elif path.exists():
+            _remove(tree, path)
+    marker = tree / '.orbverse_applied'
+    if marker.exists():
+        marker.unlink()
+
+    # 5. Re-apply the current ORBVERSE changes (same code as the full build).
+    apply_fn(tree, root, patch_bin)
+    # 6. Domain substitution, as in the full build, for exactly these files.
+    substituted = substitute_fn(root, tree, union)
+
+    # 7. mtimes: unchanged content keeps its old mtime, changed content is
+    # strictly newer than anything in the cached tree.
+    now_ns = now_ns if now_ns is not None else time.time_ns()
+    changed, added, removed, unchanged = [], [], [], 0
+    for rel in union:
+        path = tree / rel
+        was, old_hash, old_mtime = before[rel]
+        is_now = path.is_file()
+        if was and is_now and sha256_file(path) == old_hash:
+            os.utime(path, ns=(old_mtime, old_mtime))
+            unchanged += 1
+        elif is_now:
+            stamp = max(now_ns, (old_mtime or 0) + 2 * 10**9)
+            os.utime(path, ns=(stamp, stamp))
+            (changed if was else added).append(rel)
+        elif was:
+            removed.append(rel)
+    new_manifest = write_manifest(
+        tree, cache_dir, {rel: states[rel] for rel in union}, components, root=root,
+        generation=int(manifest.get('generation', 0)) + 1,
+        base=manifest.get('base_full_build'))
+    stats = {
+        'tracked': len(union), 'unchanged': unchanged, 'changed': changed,
+        'added': added, 'removed': removed, 'substituted': substituted,
+        'generation': new_manifest['generation'],
+        'cached_commit': manifest.get('orbverse_commit'),
+    }
+    log('[orbverse-cache] restored cache of {} (generation {}): {} tracked files, {} unchanged, '
+        '{} changed, {} added, {} removed'.format(
+            stats['cached_commit'], stats['generation'], stats['tracked'], unchanged,
+            len(changed), len(added), len(removed)))
+    for label, items in (('changed', changed), ('added', added), ('removed', removed)):
+        for rel in items:
+            log('[orbverse-cache]   {}: {}'.format(label, rel))
+    return stats
+
+
+# --------------------------------------------------------------------------
+# CLI
+
+
+def _load_event():
+    path = os.environ.get('GITHUB_EVENT_PATH')
+    if path and Path(path).is_file():
+        try:
+            return json.loads(Path(path).read_text(encoding='utf-8'))
+        except ValueError:
+            return {}
+    return {}
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(dest='cmd', required=True)
+    p_key = sub.add_parser('key')
+    p_key.add_argument('--root', type=Path, default=ROOT)
+    sub.add_parser('decide')
+    for name in ('restore', 'name'):
+        p = sub.add_parser(name)
+        p.add_argument('--root', type=Path, default=ROOT)
+        p.add_argument('--build', type=Path, required=True, help='C:\\orbverse\\build')
+        if name == 'restore':
+            p.add_argument('--patch-bin', type=Path, default=None)
+    args = parser.parse_args(argv)
+
+    if args.cmd == 'decide':
+        mode, reason = decide(os.environ, _load_event())
+        print(json.dumps({'mode': mode, 'reason': reason}))
+        return 0
+    components = key_components(args.root)
+    if args.cmd == 'key':
+        print(json.dumps({'key': cache_key(components), 'name': artifact_name(components),
+                          'components': components}))
+        return 0
+    cache_dir = args.build / CACHE_DIR
+    tree = args.build / 'src'
+    if args.cmd == 'name':
+        try:
+            manifest = load_manifest(cache_dir)
+            check_compatible(manifest, components)
+        except CacheError as exc:
+            print('[orbverse-cache] not caching this tree: {}'.format(exc), file=sys.stderr)
+            return EXIT_NO_CACHE
+        print(artifact_name(components))
+        return 0
+    patch_bin = args.patch_bin or (tree / 'third_party' / 'git' / 'usr' / 'bin' / 'patch.exe')
+    restore(tree, cache_dir, components, root=args.root,
+            patch_bin=patch_bin if patch_bin.exists() else None)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
