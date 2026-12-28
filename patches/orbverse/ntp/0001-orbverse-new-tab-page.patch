@@ -1,0 +1,703 @@
+Orbverse new tab page (design/pictures/NewTab*.png, docs/DESIGN.md
+"Design update 2026-12-28").
+
+Builds the new design on the local page that webui/0002 already makes the
+new tab page (chrome://new-tab-page-third-party): the wordmark 28 px high
+and 40 px above a 56 px "Search Orbverse" bar, suggestions under it,
+shortcuts (up to 10 of people's own or 8 most visited; add, rename,
+remove, drag, undo come from <cr-most-visited>), "Recently closed" and
+"Tab groups" side by side, and "Customise" in the bottom corner (logo,
+search bar, shortcuts on/off, My own | Most visited, recently closed, tab
+groups, background: none, Winter, Dusk, Pines or the person's own
+picture). Narrow windows: four shortcuts a row, lists stacked. Light and
+dark and the window tint follow the colour mixer through
+chrome://theme/colors.css. First use (NewTabFirst.png): only "Add", a
+line and "Bring them from another browser" (Import).
+
+Searches go to the default search engine's own results page (Google by
+default; owner's decision, the Orbverse results page is deferred to v2).
+The page makes no network requests of its own: suggestions are local
+history matches, icons come from the local favicon database
+(chrome://favicon2, no Google server fallback), prefetch/prerender on
+hover/press is off.
+
+  * new_tab_page_third_party.mojom: CreateOrbverseHandler() on the factory
+    (after CreatePageHandler, so the generated TS browserProxyFactory is
+    unchanged) and the OrbverseHandler / OrbversePage interfaces.
+  * new_tab_page_third_party_ui.{h,cc}: Orbverse strings, the real custom
+    link strings (MostVisitedHandler::GetWebUIDataSourceDict()),
+    MostVisitedPrefObserver instead of top sites only, the Orbverse
+    handler (desktop).
+  * BUILD.gn: orbverse_ntp_handler.{h,cc} (src-overlay) on desktop.
+  * resources: the page (HTML, orbverse_ntp.ts, orbverse_ntp.css, the
+    official wordmark files from design/logo and the three drawn
+    backgrounds, all src-overlay).
+  * most_visited.css: tile look for <cr-most-visited orbverse> only.
+  * generated_resources.grd: orbverse_webui_strings.grdp (src-overlay).
+Page switches (logo, search, lists, background, own picture) are kept in
+the page's localStorage; the shortcut switches are the NTP prefs.
+
+--- a/chrome/app/generated_resources.grd
++++ b/chrome/app/generated_resources.grd
+@@ -383,6 +383,10 @@
+       <!-- ORBVERSE: protected video (Widevine) strings (docs/WIDEVINE.md) -->
+       <part file="orbverse_media_strings.grdp" />
+ 
++      <!-- ORBVERSE: new tab pages and Settings rows (src-overlay,
++           docs/M1-IMPLEMENTATION.md "Round 4 (WebUI)") -->
++      <part file="orbverse_webui_strings.grdp" />
++
+       <!-- Strings that are only used when VR devices are supported -->
+       <if expr="enable_vr">
+         <part file="vr_strings.grdp" />
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+@@ -33,6 +33,11 @@
+   // is first initialized.
+   CreatePageHandler(pending_remote<Page> page,
+                     pending_receiver<PageHandler> handler);
++
++  // Orbverse: the new tab page's own data (design/pictures/NewTab*.png).
++  // Desktop only; on Android the receiver is dropped.
++  CreateOrbverseHandler(pending_remote<OrbversePage> page,
++                        pending_receiver<OrbverseHandler> handler);
+ };
+ 
+ // Browser-side handler for requests from WebUI page.
+@@ -46,3 +51,59 @@
+   // Sets the current theme.
+   SetTheme(Theme theme);
+ };
++
++// Orbverse new tab page (design/pictures/NewTab.png, NewTabFirst.png,
++// NewTabCustomise.png). Everything here is local: history, recently closed
++// tabs and saved tab groups of this profile. Nothing is fetched.
++
++// A tab from "Recently closed".
++struct OrbverseClosedTab {
++  // TabRestoreService entry id (SessionID).
++  int32 session_id;
++  string title;
++  string url;
++};
++
++// A saved tab group (bookmarks bar groups).
++struct OrbverseSavedGroup {
++  // Saved group GUID, lowercase.
++  string id;
++  string title;
++  // tab_groups::TabGroupColorId (0 grey, 1 blue, 2 red, 3 yellow, 4 green,
++  // 5 pink, 6 purple, 7 cyan, 8 orange).
++  int32 color;
++  int32 tab_count;
++};
++
++// A suggestion under the search box: a page from this profile's history.
++struct OrbverseSuggestion {
++  string title;
++  string url;
++};
++
++interface OrbverseHandler {
++  // Searches with the default search engine in this tab. The engine's own
++  // results page opens (Google by default).
++  Search(string query);
++  // Pages from history whose title or address match, most recent first.
++  GetSuggestions(string query) => (array<OrbverseSuggestion> suggestions);
++  // Opens an http(s) address from a suggestion in this tab.
++  OpenUrl(string url);
++  // The four most recently closed tabs.
++  GetRecentlyClosed() => (array<OrbverseClosedTab> tabs);
++  RestoreClosedTab(int32 session_id);
++  // Up to four saved tab groups.
++  GetSavedGroups() => (array<OrbverseSavedGroup> groups);
++  OpenSavedGroup(string id);
++  // Shortcuts on/off and "My own" (custom links) or "Most visited".
++  GetShortcutSettings() => (bool visible, bool custom_links);
++  SetShortcutsVisible(bool visible);
++  SetCustomLinksEnabled(bool enabled);
++  // First use: "Bring them from another browser" opens Import.
++  OpenImport();
++};
++
++interface OrbversePage {
++  // Recently closed tabs or saved groups changed.
++  ListsChanged();
++};
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn
+@@ -71,5 +71,31 @@
+       "//chrome/browser/ui/webui/ntp:ntp_resource_cache",
+       "//chrome/browser/ui/webui/util",
+     ]
++
++    # Orbverse new tab page data (design/pictures/NewTab*.png): search with
++    # the default engine, local suggestions, recently closed tabs and saved
++    # tab groups.
++    sources += [
++      "orbverse_ntp_handler.cc",
++      "orbverse_ntp_handler.h",
++    ]
++    deps += [
++      "//chrome/app:generated_resources",
++      "//chrome/browser/history",
++      "//chrome/browser/new_tab_page",
++      "//chrome/browser/search_engines",
++      "//chrome/browser/sessions",
++      "//chrome/browser/tab_group_sync:factories",
++      "//chrome/browser/ui:browser_live_tab_context",
++      "//chrome/browser/ui/tabs/saved_tab_groups",
++      "//chrome/browser/ui/webui:webui_util",
++      "//components/history/core/browser",
++      "//components/keyed_service/core",
++      "//components/saved_tab_groups/public",
++      "//components/search_engines",
++      "//components/sessions",
++      "//components/tabs:public",
++      "//url",
++    ]
+   }
+ }
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_ui.h
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_ui.h
+@@ -26,7 +26,9 @@
+ 
+ class GURL;
+ class MostVisitedHandler;
++class MostVisitedPrefObserver;
+ class NewTabPageThirdPartyHandler;
++class OrbverseNtpHandler;
+ class Profile;
+ class NewTabPageThirdPartyUI;
+ 
+@@ -75,6 +77,12 @@
+       mojo::PendingRemote<new_tab_page_third_party::mojom::Page> pending_page,
+       mojo::PendingReceiver<new_tab_page_third_party::mojom::PageHandler>
+           pending_page_handler) override;
++  // Orbverse (design/pictures/NewTab*.png).
++  void CreateOrbverseHandler(
++      mojo::PendingRemote<new_tab_page_third_party::mojom::OrbversePage>
++          pending_page,
++      mojo::PendingReceiver<new_tab_page_third_party::mojom::OrbverseHandler>
++          pending_handler) override;
+ 
+   // most_visited::mojom::MostVisitedPageHandlerFactory:
+   void CreatePageHandler(
+@@ -86,6 +94,10 @@
+   mojo::Receiver<new_tab_page_third_party::mojom::PageHandlerFactory>
+       page_factory_receiver_;
+   std::unique_ptr<MostVisitedHandler> most_visited_page_handler_;
++  // Orbverse: "Shortcuts" on/off and "My own" / "Most visited" follow the
++  // NTP prefs, as on the first-party NTP.
++  std::unique_ptr<MostVisitedPrefObserver> most_visited_pref_observer_;
++  std::unique_ptr<OrbverseNtpHandler> orbverse_handler_;
+   mojo::Receiver<most_visited::mojom::MostVisitedPageHandlerFactory>
+       most_visited_page_factory_receiver_;
+   raw_ptr<Profile> profile_;
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_ui.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_ui.cc
+@@ -15,6 +15,7 @@
+ #include "chrome/browser/ui/color/chrome_color_id.h"
+ #include "chrome/browser/ui/search/ntp_user_data_logger.h"
+ #include "chrome/browser/ui/webui/cr_components/most_visited/most_visited_handler.h"
++#include "chrome/browser/ui/webui/cr_components/most_visited/most_visited_pref_observer.h"
+ #include "chrome/browser/ui/webui/favicon_source.h"
+ #include "chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h"
+ #include "chrome/browser/ui/webui/page_not_available_for_guest/page_not_available_for_guest_ui.h"
+@@ -40,6 +41,7 @@
+ #include "url/url_util.h"
+ 
+ #if !BUILDFLAG(IS_ANDROID)
++#include "chrome/browser/ui/webui/new_tab_page_third_party/orbverse_ntp_handler.h"
+ #include "chrome/browser/ui/webui/ntp/ntp_resource_cache.h"
+ #include "chrome/browser/ui/webui/util/webui_util_desktop.h"
+ #endif
+@@ -90,6 +92,38 @@
+ 
+   source->AddLocalizedStrings(kStrings);
+ 
++  // Orbverse new tab page (design/pictures/NewTab*.png): words for the logo,
++  // search box, lists and the Customise panel. British spelling.
++  static constexpr webui::LocalizedString kOrbverseStrings[] = {
++      {"orbverseLogo", IDS_ORBVERSE_NTP_LOGO_ALT},
++      {"orbverseSearchHint", IDS_ORBVERSE_NTP_SEARCH_HINT},
++      {"orbverseSearchRow", IDS_ORBVERSE_NTP_SEARCH_ROW},
++      {"orbverseRecentlyClosed", IDS_ORBVERSE_NTP_RECENTLY_CLOSED},
++      {"orbverseTabGroups", IDS_ORBVERSE_NTP_TAB_GROUPS},
++      {"orbverseOneTab", IDS_ORBVERSE_NTP_ONE_TAB},
++      {"orbverseTabs", IDS_ORBVERSE_NTP_TABS},
++      {"orbverseGroup", IDS_ORBVERSE_NTP_GROUP},
++      {"orbverseCustomise", IDS_ORBVERSE_NTP_CUSTOMISE},
++      {"orbverseCustomiseTitle", IDS_ORBVERSE_NTP_CUSTOMISE_TITLE},
++      {"orbverseShowLogo", IDS_ORBVERSE_NTP_SHOW_LOGO},
++      {"orbverseShowSearch", IDS_ORBVERSE_NTP_SHOW_SEARCH},
++      {"orbverseShowShortcuts", IDS_ORBVERSE_NTP_SHOW_SHORTCUTS},
++      {"orbverseShortcutKind", IDS_ORBVERSE_NTP_SHORTCUT_KIND},
++      {"orbverseMyOwn", IDS_ORBVERSE_NTP_MY_OWN},
++      {"orbverseMostVisited", IDS_ORBVERSE_NTP_MOST_VISITED},
++      {"orbverseShowClosed", IDS_ORBVERSE_NTP_SHOW_CLOSED},
++      {"orbverseShowGroups", IDS_ORBVERSE_NTP_SHOW_GROUPS},
++      {"orbverseBackground", IDS_ORBVERSE_NTP_BACKGROUND},
++      {"orbverseBackgroundNone", IDS_ORBVERSE_NTP_BACKGROUND_NONE},
++      {"orbverseBackgroundWinter", IDS_ORBVERSE_NTP_BACKGROUND_WINTER},
++      {"orbverseBackgroundDusk", IDS_ORBVERSE_NTP_BACKGROUND_DUSK},
++      {"orbverseBackgroundPines", IDS_ORBVERSE_NTP_BACKGROUND_PINES},
++      {"orbverseBackgroundOwn", IDS_ORBVERSE_NTP_BACKGROUND_OWN},
++      {"orbverseFirstRunText", IDS_ORBVERSE_NTP_FIRST_RUN_TEXT},
++      {"orbverseFirstRunImport", IDS_ORBVERSE_NTP_FIRST_RUN_IMPORT},
++  };
++  source->AddLocalizedStrings(kOrbverseStrings);
++
+ #if BUILDFLAG(IS_ANDROID)
+   // TODO(crbug.com/572046023): Add support for custom background images.
+   // The ThemeProvider lookup methods are not available for Android, as they
+@@ -161,22 +195,14 @@
+                      base::FeatureList::IsEnabled(
+                          ntp_features::kNtpMostVisitedHighDpiFavicons));
+ 
+-  // Needed by <cr-most-visited> but not used in
+-  // chrome://new-tab-page-third-party/.
+-  source->AddString("addLinkTitle", "");
+-  source->AddString("editLinkTitle", "");
+-  source->AddString("invalidUrl", "");
+-  source->AddString("linkAddedMsg", "");
+-  source->AddString("linkCancel", "");
+-  source->AddString("linkCantCreate", "");
+-  source->AddString("linkCantEdit", "");
+-  source->AddString("linkDone", "");
+-  source->AddString("linkEditedMsg", "");
+-  source->AddString("shortcutMoreActions", "");
+-  source->AddString("nameField", "");
+-  source->AddString("restoreDefaultLinks", "");
+-  source->AddString("shortcutAlreadyExists", "");
+-  source->AddString("urlField", "");
++  // Orbverse: people's own shortcuts (add, rename, remove, drag, undo) are
++  // on, so <cr-most-visited> gets the real words of the first-party NTP.
++  source->AddLocalizedStrings(MostVisitedHandler::GetWebUIDataSourceDict());
++  // Orbverse: the page makes no network requests of its own, so nothing is
++  // prefetched or prerendered when the pointer rests on or presses a
++  // shortcut; the site loads when it is opened.
++  source->AddBoolean("prefetchTriggerEnabled", false);
++  source->AddBoolean("prerenderOnPressEnabled", false);
+ 
+   webui::SetupWebUIDataSource(
+       source, kNewTabPageThirdPartyResources,
+@@ -239,12 +265,27 @@
+         pending_page_handler) {
+   CHECK(pending_page.is_valid(), base::NotFatalUntil::M162);
+ 
++  most_visited_pref_observer_.reset();
+   most_visited_page_handler_ = std::make_unique<MostVisitedHandler>(
+       std::move(pending_page_handler), std::move(pending_page), profile_,
+       web_contents_,
+       std::make_unique<NTPUserDataLogger>(
+           profile_, GURL(chrome::kChromeUINewTabPageThirdPartyURL)));
+-  most_visited_page_handler_->EnableTileTypes(
+-      ntp_tiles::MostVisitedSites::EnableTileTypesOptions().with_top_sites(
+-          true));
++  // Orbverse: up to 10 of people's own shortcuts or up to 8 most visited
++  // sites (design/pictures/NewTab.png), switched in Customise through the NTP
++  // prefs. The observer enables the tile types and shows or hides them.
++  most_visited_pref_observer_ = std::make_unique<MostVisitedPrefObserver>(
++      profile_, most_visited_page_handler_.get());
++}
++
++void NewTabPageThirdPartyUI::CreateOrbverseHandler(
++    mojo::PendingRemote<new_tab_page_third_party::mojom::OrbversePage>
++        pending_page,
++    mojo::PendingReceiver<new_tab_page_third_party::mojom::OrbverseHandler>
++        pending_handler) {
++#if !BUILDFLAG(IS_ANDROID)
++  orbverse_handler_ = std::make_unique<OrbverseNtpHandler>(
++      std::move(pending_handler), std::move(pending_page), profile_,
++      web_contents_);
++#endif
+ }
+--- a/chrome/browser/resources/new_tab_page_third_party/BUILD.gn
++++ b/chrome/browser/resources/new_tab_page_third_party/BUILD.gn
+@@ -9,14 +9,28 @@
+ 
+ build_webui("build") {
+   grd_prefix = "new_tab_page_third_party"
+-  static_files = [ "new_tab_page_third_party.html" ]
+-  ts_files = [ "new_tab_page_third_party.ts" ]
++  static_files = [
++    "new_tab_page_third_party.html",
++
++    # Orbverse new tab page (design/pictures/NewTab*.png).
++    "images/background_dusk.svg",
++    "images/background_pines.svg",
++    "images/background_winter.svg",
++    "images/orbverse_wordmark_dark.svg",
++    "images/orbverse_wordmark_light.svg",
++    "orbverse_ntp.css",
++  ]
++  ts_files = [
++    "new_tab_page_third_party.ts",
++    "orbverse_ntp.ts",
++  ]
+ 
+   mojo_files_deps = [ "//chrome/browser/ui/webui/new_tab_page_third_party:mojo_bindings_ts__generator" ]
+   mojo_files = [ "$root_gen_dir/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom-webui.ts" ]
+ 
+   ts_deps = [
+     "//ui/webui/resources/cr_components/most_visited:build_ts",
++    "//ui/webui/resources/cr_elements:build_ts",
+     "//ui/webui/resources/js:build_ts",
+     "//ui/webui/resources/mojo:build_ts",
+   ]
+--- a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
++++ b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
+@@ -4,55 +4,142 @@
+   <head>
+     <meta charset="utf-8">
+     <title>$i18n{title}</title>
++    <!-- Orbverse new tab page (design/pictures/NewTab.png, NewTabFirst.png,
++         NewTabCustomise.png, NewTabLight.png, NewTabNarrow.png,
++         NewTabPicture.png, NewTabWinter.png, NewTabPines.png,
++         NewTabOwn.png). Colours come from the Orbverse colour mixer through
++         chrome://theme/colors.css, so dark, light and the window tint
++         follow. The page makes no network requests: favicons come from the
++         local favicon database (chrome://favicon2). -->
++    <link id="colorsCss" rel="stylesheet"
++        href="chrome://theme/colors.css?sets=ui,chrome">
+     <style>
+       html {
+-        --ntp-focus-shadow-color: rgba(var(--google-blue-600-rgb), .4);
+-        --ntp-theme-text-color: var(--google-grey-800);
+-        background-attachment: fixed;
+         background-color: $i18n{colorBackground};
+-        background-position: $i18n{backgroundPosition};
+-        background-repeat: $i18n{backgroundTiling};
+-        height: 100%;
+-        overflow: auto;
+-      }
+-
+-      @media (prefers-color-scheme: dark) {
+-        html {
+-          --ntp-focus-shadow-color: rgba(var(--google-blue-300-rgb), .5);
+-          --ntp-theme-text-color: white;
+-        }
+-      }
+-
+-      html[has-custom-background] {
+-        background-image: image-set(
+-            url(chrome://theme/IDR_THEME_NTP_BACKGROUND?$i18n{themeId}) 1x,
+-            url(chrome://theme/IDR_THEME_NTP_BACKGROUND@2x?$i18n{themeId}) 2x);
+-      }
+-
+-      body {
+-        align-items: center;
+-        display: flex;
+-        height: 100vh;
+-        justify-content: center;
+-        margin: 0;
+-      }
+-
+-      cr-most-visited {
+-        --most-visited-focus-shadow: 0 0 0 2px var(--ntp-focus-shadow-color);
+-        --most-visited-text-color: var(--ntp-theme-text-color);
+-        --most-visited-text-shadow: none;
+-      }
+-
+-      html[has-custom-background] cr-most-visited {
+-        --most-visited-text-shadow: 0 0 16px rgba(0, 0, 0, .3);
+       }
+     </style>
++    <link rel="stylesheet" href="chrome://resources/css/text_defaults_md.css">
++    <link rel="stylesheet" href="orbverse_ntp.css">
+   </head>
+   <body>
++    <div id="backdrop" aria-hidden="true"></div>
++    <main id="page">
++      <div id="logo">
++        <img id="logoDark" src="images/orbverse_wordmark_dark.svg"
++            alt="$i18n{orbverseLogo}" width="163" height="28">
++        <img id="logoLight" src="images/orbverse_wordmark_light.svg"
++            alt="$i18n{orbverseLogo}" width="163" height="28">
++      </div>
++      <div id="searchBox" role="search">
++        <div id="searchField">
++          <svg class="icon" width="18" height="18" viewBox="0 0 24 24"
++              aria-hidden="true">
++            <circle cx="11" cy="11" r="8"></circle>
++            <path d="m21 21-4.3-4.3"></path>
++          </svg>
++          <input id="searchInput" type="search" autocomplete="off"
++              spellcheck="false" placeholder="$i18n{orbverseSearchHint}"
++              aria-label="$i18n{orbverseSearchHint}" role="combobox"
++              aria-expanded="false" aria-controls="suggestions"
++              aria-autocomplete="list" autofocus>
++        </div>
++        <div id="suggestions" role="listbox" hidden></div>
++      </div>
++      <div id="shortcuts">
++        <cr-most-visited></cr-most-visited>
++      </div>
++      <div id="firstRun" hidden>
++        <p>$i18n{orbverseFirstRunText}</p>
++        <button id="importButton" class="pill">
++          $i18n{orbverseFirstRunImport}
++        </button>
++      </div>
++      <div id="lists" hidden>
++        <section id="closedSection" hidden>
++          <h2>$i18n{orbverseRecentlyClosed}</h2>
++          <div id="closedList" class="rows"></div>
++        </section>
++        <section id="groupsSection" hidden>
++          <h2>$i18n{orbverseTabGroups}</h2>
++          <div id="groupsList" class="rows"></div>
++        </section>
++      </div>
++    </main>
++    <button id="customiseButton" class="pill" aria-haspopup="dialog"
++        aria-expanded="false" aria-controls="customisePanel">
++      <svg class="icon" width="16" height="16" viewBox="0 0 24 24"
++          aria-hidden="true">
++        <path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"></path>
++        <path d="m15 5 4 4"></path>
++      </svg>
++      <span>$i18n{orbverseCustomise}</span>
++    </button>
++    <div id="customisePanel" role="dialog"
++        aria-labelledby="customiseTitle" hidden>
++      <div id="customiseTitle">$i18n{orbverseCustomiseTitle}</div>
++      <div class="row">
++        <span id="logoLabel">$i18n{orbverseShowLogo}</span>
++        <cr-toggle id="logoToggle" aria-labelledby="logoLabel"></cr-toggle>
++      </div>
++      <div class="row">
++        <span id="searchLabel">$i18n{orbverseShowSearch}</span>
++        <cr-toggle id="searchToggle" aria-labelledby="searchLabel">
++        </cr-toggle>
++      </div>
++      <div class="row">
++        <span id="shortcutsLabel">$i18n{orbverseShowShortcuts}</span>
++        <cr-toggle id="shortcutsToggle" aria-labelledby="shortcutsLabel">
++        </cr-toggle>
++      </div>
++      <div class="row" id="kindRow">
++        <span id="kindLabel">$i18n{orbverseShortcutKind}</span>
++        <div class="segments" role="radiogroup" aria-labelledby="kindLabel">
++          <button id="kindOwn" role="radio">$i18n{orbverseMyOwn}</button>
++          <button id="kindVisited" role="radio">
++            $i18n{orbverseMostVisited}
++          </button>
++        </div>
++      </div>
++      <div class="row">
++        <span id="closedLabel">$i18n{orbverseShowClosed}</span>
++        <cr-toggle id="closedToggle" aria-labelledby="closedLabel">
++        </cr-toggle>
++      </div>
++      <div class="row">
++        <span id="groupsLabel">$i18n{orbverseShowGroups}</span>
++        <cr-toggle id="groupsToggle" aria-labelledby="groupsLabel">
++        </cr-toggle>
++      </div>
++      <div class="row heading">$i18n{orbverseBackground}</div>
++      <div id="backgrounds" role="radiogroup"
++          aria-label="$i18n{orbverseBackground}">
++        <button class="swatch" data-background="none" role="radio"
++            title="$i18n{orbverseBackgroundNone}"
++            aria-label="$i18n{orbverseBackgroundNone}"></button>
++        <button class="swatch" data-background="winter" role="radio"
++            title="$i18n{orbverseBackgroundWinter}"
++            aria-label="$i18n{orbverseBackgroundWinter}"></button>
++        <button class="swatch" data-background="dusk" role="radio"
++            title="$i18n{orbverseBackgroundDusk}"
++            aria-label="$i18n{orbverseBackgroundDusk}"></button>
++        <button class="swatch" data-background="pines" role="radio"
++            title="$i18n{orbverseBackgroundPines}"
++            aria-label="$i18n{orbverseBackgroundPines}"></button>
++        <label class="swatch" id="ownSwatch" data-background="own"
++            title="$i18n{orbverseBackgroundOwn}">
++          <svg class="icon" width="16" height="16" viewBox="0 0 24 24"
++              aria-hidden="true">
++            <path d="M10.3 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10l-3.1-3.1a2 2 0 0 0-2.814.014L6 21"></path>
++            <path d="m14 19.5 3-3 3 3"></path>
++            <path d="M17 22v-5.5"></path>
++            <circle cx="9" cy="9" r="2"></circle>
++          </svg>
++          <input id="ownPicture" type="file" accept="image/*"
++              aria-label="$i18n{orbverseBackgroundOwn}">
++        </label>
++      </div>
++    </div>
+     <script type="module" src="strings.m.js"></script>
+-    <!-- Orbverse: the new tab page is empty (design/pictures/NewTab.png,
+-         pictures-new/NewTabLight.png): no shortcut tiles. -->
+     <script type="module" src="new_tab_page_third_party.js"></script>
+-    <link rel="stylesheet" href="chrome://resources/css/text_defaults_md.css">
+   </body>
+ </html>
+--- a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.ts
+@@ -6,28 +6,43 @@
+ 
+ import {skColorToRgba} from 'chrome://resources/js/color_utils.js';
+ 
+-import {browserProxyFactory} from './new_tab_page_third_party.mojom-webui.js';
++import {OrbverseHandlerRemote, OrbversePageCallbackRouter, PageCallbackRouter, PageHandlerFactory, PageHandlerRemote} from './new_tab_page_third_party.mojom-webui.js';
++import {OrbverseNtp} from './orbverse_ntp.js';
+ 
+-
+-const {callbackRouter, handler} = browserProxyFactory.getInstance();
++// Orbverse: one factory pipe for both handlers, so neither request can be
++// dropped when the browser rebinds the factory.
++const factory = PageHandlerFactory.getRemote();
++const callbackRouter = new PageCallbackRouter();
++const handler = new PageHandlerRemote();
++factory.createPageHandler(
++    callbackRouter.$.bindNewPipeAndPassRemote(),
++    handler.$.bindNewPipeAndPassReceiver());
++const orbverseRouter = new OrbversePageCallbackRouter();
++const orbverseHandler = new OrbverseHandlerRemote();
++factory.createOrbverseHandler(
++    orbverseRouter.$.bindNewPipeAndPassRemote(),
++    orbverseHandler.$.bindNewPipeAndPassReceiver());
+ 
+ callbackRouter.setTheme.addListener(theme => {
+   const html = document.documentElement;
+   html.toggleAttribute('has-custom-background', theme.hasCustomBackground);
+-  const style = html.style;
+-  style.backgroundColor = theme.colorBackground;
+-  const backgroundImage = `image-set(
+-      url(chrome://theme/IDR_THEME_NTP_BACKGROUND?${theme.id}) 1x,
+-      url(chrome://theme/IDR_THEME_NTP_BACKGROUND@2x?${theme.id}) 2x)`;
+-  style.backgroundImage = theme.hasCustomBackground ? backgroundImage : 'unset';
+-  style.backgroundRepeat = theme.backgroundTiling;
+-  style.backgroundPosition = theme.backgroundPosition;
+-  style.setProperty('--ntp-theme-text-color', skColorToRgba(theme.textColor));
++  // Orbverse: the page draws its own background (base, or a picture from
++  // Customise); theme images from extensions are not used.
++  html.toggleAttribute('dark', theme.isDark);
++  html.style.backgroundColor = theme.colorBackground;
++  html.style.setProperty(
++      '--ntp-theme-text-color', skColorToRgba(theme.textColor));
++  // Reload the Orbverse colours (dark, light, window tint).
++  const colors = document.querySelector<HTMLLinkElement>('#colorsCss');
++  if (colors) {
++    colors.href = `chrome://theme/colors.css?sets=ui,chrome&t=${Date.now()}`;
++  }
+ 
+-  // Orbverse: the page has no shortcut tiles (see the HTML).
+   const mostVisitedElement = document.querySelector('cr-most-visited');
+   if (mostVisitedElement) {
+     mostVisitedElement.theme = theme.mostVisited;
+   }
+ });
+ handler.updateTheme();
++
++new OrbverseNtp(orbverseHandler, orbverseRouter);
+--- a/ui/webui/resources/cr_components/most_visited/most_visited.css
++++ b/ui/webui/resources/cr_components/most_visited/most_visited.css
+@@ -465,3 +465,107 @@
+   --cr-dialog-width: min(380px, calc(100vw - 32px));
+ }
+ </if>
++
++/* Orbverse new tab page (design/pictures/NewTab.png, NewTabLight.png):
++ * only for <cr-most-visited orbverse> on chrome://new-tab-page-third-party.
++ * Shortcuts are 60 px tiles with 22 px corners, a site's icon on a soft tint
++ * (the nine tab group hues in turn), the name under it, no circle and no
++ * grey hover square. Colours come from the page (--orbverse-*). */
++/* stylelint-disable no-duplicate-selectors -- Orbverse block restates
++ * upstream selectors on purpose, kept apart from them. */
++:host([orbverse]) {
++  --icon-button-color: var(--orbverse-dim, rgb(160, 160, 160));
++  --icon-button-color-active: var(--orbverse-ink, rgb(242, 242, 242));
++  --tile-hover-color: transparent;
++}
++
++:host([orbverse]) .tile,
++:host([orbverse]) #addShortcut {
++  border-radius: 22px;
++}
++
++:host([orbverse]) .tile a {
++  border-radius: 22px;
++}
++
++:host([orbverse]) .tile-icon,
++:host([orbverse]) .tile-icon-container {
++  background-color: var(--orbverse-tile, rgba(127, 176, 255, .16));
++  border-radius: 22px;
++  transition: background-color 120ms ease-out;
++}
++
++:host([orbverse]) .tile:nth-child(9n+1) .tile-icon {
++  --orbverse-tile: var(--orbverse-tile-blue);
++}
++
++:host([orbverse]) .tile:nth-child(9n+2) .tile-icon {
++  --orbverse-tile: var(--orbverse-tile-orange);
++}
++
++:host([orbverse]) .tile:nth-child(9n+3) .tile-icon {
++  --orbverse-tile: var(--orbverse-tile-cyan);
++}
++
++:host([orbverse]) .tile:nth-child(9n+4) .tile-icon {
++  --orbverse-tile: var(--orbverse-tile-pink);
++}
++
++:host([orbverse]) .tile:nth-child(9n+5) .tile-icon {
++  --orbverse-tile: var(--orbverse-tile-green);
++}
++
++:host([orbverse]) .tile:nth-child(9n+6) .tile-icon {
++  --orbverse-tile: var(--orbverse-tile-purple);
++}
++
++:host([orbverse]) .tile:nth-child(9n+7) .tile-icon {
++  --orbverse-tile: var(--orbverse-tile-yellow);
++}
++
++:host([orbverse]) .tile:nth-child(9n+8) .tile-icon {
++  --orbverse-tile: var(--orbverse-tile-red);
++}
++
++:host([orbverse]) .tile:nth-child(9n) .tile-icon {
++  --orbverse-tile: var(--orbverse-tile-grey);
++}
++
++:host([orbverse]) #addShortcut .tile-icon-container {
++  background-color: var(--orbverse-fill, rgb(39, 39, 39));
++}
++
++:host([orbverse]) .tile:hover .tile-icon,
++:host([orbverse]) #addShortcut:hover .tile-icon-container {
++  filter: brightness(1.15);
++}
++
++:host([orbverse]) #addShortcutIcon {
++  background-color: var(--orbverse-dim, rgb(160, 160, 160));
++  height: 16px;
++  width: 16px;
++}
++
++:host([orbverse]) .tile-title {
++  color: var(--orbverse-ink, rgb(242, 242, 242));
++  font-size: 13px;
++  height: 20px;
++  line-height: 20px;
++  margin-top: 8px;
++  padding: 0 4px;
++}
++
++:host([orbverse]) #addShortcut .tile-title {
++  color: var(--orbverse-dim, rgb(160, 160, 160));
++}
++
++:host([orbverse]) .tile-title span {
++  text-shadow: none;
++}
++
++:host([orbverse]) #container {
++  margin-bottom: 0;
++  opacity: 1;
++  transition: none;
++}
++/* stylelint-enable no-duplicate-selectors */

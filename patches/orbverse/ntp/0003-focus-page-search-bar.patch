@@ -1,0 +1,36 @@
+Orbverse: a new tab starts with the cursor in the page's search bar.
+
+design/pictures/NewTab.png and the guide ("The new tab page"): "The
+cursor starts here in a new tab, and moves to the address bar when that
+is clicked." Chromium focuses the address bar for new tab pages;
+BrowserWebContentsDelegate::ShouldFocusLocationBarByDefault() now returns
+false for the Orbverse new tab page (chrome://new-tab-page-third-party,
+ntp/0001), so the page gets focus and its autofocus search bar takes the
+cursor. The address bar keeps its "Search or enter address" hint. The
+private window page keeps Chromium's behaviour (address bar focused).
+
+--- a/chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.cc
++++ b/chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.cc
+@@ -60,6 +60,7 @@
+ #include "chrome/browser/web_applications/web_app_registrar.h"
+ #include "chrome/browser/web_applications/web_app_tab_helper.h"
+ #include "chrome/browser/web_applications/web_app_utils.h"
++#include "chrome/common/webui_url_constants.h"
+ #include "components/blocked_content/popup_blocker.h"
+ #include "components/blocked_content/popup_tracker.h"
+ #include "components/content_settings/core/browser/host_content_settings_map.h"
+@@ -970,6 +971,14 @@
+       return false;
+     }
+ 
++    // Orbverse: the new tab page has its own search bar, and the cursor
++    // starts there; a click on the address bar moves it up
++    // (design/pictures/NewTab.png, docs/DESIGN.md "The new tab page").
++    if (url.SchemeIs(content::kChromeUIScheme) &&
++        url.GetHost() == chrome::kChromeUINewTabPageThirdPartyHost) {
++      return false;
++    }
++
+     if (search::IsNewTabOrigin(url) || search::IsNewTabOrigin(virtual_url)) {
+       return true;
+     }

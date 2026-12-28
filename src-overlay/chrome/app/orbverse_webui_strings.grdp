@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+     Use of this source code is governed by a BSD-style license that can be
+     found in the LICENSE file. -->
+<!-- Orbverse WebUI strings (included from generated_resources.grd): the new
+     tab page (design/pictures/NewTab*.png), the private window's new tab page
+     (PrivateNewTab.png) and Settings rows (Settings.png, SettingsColour.png).
+     British spelling, short plain sentences (docs/DESIGN.md 1.2). -->
+<grit-part>
+  <!-- New tab page (design/pictures/NewTab.png) -->
+  <message name="IDS_ORBVERSE_NTP_LOGO_ALT" desc="Alternative text of the Orbverse wordmark at the top of the new tab page.">
+    Orbverse
+  </message>
+  <message name="IDS_ORBVERSE_NTP_SEARCH_HINT" desc="Placeholder of the search box on the new tab page. It names no search engine on purpose; the search goes to the default search engine.">
+    Search Orbverse
+  </message>
+  <message name="IDS_ORBVERSE_NTP_SEARCH_ROW" desc="Label at the end of the first suggestion under the new tab page search box, which searches the web for what was typed.">
+    Search
+  </message>
+  <message name="IDS_ORBVERSE_NTP_RECENTLY_CLOSED" desc="Heading of the list of recently closed tabs on the new tab page.">
+    Recently closed
+  </message>
+  <message name="IDS_ORBVERSE_NTP_TAB_GROUPS" desc="Heading of the list of saved tab groups on the new tab page.">
+    Tab groups
+  </message>
+  <message name="IDS_ORBVERSE_NTP_ONE_TAB" desc="Number of tabs in a saved tab group, when there is exactly one.">
+    1 tab
+  </message>
+  <message name="IDS_ORBVERSE_NTP_TABS" desc="Number of tabs in a saved tab group, two or more.">
+    <ph name="COUNT">$1<ex>3</ex></ph> tabs
+  </message>
+  <message name="IDS_ORBVERSE_NTP_GROUP" desc="Name shown for a saved tab group that has no name.">
+    Group
+  </message>
+  <message name="IDS_ORBVERSE_NTP_CUSTOMISE" desc="Button in the bottom corner of the new tab page that opens its settings.">
+    Customise
+  </message>
+  <message name="IDS_ORBVERSE_NTP_CUSTOMISE_TITLE" desc="Title of the panel that customises the new tab page.">
+    New tab page
+  </message>
+  <message name="IDS_ORBVERSE_NTP_SHOW_LOGO" desc="Switch in the new tab page panel that shows or hides the Orbverse logo.">
+    Logo
+  </message>
+  <message name="IDS_ORBVERSE_NTP_SHOW_SEARCH" desc="Switch in the new tab page panel that shows or hides the search bar.">
+    Search bar
+  </message>
+  <message name="IDS_ORBVERSE_NTP_SHOW_SHORTCUTS" desc="Switch in the new tab page panel that shows or hides the shortcuts to sites.">
+    Shortcuts
+  </message>
+  <message name="IDS_ORBVERSE_NTP_SHORTCUT_KIND" desc="Label of the choice between the person's own shortcuts and the most visited sites.">
+    Show
+  </message>
+  <message name="IDS_ORBVERSE_NTP_MY_OWN" desc="Choice: show the shortcuts the person added.">
+    My own
+  </message>
+  <message name="IDS_ORBVERSE_NTP_MOST_VISITED" desc="Choice: show the most visited sites as shortcuts.">
+    Most visited
+  </message>
+  <message name="IDS_ORBVERSE_NTP_SHOW_CLOSED" desc="Switch in the new tab page panel that shows or hides recently closed tabs.">
+    Recently closed
+  </message>
+  <message name="IDS_ORBVERSE_NTP_SHOW_GROUPS" desc="Switch in the new tab page panel that shows or hides saved tab groups.">
+    Tab groups
+  </message>
+  <message name="IDS_ORBVERSE_NTP_BACKGROUND" desc="Heading of the background pictures in the new tab page panel.">
+    Background
+  </message>
+  <message name="IDS_ORBVERSE_NTP_BACKGROUND_NONE" desc="Background choice: no picture, the plain page colour.">
+    None
+  </message>
+  <message name="IDS_ORBVERSE_NTP_BACKGROUND_WINTER" desc="Name of a drawn background picture: a snowy mountain night.">
+    Winter
+  </message>
+  <message name="IDS_ORBVERSE_NTP_BACKGROUND_DUSK" desc="Name of a drawn background picture: a sunset over hills.">
+    Dusk
+  </message>
+  <message name="IDS_ORBVERSE_NTP_BACKGROUND_PINES" desc="Name of a drawn background picture: a pine forest.">
+    Pines
+  </message>
+  <message name="IDS_ORBVERSE_NTP_BACKGROUND_OWN" desc="Background choice that opens a file picker to use the person's own picture.">
+    Your own picture
+  </message>
+  <message name="IDS_ORBVERSE_NTP_FIRST_RUN_TEXT" desc="Line under the Add shortcut button when the person has no shortcuts yet.">
+    The sites you add stay here, one click away.
+  </message>
+  <message name="IDS_ORBVERSE_NTP_FIRST_RUN_IMPORT" desc="Button that opens Import, to bring bookmarks and other data from another browser.">
+    Bring them from another browser
+  </message>
+
+  <!-- Private window new tab page (design/pictures/PrivateNewTab.png) -->
+  <message name="IDS_ORBVERSE_PRIVATE_NTP_TITLE" desc="Title of the new tab page in a private (incognito) window.">
+    Private window
+  </message>
+  <message name="IDS_ORBVERSE_PRIVATE_NTP_TEXT" desc="Short explanation on the private window's new tab page of what a private window does. It must not claim anonymity.">
+    When you close it, Orbverse forgets the pages you visited, their cookies and what you typed. Downloads and bookmarks stay.
+  </message>
+  <message name="IDS_ORBVERSE_PRIVATE_NTP_COOKIES" desc="Label of the switch on the private window's new tab page about cookies from other sites (third-party cookies).">
+    Block cookies from other sites
+  </message>
+  <message name="IDS_ORBVERSE_PRIVATE_NTP_COOKIES_SUB" desc="Line under the cookies switch on the private window's new tab page. The switch is always on in private windows; a site can be allowed from the address bar.">
+    Always on in private windows. If a site doesn’t work, allow it from the address bar.
+  </message>
+  <message name="IDS_ORBVERSE_PRIVATE_NTP_VISIBLE" desc="Honest note at the bottom of the private window's new tab page about who can still see browsing.">
+    Your network, your workplace and the sites you visit can still see what you do.
+  </message>
+</grit-part>

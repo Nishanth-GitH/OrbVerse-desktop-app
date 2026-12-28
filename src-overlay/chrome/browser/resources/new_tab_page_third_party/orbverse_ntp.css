@@ -1,0 +1,663 @@
+/* Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+ * Use of this source code is governed by a BSD-style license that can be
+ * found in the LICENSE file. */
+
+/* Orbverse new tab page (design/pictures/NewTab*.png, docs/DESIGN.md).
+ * A column 648 wide: the wordmark 28 high and 40 above a 56 px search bar,
+ * shortcuts, then "Recently closed" and "Tab groups" side by side. Colours
+ * come from the Orbverse colour mixer through chrome://theme/colors.css
+ * (base = surface, fill = surface3, pop = surface2, sel = surface5,
+ * ink = on-surface, dim = on-surface-subtle); the fallbacks are the dark
+ * palette. */
+
+html {
+  --orbverse-base: var(--color-sys-surface, rgb(25, 25, 25));
+  --orbverse-fill: var(--color-sys-surface3, rgb(39, 39, 39));
+  --orbverse-pop: var(--color-sys-surface2, rgb(36, 36, 36));
+  --orbverse-sel: var(--color-sys-surface5, rgb(50, 50, 50));
+  --orbverse-ink: var(--color-sys-on-surface, rgb(242, 242, 242));
+  --orbverse-dim: var(--color-sys-on-surface-subtle, rgb(160, 160, 160));
+  --orbverse-off: rgb(107, 107, 107);
+
+  /* Tab group hues (dark), and their 16 % tint for shortcut tiles. */
+  --orbverse-hue-grey: rgb(168, 168, 168);
+  --orbverse-hue-blue: rgb(127, 176, 255);
+  --orbverse-hue-red: rgb(255, 138, 128);
+  --orbverse-hue-yellow: rgb(233, 196, 106);
+  --orbverse-hue-green: rgb(127, 209, 160);
+  --orbverse-hue-pink: rgb(242, 154, 192);
+  --orbverse-hue-purple: rgb(191, 162, 255);
+  --orbverse-hue-cyan: rgb(116, 211, 220);
+  --orbverse-hue-orange: rgb(242, 162, 104);
+  --orbverse-tint: 16%;
+
+  /* What sits on the page. A picture swaps these (html[orbverse-picture]). */
+  --orbverse-text: var(--orbverse-ink);
+  --orbverse-text-dim: var(--orbverse-dim);
+  --orbverse-field: var(--orbverse-fill);
+  --orbverse-field-focus: var(--orbverse-sel);
+  --orbverse-sheet: transparent;
+  --orbverse-sheet-padding: 0;
+  --orbverse-veil: transparent;
+  background-color: var(--orbverse-base);
+  color: var(--orbverse-text);
+  height: 100%;
+}
+
+html:not([dark]) {
+  --orbverse-hue-grey: rgb(92, 92, 92);
+  --orbverse-hue-blue: rgb(36, 87, 197);
+  --orbverse-hue-red: rgb(179, 38, 30);
+  --orbverse-hue-yellow: rgb(122, 90, 0);
+  --orbverse-hue-green: rgb(30, 107, 60);
+  --orbverse-hue-pink: rgb(163, 39, 95);
+  --orbverse-hue-purple: rgb(98, 51, 196);
+  --orbverse-hue-cyan: rgb(11, 100, 112);
+  --orbverse-hue-orange: rgb(154, 77, 0);
+  --orbverse-off: rgb(138, 138, 138);
+  --orbverse-tint: 12%;
+}
+
+html[orbverse-picture] {
+  --orbverse-text: rgb(255, 255, 255);
+  --orbverse-text-dim: rgb(227, 229, 232);
+  --orbverse-field: rgba(20, 22, 26, .72);
+  --orbverse-field-focus: rgba(20, 22, 26, .84);
+  --orbverse-sheet: rgba(20, 22, 26, .78);
+  --orbverse-sheet-padding: 18px 12px 12px;
+  --orbverse-veil: rgba(12, 14, 18, .2);
+}
+
+html[orbverse-picture='pines'] {
+  --orbverse-veil: rgba(12, 14, 18, .32);
+}
+
+html[orbverse-picture='own'] {
+  --orbverse-veil: rgba(12, 14, 18, .55);
+}
+
+body {
+  margin: 0;
+  min-height: 100%;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.icon {
+  fill: none;
+  flex: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+
+/* Backgrounds: none, three drawn pictures, or the person's own. */
+#backdrop {
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+  inset: 0;
+  position: fixed;
+  z-index: -1;
+}
+
+#backdrop::after {
+  background: var(--orbverse-veil);
+  content: '';
+  inset: 0;
+  position: absolute;
+}
+
+html[orbverse-picture='winter'] #backdrop {
+  background-image: url(images/background_winter.svg);
+}
+
+html[orbverse-picture='dusk'] #backdrop {
+  background-image: url(images/background_dusk.svg);
+}
+
+html[orbverse-picture='pines'] #backdrop {
+  background-image: url(images/background_pines.svg);
+}
+
+#page {
+  align-items: center;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  margin: 0 auto;
+  max-width: 696px;
+  min-height: 100vh;
+  padding: 40px 24px 72px;
+}
+
+/* Logo: 28 high, centred, 40 above the search bar. The file is named for the
+ * background it sits on; pictures take the dark one, and on the person's own
+ * picture it sits on a dark plate. */
+#logo {
+  border-radius: 20px;
+  display: flex;
+  margin-bottom: 40px;
+}
+
+#logo img {
+  display: block;
+  height: 28px;
+  width: 163px;
+}
+
+html:not([dark]):not([orbverse-picture]) #logoDark,
+html[dark] #logoLight,
+html[orbverse-picture] #logoLight {
+  display: none;
+}
+
+html[orbverse-picture='own'] #logo {
+  background: rgba(20, 22, 26, .72);
+  padding: 14px 26px;
+}
+
+/* Search bar: 56 high, fully round. Suggestions open right below it. */
+#searchBox {
+  position: relative;
+  width: 100%;
+}
+
+#searchField {
+  align-items: center;
+  background: var(--orbverse-field);
+  border-radius: 28px;
+  box-sizing: border-box;
+  color: var(--orbverse-text);
+  display: flex;
+  gap: 14px;
+  height: 56px;
+  padding: 0 20px 0 18px;
+}
+
+#searchField:focus-within {
+  background: var(--orbverse-field-focus);
+}
+
+#searchField .icon {
+  color: var(--orbverse-text-dim);
+}
+
+#searchInput {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  flex: 1;
+  font: inherit;
+  font-size: 15px;
+  height: 56px;
+  min-width: 0;
+  outline: none;
+  padding: 0;
+}
+
+#searchInput::placeholder {
+  color: var(--orbverse-text-dim);
+  opacity: 1;
+}
+
+#searchInput::-webkit-search-cancel-button {
+  display: none;
+}
+
+#suggestions {
+  background: var(--orbverse-pop);
+  border-radius: 22px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .24);
+  box-sizing: border-box;
+  color: var(--orbverse-ink);
+  display: flex;
+  flex-direction: column;
+  left: 0;
+  max-height: 340px;
+  overflow: auto;
+  padding: 8px;
+  position: absolute;
+  right: 0;
+  top: 64px;
+  z-index: 5;
+}
+
+.suggestion {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 14px;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  flex: none;
+  font: inherit;
+  gap: 12px;
+  height: 36px;
+  padding: 0 12px;
+  text-align: start;
+}
+
+.suggestion[aria-selected='true'],
+.suggestion:hover {
+  background: var(--orbverse-sel);
+}
+
+.favicon {
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 16px;
+  flex: none;
+  height: 16px;
+  width: 16px;
+}
+
+.suggestion .icon {
+  color: var(--orbverse-dim);
+  height: 16px;
+  width: 16px;
+}
+
+.suggestion .title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.suggestion .host {
+  color: var(--orbverse-dim);
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.suggestion .kind {
+  color: var(--orbverse-dim);
+  flex: none;
+}
+
+/* Shortcuts: <cr-most-visited orbverse>, styled in most_visited.css. */
+#shortcuts {
+  display: flex;
+  justify-content: center;
+  margin-top: 40px;
+  width: 100%;
+}
+
+cr-most-visited {
+  --most-visited-focus-shadow: 0 0 0 2px var(--orbverse-ink);
+  --most-visited-gap: 0;
+  --most-visited-icon-margin-top: 0;
+  --most-visited-icon-size: 60px;
+  --most-visited-text-color: var(--orbverse-text);
+  --most-visited-text-shadow: none;
+  --most-visited-tile-size: 108px;
+  --most-visited-title-height: 20px;
+  --orbverse-ink: var(--orbverse-text);
+  --orbverse-dim: var(--orbverse-text-dim);
+  --orbverse-tile-grey: color-mix(in srgb, var(--orbverse-hue-grey)
+      var(--orbverse-tint), transparent);
+  --orbverse-tile-blue: color-mix(in srgb, var(--orbverse-hue-blue)
+      var(--orbverse-tint), transparent);
+  --orbverse-tile-red: color-mix(in srgb, var(--orbverse-hue-red)
+      var(--orbverse-tint), transparent);
+  --orbverse-tile-yellow: color-mix(in srgb, var(--orbverse-hue-yellow)
+      var(--orbverse-tint), transparent);
+  --orbverse-tile-green: color-mix(in srgb, var(--orbverse-hue-green)
+      var(--orbverse-tint), transparent);
+  --orbverse-tile-pink: color-mix(in srgb, var(--orbverse-hue-pink)
+      var(--orbverse-tint), transparent);
+  --orbverse-tile-purple: color-mix(in srgb, var(--orbverse-hue-purple)
+      var(--orbverse-tint), transparent);
+  --orbverse-tile-cyan: color-mix(in srgb, var(--orbverse-hue-cyan)
+      var(--orbverse-tint), transparent);
+  --orbverse-tile-orange: color-mix(in srgb, var(--orbverse-hue-orange)
+      var(--orbverse-tint), transparent);
+}
+
+/* On a picture the tiles sit on dark glass. */
+html[orbverse-picture] cr-most-visited {
+  --orbverse-fill: rgba(20, 22, 26, .62);
+  --orbverse-tile-grey: rgba(20, 22, 26, .62);
+  --orbverse-tile-blue: rgba(20, 22, 26, .62);
+  --orbverse-tile-red: rgba(20, 22, 26, .62);
+  --orbverse-tile-yellow: rgba(20, 22, 26, .62);
+  --orbverse-tile-green: rgba(20, 22, 26, .62);
+  --orbverse-tile-pink: rgba(20, 22, 26, .62);
+  --orbverse-tile-purple: rgba(20, 22, 26, .62);
+  --orbverse-tile-cyan: rgba(20, 22, 26, .62);
+  --orbverse-tile-orange: rgba(20, 22, 26, .62);
+}
+
+/* First use (design/pictures/NewTabFirst.png): only "Add", a line and
+ * Import. */
+#firstRun {
+  align-items: center;
+  color: var(--orbverse-text-dim);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 16px;
+}
+
+#firstRun p {
+  margin: 0 0 8px;
+}
+
+.pill {
+  align-items: center;
+  background: var(--orbverse-field);
+  border: 0;
+  border-radius: 18px;
+  color: var(--orbverse-text);
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  gap: 8px;
+  height: 36px;
+  padding: 0 18px;
+}
+
+.pill:hover {
+  background: var(--orbverse-field-focus);
+}
+
+/* Recently closed and saved tab groups, side by side; stacked when narrow.
+ * On a picture they sit on a dark panel. */
+#lists {
+  background: var(--orbverse-sheet);
+  border-radius: 22px;
+  box-sizing: border-box;
+  display: flex;
+  gap: 24px;
+  margin-top: 48px;
+  padding: var(--orbverse-sheet-padding);
+  width: 100%;
+}
+
+#closedSection {
+  flex: 1.5 1 0;
+  min-width: 0;
+}
+
+#groupsSection {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+#lists h2 {
+  color: var(--orbverse-text-dim);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 20px;
+  margin: 0 0 6px;
+  padding: 0 12px;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.list-row {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 12px;
+  color: var(--orbverse-text);
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  gap: 12px;
+  height: 38px;
+  min-width: 0;
+  padding: 0 12px;
+  text-align: start;
+}
+
+.list-row:hover {
+  background: color-mix(in srgb, var(--orbverse-fill) 55%, transparent);
+}
+
+.list-row .title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.list-row .host,
+.list-row .count {
+  color: var(--orbverse-text-dim);
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.group-name {
+  background: color-mix(in srgb, var(--group-hue) var(--orbverse-tint),
+      transparent);
+  border-radius: 13px;
+  color: var(--group-hue);
+  flex: none;
+  font-weight: 500;
+  height: 26px;
+  line-height: 26px;
+  max-width: 60%;
+  overflow: hidden;
+  padding: 0 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.group-name[data-color='0'] {
+  --group-hue: var(--orbverse-hue-grey);
+}
+
+.group-name[data-color='1'] {
+  --group-hue: var(--orbverse-hue-blue);
+}
+
+.group-name[data-color='2'] {
+  --group-hue: var(--orbverse-hue-red);
+}
+
+.group-name[data-color='3'] {
+  --group-hue: var(--orbverse-hue-yellow);
+}
+
+.group-name[data-color='4'] {
+  --group-hue: var(--orbverse-hue-green);
+}
+
+.group-name[data-color='5'] {
+  --group-hue: var(--orbverse-hue-pink);
+}
+
+.group-name[data-color='6'] {
+  --group-hue: var(--orbverse-hue-purple);
+}
+
+.group-name[data-color='7'] {
+  --group-hue: var(--orbverse-hue-cyan);
+}
+
+.group-name[data-color='8'] {
+  --group-hue: var(--orbverse-hue-orange);
+}
+
+/* Customise: a pill in the bottom corner and its panel above it. */
+#customiseButton {
+  bottom: 16px;
+  padding: 0 16px 0 14px;
+  position: fixed;
+  right: 16px;
+}
+
+html[dir='rtl'] #customiseButton {
+  left: 16px;
+  right: auto;
+}
+
+#customisePanel {
+  background: var(--orbverse-pop);
+  border-radius: 18px;
+  bottom: 64px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .24);
+  box-sizing: border-box;
+  color: var(--orbverse-ink);
+  max-height: calc(100% - 80px);
+  max-width: calc(100% - 32px);
+  overflow: auto;
+  padding: 16px;
+  position: fixed;
+  right: 16px;
+  width: 328px;
+  z-index: 8;
+}
+
+html[dir='rtl'] #customisePanel {
+  left: 16px;
+  right: auto;
+}
+
+#customiseTitle {
+  font-weight: 500;
+  line-height: 20px;
+  margin-bottom: 8px;
+}
+
+#customisePanel .row {
+  align-items: center;
+  display: flex;
+  height: 42px;
+  justify-content: space-between;
+}
+
+#customisePanel .row.heading {
+  height: 36px;
+}
+
+.segments {
+  display: flex;
+  gap: 2px;
+}
+
+.segments button {
+  background: transparent;
+  border: 0;
+  border-radius: 14px;
+  color: var(--orbverse-dim);
+  cursor: pointer;
+  font: inherit;
+  height: 28px;
+  padding: 0 10px;
+}
+
+.segments button[aria-checked='true'] {
+  background: var(--orbverse-sel);
+  color: var(--orbverse-ink);
+}
+
+#backgrounds {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.swatch {
+  align-items: center;
+  background-color: var(--orbverse-base);
+  background-position: center;
+  background-size: cover;
+  border: 0;
+  border-radius: 12px;
+  box-sizing: border-box;
+  color: var(--orbverse-dim);
+  cursor: pointer;
+  display: flex;
+  flex: 1 1 0;
+  height: 40px;
+  justify-content: center;
+  overflow: hidden;
+  padding: 0;
+  position: relative;
+}
+
+.swatch[data-background='winter'] {
+  background-image: url(images/background_winter.svg);
+}
+
+.swatch[data-background='dusk'] {
+  background-image: url(images/background_dusk.svg);
+}
+
+.swatch[data-background='pines'] {
+  background-image: url(images/background_pines.svg);
+}
+
+.swatch[data-background='own'] {
+  background-color: var(--orbverse-fill);
+}
+
+.swatch[aria-checked='true'] {
+  box-shadow: 0 0 0 2px var(--orbverse-pop), 0 0 0 4px var(--orbverse-ink);
+}
+
+#ownPicture {
+  cursor: pointer;
+  inset: 0;
+  opacity: 0;
+  position: absolute;
+}
+
+/* A small window: shortcuts four to a row (set from the script), the lists
+ * stacked, the Customise label hidden. */
+@media (max-width: 600px) {
+  #page {
+    padding: 32px 24px 80px;
+  }
+
+  #logo {
+    margin-bottom: 30px;
+  }
+
+  #lists {
+    flex-direction: column;
+  }
+
+  #customiseButton {
+    padding: 0 11px;
+  }
+
+  #customiseButton span {
+    display: none;
+  }
+}
+
+/* Keyboard focus ring only when moving by keyboard. */
+button:focus-visible,
+.swatch:focus-within,
+.list-row:focus-visible {
+  outline: 2px solid var(--orbverse-ink);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}

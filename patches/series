@@ -120,3 +120,10 @@ orbverse/defaultbrowser/0003-bubble-restyle.patch
 orbverse/defaultbrowser/0004-msix-default-detection.patch
 orbverse/defaultbrowser/0005-settings-row.patch
 orbverse/defaultbrowser/0006-welcome-page.patch
+# orbverse/ntp (docs/M1-IMPLEMENTATION.md "Round 4 (WebUI)"): the new tab page
+# and the private window page of the 2026-12-28 design. After media/0003,
+# whose orbverse_media_strings part line ntp/0001 follows in
+# generated_resources.grd.
+orbverse/ntp/0001-orbverse-new-tab-page.patch
+orbverse/ntp/0002-private-new-tab-page.patch
+orbverse/ntp/0003-focus-page-search-bar.patch
