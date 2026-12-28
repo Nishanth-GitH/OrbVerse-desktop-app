@@ -20,8 +20,8 @@ namespace orbverse_adblock {
 // (docs/SECURITY-SPEED-PLAN.md 12.3, docs/ADBLOCK-PLAN.md phase A5).
 // Applies unless the user turned Protections off for the site (Feature::kAll
 // / kSafetyLists); ads and trackers being allowed does not matter.
-// Shows a plain blocked page for now; the security plan's interstitial
-// (Dangerous.png, "Go back" / "Details" / "Continue") replaces it.
+// Shows the Orbverse warning page (orbverse/security/safety: Dangerous.png,
+// "Go back" / "Details" / "Open the site anyway").
 class AdblockDocumentThrottle : public content::NavigationThrottle {
  public:
   static void MaybeCreateAndAdd(content::NavigationThrottleRegistry& registry);

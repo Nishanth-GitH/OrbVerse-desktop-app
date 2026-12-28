@@ -30,4 +30,134 @@
   <message name="IDS_ORBVERSE_PROTECTIONS_OFF_SUBTITLE" desc="Line under the 'Protections for this site' switch when the user turned it off for this site.">
     Off for this site, including dangerous-site warnings
   </message>
+
+  <!-- Dangerous-site warning page (docs/SECURITY-SPEED-PLAN.md 12.5, design Dangerous.png) -->
+  <message name="IDS_ORBVERSE_SAFETY_PAGE_TITLE" desc="Tab title of the page Orbverse shows instead of a site that is on a list of phishing or malware sites.">
+    Dangerous site
+  </message>
+  <message name="IDS_ORBVERSE_SAFETY_TITLE" desc="Heading of the page Orbverse shows instead of a site that is on a list of phishing or malware sites.">
+    This site is dangerous
+  </message>
+  <message name="IDS_ORBVERSE_SAFETY_BODY" desc="Text under the heading of the dangerous-site page.">
+    It has been reported for tricking people into installing software or giving away passwords.
+  </message>
+  <message name="IDS_ORBVERSE_SAFETY_GO_BACK" desc="Main button on the dangerous-site page; leaves the site.">
+    Go back
+  </message>
+  <message name="IDS_ORBVERSE_SAFETY_DETAILS" desc="Button on the dangerous-site page that shows why the site was blocked and the option to open it anyway.">
+    Details
+  </message>
+  <message name="IDS_ORBVERSE_SAFETY_DETAILS_TEXT" desc="Explanation in the details part of the dangerous-site page: which site was blocked and on which safety list it was found.">
+    Orbverse found <ph name="SITE">$1<ex>ferry.example</ex></ph> on the safety list “<ph name="LIST">$2<ex>Online Malicious URL Blocklist</ex></ph>”. Lists can be wrong, but only open the site if you trust it.
+  </message>
+  <message name="IDS_ORBVERSE_SAFETY_REPORT" desc="Link in the details part of the dangerous-site page that opens the web page of the list's maintainer, where a wrongly listed site can be reported.">
+    Report a mistake to the list maintainer
+  </message>
+  <message name="IDS_ORBVERSE_SAFETY_PROCEED" desc="Button in the details part of the dangerous-site page that opens the site anyway and remembers this choice for the site.">
+    Open the site anyway (unsafe)
+  </message>
+
+  <!-- Settings > Privacy and security, Orbverse rows (docs/SECURITY-SPEED-PLAN.md 15) -->
+  <message name="IDS_ORBVERSE_SETTINGS_PROTECTIONS" desc="Heading of the Orbverse protections rows on the Privacy and security settings page.">
+    Protections
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_FINGERPRINTING" desc="Settings row: level of fingerprinting protection (Off, Standard, Strict).">
+    Fingerprinting protection
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_FINGERPRINTING_SUB" desc="Explanation under the fingerprinting protection setting.">
+    Makes tiny changes to what sites can measure about your device, different on every site. Strict also hides fonts that not every computer has.
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_LEVEL_OFF" desc="Option of a protection level setting: the protection is off.">
+    Off
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_LEVEL_STANDARD" desc="Option of a protection level setting: the default level.">
+    Standard
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_LEVEL_STRICT" desc="Option of a protection level setting: the strongest level, which may break some sites.">
+    Strict
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_STRIP_PARAMS" desc="Settings switch: remove known tracking parameters from links the user opens.">
+    Remove tracking from links
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_STRIP_PARAMS_SUB" desc="Explanation under the 'Remove tracking from links' switch.">
+    Removes identifiers such as fbclid and gclid from links you open
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_STRIP_UTM" desc="Settings switch: also remove utm_ campaign parameters from links.">
+    Also remove campaign tags (utm_)
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_STRIP_UTM_SUB" desc="Explanation under the switch that also removes utm_ campaign parameters.">
+    Can break some newsletter and shopping links
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_PROTECTIONS_EXCEPTIONS" desc="Settings row title for the list of sites where the user turned protections off.">
+    Sites with protections turned off
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_PROTECTIONS_EXCEPTIONS_SUB" desc="Explanation under the list of sites with protections turned off.">
+    Change this for a site in the lock menu of the address bar
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_PROTECTIONS_NO_EXCEPTIONS" desc="Shown in the list of sites with protections turned off when there are none.">
+    No sites
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_PROTECTIONS_RESET" desc="Button next to a site in the list of sites with protections turned off; turns all protections back on for that site.">
+    Turn back on
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_SECURITY" desc="Heading of the Orbverse security rows on the Privacy and security settings page.">
+    Security
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_SAFETY_LISTS" desc="Settings switch: block sites that are on lists of phishing and malware sites.">
+    Warn about dangerous sites
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_SAFETY_LISTS_SUB" desc="Explanation under the 'Warn about dangerous sites' switch.">
+    Uses phishing and malware lists that the ad blocker downloads. Nothing about the sites you visit is sent.
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_ENHANCED_SECURITY" desc="Settings switch: turn off risky JavaScript speed-ups on sites the user has not visited before (Balanced level).">
+    Enhanced security
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_ENHANCED_SECURITY_SUB" desc="Explanation under the 'Enhanced security' switch.">
+    Turns off risky speed-ups on sites you haven't visited before. Sites you use often run at full speed.
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_ENHANCED_SECURITY_STRICT" desc="Settings switch under Enhanced security: run sites the user has not visited before without any JavaScript compiler (strict level).">
+    Strict: no JavaScript compiler on unfamiliar sites
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_ENHANCED_SECURITY_STRICT_SUB" desc="Explanation under the strict Enhanced security switch.">
+    Stronger protection. Sites you haven't visited before can be much slower.
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_SECURE_DNS" desc="Settings row: whether DNS lookups are encrypted (On, Strict, Off).">
+    Secure DNS
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_SECURE_DNS_SUB" desc="Explanation under the Secure DNS setting.">
+    Encrypts the names of sites you visit when Orbverse looks them up
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_SECURE_DNS_ON" desc="Option of the Secure DNS setting: encrypted lookups, falling back to normal lookups if they fail.">
+    On
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_SECURE_DNS_STRICT" desc="Option of the Secure DNS setting: encrypted lookups only, never falling back.">
+    Strict (never fall back)
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_SECURE_DNS_OFF" desc="Option of the Secure DNS setting: off.">
+    Off
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_SECURE_DNS_PROVIDER" desc="Settings row: which secure DNS provider to use.">
+    Secure DNS provider
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_SECURE_DNS_PROVIDER_SUB" desc="Explanation under the secure DNS provider picker.">
+    Quad9 also blocks known dangerous sites. For another provider, use Security, Use secure DNS.
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_BREACH_CHECK" desc="Settings switch: allow Password Checkup to look up breached passwords.">
+    Check passwords for breaches
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_BREACH_CHECK_SUB" desc="Explanation under the 'Check passwords for breaches' switch.">
+    Password Checkup looks up your saved passwords with Have I Been Pwned. Only the start of a scrambled form of each password leaves this device.
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_CLEAR_ON_EXIT" desc="Heading of the settings that delete data when the browser closes.">
+    Delete when Orbverse closes
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_CLEAR_ON_EXIT_COOKIES" desc="Settings switch: delete cookies and other site data when the browser closes.">
+    Cookies and other site data
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_CLEAR_ON_EXIT_HISTORY" desc="Settings switch: delete browsing and download history when the browser closes.">
+    Browsing and download history
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_CLEAR_ON_EXIT_CACHE" desc="Settings switch: delete cached images and files when the browser closes.">
+    Cached images and files
+  </message>
 </grit-part>

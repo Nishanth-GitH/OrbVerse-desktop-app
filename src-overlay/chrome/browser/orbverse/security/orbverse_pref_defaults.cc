@@ -50,6 +50,14 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterBooleanPref(prefs::kDangerousDownloadWarnings, true);
   registry->RegisterBooleanPref(prefs::kStripTrackingParams, true);
   registry->RegisterBooleanPref(prefs::kStripUtmParams, false);
+  registry->RegisterIntegerPref(prefs::kFingerprintingLevel,
+                                prefs::kFingerprintingLevelStandard);
+  registry->RegisterBooleanPref(prefs::kEnhancedSecurityStrict, false);
+  registry->RegisterBooleanPref(prefs::kSafetyListsEnabled, true);
+  registry->RegisterBooleanPref(prefs::kBreachCheckEnabled, true);
+  registry->RegisterBooleanPref(prefs::kClearOnExitCookies, false);
+  registry->RegisterBooleanPref(prefs::kClearOnExitHistory, false);
+  registry->RegisterBooleanPref(prefs::kClearOnExitCache, false);
   // The shared per-site "Protections for this site" setting.
   orbverse::protections::RegisterProfilePrefs(registry);
 }

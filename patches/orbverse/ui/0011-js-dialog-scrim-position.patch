@@ -1,0 +1,67 @@
+Orbverse prompts: page-only scrim and the y = 220 position for tab modals.
+
+docs/DESIGN.md 1.1 ("Page-modal scrim") and 2.2 ("Page centre at y = 220
+with scrim: alert, confirm, beforeunload, HTTP auth, unresponsive");
+pictures-new/Alert.png, Confirm.png, LeaveSite.png, SignIn.png.
+
+* Scrim: Chromium 159 already shows ContentsContainerView's contents scrim
+  (page area only, from under the address row down) while a tab is blocked
+  by a tab-modal dialog (ScrimViewController). Its colour,
+  kColorSysStateScrim, is now rgba(0,0,0,.45) in dark and rgba(0,0,0,.16)
+  in light. The same colour is used by the window-modal scrim.
+* Position: TabModalDialogHost::GetDialogYCoordinate() places tab-modal
+  dialogs 136 px into the page (y = 220 with the 84 px tab and address
+  rows), centred on the page as before; a dialog that would not fit moves up,
+  but never above Chromium's position under the toolbar. The stacked-split
+  bottom tab keeps Chromium's rule.
+
+--- a/chrome/browser/ui/color/chrome_color_mixers.cc
++++ b/chrome/browser/ui/color/chrome_color_mixers.cc
+@@ -173,6 +173,10 @@
+   mixer[ui::kColorSysStateRipplePrimary] = {
+       ui::SetAlpha({p.ink}, kPressedAlpha)};
+   mixer[ui::kColorSysStateFocusRing] = {p.ink};
++  // Page-modal scrim behind JS dialogs and HTTP auth, over the page only
++  // (docs/DESIGN.md 1.1): rgba(0,0,0,.45) dark, rgba(0,0,0,.16) light.
++  mixer[ui::kColorSysStateScrim] = {
++      SkColorSetA(SK_ColorBLACK, dark ? 0x73 : 0x29)};
+   mixer[ui::kColorSysStateFocusRingInverse] = {p.base};
+   mixer[ui::kColorSysStateTextHighlight] = {selection};
+   mixer[ui::kColorSysStateOnTextHighlight] = {p.ink};
+--- a/chrome/browser/ui/views/frame/tab_modal_dialog_host.cc
++++ b/chrome/browser/ui/views/frame/tab_modal_dialog_host.cc
+@@ -4,6 +4,8 @@
+ 
+ #include "chrome/browser/ui/views/frame/tab_modal_dialog_host.h"
+ 
++#include <algorithm>
++
+ #include "base/feature_list.h"
+ #include "base/scoped_observation.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
+@@ -152,7 +154,24 @@
+     return std::min(contents_container_view_y - resize_area_overlap,
+                     max_y_coordinate);
+   }
+-  return GetToolbarOverlappingYCoordinate();
++  // Orbverse: dialogs for which the page has to wait (alert, confirm,
++  // beforeunload, HTTP auth, unresponsive) sit at y = 220 of a window whose
++  // page starts at y = 84, i.e. 136 px into the page, over the page-only
++  // scrim (docs/DESIGN.md 2.2, pictures-new/Alert.png, Confirm.png). Tall
++  // dialogs move up so they still fit, but never above Chromium's position.
++  constexpr int kOrbverseDialogPageOffset = 136;
++  const int top = GetToolbarOverlappingYCoordinate();
++  if (dialog_height <= 0) {
++    return top;
++  }
++  views::View* contents_container = browser_view_->contents_container();
++  const int bottom =
++      contents_container
++          ->ConvertRectToWidget(contents_container->GetLocalBounds())
++          .bottom();
++  return std::max(top, std::min(top + kConstrainedWindowOverlap +
++                                    kOrbverseDialogPageOffset,
++                                bottom - dialog_height - 16));
+ }
+ 
+ void TabModalDialogHost::NotifyPositionRequiresUpdate() {

@@ -58,7 +58,12 @@ constexpr auto kCatalog = std::to_array<CatalogEntry>({
      "https://malware-filter.gitlab.io/malware-filter/"
      "urlhaus-filter-agh-online.txt",
      "https://curbengh.github.io/malware-filter/urlhaus-filter-agh-online.txt",
-     true, true, false, true, false, 10, 4, 24, "", "CC0 / MIT (verify, 8)",
+     true, true, false, true, false, 10, 4, 24, "",
+     // docs/SECURITY-SPEED-PLAN.md 23 (L2a/L2f), checked 2026-12-28 in the
+     // list's README (gitlab.com/malware-filter/urlhaus-filter, "License"):
+     // list CC0 + MIT, URLhaus data CC0. abuse.ch's own terms page was not
+     // reachable from the build machine: re-check before each release.
+     "CC0 (URLhaus data) + MIT",
      "https://gitlab.com/malware-filter/urlhaus-filter"},
     {"easylist-cookie", "EasyList Cookie", ListGroup::kCookieNotices,
      "https://secure.fanboy.co.nz/fanboy-cookiemonster_ubo.txt",
@@ -109,6 +114,19 @@ constexpr auto kCatalog = std::to_array<CatalogEntry>({
     // (docs/ADBLOCK-PLAN.md 3.4). An empty URL means "bundled copy only".
     {"orbverse-unbreak", "Orbverse fixes", ListGroup::kOrbverse, "", "", true, true, true, false, true, 0, 6, 24, "", "Orbverse",
      "https://github.com/Nishanth-GitH/orbverse-adblock-resources"},
+    // Appended last so existing lists keep their engine index (cached DATs).
+    // Phishing (security list, OFF by default). The list itself is
+    // CC BY-SA 4.0, but its sources are OpenPhish and PhishTank, whose terms
+    // ("available free of charge") could not be read from the build machine.
+    // TODO(orbverse): read openphish.com/terms.html and
+    // phishtank.org/faq.php#isitoktousetheapifor; if commercial use is
+    // allowed, set on_in_standard/on_in_aggressive to true.
+    {"phishing-filter", "Phishing URL Blocklist", ListGroup::kHarmful,
+     "https://malware-filter.gitlab.io/malware-filter/phishing-filter-agh.txt",
+     "https://curbengh.github.io/malware-filter/phishing-filter-agh.txt",
+     false, false, false, true, false, 10, 4, 24, "",
+     "CC BY-SA 4.0 (sources' terms unverified)",
+     "https://gitlab.com/malware-filter/phishing-filter"},
 });
 
 #undef UBO

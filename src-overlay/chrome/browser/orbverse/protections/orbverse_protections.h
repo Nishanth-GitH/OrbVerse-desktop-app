@@ -34,9 +34,10 @@ class PrefRegistrySyncable;
 //     everything for a site (the master switch in the lock-icon bubble) or a
 //     single feature. A feature is on for a site only if the master switch AND
 //     the feature are on.
-//   * Exception: Feature::kSafetyLists (phishing/malware lists) ignores
-//     per-feature switches; only the master switch turns it off, so turning
-//     off "Ads and trackers" never disables phishing protection.
+//   * Exception: Feature::kSafetyLists (phishing/malware lists) ignores the
+//     OTHER features' switches: only the master switch or its own switch
+//     ("Proceed anyway" on the Orbverse warning page) turns it off, so
+//     turning off "Ads and trackers" never disables phishing protection.
 //   * Only http(s) sites have settings; other schemes always report ON.
 //
 // Storage: profile pref kSitesPref (dictionary site -> {feature key: bool}).
@@ -97,6 +98,12 @@ void ResetSite(content::BrowserContext* context, const GURL& top_level_url);
 
 // Sites with at least one protection turned off (for Settings).
 std::vector<std::string> GetSitesWithExceptions(const PrefService& prefs);
+
+// Sites (keys as returned by GetSiteKey()) where `feature` is off, i.e.
+// IsEnabled() is false for any page of the site. Sorted. Used to send
+// per-site exceptions to renderers (fingerprinting protection).
+std::vector<std::string> GetSitesWithFeatureOff(const PrefService& prefs,
+                                                Feature feature);
 
 }  // namespace orbverse::protections
 

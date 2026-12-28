@@ -1,0 +1,41 @@
+Orbverse colours: window tint from the picked colour.
+
+docs/DESIGN.md 1.1 ("Window tint") and design/pictures/SettingsColour.png:
+when someone picks a window colour, a little of its hue is mixed into base,
+fill, pop and sel (dark 7/10/8/3.5 %, light 6/10/2/8 %, tones() in
+design/source/src/more.js); grey text keeps 4.5:1.
+
+The Orbverse mixer (theme/0001) ignored Chromium's user colour. It now takes
+ColorProviderKey::user_color when its source is kAccent (a colour picked in
+Chromium's colour picker, Customize ... "Colour", reached from Settings,
+Appearance) and tints its palette before everything else is derived from
+it. No colour, or "Grayscale", keeps the plain monochrome palette; installed
+themes, high contrast and forced colours are still left alone.
+
+--- a/chrome/browser/ui/color/chrome_color_mixers.cc
++++ b/chrome/browser/ui/color/chrome_color_mixers.cc
+@@ -93,7 +93,23 @@
+     return;
+   }
+   const bool dark = key.color_mode == ui::ColorProviderKey::ColorMode::kDark;
+-  const OrbversePalette& p = dark ? kOrbverseDark : kOrbverseLight;
++  OrbversePalette p = dark ? kOrbverseDark : kOrbverseLight;
++  // Window tint (Settings, Appearance, Colour; pictures/SettingsColour.png):
++  // a colour picked in Chromium's colour picker (Customize Orbverse, "Colour")
++  // mixes a little of its hue into base, fill, pop and sel. Amounts from
++  // tones() in design/source/src/more.js. Grey ("Grayscale") and the default
++  // (no colour) keep the plain palette. dim text keeps 4.5:1 on the tinted
++  // base and fill (docs/DESIGN.md 1.1).
++  if (key.user_color.has_value() &&
++      key.user_color_source == ui::ColorProviderKey::UserColorSource::kAccent) {
++    const SkColor hue = SkColorSetA(*key.user_color, SK_AlphaOPAQUE);
++    p.base = color_utils::AlphaBlend(hue, p.base, dark ? 0.07f : 0.06f);
++    p.fill = color_utils::AlphaBlend(hue, p.fill, 0.10f);
++    p.pop = color_utils::AlphaBlend(hue, p.pop, dark ? 0.08f : 0.02f);
++    p.sel = color_utils::AlphaBlend(hue, p.sel, dark ? 0.035f : 0.08f);
++    p.dim = color_utils::BlendForMinContrast(p.dim, p.base).color;
++    p.dim = color_utils::BlendForMinContrast(p.dim, p.fill).color;
++  }
+   // Hover: 50 % fill + 50 % sel. Selection: ink at 26 % over sel.
+   const SkColor hover = color_utils::AlphaBlend(p.sel, p.fill, 0.5f);
+   const SkColor selection = color_utils::AlphaBlend(p.ink, p.sel, 0.26f);

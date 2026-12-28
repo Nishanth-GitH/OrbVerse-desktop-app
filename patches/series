@@ -16,15 +16,31 @@ orbverse/ui/0005-app-menu.patch
 orbverse/ui/0006-private-wording.patch
 orbverse/ui/0007-menu-bubble-show-animation.patch
 orbverse/ui/0008-js-dialog-card.patch
+orbverse/ui/0009-tab-strip-icons.patch
+orbverse/ui/0010-menu-bubble-hide-animation.patch
+orbverse/ui/0011-js-dialog-scrim-position.patch
+orbverse/ui/0012-window-tint.patch
+orbverse/ui/0013-sad-tab-error-layout.patch
+orbverse/ui/0014-bookmark-row-label.patch
+orbverse/ui/0015-private-wording-components.patch
 orbverse/omnibox/0001-centred-address-bar.patch
 orbverse/omnibox/0002-lock-icon.patch
 orbverse/omnibox/0003-icons-private-mark.patch
 orbverse/omnibox/0004-full-address-setting.patch
 orbverse/omnibox/0005-popup-radius.patch
+orbverse/omnibox/0006-popup-detached-card.patch
+orbverse/omnibox/0007-empty-hint-search-icon.patch
 orbverse/webui/0001-shared-styles.patch
 orbverse/webui/0002-empty-new-tab-page.patch
 orbverse/webui/0003-error-pages.patch
 orbverse/webui/0004-lit-visibility.patch
+orbverse/webui/0005-shared-controls.patch
+orbverse/webui/0006-settings-layout.patch
+orbverse/webui/0007-history-layout.patch
+orbverse/webui/0008-downloads-layout.patch
+orbverse/webui/0009-bookmarks-layout.patch
+orbverse/webui/0010-extensions-layout.patch
+orbverse/webui/0011-internal-pages-shared-layout.patch
 # orbverse/speed (docs/SPEED-PLAN.md)
 orbverse/speed/0001-feature-defaults.patch
 orbverse/speed/0002-feature-param-defaults.patch
@@ -62,8 +78,19 @@ orbverse/workspaces/0005-webui-page.patch
 # orbverse/profiles (docs/WORKSPACES-PROFILES-PLAN.md 11)
 orbverse/profiles/0001-local-only-picker.patch
 orbverse/profiles/0002-profiles-page.patch
-# orbverse/adblock, second round (docs/ADBLOCK-PLAN.md). Kept after profiles:
-# 0008 shares the WebUI registration lines profiles/0002 adds.
+# orbverse/security phase 2 (docs/SECURITY-SPEED-PLAN.md "Implementation
+# status"); after every other area's patches (only adblock round 2 follows).
+orbverse/security/0013-fingerprinting-farbling-seed.patch
+orbverse/security/0014-fingerprinting-farbling-readback.patch
+orbverse/security/0015-client-hints-reduction.patch
+orbverse/security/0016-fingerprinting-strict-fonts.patch
+orbverse/security/0017-enhanced-security-strict.patch
+orbverse/security/0018-breach-check-setting.patch
+orbverse/security/0019-clear-on-exit.patch
+orbverse/security/0020-privacy-settings-ui.patch
+# orbverse/adblock, second round (docs/ADBLOCK-PLAN.md). Kept last:
+# 0008 shares the WebUI registration lines of profiles/0002 and the Privacy
+# page edited by security/0020.
 orbverse/adblock/0007-websocket-blocking.patch
 orbverse/adblock/0008-settings-page.patch
 orbverse/adblock/0009-clear-data-stats.patch

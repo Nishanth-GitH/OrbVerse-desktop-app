@@ -1,0 +1,240 @@
+# ORBVERSE security SEC-FP1 (docs/SECURITY-SPEED-PLAN.md §7.4), written from
+# scratch (no Brave/Bromite/Cromite/Vanadium code): fingerprinting protection
+# phase 2, the per-session seed pipe.
+#
+# Browser: RendererUpdater (one per profile, so private windows get their own)
+# makes a random 128-bit session key and sends it with the profile's
+# fingerprinting level (orbverse.security.fingerprinting_level) and the sites
+# where Protections / fingerprinting are off (orbverse_protections
+# Feature::kFingerprinting) to every renderer of the profile, through a new
+# chrome::mojom::RendererConfiguration method; re-sent when either pref
+# changes. Renderer: ChromeRenderThreadObserver passes it to
+# blink::WebOrbverseFarbling, implemented by the new Blink core files
+# third_party/blink/renderer/core/orbverse/ (src-overlay), which derive a
+# keyed per-top-level-site seed (SipHash-2-4). The readback hooks are in 0014.
+
+diff --git a/chrome/common/renderer_configuration.mojom b/chrome/common/renderer_configuration.mojom
+--- a/chrome/common/renderer_configuration.mojom
++++ b/chrome/common/renderer_configuration.mojom
+@@ -45,6 +45,23 @@
+   network.mojom.HttpRequestHeaders request_integrity_headers;
+ };
+ 
++// ORBVERSE: fingerprinting protection ("farbling",
++// docs/SECURITY-SPEED-PLAN.md section 7.4) for every document and worker of
++// the renderer process. Values are derived per top-level site in Blink
++// (third_party/blink/renderer/core/orbverse/orbverse_farbling.h).
++struct OrbverseFarblingConfig {
++  // Random key of the profile's browsing session (new on each browser start;
++  // private windows have their own profile and key).
++  uint64 session_key_high;
++  uint64 session_key_low;
++  // Profile pref orbverse.security.fingerprinting_level: 0 off, 1 standard,
++  // 2 strict.
++  int32 level;
++  // Sites (eTLD+1) where "Protections for this site" or its fingerprinting
++  // part is off.
++  array<string> sites_off;
++};
++
+ // The renderer configuration parameters are set during the process lock update
+ // and remain unchanged afterward.
+ struct StaticParams {
+@@ -114,4 +131,8 @@
+   // Update the renderer configuration with settings that won't
+   // change after being set.
+   SetConfigurationOnProcessLockUpdate(StaticParams params);
++
++  // ORBVERSE: fingerprinting protection settings of the process's profile.
++  // Sent at start and whenever the level or a site exception changes.
++  SetOrbverseFarblingConfig(OrbverseFarblingConfig config);
+ };
+diff --git a/chrome/browser/profiles/BUILD.gn b/chrome/browser/profiles/BUILD.gn
+--- a/chrome/browser/profiles/BUILD.gn
++++ b/chrome/browser/profiles/BUILD.gn
+@@ -383,6 +383,8 @@
+     "//chrome/browser:global_features",
+     "//chrome/browser/content_settings",
+     "//chrome/browser/content_settings:content_settings_factory",
++    "//chrome/browser/orbverse/protections",  # ORBVERSE: farbling exceptions
++    "//chrome/browser/orbverse/security:prefs",  # ORBVERSE: farbling level
+     "//chrome/browser/signin",
+     "//chrome/common:constants",
+     "//chrome/common/request_header_integrity:buildflags",
+diff --git a/chrome/browser/profiles/renderer_updater.h b/chrome/browser/profiles/renderer_updater.h
+--- a/chrome/browser/profiles/renderer_updater.h
++++ b/chrome/browser/profiles/renderer_updater.h
+@@ -9,6 +9,7 @@
+ 
+ #include "base/callback_list.h"
+ #include "base/memory/raw_ptr.h"
++#include "base/rand_util.h"
+ #include "base/scoped_observation.h"
+ #include "build/chromeos_buildflags.h"
+ #include "chrome/common/renderer_configuration.mojom-forward.h"
+@@ -97,6 +98,9 @@
+   // Create renderer configuration that changes at runtime.
+   chrome::mojom::DynamicParamsPtr CreateRendererDynamicParams() const;
+ 
++  // ORBVERSE: fingerprinting protection settings for this profile's renderers.
++  chrome::mojom::OrbverseFarblingConfigPtr CreateOrbverseFarblingConfig() const;
++
+   const raw_ptr<Profile> profile_;
+   const bool is_off_the_record_;
+   const raw_ptr<Profile> original_profile_;
+@@ -119,6 +123,13 @@
+   IntegerPrefMember force_youtube_restrict_;
+   StringPrefMember allowed_domains_for_apps_;
+ 
++  // ORBVERSE: random key of this profile's browsing session for
++  // fingerprinting protection (docs/SECURITY-SPEED-PLAN.md 7.4). A new one
++  // for every RendererUpdater, i.e. every browser start and every private
++  // (off-the-record) profile.
++  const uint64_t orbverse_farbling_key_high_ = base::RandUint64();
++  const uint64_t orbverse_farbling_key_low_ = base::RandUint64();
++
+ #if BUILDFLAG(ENABLE_REQUEST_HEADER_INTEGRITY) && !BUILDFLAG(IS_ANDROID)
+   // The Platform Runtime header block is global rather than per-profile, so
+   // every profile's updater subscribes to the same browser-wide host and
+diff --git a/chrome/browser/profiles/renderer_updater.cc b/chrome/browser/profiles/renderer_updater.cc
+--- a/chrome/browser/profiles/renderer_updater.cc
++++ b/chrome/browser/profiles/renderer_updater.cc
+@@ -14,6 +14,8 @@
+ #include "chrome/browser/content_settings/content_settings_manager_delegate.h"
+ #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
+ #include "chrome/browser/global_features.h"
++#include "chrome/browser/orbverse/protections/orbverse_protections.h"
++#include "chrome/browser/orbverse/security/orbverse_security_prefs.h"
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/common/pref_names.h"
+ #include "chrome/common/renderer_configuration.mojom.h"
+@@ -96,6 +98,15 @@
+       prefs::kAllowedDomainsForApps,
+       base::BindRepeating(&RendererUpdater::UpdateAllRenderers,
+                           base::Unretained(this)));
++  // ORBVERSE: fingerprinting protection level and per-site exceptions.
++  pref_change_registrar_.Add(
++      orbverse::security::prefs::kFingerprintingLevel,
++      base::BindRepeating(&RendererUpdater::UpdateAllRenderers,
++                          base::Unretained(this)));
++  pref_change_registrar_.Add(
++      orbverse::protections::kSitesPref,
++      base::BindRepeating(&RendererUpdater::UpdateAllRenderers,
++                          base::Unretained(this)));
+ 
+ #if BUILDFLAG(ENABLE_REQUEST_HEADER_INTEGRITY) && !BUILDFLAG(IS_ANDROID)
+   if (auto* platform_runtime_host =
+@@ -168,6 +179,8 @@
+       std::move(bound_session_request_throttled_handler));
+ 
+   renderer_configuration->SetConfiguration(CreateRendererDynamicParams());
++  renderer_configuration->SetOrbverseFarblingConfig(
++      CreateOrbverseFarblingConfig());  // ORBVERSE
+ }
+ 
+ RendererUpdater::RendererConfigurations
+@@ -241,6 +254,8 @@
+       continue;
+     }
+     renderer_configuration.second->SetConfiguration(dynamic_params.Clone());
++    renderer_configuration.second->SetOrbverseFarblingConfig(
++        CreateOrbverseFarblingConfig());  // ORBVERSE
+   }
+ }
+ 
+@@ -259,6 +274,18 @@
+   );
+ }
+ 
++chrome::mojom::OrbverseFarblingConfigPtr
++RendererUpdater::CreateOrbverseFarblingConfig() const {
++  // ORBVERSE: docs/SECURITY-SPEED-PLAN.md 7.4. Off-the-record profiles read
++  // the regular profile's level and exceptions through their pref overlay.
++  const PrefService* prefs = profile_->GetPrefs();
++  return chrome::mojom::OrbverseFarblingConfig::New(
++      orbverse_farbling_key_high_, orbverse_farbling_key_low_,
++      prefs->GetInteger(orbverse::security::prefs::kFingerprintingLevel),
++      orbverse::protections::GetSitesWithFeatureOff(
++          *prefs, orbverse::protections::Feature::kFingerprinting));
++}
++
+ #if BUILDFLAG(ENABLE_REQUEST_HEADER_INTEGRITY) && !BUILDFLAG(IS_ANDROID)
+ net::HttpRequestHeaders RendererUpdater::GetPlatformRuntimeHeaders() const {
+   auto* host = g_browser_process->GetFeatures()->platform_runtime_host();
+diff --git a/chrome/renderer/chrome_render_thread_observer.h b/chrome/renderer/chrome_render_thread_observer.h
+--- a/chrome/renderer/chrome_render_thread_observer.h
++++ b/chrome/renderer/chrome_render_thread_observer.h
+@@ -137,6 +137,8 @@
+       mojo::PendingRemote<chrome::mojom::BoundSessionRequestThrottledHandler>
+           bound_session_request_throttled_handler) override;
+   void SetConfiguration(chrome::mojom::DynamicParamsPtr params) override;
++  void SetOrbverseFarblingConfig(
++      chrome::mojom::OrbverseFarblingConfigPtr config) override;  // ORBVERSE
+   void SetConfigurationOnProcessLockUpdate(
+       chrome::mojom::StaticParamsPtr params) override;
+   void OnRendererConfigurationAssociatedRequest(
+diff --git a/chrome/renderer/chrome_render_thread_observer.cc b/chrome/renderer/chrome_render_thread_observer.cc
+--- a/chrome/renderer/chrome_render_thread_observer.cc
++++ b/chrome/renderer/chrome_render_thread_observer.cc
+@@ -50,6 +50,7 @@
+ #include "third_party/blink/public/platform/web_url.h"
+ #include "third_party/blink/public/web/web_document.h"
+ #include "third_party/blink/public/web/web_frame.h"
++#include "third_party/blink/public/web/web_orbverse_farbling.h"
+ #include "third_party/blink/public/web/web_security_policy.h"
+ #include "third_party/blink/public/web/web_view.h"
+ 
+@@ -225,6 +226,21 @@
+   dynamic_params_ = std::move(params);
+ }
+ 
++// ORBVERSE: fingerprinting protection (docs/SECURITY-SPEED-PLAN.md 7.4).
++void ChromeRenderThreadObserver::SetOrbverseFarblingConfig(
++    chrome::mojom::OrbverseFarblingConfigPtr config) {
++  blink::WebOrbverseFarbling::Level level =
++      blink::WebOrbverseFarbling::Level::kStandard;
++  if (config->level <= 0) {
++    level = blink::WebOrbverseFarbling::Level::kOff;
++  } else if (config->level >= 2) {
++    level = blink::WebOrbverseFarbling::Level::kStrict;
++  }
++  blink::WebOrbverseFarbling::Configure(config->session_key_high,
++                                        config->session_key_low, level,
++                                        config->sites_off);
++}
++
+ void ChromeRenderThreadObserver::SetConfigurationOnProcessLockUpdate(
+     chrome::mojom::StaticParamsPtr params) {
+   // Ensure static renderer configuration parameters are set once.
+diff --git a/third_party/blink/renderer/core/BUILD.gn b/third_party/blink/renderer/core/BUILD.gn
+--- a/third_party/blink/renderer/core/BUILD.gn
++++ b/third_party/blink/renderer/core/BUILD.gn
+@@ -59,6 +59,7 @@
+ import("//third_party/blink/renderer/core/mojo/build.gni")
+ import("//third_party/blink/renderer/core/navigation_api/build.gni")
+ import("//third_party/blink/renderer/core/offscreencanvas/build.gni")
++import("//third_party/blink/renderer/core/orbverse/build.gni")  # ORBVERSE
+ import("//third_party/blink/renderer/core/origin_trials/build.gni")
+ import("//third_party/blink/renderer/core/overscroll/build.gni")
+ import("//third_party/blink/renderer/core/page/build.gni")
+@@ -333,6 +334,9 @@
+   sources +=
+       rebase_path(blink_core_sources_offscreencanvas, "", "offscreencanvas")
+   sources += rebase_path(blink_core_sources_origin_trials, "", "origin_trials")
++
++  # ORBVERSE: fingerprinting protection (docs/SECURITY-SPEED-PLAN.md 7.4).
++  sources += rebase_path(blink_core_sources_orbverse, "", "orbverse")
+   sources += rebase_path(blink_core_sources_overscroll, "", "overscroll")
+   sources += rebase_path(blink_core_sources_page, "", "page")
+   sources += rebase_path(blink_core_sources_paint, "", "paint")
+diff --git a/third_party/blink/renderer/core/exported/build.gni b/third_party/blink/renderer/core/exported/build.gni
+--- a/third_party/blink/renderer/core/exported/build.gni
++++ b/third_party/blink/renderer/core/exported/build.gni
+@@ -44,6 +44,7 @@
+   "web_meta_element.cc",
+   "web_navigation_params.cc",
+   "web_node.cc",
++  "web_orbverse_farbling.cc",  # ORBVERSE
+   "web_option_element.cc",
+   "web_page_popup_impl.cc",
+   "web_page_popup_impl.h",

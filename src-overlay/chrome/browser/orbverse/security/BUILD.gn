@@ -90,13 +90,43 @@ source_set("pwned_passwords") {
     "passwords/pwned_passwords_leak_check_service.h",
   ]
   deps = [
+    ":prefs",
     "//base",
     "//components/keyed_service/core",
     "//components/password_manager/core/browser/leak_detection",
+    "//components/prefs",
     "//crypto",
     "//net",
     "//services/network/public/cpp",
     "//services/network/public/mojom",
+    "//url",
+  ]
+}
+
+# Dangerous-site warning page (§12.5) for the safety lists of the ad blocker's
+# catalog. Components-only deps (plus browser_process for the app locale), so
+# the ad blocker (part of //chrome/browser:core) can depend on it.
+source_set("safety_interstitial") {
+  sources = [
+    "safety/safety_blocking_page.cc",
+    "safety/safety_blocking_page.h",
+    "safety/safety_interstitial.cc",
+    "safety/safety_interstitial.h",
+  ]
+  public_deps = [ "//content/public/browser" ]
+  deps = [
+    ":prefs",
+    "//base",
+    "//base:i18n",
+    "//chrome/app:generated_resources",
+    "//chrome/browser:browser_process",
+    "//chrome/browser/orbverse/protections",
+    "//components/prefs",
+    "//components/security_interstitials/content:security_interstitial_page",
+    "//components/security_interstitials/core",
+    "//components/user_prefs",
+    "//net",
+    "//ui/base",
     "//url",
   ]
 }

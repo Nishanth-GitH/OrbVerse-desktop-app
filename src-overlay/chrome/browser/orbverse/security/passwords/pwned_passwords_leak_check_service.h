@@ -11,11 +11,14 @@
 #include <vector>
 
 #include "base/containers/circular_deque.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
 #include "components/password_manager/core/browser/leak_detection/bulk_leak_check.h"
 #include "components/password_manager/core/browser/leak_detection/bulk_leak_check_service_interface.h"
+
+class PrefService;
 
 namespace network {
 class SharedURLLoaderFactory;
@@ -43,8 +46,12 @@ class PwnedPasswordsLeakCheckService
   // The range endpoint; `prefix` (5 upper-case hex chars) is appended.
   static constexpr char kRangeUrl[] = "https://api.pwnedpasswords.com/range/";
 
+  // `prefs` (optional, the profile's) carries the Settings switch
+  // orbverse.security.breach_check_enabled; when it is off, checks end at
+  // once with State::kServiceError and nothing is sent.
   explicit PwnedPasswordsLeakCheckService(
-      scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory);
+      scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
+      PrefService* prefs = nullptr);
   ~PwnedPasswordsLeakCheckService() override;
 
   // password_manager::BulkLeakCheckServiceInterface:
@@ -75,6 +82,7 @@ class PwnedPasswordsLeakCheckService
   void FinishFront(bool leaked);
 
   scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory_;
+  const raw_ptr<PrefService> prefs_;
   base::circular_deque<password_manager::LeakCheckCredential> queue_;
   // Hash of the credential at the front of the queue.
   std::string current_hash_;
