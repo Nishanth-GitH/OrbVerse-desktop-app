@@ -1,0 +1,107 @@
+# Orbverse — testing
+
+How Orbverse is checked before a release. Chromium is only built in GitHub Actions (docs/BUILD.md), so testing has three layers:
+
+1. **Cheap checks on every PR** (Linux, no compile, a few minutes).
+2. **Smoke test** of the built Windows executable (CDP, Windows runner).
+3. **Manual checklist** on a real Windows PC (about 20 minutes per area).
+
+Sections are per milestone area. Each area owns its section; add a new section rather than editing another area's list.
+
+---
+
+## 1. Cheap checks (every PR)
+
+Both run in the `patch-check` job of `.github/workflows/build-x64.yml`:
+
+```sh
+python3 -m unittest discover -s scripts -p 'test_*.py'   # tooling + validators
+python3 scripts/check_patches.py                          # whole series applies to 159
+```
+
+Area-specific checks that run inside the unit tests:
+
+| Check | What it proves |
+|---|---|
+| `scripts/test_validate_workspaces_json.py` | The Python mirror of the workspaces import validator (`scripts/validate_workspaces_json.py`) gives the hand-worked result for every fixture in `scripts/testdata/workspaces/` (`expected.json`), and its limits, colour names and debug-URL hosts still match the C++ sources in `src-overlay/chrome/browser/orbverse/workspaces/`. Run it alone with `python3 scripts/validate_workspaces_json.py --check`. |
+
+To see what an import would do with a real exported file: `python3 scripts/validate_workspaces_json.py "Orbverse workspaces 2026-12-27.json"`.
+
+---
+
+## 2. M2: Workspaces and profiles
+
+Plan: `docs/WORKSPACES-PROFILES-PLAN.md` (sections 16.3 and 16.4 list what these steps cover). Pictures: `design/pictures-new/Workspace*.png`, `ProfilePicker.png`, `ProfileSwitch.png`, `Profiles.png`.
+
+### 2.1 Smoke test steps (Windows runner, CDP)
+
+For the smoke-test job (`scripts/smoke_test.py` when it exists, PLAN 9.2). The browser is driven over `--remote-debugging-port=9222`; `chrome://workspaces` is a WebUI page, and CDP can attach to it like any other target. The page is a Lit app: `document.querySelector('workspaces-app').shadowRoot` holds the rows (`.row[data-id]`), the "Open" buttons (`cr-button.open`), the delete buttons (`cr-icon-button[iron-icon="cr:close"]`) and the header buttons (New / Import / Export, in that order).
+
+1. Launch `chrome.exe --user-data-dir=%TEMP%\orbws --no-first-run --remote-debugging-port=9222 --restore-last-session about:blank`.
+2. Open five pages in the first window (`Target.createTarget` with `https://example.com/?a1` … `?a5`; no network needed if the runner blocks it, the tab URL is what counts). Wait 3 s (snapshots are debounced by 2 s).
+3. Open `chrome://workspaces`. Assert one row, named **Home**, second line "6 tabs, open in this window" (five pages + the workspaces page), trailing label "Current". (First run: the first window becomes "Home", plan 10.6.)
+4. Click **New workspace**, type `B`, press Enter. Assert two rows and that `/json/list` now shows only the new tab's page target in that window (the Home tabs were closed without "Recently closed" entries).
+5. Open three pages (`?b1` … `?b3`), wait 3 s, then open `chrome://workspaces` again and click **Open** on Home. Assert the page targets are `?a1` … `?a5` in order, plus the workspaces page; `?b*` are gone. Only the active tab has a renderer: `Target.getTargets` lists the others as not attached / not loaded (lazy loading, plan 6.3).
+6. Switch back to B and to Home once more; assert the URLs and their order each time.
+7. Close the browser with `Browser.close`, relaunch with the same `--user-data-dir` and `--restore-last-session`. Assert the window holds Home's tabs and `chrome://workspaces` shows Home as "Current" and B as "3 tabs" with an **Open** button (session binding, plan 4.5).
+8. Delete B with its `x` button; assert the row turns into "B deleted." with Undo; click Undo; assert B is back.
+9. Big workspace: create workspace `Big` from a window with 200 tabs (`?n0` … `?n199`, opened by CDP), switch to Home and back to Big; assert 200 page targets come back in order and the browser stayed responsive (each CDP call answers in under 2 s while the switch runs; batches of 50 per task, plan 10.7). Record the browser process private memory before and after (`SystemInfo.getProcessInfo` or Task Manager screenshot) as an artifact.
+10. Profiles: launch with a second profile (`--profile-directory="Profile 1"` once to create it), relaunch with `--show-profile-picker` [U: switch name in 159; otherwise set `browser.show_profile_picker_on_startup` in Local State]. Screenshot the picker window (whole-desktop capture) for review against `ProfilePicker.png`.
+11. Upload the screenshots and the memory numbers as artifacts.
+
+Export and import open the native file dialog and are not automated (there is no test-only switch for the path); they are in the manual list. The import rules themselves are covered by the cheap checks.
+
+### 2.2 Manual checklist
+
+Use a fresh profile unless a step says otherwise. Dark and light mode where it matters.
+
+**App menu (`WorkspaceSwitch.png`)**
+- [ ] Menu → Workspaces shows Home with a check and "N tabs"; rows are two-line; then New workspace and Manage workspaces.
+- [ ] In a window that is not part of a workspace, the first row is "Save this window as a workspace".
+- [ ] Narrator reads a row as "Home, 5 tabs" and says checked on the current one.
+
+**Create and rename card (`WorkspaceNew.png`)**
+- [ ] New workspace opens the card under the toolbar: "Starts with a new tab. Your other tabs stay in Home."; the name field is focused.
+- [ ] Enter creates; Esc cancels and focus returns to the window; an empty name keeps the card open.
+- [ ] Rename (from the page, click the name or F2) changes the name everywhere.
+
+**Switching**
+- [ ] Switch with 20 tabs: only the active tab loads (the others show no favicon spinner until clicked); pinned tabs and tab groups come back in order with their titles, colours and collapsed state.
+- [ ] Type into a simple form, switch away and back: the text is still there.
+- [ ] Page with a `beforeunload` handler (e.g. `data:`-free test page that sets `onbeforeunload`): choose **Stay** → the switch is rolled back; every tab is back where it was, **including tabs in tab groups** (same group, title and colour); Narrator says "Stayed in Home".
+- [ ] Ctrl+Shift+T after a switch does **not** reopen the previous workspace's tabs.
+- [ ] Animations: old tabs fade out, new tabs fade in with a small glide; the page area dims very slightly and comes back. No flash, no ripple of tab insert animations.
+- [ ] With Windows Settings → Accessibility → Visual effects → Animation effects **off**: no fades at all; the switch is instant.
+- [ ] Workspace with 150+ tabs: switching keeps the window responsive (you can move it while tabs go in) and all tabs come back in order.
+
+**Restart and recovery**
+- [ ] Restart with "Continue where you left off": each window is back in its workspace (page shows "Current" on the right row).
+- [ ] Close a window that shows workspace W (with another window open), then Ctrl+Shift+T: the window comes back and the page shows W as "Current" in it. If W was opened in another window meanwhile, the reopened window is not part of a workspace.
+- [ ] Kill the process during a switch (Task Manager → End task right after clicking Open on a big workspace), start again: both workspaces are still listed with their tabs, and a message under the menu button says "Orbverse closed while switching workspaces" / "Home and Work are saved." with OK. The window is in the workspace whose tabs it mostly holds.
+
+**Page (`Workspaces.png`)**
+- [ ] Rows: "5 tabs, open in this window" / "8 tabs, 1 group" / "3 tabs"; "Current" label or Open button; `x` deletes.
+- [ ] Delete current workspace: the window keeps its tabs and is no longer part of a workspace; Undo works for 8 s and rebinds the window. With "Ask before closing a workspace" on, a confirm card appears first.
+- [ ] Alt+Shift+Up/Down moves a focused row; the order shows in the menu too.
+- [ ] Toggles persist after restart.
+- [ ] Export, delete all, import: names, tabs, pinned tabs and groups come back; the exported file contains addresses and titles only (open it in Notepad: no form data, no history).
+- [ ] Import a broken file, a file from a "newer Orbverse" (`"version": 2`) and a non-Orbverse JSON file: a clear message each time and nothing changes. (Ready-made files: `scripts/testdata/workspaces/not_json.json`, `newer_version.json`, `wrong_format.json`.)
+- [ ] Import `scripts/testdata/workspaces/bad_urls.json`: "Imported 1 workspace. 19 tabs were skipped."; the workspace has 5 tabs.
+
+**Private windows and other window types**
+- [ ] Private window: no Workspaces row in the menu; `chrome://workspaces` is not available.
+- [ ] App/PWA windows and pop-ups are never part of a workspace.
+
+**Shortcuts (if turned on on the page)**
+- [ ] Alt+Shift+1…9 opens workspace N; Alt+Shift+PageUp/PageDown goes to the previous/next one. With two keyboard layouts installed, the shortcut does not switch the layout.
+
+**Profiles**
+- [ ] Profile picker (`ProfilePicker.png`): one card, 400 wide, rounded, on the dark/light background; title "Who's browsing?" and the subtitle; no Google sign-in anywhere; no Guest row.
+- [ ] Profile rows are two-line: initials avatar in a colour, name, "Last used today" / "Last used yesterday" / "Last used 3 days ago". Hover and keyboard focus show a soft fill.
+- [ ] Add profile goes straight to the name/colour step (no "sign in" choice) and creates a local profile.
+- [ ] Private window opens an Incognito window of the last used profile and closes the picker.
+- [ ] "Show this when Orbverse starts" switch persists; with only one profile it is hidden (Chromium behaviour).
+- [ ] With one profile there is no profile button in the toolbar; after adding a second profile, new windows show it. A Private window always shows its indicator.
+- [ ] App menu: the Profiles row appears only with two or more profiles (`ProfileSwitch.png`): "Personal — This window" checked, "Work — Opens in a new window", Add profile, Private window, Manage profiles.
+- [ ] `chrome://profiles` (`Profiles.png`): Open, rename (click the name), delete with the confirm card; the switch "Show the profile picker when Orbverse starts" matches the picker's switch.
+- [ ] Narrator reads picker rows by name ("Open Work"); avatars are not read.
