@@ -123,6 +123,33 @@ def _report_disk(label):
         print('[orbverse-disk] {}: unavailable ({})'.format(label, exc), flush=True)
 
 
+def _report_pgo_profiles():
+    """Logs whether the PGO profiles the speed plan relies on are present.
+
+    Orbverse: a missing profile silently costs speed (docs/SPEED-PLAN.md
+    §4.1), so make it visible in every stage log without failing the build.
+    """
+    checks = [
+        ('v8 builtins', Path('v8') / 'tools' / 'builtins-pgo' / 'profiles' / 'x64-rl.profile'),
+    ]
+    pgo_dir = Path('chrome') / 'build' / 'pgo_profiles'
+    profdata = sorted(pgo_dir.glob('*.profdata')) if pgo_dir.is_dir() else []
+    for name, path in checks:
+        state = 'present' if path.is_file() else 'MISSING'
+        print('[orbverse-pgo] {}: {} ({})'.format(name, state, path), flush=True)
+    print('[orbverse-pgo] chrome profiles: {}'.format(
+        ', '.join(p.name for p in profdata) if profdata else 'MISSING'), flush=True)
+
+
+def _report_dir_size(label, path):
+    """Logs the size of a build directory, e.g. the ThinLTO cache."""
+    try:
+        total = sum(f.stat().st_size for f in path.rglob('*') if f.is_file())
+        print('[orbverse-disk] {}: {:.2f} GiB'.format(label, total / 2**30), flush=True)
+    except OSError as exc:
+        print('[orbverse-disk] {}: unavailable ({})'.format(label, exc), flush=True)
+
+
 def _make_tmp_paths():
     """Creates TMP and TEMP variable dirs so ninja won't fail"""
     tmp_path = Path(os.environ['TMP'])
@@ -394,6 +421,7 @@ def main():
         subprocess.run([str(CRUBIT_EXE), '--help'], stdout=subprocess.DEVNULL, check=True)
 
     _report_disk('before ninja')
+    _report_pgo_profiles()
 
     # Ninja commandline
     ninja_commandline = ['third_party\\ninja\\ninja.exe']
@@ -412,6 +440,7 @@ def main():
             _run_build_process_timeout(*ninja_commandline, timeout=4.5*60*60)
         finally:
             _report_disk('after ninja')
+            _report_dir_size('thinlto-cache', Path('out') / 'Default' / 'thinlto-cache')
         # package
         os.chdir(_ROOT_DIR)
         subprocess.run([sys.executable, 'package.py', '--cpu-arch', '32bit' if args.x86 else 'arm' if args.arm else '64bit'], check=True)
