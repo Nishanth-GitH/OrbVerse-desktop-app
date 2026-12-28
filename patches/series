@@ -75,6 +75,7 @@ orbverse/workspaces/0002-build-and-service.patch
 orbverse/workspaces/0003-commands-shortcuts.patch
 orbverse/workspaces/0004-window-controller-session.patch
 orbverse/workspaces/0005-webui-page.patch
+orbverse/workspaces/0006-tab-restore-rebind.patch
 # orbverse/profiles (docs/WORKSPACES-PROFILES-PLAN.md 11)
 orbverse/profiles/0001-local-only-picker.patch
 orbverse/profiles/0002-profiles-page.patch

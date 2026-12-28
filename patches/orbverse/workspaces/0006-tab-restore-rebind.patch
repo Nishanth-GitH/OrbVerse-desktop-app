@@ -1,0 +1,66 @@
+Orbverse workspaces (docs/WORKSPACES-PROFILES-PLAN.md 6.5): reopening a
+closed window with Ctrl+Shift+T (or History > Recently closed) puts it back
+in its workspace.
+
+BrowserLiveTabContext::GetExtraDataForWindow() adds the window's workspace
+id ("orbverse_workspace_id", the same key as the session file) to the
+closed-window entry, and BrowserLiveTabContext::Create() hands it to
+WorkspaceWindowController::OnWindowRestoredFromSession() for the new
+window. The controller rebinds only when the workspace still exists and no
+other window shows it; otherwise the window opens unsaved.
+
+diff --git a/chrome/browser/ui/browser_live_tab_context.cc b/chrome/browser/ui/browser_live_tab_context.cc
+--- a/chrome/browser/ui/browser_live_tab_context.cc
++++ b/chrome/browser/ui/browser_live_tab_context.cc
+@@ -19,6 +19,7 @@
+ #include "chrome/browser/apps/app_service/web_contents_app_id_utils.h"
+ #include "chrome/browser/contextual_tasks/contextual_tasks_panel_controller.h"
+ #include "chrome/browser/glic/glic_tab_restore_helper.h"
++#include "chrome/browser/orbverse/workspaces/workspace_window_controller.h"  // ORBVERSE
+ #include "chrome/browser/performance_manager/public/background_tab_loading_policy.h"
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/sessions/session_service_utils.h"
+@@ -231,6 +232,18 @@
+     }
+   }
+ 
++  // ORBVERSE: remember the window's workspace so reopening the closed window
++  // rebinds it (docs/WORKSPACES-PROFILES-PLAN.md 6.5).
++  if (const auto* workspace_controller =
++          orbverse::workspaces::WorkspaceWindowController::From(
++              &browser_.get())) {
++    std::string workspace_id = workspace_controller->GetSessionValue();
++    if (!workspace_id.empty()) {
++      data[orbverse::workspaces::WorkspaceWindowController::
++               kSessionExtraDataKey] = std::move(workspace_id);
++    }
++  }
++
+   return data;
+ }
+ 
+@@ -581,6 +594,13 @@
+   BrowserWindowInterface* browser =
+       CreateBrowserWindow(std::move(*create_params));
+ 
++  // ORBVERSE: a reopened window (Ctrl+Shift+T) goes back to its workspace if
++  // no other window shows it (docs/WORKSPACES-PROFILES-PLAN.md 6.5).
++  if (browser) {
++    orbverse::workspaces::WorkspaceWindowController::
++        OnWindowRestoredFromSession(browser, extra_data);
++  }
++
+   return BrowserLiveTabContext::From(browser);
+ }
+ 
+diff --git a/chrome/browser/ui/BUILD.gn b/chrome/browser/ui/BUILD.gn
+--- a/chrome/browser/ui/BUILD.gn
++++ b/chrome/browser/ui/BUILD.gn
+@@ -558,6 +558,7 @@
+       "//chrome/browser/apps/app_service",
+       "//chrome/browser/contextual_tasks",
+       "//chrome/browser/glic",
++      "//chrome/browser/orbverse/workspaces",  # ORBVERSE
+       "//chrome/browser/performance_manager",
+       "//chrome/browser/profiles:profile",
+       "//chrome/browser/sessions",
