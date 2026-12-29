@@ -285,7 +285,7 @@ class WorkflowTest(unittest.TestCase):
     def test_stage_action_defaults_to_four_jobs(self):
         js = STAGE_JS.read_text()
         self.assertIn('const DEFAULT_NINJA_JOBS = 4;', js)
-        self.assertIn("['build.py', '--ci', '-j', String(jobs)]", js)
+        self.assertIn("['build.py', '--ci', '-j', String(jobs),", js)
         self.assertNotIn("'-j', '2'", js)
 
     def test_concurrent_links_not_set_with_thin_lto(self):

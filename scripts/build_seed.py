@@ -37,6 +37,8 @@ ungoogled-chromium submodule. Usage:
   scripts/build_seed.py --old-commit 3b3cd02 --run-id 52291526052 \\
       --runner-image 20261213.394 --visual-studio 17.14.37930.15 \\
       --out build-seed/run-52291526052.tar.xz [--subrepo-dir DIR]
+  scripts/build_seed.py add-old-touched --seed build-seed/run-52291526052.tar.xz
+      (adds old_touched to a seed made before that field existed; git only)
 """
 
 import argparse
@@ -228,10 +230,16 @@ def build_variants(starts, old_roots, sections, union, work, patch_modes=PATCH_M
     return variants, blobs
 
 
-def write_seed(path, info, components, variants, blobs):
-    """Deterministic .tar.xz: seed.json + blobs/<sha256>."""
+def write_seed(path, info, components, variants, blobs, old_touched=None):
+    """Deterministic .tar.xz: seed.json + blobs/<sha256>.
+
+    old_touched: files ORBVERSE touched at the old commit. seed-install lets
+    only files NOT in it take their pristine copy from the unpacked tree when
+    the seed's copy does not match (build_cache.select_seed_variant)."""
     meta = {'seed_schema': SEED_SCHEMA, 'info': info, 'components': components,
             'variants': variants}
+    if old_touched is not None:
+        meta['old_touched'] = sorted(old_touched)
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + '.tmp')
@@ -372,7 +380,45 @@ def fetch_starts(union, fetcher, root, work, log=print):
     return starts
 
 
+def old_touched_files(commit):
+    """lib.orbverse_touched_files of this repository at commit (git only)."""
+    with tempfile.TemporaryDirectory(prefix='orbverse-old-touched-') as tmp:
+        names = subprocess.run(['git', '-C', str(ROOT), 'ls-tree', '-r', '--name-only', commit,
+                                '--', 'patches', lib.BRANDING_OVERLAY, lib.SRC_OVERLAY],
+                               check=True, capture_output=True, text=True).stdout.splitlines()
+        for name in names:
+            data = subprocess.run(['git', '-C', str(ROOT), 'show', '{}:{}'.format(commit, name)],
+                                  check=True, capture_output=True).stdout
+            path = Path(tmp, name)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+        return lib.orbverse_touched_files(tmp)
+
+
+def add_old_touched(argv):
+    """`build_seed.py add-old-touched --seed FILE`: add the old_touched list
+    to a seed made before it existed (computed from info.orbverse_commit with
+    git alone; variants and blobs stay byte for byte the same)."""
+    parser = argparse.ArgumentParser(prog='build_seed.py add-old-touched')
+    parser.add_argument('--seed', type=Path, required=True)
+    args = parser.parse_args(argv)
+    meta, blobs = build_cache.read_seed(args.seed)
+    touched = old_touched_files(meta['info']['orbverse_commit'])
+    variant_files = set().union(*[set(v) for v in meta['variants'].values()])
+    if not set(touched) <= variant_files:
+        raise SeedError('files touched at the old commit missing from the seed: {}'.format(
+            ', '.join(sorted(set(touched) - variant_files)[:5])))
+    write_seed(args.seed, meta['info'], meta['components'], meta['variants'], blobs,
+               old_touched=touched)
+    print('[seed] {}: old_touched = {} of {} tracked files'.format(
+        args.seed, len(touched), len(variant_files)))
+    return 0
+
+
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ['add-old-touched']:
+        return add_old_touched(argv[1:])
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--old-commit', required=True)
@@ -427,7 +473,8 @@ def main(argv=None):
         'created': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
         'generator': 'scripts/build_seed.py',
     }
-    write_seed(args.out, info, components, variants, blobs)
+    write_seed(args.out, info, components, variants, blobs,
+               old_touched=lib.orbverse_touched_files(old))
     distinct = len({json.dumps(v, sort_keys=True) for v in variants.values()})
     print('[seed] wrote {} ({:.1f} MB): {} variants ({} distinct), {} blobs'.format(
         args.out, args.out.stat().st_size / 1e6, len(variants), distinct, len(blobs)))

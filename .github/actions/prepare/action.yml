@@ -10,10 +10,13 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Record job start (stage time budget for the build cache)
+    - name: Record job start (stage time budget; ninja deadline)
       shell: pwsh
       run: |
-        "ORBVERSE_JOB_START_MS=$([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())" >> $env:GITHUB_ENV
+        # build-x64 records it in the job's first step (before checkout).
+        if (-not $env:ORBVERSE_JOB_START_MS) {
+          "ORBVERSE_JOB_START_MS=$([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())" >> $env:GITHUB_ENV
+        }
 
     - name: Disk report (job start)
       shell: pwsh
