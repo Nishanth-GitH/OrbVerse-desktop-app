@@ -1,0 +1,38 @@
+# Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+# Proprietary and confidential. Use, copying or distribution requires
+# written permission. See the LICENSE file.
+
+# Views UI of the Orbverse command bar (Ctrl+K,
+# docs/FEATURES-EXTRAS-PLAN.md 1.3): the card, the field, the result rows and
+# the controller that opens and closes it. Defines ToggleCommandBar()
+# declared in //chrome/browser/orbverse/command_bar:hooks. Linked into
+# //chrome/browser by patch extras/0001. Nothing here runs until Ctrl+K.
+source_set("command_bar") {
+  sources = [
+    "command_bar_controller.cc",
+    "command_bar_row_view.cc",
+    "command_bar_row_view.h",
+    "command_bar_style.h",
+    "command_bar_view.cc",
+    "command_bar_view.h",
+  ]
+  deps = [
+    "icons",
+    "//base",
+    "//chrome/app:generated_resources",
+    "//chrome/browser/orbverse/command_bar",
+    "//chrome/browser/orbverse/command_bar:hooks",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/views/frame",
+    "//chrome/browser/ui/views/frame:browser_view_header",
+    "//components/vector_icons",
+    "//ui/accessibility",
+    "//ui/base",
+    "//ui/color",
+    "//ui/events",
+    "//ui/events:events_base",
+    "//ui/gfx",
+    "//ui/gfx/geometry",
+    "//ui/views",
+  ]
+}

@@ -1,0 +1,178 @@
+# ORBVERSE extras: command bar, Ctrl+K (docs/FEATURES-EXTRAS-PLAN.md section 1).
+#
+# A native Views card over the page that searches open tabs (same profile),
+# a fixed action table, a settings index, history and bookmarks (history-quick,
+# history-URL and bookmark providers only: nothing typed leaves the device),
+# with a last "Search <engine> for ..." row. Code in src-overlay:
+#   * chrome/browser/orbverse/command_bar/ (hooks, prefs, matcher, actions,
+#     settings index, model; matcher unit tests);
+#   * chrome/browser/ui/views/orbverse/command_bar/ (card, rows, controller,
+#     corner-down-left icon);
+#   * chrome/app/orbverse_cmdbar_strings.grdp.
+# This patch:
+#   * IDC_ORB_COMMAND_BAR 55600 (55600-55619 reserved for the command bar);
+#   * Ctrl+K moves from IDC_FOCUS_SEARCH to it (Ctrl+E keeps search mode; not
+#     reserved, so a page that handles Ctrl+K keeps it);
+#   * BrowserCommandController enables it in normal windows and calls
+#     orbverse::command_bar::ToggleCommandBar() (declared header-only in
+#     //chrome/browser/orbverse/command_bar:hooks, defined in the views
+#     target that //chrome/browser links);
+#   * "Command bar  Ctrl K" in the app menu's More submenu, after Search tabs;
+#   * profile pref orbverse.command_bar.recent_actions;
+#   * the strings part and the matcher unit tests.
+# Applies after workspaces/linkpreview/security (command ids, accelerator,
+# controller), ui/0005 (More submenu), webui/0018 and ntp/0001 (prefs),
+# webui/0020 (BUILD.gn lines) and extras/0020 (split ids and dispatch, grd
+# part next to its context).
+
+--- a/chrome/app/chrome_command_ids.h
++++ b/chrome/app/chrome_command_ids.h
+@@ -610,6 +610,11 @@
+ // it (the lock-icon bubble's switch). Shortcut: Alt+Shift+S.
+ #define IDC_ORB_TOGGLE_SITE_PROTECTIONS  55301
+ 
++// ORBVERSE: command bar (55600-55619, docs/FEATURES-EXTRAS-PLAN.md 0.1).
++// Opens or closes the command bar. Shortcut: Ctrl+K (was IDC_FOCUS_SEARCH;
++// Ctrl+E still focuses the address bar in search mode).
++#define IDC_ORB_COMMAND_BAR  55600
++
+ 
+ // NOTE: The last valid command value is 57343 (0xDFFF)
+ // See http://msdn.microsoft.com/en-us/library/t2zechd4(VS.71).aspx
+--- a/chrome/app/generated_resources.grd
++++ b/chrome/app/generated_resources.grd
+@@ -398,6 +398,10 @@
+            docs/M1-IMPLEMENTATION.md "Round 4 (WebUI)") -->
+       <part file="orbverse_webui_strings.grdp" />
+ 
++      <!-- ORBVERSE: command bar strings (src-overlay,
++           docs/FEATURES-EXTRAS-PLAN.md section 1) -->
++      <part file="orbverse_cmdbar_strings.grdp" />
++
+       <!-- Strings that are only used when VR devices are supported -->
+       <if expr="enable_vr">
+         <part file="vr_strings.grdp" />
+--- a/chrome/browser/BUILD.gn
++++ b/chrome/browser/BUILD.gn
+@@ -2619,6 +2619,7 @@
+     "//chrome/browser/orbverse/workspaces",  # ORBVERSE: workspaces
+     "//chrome/browser/ui/views/orbverse/workspaces",  # ORBVERSE: workspaces
+     "//chrome/browser/ui/views/orbverse/link_preview",  # ORBVERSE: link preview
++    "//chrome/browser/ui/views/orbverse/command_bar",  # ORBVERSE: command bar
+     "//chrome/browser/ui/file_system_access",
+     "//chrome/browser/ui/file_system_access:impl",
+     "//chrome/browser/ui/find_bar",
+--- a/chrome/browser/prefs/BUILD.gn
++++ b/chrome/browser/prefs/BUILD.gn
+@@ -475,6 +475,9 @@
+   # page).
+   deps += [ "//chrome/browser/orbverse/ntp" ]
+ 
++  # ORBVERSE: command bar "Recent" actions (extras/0001).
++  deps += [ "//chrome/browser/orbverse/command_bar:prefs" ]
++
+   # ORBVERSE: file-type policy prefs are registered without Safe Browsing too.
+   deps += [ "//components/safe_browsing/content/common/file_type_policies" ]
+ 
+--- a/chrome/browser/prefs/browser_prefs.cc
++++ b/chrome/browser/prefs/browser_prefs.cc
+@@ -61,6 +61,7 @@
+ #include "chrome/browser/notifications/notifier_state_tracker.h"
+ #include "chrome/browser/notifications/platform_notification_service_impl.h"
+ #include "chrome/browser/orbverse/adblock/adblock_prefs.h"
++#include "chrome/browser/orbverse/command_bar/command_bar_prefs.h"
+ #include "chrome/browser/orbverse/link_preview/link_preview_prefs.h"
+ #include "chrome/browser/orbverse/ntp/ntp_prefs.h"
+ #include "chrome/browser/orbverse/media/widevine_prefs.h"
+@@ -2658,6 +2659,7 @@
+   orbverse_adblock::RegisterProfilePrefs(registry);  // ORBVERSE: ad blocker
+   orbverse::link_preview::RegisterProfilePrefs(registry);  // ORBVERSE
+   orbverse::ntp::RegisterProfilePrefs(registry);  // ORBVERSE: new tab page
++  orbverse::command_bar::RegisterProfilePrefs(registry);  // ORBVERSE
+ }
+ 
+ void RegisterUserProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
+--- a/chrome/browser/ui/BUILD.gn
++++ b/chrome/browser/ui/BUILD.gn
+@@ -678,6 +678,7 @@
+     sources = [ "browser_command_controller.cc" ]
+     public_deps = [ ":browser_command_controller" ]
+     deps = [
++      "//chrome/browser/orbverse/command_bar:hooks",  # ORBVERSE
+       "//chrome/browser/orbverse/protections",  # ORBVERSE
+       "//chrome/browser/orbverse/workspaces",  # ORBVERSE
+       ":accelerator_table",
+--- a/chrome/browser/ui/accelerator_table.cc
++++ b/chrome/browser/ui/accelerator_table.cc
+@@ -138,7 +138,11 @@
+     {ui::VKEY_B, ui::EF_SHIFT_DOWN | ui::EF_ALT_DOWN, IDC_FOCUS_BOOKMARKS},
+     {ui::VKEY_D, ui::EF_ALT_DOWN, IDC_FOCUS_LOCATION},
+     {ui::VKEY_E, ui::EF_CONTROL_DOWN, IDC_FOCUS_SEARCH},
+-    {ui::VKEY_K, ui::EF_CONTROL_DOWN, IDC_FOCUS_SEARCH},
++    // ORBVERSE: Ctrl+K opens the command bar (extras/0001,
++    // docs/FEATURES-EXTRAS-PLAN.md 1.3); Ctrl+E above keeps search mode.
++    // Not a reserved key: a page that handles Ctrl+K (Slack, GitHub, Docs)
++    // keeps it.
++    {ui::VKEY_K, ui::EF_CONTROL_DOWN, IDC_ORB_COMMAND_BAR},
+     {ui::VKEY_T, ui::EF_SHIFT_DOWN | ui::EF_ALT_DOWN, IDC_FOCUS_TOOLBAR},
+     {ui::VKEY_RIGHT, ui::EF_ALT_DOWN, IDC_FORWARD},
+     {ui::VKEY_RIGHT, ui::EF_ALTGR_DOWN, IDC_FORWARD},
+--- a/chrome/browser/ui/browser_command_controller.cc
++++ b/chrome/browser/ui/browser_command_controller.cc
+@@ -43,6 +43,7 @@
+ #include "chrome/browser/glic/public/service/glic_instance_coordinator.h"
+ #include "chrome/browser/lifetime/application_lifetime.h"
+ #include "chrome/browser/prefs/incognito_mode_prefs.h"
++#include "chrome/browser/orbverse/command_bar/command_bar_hooks.h"
+ #include "chrome/browser/orbverse/protections/orbverse_protections.h"
+ #include "chrome/browser/orbverse/workspaces/workspace_commands.h"  // nogncheck
+ #include "chrome/browser/orbverse/workspaces/workspace_prefs.h"  // nogncheck
+@@ -742,6 +743,12 @@
+     base::TimeTicks time_stamp) {
+   DCHECK(IsCommandEnabled(id)) << "Invalid/disabled command " << id;
+ 
++  // ORBVERSE: Ctrl+K, the command bar (docs/FEATURES-EXTRAS-PLAN.md 1).
++  if (id == IDC_ORB_COMMAND_BAR) {
++    orbverse::command_bar::ToggleCommandBar(browser_);
++    return;
++  }
++
+   // ORBVERSE: Alt+Shift+S, "Protections for this site" on/off
+   // (docs/SECURITY-SPEED-PLAN.md section 4.3).
+   if (id == IDC_ORB_TOGGLE_SITE_PROTECTIONS) {
+@@ -2081,6 +2088,11 @@
+   // can't have per-site protections).
+   command_updater_->UpdateCommandEnabled(IDC_ORB_TOGGLE_SITE_PROTECTIONS,
+                                          true);
++  // ORBVERSE: the command bar, in normal windows only (not app or popup
++  // windows).
++  command_updater_->UpdateCommandEnabled(
++      IDC_ORB_COMMAND_BAR,
++      browser_->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL);
+ 
+   if (profile()->IsIncognitoProfile()) {
+     command_updater_->UpdateCommandEnabled(IDC_CLEAR_BROWSING_DATA, true);
+--- a/chrome/browser/ui/toolbar/app_menu_model.cc
++++ b/chrome/browser/ui/toolbar/app_menu_model.cc
+@@ -2532,6 +2532,11 @@
+   }
+   AddItemWithStringIdAndVectorIcon(more, IDC_TAB_SEARCH, IDS_ORBVERSE_MENU_SEARCH_TABS,
+                   vector_icons::kOrbverseListTreeIcon);
++  // ORBVERSE: "Command bar  Ctrl K" (extras/0001); the shortcut comes from
++  // the accelerator table.
++  AddItemWithStringIdAndVectorIcon(more, IDC_ORB_COMMAND_BAR,
++                                   IDS_ORBVERSE_CMDBAR_MENU_ITEM,
++                                   vector_icons::kOrbverseSearchIcon);
+   AddItemWithStringIdAndVectorIcon(more, IDC_NEW_SPLIT_TAB, IDS_ORBVERSE_MENU_SPLIT_VIEW,
+                   vector_icons::kOrbverseColumns2Icon);
+   if (auto* controller =
+--- a/chrome/test/BUILD.gn
++++ b/chrome/test/BUILD.gn
+@@ -3178,6 +3178,7 @@
+       "//chrome/browser/ui/webui/discards:unit_tests",
+       "//chrome/browser/ui/webui/downloads:unit_tests",
+       "//chrome/browser/orbverse/workspaces:unit_tests",  # ORBVERSE
++      "//chrome/browser/orbverse/command_bar:unit_tests",  # ORBVERSE
+       "//chrome/browser/ui/webui/drive_picker_host:unit_tests",
+       "//chrome/browser/ui/webui/omnibox_popup:unit_tests",
+       "//chrome/browser/ui/webui/searchbox:unit_tests",

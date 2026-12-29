@@ -1,0 +1,26 @@
+// Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+// Proprietary and confidential. Use, copying or distribution requires
+// written permission. See the LICENSE file.
+
+// vector_icons.h.template is used to generate vector_icons.h. Edit the former
+// rather than the latter.
+
+#ifndef CHROME_BROWSER_UI_VIEWS_ORBVERSE_COMMAND_BAR_ICONS_VECTOR_ICONS_H_
+#define CHROME_BROWSER_UI_VIEWS_ORBVERSE_COMMAND_BAR_ICONS_VECTOR_ICONS_H_
+
+namespace gfx {
+struct VectorIcon;
+}
+
+#define VECTOR_ICON_TEMPLATE_H(icon_name) \
+extern const gfx::VectorIcon icon_name;
+
+namespace orbverse::command_bar {
+
+TEMPLATE_PLACEHOLDER
+
+}  // namespace orbverse::command_bar
+
+#undef VECTOR_ICON_TEMPLATE_H
+
+#endif  // CHROME_BROWSER_UI_VIEWS_ORBVERSE_COMMAND_BAR_ICONS_VECTOR_ICONS_H_

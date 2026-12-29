@@ -1,0 +1,405 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+     Proprietary and confidential. Use, copying or distribution requires
+     written permission. See the LICENSE file. -->
+<!-- Orbverse command bar strings (Ctrl+K, docs/FEATURES-EXTRAS-PLAN.md
+     section 1). Included from generated_resources.grd by patch
+     extras/0001. British spelling, short plain sentences
+     (docs/DESIGN.md 1.2). -->
+<grit-part>
+  <!-- Card -->
+  <message name="IDS_ORBVERSE_CMDBAR_ACCESSIBLE_NAME" desc="Accessible name of the command bar dialog, its search box and its result list. The command bar is a box opened with Ctrl+K that searches open tabs, history, bookmarks, settings and actions.">
+    Command bar
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_MENU_ITEM" desc="Row in the app menu's More submenu that opens the command bar (a search box for tabs, history, bookmarks, settings and actions). The shortcut Ctrl+K is shown next to it.">
+    Command bar
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_PLACEHOLDER" desc="Placeholder text in the empty command bar search box.">
+    Search tabs, history, bookmarks, settings and actions
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SHORTCUT_HINT" desc="Keyboard shortcut shown at the right of the command bar search box, in a monospace font. Ctrl and K are key names.">
+    Ctrl K
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_NO_MATCHES" desc="Shown in the command bar when nothing matches the typed text. A row to search the web follows.">
+    No matches
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SEARCH_FOR" desc="Last command bar row: searches the web for the typed text with the default search engine. Example: Search Google for “ferry times”.">
+    Search <ph name="ENGINE">$1<ex>Google</ex></ph> for “<ph name="TEXT">$2<ex>ferry times</ex></ph>”
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_RESULT_COUNT" desc="Screen reader announcement after the command bar results change.">
+    {COUNT, plural,
+      =0 {No results}
+      =1 {1 result}
+      other {# results}}
+  </message>
+
+  <!-- Section labels above groups of results -->
+  <message name="IDS_ORBVERSE_CMDBAR_SECTION_LABEL_RECENT" desc="Command bar section label above the actions used most recently.">
+    Recent
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SECTION_LABEL_TABS" desc="Command bar section label above matching open tabs.">
+    Open tabs
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SECTION_LABEL_ACTIONS" desc="Command bar section label above browser actions (New tab, Reading mode...).">
+    Actions
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SECTION_LABEL_SETTINGS" desc="Command bar section label above matching settings pages.">
+    Settings
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SECTION_LABEL_HISTORY" desc="Command bar section label above matching pages from the browsing history.">
+    History
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SECTION_LABEL_BOOKMARKS" desc="Command bar section label above matching bookmarks.">
+    Bookmarks
+  </message>
+
+  <!-- Word on the right of the selected row, before the Enter key icon -->
+  <message name="IDS_ORBVERSE_CMDBAR_VERB_OPEN" desc="Shown on the selected command bar row: pressing Enter opens this page.">
+    Open
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_VERB_SWITCH" desc="Shown on the selected command bar row: pressing Enter switches to this open tab.">
+    Switch
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_VERB_RUN" desc="Shown on the selected command bar row: pressing Enter runs this action.">
+    Run
+  </message>
+
+  <!-- Key hints at the bottom of the card -->
+  <message name="IDS_ORBVERSE_CMDBAR_FOOTER_MOVE" desc="Key hint at the bottom of the command bar: the up and down arrow keys move the selection.">
+    ↑↓ Move
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_FOOTER_OPEN" desc="Key hint at the bottom of the command bar: Enter opens the selected row. The arrow is the Enter key symbol.">
+    ↵ Open
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_FOOTER_ACTIONS" desc="Key hint at the bottom of the command bar: typing a greater-than sign first limits the results to actions.">
+    &gt; Actions only
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_FOOTER_CLOSE" desc="Key hint at the bottom of the command bar: the Esc key closes it.">
+    Esc Close
+  </message>
+
+  <!-- Actions (full sentences; the action runs when the row is picked) -->
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_NEW_TAB" desc="Command bar action: opens a new tab.">
+    New tab
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_NEW_WINDOW" desc="Command bar action: opens a new browser window.">
+    New window
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_NEW_PRIVATE_WINDOW" desc="Command bar action: opens a new private (incognito) window.">
+    New private window
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_REOPEN_TAB" desc="Command bar action: reopens the tab closed last.">
+    Reopen closed tab
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_CLOSE_TAB" desc="Command bar action: closes the current tab.">
+    Close this tab
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_CLOSE_OTHER_TABS" desc="Command bar action: closes every tab in the window except the current one.">
+    Close other tabs
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_CLOSE_TABS_RIGHT" desc="Command bar action: closes the tabs to the right of the current one.">
+    Close tabs to the right
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_DUPLICATE_TAB" desc="Command bar action: opens a copy of the current tab.">
+    Duplicate this tab
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_PIN_TAB" desc="Command bar action: pins the current tab.">
+    Pin this tab
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_UNPIN_TAB" desc="Command bar action: unpins the current (pinned) tab.">
+    Unpin this tab
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_MUTE_SITE" desc="Command bar action: mutes the sound of the current site.">
+    Mute this site
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_UNMUTE_SITE" desc="Command bar action: turns the sound of the current (muted) site back on.">
+    Unmute this site
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_BOOKMARK_TAB" desc="Command bar action: bookmarks the current page.">
+    Bookmark this tab
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_CLEAR_BROWSING_DATA" desc="Command bar action: opens the dialog that deletes history, cookies and cache.">
+    Clear browsing data
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_CLEAR_SITE_DATA" desc="Command bar action: deletes the current site's cookies, storage and cache, then reloads the page.">
+    Clear this site’s data and reload
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_PROTECTIONS_OFF" desc="Command bar action: turns off ad, tracker and fingerprinting protection for the current site and reloads it.">
+    Turn protections off for this site
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_PROTECTIONS_ON" desc="Command bar action: turns ad, tracker and fingerprinting protection back on for the current site and reloads it.">
+    Turn protections on for this site
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_FORGET_SITE" desc="Command bar action: deletes the site's cookies and storage when its last tab closes.">
+    Forget this site when I close it
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_STOP_FORGETTING_SITE" desc="Command bar action: turns off 'Forget this site when I close it' for the current site.">
+    Stop forgetting this site when I close it
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_KEEP_AWAKE" desc="Command bar action: stops memory saver from putting the site's tabs to sleep.">
+    Keep this site awake
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_LET_SLEEP" desc="Command bar action: lets memory saver put the site's tabs to sleep again.">
+    Let this site sleep
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_NEW_WORKSPACE" desc="Command bar action: creates a new workspace (a saved set of tabs).">
+    New workspace
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_MANAGE_WORKSPACES" desc="Command bar action: opens the workspaces page.">
+    Manage workspaces
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_NEXT_WORKSPACE" desc="Command bar action: switches the window to the next workspace.">
+    Next workspace
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_SPLIT_VIEW" desc="Command bar action: shows two tabs side by side.">
+    Open split view
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_READING_MODE" desc="Command bar action: opens a clean, distraction-free view of the article.">
+    Reading mode
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_SEARCH_TABS" desc="Command bar action: opens the tab search.">
+    Search tabs
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_HISTORY" desc="Command bar action: opens the history page.">
+    Show history
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_DOWNLOADS" desc="Command bar action: opens the downloads page.">
+    Show downloads
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_BOOKMARKS" desc="Command bar action: opens the bookmarks page.">
+    Show bookmarks
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_PASSWORDS" desc="Command bar action: opens the password manager.">
+    Show passwords
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_EXTENSIONS" desc="Command bar action: opens the extensions page.">
+    Manage extensions
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_SETTINGS" desc="Command bar action: opens Settings.">
+    Open settings
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_TASK_MANAGER" desc="Command bar action: opens the task manager.">
+    Open task manager
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_ZOOM_IN" desc="Command bar action: makes the page bigger.">
+    Zoom in
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_ZOOM_OUT" desc="Command bar action: makes the page smaller.">
+    Zoom out
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_ZOOM_RESET" desc="Command bar action: sets the page back to 100%.">
+    Reset zoom
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_FIND" desc="Command bar action: opens the find bar.">
+    Find on this page
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_PRINT" desc="Command bar action: prints the page.">
+    Print
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_FULLSCREEN" desc="Command bar action: shows the window in full screen.">
+    Full screen
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_DEVTOOLS" desc="Command bar action: opens or closes the developer tools.">
+    Developer tools
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_THEME_DARK" desc="Command bar action: switches the browser to the dark appearance.">
+    Switch to dark
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_THEME_LIGHT" desc="Command bar action: switches the browser to the light appearance.">
+    Switch to light
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_THEME_SYSTEM" desc="Command bar action: makes the browser follow the Windows light or dark setting.">
+    Match the system light or dark setting
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_TABS_ON_SIDE" desc="Command bar action: moves the tabs to a list on the side of the window.">
+    Tabs on the side
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_TABS_ON_TOP" desc="Command bar action: moves the tabs back to the top of the window.">
+    Tabs on top
+  </message>
+  <!-- Settings index: section names (secondary text of a row) -->
+  <message name="IDS_ORBVERSE_CMDBAR_SECTION_PRIVACY" desc="Command bar: name of the settings section shown in small grey text after a settings result.">
+    Privacy and security
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SECTION_SITE_SETTINGS" desc="Command bar: name of the settings section shown in small grey text after a settings result.">
+    Site settings
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SECTION_APPEARANCE" desc="Command bar: name of the settings section shown in small grey text after a settings result.">
+    Appearance
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SECTION_SEARCH" desc="Command bar: name of the settings section shown in small grey text after a settings result.">
+    Search engine
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SECTION_PERFORMANCE" desc="Command bar: name of the settings section shown in small grey text after a settings result.">
+    Performance
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SECTION_AUTOFILL" desc="Command bar: name of the settings section shown in small grey text after a settings result.">
+    Autofill and passwords
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SECTION_ON_STARTUP" desc="Command bar: name of the settings section shown in small grey text after a settings result.">
+    On startup
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SECTION_DEFAULT_BROWSER" desc="Command bar: name of the settings section shown in small grey text after a settings result.">
+    Default browser
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SECTION_DOWNLOADS" desc="Command bar: name of the settings section shown in small grey text after a settings result.">
+    Downloads
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SECTION_LANGUAGES" desc="Command bar: name of the settings section shown in small grey text after a settings result.">
+    Languages
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SECTION_ACCESSIBILITY" desc="Command bar: name of the settings section shown in small grey text after a settings result.">
+    Accessibility
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SECTION_SYSTEM" desc="Command bar: name of the settings section shown in small grey text after a settings result.">
+    System
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SECTION_RESET" desc="Command bar: name of the settings section shown in small grey text after a settings result.">
+    Reset settings
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SECTION_ABOUT" desc="Command bar: name of the settings section shown in small grey text after a settings result.">
+    About Orbverse
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SECTION_PROFILES" desc="Command bar: name of the settings section shown in small grey text after a settings result.">
+    Profiles and workspaces
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SECTION_EXTENSIONS" desc="Command bar: name of the settings section shown in small grey text after a settings result.">
+    Extensions
+  </message>
+  <!-- Settings index: rows (Enter opens the settings page) -->
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_CLEAR_BROWSING_DATA" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    Clear browsing data
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_CLEAR_ON_EXIT" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    Delete data when Orbverse closes
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_COOKIES" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    Third-party cookies
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_SECURITY" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    Security
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_SAFETY_CHECK" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    Safety check
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_AD_BLOCKER" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    Ad blocker
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_AD_BLOCKER_RULES" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    Your ad blocker rules
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_SITE_SETTINGS" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    Site settings
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_ALL_SITES" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    All sites
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_NOTIFICATIONS" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    Notifications
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_LOCATION" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    Location
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_CAMERA" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    Camera
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_MICROPHONE" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    Microphone
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_POPUPS" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    Pop-ups and redirects
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_JAVASCRIPT" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    JavaScript
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_SOUND" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    Sound
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_PROTECTED_CONTENT" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    Protected content
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_AUTO_PIP" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    Automatic picture-in-picture
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_PDF" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    PDF documents
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_ZOOM_LEVELS" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    Zoom levels
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_APPEARANCE" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    Theme and appearance
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_COLOUR" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    Window colour
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_NEW_TAB_PAGE" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    New tab page
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_FONTS" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    Fonts
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_SEARCH_ENGINE" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    Search engine
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_MANAGE_SEARCH_ENGINES" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    Manage search engines and site search
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_PERFORMANCE" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    Performance
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_SPEED_REPORT" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    Speed report
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_PASSWORDS" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    Passwords
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_PAYMENTS" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    Payment methods
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_ADDRESSES" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    Addresses and more
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_ON_STARTUP" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    On startup
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_DEFAULT_BROWSER" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    Default browser
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_DOWNLOADS" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    Download location
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_LANGUAGES" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    Languages
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_ACCESSIBILITY" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    Accessibility
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_CAPTIONS" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    Live captions
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_SYSTEM" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    System and proxy
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_IMPORT" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    Import bookmarks and settings
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_RESET" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    Reset settings to their defaults
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_ABOUT" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    About Orbverse
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_PROFILES" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    Profiles
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_WORKSPACES" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    Workspaces
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_EXTENSIONS" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    Extensions
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_SETTING_EXTENSION_SHORTCUTS" desc="Command bar: title of a settings result. Enter opens this settings page.">
+    Extension keyboard shortcuts
+  </message>
+</grit-part>

@@ -1,0 +1,96 @@
+# Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+# Proprietary and confidential. Use, copying or distribution requires
+# written permission. See the LICENSE file.
+
+# Orbverse command bar (Ctrl+K, docs/FEATURES-EXTRAS-PLAN.md section 1). The
+# window UI is //chrome/browser/ui/views/orbverse/command_bar.
+
+assert(!is_android)
+
+# ToggleCommandBar() declaration only. No dependencies, so
+# //chrome/browser/ui:browser_command_controller_impl can depend on it
+# without a cycle (extras/0001).
+source_set("hooks") {
+  sources = [ "command_bar_hooks.h" ]
+}
+
+# orbverse.command_bar.recent_actions. Registered by //chrome/browser/prefs
+# (extras/0001), so components-only deps.
+source_set("prefs") {
+  sources = [
+    "command_bar_prefs.cc",
+    "command_bar_prefs.h",
+  ]
+  deps = [
+    "//base",
+    "//components/prefs",
+  ]
+}
+
+# Text matching; pure, unit tested.
+source_set("matcher") {
+  sources = [
+    "command_bar_matcher.cc",
+    "command_bar_matcher.h",
+  ]
+  deps = [
+    "//base",
+    "//base:i18n",
+  ]
+}
+
+# Rows: open tabs, actions, settings index, history and bookmarks. Used only
+# by the views target, which //chrome/browser links.
+source_set("command_bar") {
+  sources = [
+    "command_bar_actions.cc",
+    "command_bar_actions.h",
+    "command_bar_model.cc",
+    "command_bar_model.h",
+    "command_bar_settings_index.cc",
+    "command_bar_settings_index.h",
+  ]
+  public_deps = [
+    ":matcher",
+    "//base",
+    "//components/omnibox/browser",
+    "//ui/gfx",
+    "//url",
+  ]
+  deps = [
+    ":prefs",
+    "//chrome/app:command_ids",
+    "//chrome/app:generated_resources",
+    "//chrome/app/vector_icons",
+    "//chrome/browser/autocomplete",
+    "//chrome/browser/content_settings:content_settings_factory",
+    "//chrome/browser/orbverse/protections",
+    "//chrome/browser/orbverse/security:forget_on_close",
+    "//chrome/browser/orbverse/speed:keep_awake",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/search_engines",
+    "//chrome/browser/themes",
+    "//chrome/browser/ui:browser_commands",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/tabs:tab_strip",
+    "//chrome/browser/ui/tabs:tabs",
+    "//components/content_settings/core/browser",
+    "//components/content_settings/core/common",
+    "//components/prefs",
+    "//components/search_engines",
+    "//components/tabs:public",
+    "//components/vector_icons",
+    "//content/public/browser",
+    "//third_party/metrics_proto",
+    "//ui/base",
+  ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "command_bar_matcher_unittest.cc" ]
+  deps = [
+    ":matcher",
+    "//testing/gtest",
+  ]
+}

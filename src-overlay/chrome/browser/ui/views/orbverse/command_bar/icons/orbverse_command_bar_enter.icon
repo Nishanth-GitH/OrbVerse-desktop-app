@@ -1,0 +1,21 @@
+// Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+// Proprietary and confidential. Use, copying or distribution requires
+// written permission. See the LICENSE file.
+//
+// Lucide "corner-down-left" (lucide-static 1.96.0, ISC licence:
+// third_party/orbverse_lucide/LICENSE). 24 px canvas, stroke 1.5, round
+// caps and joins, as in design/source/build.mjs. Shown after "Open",
+// "Switch" or "Run" on the selected command bar row
+// (docs/FEATURES-EXTRAS-PLAN.md 1.3).
+
+CANVAS_DIMENSIONS, 24,
+STROKE, 1.5f,
+MOVE_TO, 20, 4,
+LINE_TO, 20, 11,
+ARC_TO, 4, 4, 0, 0, 1, 16, 15,
+LINE_TO, 4, 15,
+NEW_PATH,
+STROKE, 1.5f,
+MOVE_TO, 9, 10,
+LINE_TO, 4, 15,
+LINE_TO, 9, 20
