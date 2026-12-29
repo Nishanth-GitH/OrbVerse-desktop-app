@@ -29,6 +29,16 @@ on:
         type: boolean
         required: false
         default: false
+      seed_from_run:
+        description: 'Seed mode (docs/BUILD.md "Seeding from a failed run"): id of an old failed run whose build-artifact (relay state) stage 1 continues; empty = normal'
+        type: string
+        required: false
+        default: ''
+      seed:
+        description: 'Seed file for seed_from_run (empty = build-seed/run-<seed_from_run>.tar.xz)'
+        type: string
+        required: false
+        default: ''
   push:
     branches:
       - '{BRANCH}'
@@ -48,6 +58,7 @@ on:
       - 'src-overlay/**'
       - 'scripts/apply_orbverse.py'
       - 'scripts/build_cache.py'
+      - 'scripts/build_seed.py'
       - 'scripts/check_patches.py'
       - 'scripts/orbverse_patchlib.py'
       - 'scripts/test_patch_tooling.py'
@@ -111,6 +122,10 @@ STAGE = '''  build-{n}:
           # bypasses it; repository variable ORBVERSE_BUILD_CACHE=off disables it.
           ORBVERSE_FORCE_FULL_BUILD: ${{{{ inputs.force_full_build }}}}
           ORBVERSE_BUILD_CACHE: ${{{{ vars.ORBVERSE_BUILD_CACHE }}}}
+          # Seed mode (docs/BUILD.md "Seeding from a failed run"); read by
+          # stage 1 only. Empty on pushes.
+          ORBVERSE_SEED_FROM_RUN: ${{{{ inputs.seed_from_run }}}}
+          ORBVERSE_SEED: ${{{{ inputs.seed }}}}
           # ninja -j (default 4 = all vCPUs; docs/BUILD.md "Parallel jobs").
           ORBVERSE_NINJA_JOBS: ${{{{ vars.ORBVERSE_NINJA_JOBS }}}}
         with:

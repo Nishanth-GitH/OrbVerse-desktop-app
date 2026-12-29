@@ -154,6 +154,108 @@ build.
 * The finishing stage needs time for packing and uploading; when ninja ends
   late in its 4.5 h window, the cache is skipped and the next build is full.
 
+## Seeding from a failed run
+
+A run from before the build cache existed can still be continued instead
+of compiling from zero, as long as its relay state artifact (`build-artifact`,
+kept 4 days) has not expired. That tree has no `orbverse-cache` manifest, so
+a **seed** stands in for it. Used once so far: run 52291526052 (commit
+3b3cd02, stages 1-4 done, about 40,200 of 59,100 ninja steps, failed in
+stage 5 on a compile error that is fixed since), seed
+`build-seed/run-52291526052.tar.xz` (2.8 MB).
+
+**What the seed is** (`scripts/build_seed.py`, run on a Linux machine with
+network): for every file ORBVERSE touched at the old commit or touches now,
+the pristine content (Chromium file at the pinned tag, then the hunks of the
+non-skipped ungoogled-chromium and ungoogled-chromium-windows patches, before
+domain substitution: the same subset tree `check_patches.py` builds) and the
+sha256 the file must have in the old tree (pristine, then the old commit's
+branding overlay, `src-overlay/` and `patches/series`, then domain
+substitution with ungoogled's code and lists). The bytes on the Windows
+runner depend on line endings that cannot be checked from Linux: the
+Chromium checkout uses git's `core.autocrlf=true` (the old build log shows
+the ungoogled-chromium submodule checked out with CRLF), and Git for
+Windows' MSYS2 `patch.exe` reads input files in text mode. So the seed holds
+one variant per hypothesis (Chromium checkout CRLF/LF, DEPS repository
+checkout CRLF/LF, patch.exe `msys`/`dos`/`posix`, this repository CRLF/LF;
+18 variants, 4 really different, identical blobs stored once).
+
+**How a seeded run works** (stage 1 only; `.github/actions/stage/index.js`):
+
+1. download `build-artifact` of `seed_from_run` (another run of this
+   repository; the job token has `actions: write`) to the drive with most free
+   space, unpack it to `C:\orbverse\build` like a relay resume, delete the
+   zip (same disk use as an ordinary relay stage: ~15.6 GB zip, then the
+   tree);
+2. `build_cache.py seed-install`: hash every tracked file of `build\src` and
+   pick the ONE variant whose expected hashes match ALL of them; write
+   `orbverse-cache/manifest.json` (generation 0, `seed` marker) and the
+   pristine copies. No matching variant, or two matching variants with
+   different pristine content: refused;
+3. `build_cache.py restore --seed`: the normal restore (step 4 of
+   "Incremental builds"), except that the cache key check is replaced by a
+   loud log of the differing key components (the old run never recorded
+   its toolchain; `build.py` changed since) and a toolchain check: the same
+   runner image as the old run (`ImageVersion`), or at least the same
+   Visual Studio version (vswhere). The end-state hash check of every
+   tracked file runs again;
+4. `build.py --ci` continues as a resumed tree (rewrites `args.gn` only if
+   it differs, gn regenerates by itself, ninja), the relay continues as usual,
+   and the finishing stage saves a normal `build-cache-*` artifact under the
+   CURRENT key. Its manifest keeps `seeded_from`, so later incremental builds
+   show that the tree descends from a seed.
+
+Any failure in 1-3 deletes the tree and runs the normal full build in the
+same stage (summary: `Build path: FULL (cache/seed restore failed: ...)`).
+Success shows `Build path: SEED from the relay state of run ...` and the
+selected variant. `force_full_build` and tags ignore `seed_from_run`.
+
+**Trigger** (Actions, build-x64, Run workflow, `seed_from_run` =
+`52291526052`; `seed` may stay empty), or:
+
+```
+gh api -X POST repos/<owner>/<repo>/actions/workflows/build-x64.yml/dispatches \
+  -f ref=claude/bold-heisenberg-64g1zy -f 'inputs[seed_from_run]=52291526052'
+```
+
+**Making a new seed:** only for a run whose `ungoogled-chromium`,
+`ungoogled-chromium-windows/` and skip list equal the current ones (the
+script checks), and whose `build-artifact` has not expired:
+
+```
+python3 scripts/build_seed.py --old-commit <sha> --run-id <id> \
+  --runner-image <job log: "Runner Image" Version, e.g. 20261213.394> \
+  --visual-studio <that image's readme, e.g. 17.14.37930.15> \
+  --out build-seed/run-<id>.tar.xz [--subrepo-dir DIR]
+```
+
+`build-seed/` is not in the workflow's push paths: committing a seed alone
+starts nothing.
+
+**Risks and limits:**
+
+* **Not a clean build.** A seeded tree mixes objects compiled from the old
+  commit with new ones; correctness rests on ninja's mtimes exactly as for
+  incremental builds, plus the reconstruction above. Before a Microsoft
+  Store release, build from scratch: push a tag (always full) or run with
+  `force_full_build` / `[full build]`.
+* Files ORBVERSE never touched are trusted as they are in the old tree; they
+  came from the same Chromium, ungoogled-chromium and windows patches, which
+  is why those must be unchanged.
+* For files only replaced by the branding overlay at the old commit, the
+  final hash proves nothing about the pristine copy (the overlay overwrote
+  it); it rests on the same fetch + upstream hunks as `check_patches.py`.
+* Toolchain: MSVC/SDK headers are not tracked by ninja. A newer runner image
+  with the same Visual Studio is accepted with a warning; another Visual
+  Studio version refuses the seed.
+* A seeded tree has no domain substitution cache. A later incremental build
+  that touches a file for the first time that is in
+  `domain_substitution.list` cannot restore it and falls back to a full
+  build (which then records a complete cache); first-time files outside the
+  list are fine.
+* The old run's tree was cut at a 4.5 h timeout; interrupted ninja steps are
+  re-run like at any relay resume.
+
 ## Parallel jobs
 
 The stage action runs `build.py --ci -j 4`: four compile jobs, one per vCPU

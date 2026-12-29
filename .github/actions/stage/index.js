@@ -7,7 +7,9 @@
 // x64 only, intermediate artifact deleted once the build has finished,
 // incremental build cache (scripts/build_cache.py, docs/BUILD.md
 // "Incremental builds"): stage 1 may restore the tree of an earlier build,
-// the finishing stage uploads its tree as the next cache.
+// the finishing stage uploads its tree as the next cache; seeding from the
+// relay state of an old failed run (docs/BUILD.md "Seeding from a failed
+// run", workflow_dispatch inputs seed_from_run / seed).
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -199,16 +201,84 @@ async function removeTree() {
     await io.rmRF(CACHE_DIR);
 }
 
-// Stage 1: restore the cache of an earlier build if one fits exactly.
-// Returns 'incremental' or 'full'. Never throws: any problem = full build.
+// Seed mode (workflow_dispatch input seed_from_run): the relay state
+// artifact of an OLD failed run (from before the build cache existed) plus a
+// committed seed manifest (scripts/build_seed.py) stand in for a build cache.
+// Returns 'seed'; throws on any problem (caller falls back to a full build).
+async function restoreSeed(runId, seedInput, token) {
+    if (!/^[0-9]+$/.test(runId)) {
+        throw new Error(`seed_from_run must be a run id, got ${JSON.stringify(runId)}`);
+    }
+    const seedRel = seedInput || `build-seed/run-${runId}.tar.xz`;
+    if (!/^build-seed\/[A-Za-z0-9._-]+\.tar\.xz$/.test(seedRel)) {
+        throw new Error(`seed must be build-seed/<name>.tar.xz, got ${JSON.stringify(seedRel)}`);
+    }
+    const seedFile = path.join(ROOT, ...seedRel.split('/'));
+    if (!fs.existsSync(seedFile)) {
+        throw new Error(`seed file ${seedRel} is not in this commit`);
+    }
+    core.warning(`[orbverse-seed] SEED MODE: continuing the half-built tree of run ${runId} ` +
+        `(seed ${seedRel}). Not a clean build: release builds must be full builds.`);
+    const dl = roomiestDir('orbverse-seed-dl').dir;
+    try {
+        const dlCode = await exec.exec(process.execPath, [`${import.meta.dirname}\\download.js`,
+            STATE_ARTIFACT, dl, runId], {ignoreReturnCode: true,
+            env: {...process.env, ORBVERSE_GH_TOKEN: token}});
+        if (dlCode !== 0) {
+            throw new Error(`download of ${STATE_ARTIFACT} from run ${runId} failed`);
+        }
+        await diskReport('after seed artifact download');
+        const zip = path.join(dl, 'artifacts.zip');
+        if (!fs.existsSync(zip)) {
+            throw new Error(`${STATE_ARTIFACT} of run ${runId} has no artifacts.zip: ${fs.readdirSync(dl)}`);
+        }
+        await removeTree();
+        const x = await exec.exec('7z', ['x', zip, `-o${ROOT}\\build`, '-y'],
+            {ignoreReturnCode: true, silent: true});
+        await io.rmRF(dl);
+        if (x !== 0) {
+            throw new Error(`7z extract failed (${x})`);
+        }
+    } finally {
+        await io.rmRF(dl);
+    }
+    await diskReport('after seed unpack');
+    // An old relay state has no orbverse-cache; never trust one if present.
+    await io.rmRF(CACHE_DIR);
+    const install = await python(['scripts/build_cache.py', 'seed-install', '--seed', seedFile,
+        '--build', `${ROOT}\\build`]);
+    if (install.exitCode !== 0) {
+        throw new Error(`build_cache.py seed-install failed (${install.exitCode}): ` +
+            `${install.stderr.trim().split('\n').pop()}`);
+    }
+    const restore = await python(['scripts/build_cache.py', 'restore', '--seed',
+        '--build', `${ROOT}\\build`]);
+    if (restore.exitCode !== 0) {
+        throw new Error(`build_cache.py restore --seed failed (${restore.exitCode})`);
+    }
+    const variant = install.stdout.split('\n').find(l => l.includes('installed seed manifest'));
+    const stats = restore.stdout.split('\n').find(l => l.includes('[orbverse-cache] restored'));
+    await summary(`**Build path: SEED** from the relay state of run ${runId} (${seedRel}). ` +
+        `NOT a clean build. ${variant || ''} ${stats || ''}`);
+    return 'seed';
+}
+
+// Stage 1: restore the cache of an earlier build if one fits exactly, or the
+// seed (seed_from_run). Returns 'incremental', 'seed' or 'full'. Never
+// throws: any problem = full build.
 async function tryRestoreCache(token) {
     let dl = null;
     try {
         const decide = await python(['scripts/build_cache.py', 'decide']);
         const dec = JSON.parse(decide.stdout.trim().split('\n').pop());
+        const seedRun = String(process.env.ORBVERSE_SEED_FROM_RUN || '').trim();
         if (dec.mode !== 'try-cache') {
-            await summary(`**Build path: FULL** (${dec.reason})`);
+            await summary(`**Build path: FULL** (${dec.reason})` +
+                (seedRun ? ` (seed_from_run ${seedRun} ignored)` : ''));
             return 'full';
+        }
+        if (seedRun) {
+            return await restoreSeed(seedRun, String(process.env.ORBVERSE_SEED || '').trim(), token);
         }
         const keyOut = await python(['scripts/build_cache.py', 'key'], {silent: true});
         if (keyOut.exitCode !== 0) {
@@ -257,7 +327,7 @@ async function tryRestoreCache(token) {
         if (dl) {
             await io.rmRF(dl);
         }
-        await summary(`**Build path: FULL** (cache restore failed: ${e.message})`);
+        await summary(`**Build path: FULL** (cache/seed restore failed: ${e.message})`);
         return 'full';
     }
 }
@@ -425,9 +495,10 @@ async function run() {
         try {
             const m = JSON.parse(fs.readFileSync(path.join(CACHE_DIR, 'manifest.json'), 'utf8'));
             if (m.generation > 0) {
-                hint = ' (incremental build from the build cache: if this is not a real ' +
-                    'compile error, re-run with force_full_build or "[full build]" in the ' +
-                    'commit message)';
+                hint = ' (incremental build from the build cache' +
+                    (m.seeded_from ? `, seeded from run ${m.seeded_from.run_id}` : '') +
+                    ': if this is not a real compile error, re-run with force_full_build or ' +
+                    '"[full build]" in the commit message)';
             }
         } catch (e) {
             // no manifest
