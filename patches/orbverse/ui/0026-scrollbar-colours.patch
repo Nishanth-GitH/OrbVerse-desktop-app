@@ -1,0 +1,55 @@
+Orbverse scrollbars: thumb and track colours from the design tokens.
+
+docs/DESIGN.md "Scrollbars". Adds the scrollbar colours to
+AddOrbverseColorMixer() (theme/0001): thumb in `off`, hover in `dim`, drag
+40 % ink over dim; track, corner and classic arrow buttons on `base`. Covers
+the Fluent scrollbar Blink paints in web pages and WebUI
+(kColorWebNativeControlScrollbar*), the Views overlay scrollbar
+(kColorOverlayScrollbar*, no outline) and the WebUI pages that draw their
+own thin scrollbar (side panel, tab search). Pages that set scrollbar-color
+or ::-webkit-scrollbar keep their own styling; high contrast, forced colours
+and installed themes keep the native colours (the mixer returns early).
+
+--- a/chrome/browser/ui/color/chrome_color_mixers.cc
++++ b/chrome/browser/ui/color/chrome_color_mixers.cc
+@@ -336,6 +336,40 @@
+   mixer[kColorNewTabPageText] = {p.ink};
+   mixer[kColorDownloadToolbarButtonActive] = {p.ink};
+ 
++  // Scrollbars (docs/DESIGN.md "Scrollbars"): a grey pill, darker on hover
++  // and while dragged; the track only shows while the overlay scrollbar is
++  // expanded (or in classic mode) and then blends into base. Web pages that
++  // style their own scrollbar (scrollbar-color, ::-webkit-scrollbar) keep it:
++  // these are only the defaults. High contrast and forced colours keep the
++  // native recipes (early return above).
++  const SkColor thumb = p.off;
++  const SkColor thumb_hover = p.dim;
++  const SkColor thumb_drag = color_utils::AlphaBlend(p.ink, p.dim, 0.4f);
++  // Fluent scrollbar in web pages and WebUI (Blink).
++  mixer[ui::kColorWebNativeControlScrollbarThumb] = {thumb};
++  mixer[ui::kColorWebNativeControlScrollbarThumbOverlayMinimalMode] = {thumb};
++  mixer[ui::kColorWebNativeControlScrollbarThumbHovered] = {thumb_hover};
++  mixer[ui::kColorWebNativeControlScrollbarThumbPressed] = {thumb_drag};
++  mixer[ui::kColorWebNativeControlScrollbarTrack] = {p.base};
++  mixer[ui::kColorWebNativeControlScrollbarCorner] = {p.base};
++  mixer[ui::kColorWebNativeControlScrollbarArrowBackgroundDisabled] = {p.base};
++  mixer[ui::kColorWebNativeControlScrollbarArrowBackgroundHovered] = {p.sel};
++  mixer[ui::kColorWebNativeControlScrollbarArrowBackgroundPressed] = {p.sel};
++  mixer[ui::kColorWebNativeControlScrollbarArrowForeground] = {thumb};
++  mixer[ui::kColorWebNativeControlScrollbarArrowForegroundDisabled] = {thumb};
++  mixer[ui::kColorWebNativeControlScrollbarArrowForegroundHovered] = {
++      thumb_hover};
++  mixer[ui::kColorWebNativeControlScrollbarArrowForegroundPressed] = {
++      thumb_drag};
++  // Overlay scrollbar in browser UI (views::OverlayScrollBar), no outline.
++  mixer[ui::kColorOverlayScrollbarFill] = {thumb};
++  mixer[ui::kColorOverlayScrollbarFillHovered] = {thumb_hover};
++  mixer[ui::kColorOverlayScrollbarStroke] = {kNone};
++  mixer[ui::kColorOverlayScrollbarStrokeHovered] = {kNone};
++  // WebUI pages with their own thin scrollbar (side panel, tab search).
++  mixer[kColorSidePanelScrollbarThumb] = {thumb};
++  mixer[kColorTabSearchScrollbarThumb] = {thumb};
++
+   // Tab groups: the name in the colour, on the colour at 12 % (Chromium
+   // derives the tinted chip from the strip colour).
+   struct GroupColors {

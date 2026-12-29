@@ -198,3 +198,7 @@ orbverse/webui/0017-orbverse-pages-list.patch
 orbverse/webui/0018-settings-new-tab-page.patch
 orbverse/webui/0019-settings-search-field.patch
 orbverse/webui/0020-welcome-mojo.patch
+# orbverse/ui scrollbars
+orbverse/ui/0025-overlay-scrollbar-default.patch
+orbverse/ui/0026-scrollbar-colours.patch
+orbverse/ui/0027-views-overlay-scrollbar.patch

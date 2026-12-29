@@ -1,0 +1,128 @@
+Orbverse scrollbars: thin overlay scrollbars in browser UI on Windows.
+
+docs/DESIGN.md "Scrollbars". Views scroll views (bubbles, dialogs, the side
+panel, lists in prompts) use ScrollBarViews on Windows: the classic native
+scrollbar with arrow buttons. PlatformStyle::CreateScrollBar() now returns
+the overlay scrollbar Linux and ChromeOS use, under the same rule as web
+pages (ui::ShouldUseOverlayScrollbar() with the Windows "Always show
+scrollbars" setting), so turning that setting on still gives the classic
+scrollbar. On Windows the overlay thumb is drawn as a rounded pill without
+an outline, 4 DIP at rest and 8 DIP while hovered or dragged, instead of
+sliding in by 4 DIP. Colours come from ui/0026.
+
+--- a/ui/views/style/platform_style.cc
++++ b/ui/views/style/platform_style.cc
+@@ -23,9 +23,13 @@
+ #include "ui/views/controls/focusable_border.h"
+ #include "ui/views/controls/scrollbar/scroll_bar_views.h"
+ 
+-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX)
++#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
+ #include "ui/views/controls/scrollbar/overlay_scroll_bar.h"
+ #endif
++#if BUILDFLAG(IS_WIN)
++#include "ui/native_theme/features/native_theme_features.h"
++#include "ui/native_theme/os_settings_provider.h"
++#endif
+ #endif
+ 
+ namespace views {
+@@ -38,6 +42,16 @@
+ #if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX)
+   return std::make_unique<OverlayScrollBar>(orientation);
+ #else
++#if BUILDFLAG(IS_WIN)
++  // Orbverse: thin overlay scrollbars in browser UI (bubbles, dialogs, side
++  // panel) to match web pages, following the same rule as the web: overlay
++  // unless Windows "Always show scrollbars" (Accessibility) is on, which keeps
++  // the classic ScrollBarViews with arrow buttons.
++  if (ui::ShouldUseOverlayScrollbar(
++          ui::OsSettingsProvider::Get().PrefersOverlayScrollbars())) {
++    return std::make_unique<OverlayScrollBar>(orientation);
++  }
++#endif
+   return std::make_unique<ScrollBarViews>(orientation);
+ #endif
+ }
+--- a/ui/views/controls/scrollbar/overlay_scroll_bar.cc
++++ b/ui/views/controls/scrollbar/overlay_scroll_bar.cc
+@@ -8,6 +8,7 @@
+ 
+ #include "base/functional/bind.h"
+ #include "base/i18n/rtl.h"
++#include "build/build_config.h"
+ #include "cc/paint/paint_flags.h"
+ #include "third_party/skia/include/core/SkPath.h"
+ #include "third_party/skia/include/core/SkPathBuilder.h"
+@@ -31,10 +32,12 @@
+ // When hovered, the thumb takes up the full width. Otherwise, it's a bit
+ // slimmer.
+ constexpr int kThumbHoverOffset = 4;
+-// The layout size of the thumb stroke, in DIP.
+-constexpr int kThumbStroke = ui::kOverlayScrollbarStrokeWidth;
++// The layout size of the thumb stroke, in DIP. (Orbverse: unused on Windows,
++// where the thumb is a pill without a stroke.)
++[[maybe_unused]] constexpr int kThumbStroke = ui::kOverlayScrollbarStrokeWidth;
+ // The visual size of the thumb stroke, in px.
+-constexpr int kThumbStrokeVisualSize = ui::kOverlayScrollbarStrokeWidth;
++[[maybe_unused]] constexpr int kThumbStrokeVisualSize =
++    ui::kOverlayScrollbarStrokeWidth;
+ 
+ }  // namespace
+ 
+@@ -67,6 +70,34 @@
+ 
+ void OverlayScrollBar::Thumb::OnPaint(gfx::Canvas* canvas) {
+   const bool hovered = GetState() != Button::STATE_NORMAL;
++#if BUILDFLAG(IS_WIN)
++  // Orbverse: a rounded pill with no outline, 2 DIP from the far edge; 4 DIP
++  // thick at rest, 8 DIP while hovered or dragged (docs/DESIGN.md
++  // "Scrollbars"). The thumb does not slide (see OnStateChanged()).
++  {
++    constexpr float kOrbverseEdgeGap = 2.0f;
++    constexpr float kOrbverseEndGap = 2.0f;
++    const float thickness = hovered ? 8.0f : 4.0f;
++    gfx::RectF pill(GetLocalBounds());
++    if (IsHorizontal()) {
++      pill.Inset(gfx::InsetsF::VH(0, kOrbverseEndGap));
++      pill.set_y(pill.bottom() - kOrbverseEdgeGap - thickness);
++      pill.set_height(thickness);
++    } else {
++      pill.Inset(gfx::InsetsF::VH(kOrbverseEndGap, 0));
++      pill.set_x(pill.right() - kOrbverseEdgeGap - thickness);
++      pill.set_width(thickness);
++    }
++    cc::PaintFlags pill_flags;
++    pill_flags.setAntiAlias(true);
++    pill_flags.setStyle(cc::PaintFlags::kFill_Style);
++    pill_flags.setColor(GetColorProvider()->GetColor(
++        hovered ? ui::kColorOverlayScrollbarFillHovered
++                : ui::kColorOverlayScrollbarFill));
++    canvas->DrawRoundRect(pill, thickness / 2.0f, pill_flags);
++    return;
++  }
++#else
+   cc::PaintFlags fill_flags;
+   fill_flags.setStyle(cc::PaintFlags::kFill_Style);
+   fill_flags.setColor(GetColorProvider()->GetColor(
+@@ -108,6 +139,7 @@
+     path.lineTo(gfx::PointFToSkPoint(stroke_bounds.bottom_right()));
+   }
+   canvas->DrawPath(path.detach(), stroke_flags);
++#endif  // BUILDFLAG(IS_WIN)
+ }
+ 
+ void OverlayScrollBar::Thumb::OnBoundsChanged(
+@@ -122,10 +154,12 @@
+ void OverlayScrollBar::Thumb::OnStateChanged() {
+   if (GetState() == Button::STATE_NORMAL) {
+     gfx::Transform translation;
++#if !BUILDFLAG(IS_WIN)  // Orbverse: the pill grows in OnPaint() instead.
+     const int direction = base::i18n::IsRTL() ? -1 : 1;
+     translation.Translate(
+         gfx::Vector2d(IsHorizontal() ? 0 : direction * kThumbHoverOffset,
+                       IsHorizontal() ? kThumbHoverOffset : 0));
++#endif
+     layer()->SetTransform(translation);
+ 
+     if (GetWidget()) {
