@@ -291,14 +291,15 @@ places a compile can still fail:
 - **Strings**: `src-overlay/chrome/app/orbverse_cmdbar_strings.grdp` (one
   part file per lane instead of the shared `orbverse_extras_strings.grdp` of
   §0.1, so the three lanes do not edit the same file).
-- **Actions**: every row of the §1.2 table except the split-view extras and
-  screenshots, which need lane B/C ids (`IDC_ORB_SPLIT_*` 55620–55624,
-  `IDC_ORB_SCREENSHOT*` 55660–55663). A TODO list at the top of
-  `command_bar_actions.cc` says where to add them; the empty state's
-  suggestions are split view and reading mode until "Take a screenshot"
-  exists. "Clear this site's data and reload" deletes cookies, storage and
-  cache for the registrable domain (the same data types as forget-on-close)
-  and reloads when the remover reports done. Light/dark uses
+- **Actions**: every row of the §1.2 table except screenshots, which need
+  lane C ids (`IDC_ORB_SCREENSHOT*` 55660–55663; TODO at the top of
+  `command_bar_actions.cc`). The split rows use lane B's `IDC_ORB_SPLIT_*`
+  (55620–55624, labels `IDS_ORBVERSE_SPLIT_ACTION_*`) and show only while the
+  active tab is split; Reading mode runs `IDC_SHOW_READING_MODE_KEYBOARD`.
+  The empty state's suggestions are split view and reading mode until "Take
+  a screenshot" exists. "Clear this site's data and reload" deletes cookies,
+  storage and cache for the registrable domain (the same data types as
+  forget-on-close) and reloads when the remover reports done. Light/dark uses
   `ThemeService::SetBrowserColorScheme()`; the mode in use is hidden.
 - **Keys**: as in §1.3; Alt+Enter opens tab, history, bookmark and settings
   rows with `WindowOpenDisposition::kNewSplitView`.
@@ -388,6 +389,29 @@ They have no default shortcuts: Alt+Shift plus arrow keys collides with Windows'
 - [ ] In light mode, private windows and with a window tint, colours follow the tokens.
 - [ ] With reduced motion, the handle appears without a fade.
 
+### 2.6 Implementation (2026-12-29, not compiled yet)
+
+Done in `patches/orbverse/extras/0020-split-view-commands.patch` and
+`0021-split-view-style.patch` (Lane B of the extras block: patches 0020-0039,
+command ids 55620-55639). Strings are in
+`src-overlay/chrome/app/orbverse_split_reading_strings.grdp` (one part file per
+lane instead of the shared `orbverse_extras_strings.grdp` above). Owner
+decision Q3: a split is one pill holding both tabs.
+
+| Plan item | Result |
+|---|---|
+| Ids 55620-55624 | `IDC_ORB_SPLIT_SWAP`, `_SEPARATE`, `_CLOSE_OTHER_SIDE`, `_FOCUS_OTHER_SIDE`, `_EQUAL_SIZES`, plus `IDC_ORB_SPLIT_RANGE_LAST` 55639. Enabled in normal windows, no-ops when the active tab is not split (the command bar should list them only while the active tab is in a split). Labels for the command bar: `IDS_ORBVERSE_SPLIT_ACTION_*`. |
+| 8 px gap, outer edges touch the window | `kSplitViewContentInset` 0, content padding and outline space 0, resize area 4 + 4 px. |
+| Inner corners 12 | Per pane, by layout and RTL (`GetOrbverseSplitCorners`). |
+| No outlines | Mixer: active/inactive outline transparent; the "look here" highlight is ink at 12 % (a faint line); the drag drop target keeps Chromium's `fill` wash with 12 px corners. |
+| Handle | 4 x 32, radius 2, opacity fade 120 ms (none with reduced motion), `off` (`kColorToolbarButtonIconInactive`) on hover, `dim` (`kColorToolbarButtonIcon`) while dragged or focused, `dim` focus ring. |
+| Double-click | In 159 a double-click (or double tap) on the divider **swapped** the panes, not "reset" as section 2.1 says. It now gives equal sizes, matching the mock-up's "Double-click" hint; Swap sides stays in the menu. |
+| Mini toolbar | `pop` pill, 32 high, favicon 14, host in `ink`, 24 px round `sel` menu button (Lucide ellipsis). 159's mini toolbar had a close button and no menu: the button now opens `SplitTabMenuModel` (`kMiniToolbar`) through `MenuRunner`, so it gets the Orbverse menu metrics. Shown only on the inactive pane. The `edge` shadow is approximated by a 6 px soft shadow painted inside the view (a 48 px blur would need a separate shadow layer). |
+| Split menu | Swap sides, Stack top and bottom / Side by side, Equal sizes ("Double-click"), gap, Separate views, Close this side (mini toolbar) or Close left/right view (split button, tab menu), Lucide icons (`arrow_left_right`, `rows_2`, `fold_horizontal` added; `columns_2`, `app_window`, `x` reused). Toggling orientation from the mini toolbar used to hit `NOTREACHED()` in 159; it is mapped to the toolbar-button metrics source. |
+| Tab strip | 159 already joins split halves (square inner corners) and keeps the other half selected. Now: halves 2 px apart, the other half `fill`, the active half `sel` mixed 50 % into `fill`. **Not done:** the 14 px `columns-2` icon on the active half (it needs a new child view in `Tab`). |
+| [U] `SplitTabMenuModel` through `MenuRunner` | Yes: the split toolbar button, the tab menu and now the mini toolbar all use `views::MenuRunner`. |
+| [U] F6 visits the inactive pane | Yes: `MultiContentsView::GetAccessiblePanes()` returns both panes' contents. |
+
 ---
 
 ## 3. Reading mode
@@ -474,6 +498,27 @@ The owner's design `design/pictures/Reading.png` is a full-tab reading view in G
 - [ ] On a non-article page, the view says there is nothing to show and falls back to the side panel, as Chromium does.
 - [ ] In light mode, dark mode, with a tint and with reduced motion, it looks and moves as specified.
 - [ ] Narrator reads the toolbar labels.
+
+### 3.7 Implementation (2026-12-29, not compiled yet)
+
+Done in `patches/orbverse/extras/0022-geist-webui-font.patch`,
+`0023-reading-mode-fonts-privacy.patch` and `0024-reading-mode-style.patch`.
+Owner decisions: Q4, the address-bar chip is hidden; Q5, Geist everywhere.
+
+| Plan item | Result |
+|---|---|
+| Geist bundled | `src-overlay/ui/webui/resources/fonts/geist_variable.woff2` (Geist Sans variable 100-900, 69,764 bytes, unmodified from the `geist` npm package 1.10.0), added to `webui_resources` (`//resources/fonts/geist_variable.woff2`), `@font-face` in `text_defaults_md.css`. Licence: SIL OFL 1.1, no Reserved Font Name; `src-overlay/third_party/orbverse_geist` (README.chromium, LICENSE, licence-only GN group, a dep of `//ui/webui/resources:resources`) puts it in about:credits; NOTICE updated. |
+| [U] untrusted source serves `fonts/` | Yes: `PopulateSharedResourcesDataSource` adds all of `kWebuiResources` for chrome:// and chrome-untrusted:// (`content/browser/webui/shared_resources_data_source.cc`). |
+| [U] `.woff2` in `ui/webui/resources` | Yes: `generate_grd` already takes `roboto/*.woff2` there on Linux. |
+| [U] font list | C++: `GetSupportedFonts()` in `chrome/common/read_anything/read_anything_util.cc` now returns Geist, Serif, Sans, Mono for every language; the CSS families are in the renderer's `ReadAnythingAppController::GetValidatedFontName()` (Geist / Georgia / Segoe UI Variable / Cascadia Mono, with generic fallbacks). The pref default (`GetSupportedFonts("en").front()`) becomes "Geist" with no change to `read_anything_prefs.cc`; a stored Google font name falls back to Geist. |
+| Google hosts | CSP without translate.googleapis.com, translate.google.com, fonts.googleapis.com, www.gstatic.com (also present in 159) and fonts.gstatic.com. The Google Fonts stylesheet request is removed (fonts count as loaded at once). |
+| Translate entry point | Already `FEATURE_DISABLED_BY_DEFAULT` in 159 [V]; nothing to change. |
+| [U] natural voices | `kWasmTtsEngineAutoInstallDisabled` on, and `VoiceLanguageController.requestInstall_()` never asks for a voice pack, so no download prompt. Read aloud uses the Windows voices. |
+| Omnibox chip | `kReadAnythingOmniboxChip` off. |
+| F9 | `{VKEY_F9, EF_NONE, IDC_SHOW_READING_MODE_KEYBOARD}` after Alt+Shift+R in `kDesktopOnlyAcceleratorMap`. |
+| Style | Colours through the Orbverse mixer (Default = window tokens, Light, Dark); toolbar row 48 px with book-open + "Reading mode" (full-tab view only) and 32 px round buttons; column at most 648 px, 44 px top; titles 2.12em/1.22 weight 500 (36/44 at 17 px), relative to the size setting; links 1 px underline, 4 px offset; images radius 12; 150 ms fade unless reduced motion. Stylelint (159 config) is clean on both CSS files. |
+| [U] scale to px | Not needed: sizes stay relative to Chromium's font scale, so the text size setting keeps working. |
+| Not done | The toolbar order and the single "Text and colours" card of section 3.3 (159's toolbar and settings menu are kept and only restyled; reordering means editing the big Lit templates); Ctrl+Plus/Minus mapping; the "site · N min read" byline (Chromium does not distil one). |
 
 ---
 

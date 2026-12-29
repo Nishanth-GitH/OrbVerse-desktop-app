@@ -163,6 +163,11 @@ list add/remove transitions.
   (`design/licences/Geist.txt` already holds the text) and add the faces to
   `text_defaults_md.css`. No font binaries are shipped in M1, so no licence
   file is added to the build yet.
+  **Update 2026-12-29:** done in `extras/0022-geist-webui-font.patch`
+  (docs/FEATURES-EXTRAS-PLAN.md section 3.7): one variable woff2 in
+  `src-overlay/ui/webui/resources/fonts/`, `@font-face` in
+  `text_defaults_md.css`, licence in `src-overlay/third_party/orbverse_geist`
+  (about:credits) and NOTICE. Views still uses Segoe UI (reason above).
 * **orbverse:// alias**: done in round 5 (webui/0016) as a display alias
   in 4 files, without registering a new scheme: see "Round 5 (WebUI)".
 * **No new source files**: every code change lives in existing files
@@ -185,7 +190,8 @@ list add/remove transitions.
 * Settings structure (Appearance page rows, "Address bar" and "Tabs" rows),
   history/downloads/bookmarks list layouts beyond the shared variables,
   error pages, prompt cards (equal buttons), window-tint colours.
-* Geist bundling (see Decisions). (The orbverse:// alias: round 5.)
+* Geist bundling for Views (see Decisions; WebUI pages: extras/0022). (The
+  orbverse:// alias: round 5.)
 
 ## Risks / needs a CI compile
 
@@ -1306,3 +1312,27 @@ follow the usual Preload setting.
   includes the pref header with `// nogncheck` like the other Orbverse prefs.
 * Context menu: `RecordUsedItem()` has a `NOTREACHED()` for unknown ids;
   `CollapseCommandsForUMA()` maps "Preview link" to the new-tab bucket.
+
+## Scrollbars
+
+Owner request: "good-looking scroll bars everywhere". Design: docs/DESIGN.md section 12, picture `design/pictures-new/Scrollbar.png`. Three patches at the end of `patches/series` under `# orbverse/ui scrollbars`.
+
+### How it works
+
+* **`ui/0025-overlay-scrollbar-default.patch`** (`ui/native_theme/features/native_theme_features.cc`). `features::kOverlayScrollbar` is now enabled by default on Windows too, with the default `mode` param `device`. Blink's theme (`ScrollbarThemeFluent`) then uses overlay scrollbars when `ui::ShouldUseOverlayScrollbar(OsSettingsProvider::Get().PrefersOverlayScrollbars())` is true. On Windows `OsSettingsProviderWin` reads `HKCU\Control Panel\Accessibility\DynamicScrollbars` (0 when Settings › Accessibility › Visual effects › "Always show scrollbars" is on) and watches the key, so that setting still gives the classic scrollbar, live. Because `IsFluentOverlayScrollbarEnabled()` becomes true, the native-UI NativeTheme instance supplies the overlay bit to the web instance (`OsSettingsProviderSuppliesOverlayScrollbarPreference()`). `chrome://flags#overlay-scrollbars` and `--disable-features=OverlayScrollbar` still turn it off. Changed in the source default rather than in the speed/0001 override list so that every process, including renderers, sees the same default without a switch.
+* **`ui/0026-scrollbar-colours.patch`** (`chrome/browser/ui/color/chrome_color_mixers.cc`, inside `AddOrbverseColorMixer()` from theme/0001). Thumb `off`, hover `dim`, pressed `AlphaBlend(ink, dim, 0.4)`; track, corner and the classic arrow-button background `base` (hovered/pressed arrow `sel`). Ids: `kColorWebNativeControlScrollbar{Thumb, ThumbHovered, ThumbPressed, ThumbOverlayMinimalMode, Track, Corner, ArrowBackground{Disabled,Hovered,Pressed}, ArrowForeground{,Disabled,Hovered,Pressed}}` (Blink, via the renderer colour map), `kColorOverlayScrollbar{Fill,FillHovered,Stroke,StrokeHovered}` (Views overlay, strokes transparent) and `kColorSidePanelScrollbarThumb`, `kColorTabSearchScrollbarThumb` (WebUI pages with their own `::-webkit-scrollbar` styling; their CSS is not changed). The mixer returns early for installed themes, high contrast and forced colours, so the native and forced-colours scrollbar recipes are kept there. Pages that set `scrollbar-color` or `::-webkit-scrollbar` override these defaults as before (Blink passes the page colours in `ScrollbarThumbExtraParams`/`ScrollbarTrackExtraParams`, or uses the custom-scrollbar theme).
+* **`ui/0027-views-overlay-scrollbar.patch`** (`ui/views/style/platform_style.cc`, `ui/views/controls/scrollbar/overlay_scroll_bar.cc`). `PlatformStyle::CreateScrollBar()` returns `views::OverlayScrollBar` on Windows when `ui::ShouldUseOverlayScrollbar(OsSettingsProvider::Get().PrefersOverlayScrollbars())`, else `ScrollBarViews` (classic) as before. So every `views::ScrollView` (bubbles, dialogs, side panel, permission and download lists) gets the overlay scrollbar under the same accessibility rule as web pages; a change of the Windows setting applies to views created afterwards. On Windows the thumb paints as an anti-aliased pill without the outline stroke (4 DIP at rest, 8 DIP hovered or pressed, 2 DIP from the far edge and the ends) and no longer slides by `kThumbHoverOffset`; Linux/ChromeOS painting is unchanged. Menus keep their scroll arrows (`MenuScrollViewContainer`, no scrollbar) and the omnibox popup has no scrollbar.
+* **Orbverse WebUI pages** (settings, new tab page, history, speed report, ad blocker, workspaces): no `::-webkit-scrollbar`, `scrollbar-color` or `scrollbar-width` rules in `src-overlay/` or the Orbverse patches, so they already use the native overlay scrollbar; nothing changed there.
+
+### Still not done
+
+* The expanded Blink overlay scrollbar (on hover) still shows the small Fluent arrow buttons, as Windows 11 itself does. Removing them needs a Blink change in `ScrollbarThemeFluent::ButtonSize()`/hit testing; not done.
+* Views scroll views that already exist keep their scrollbar type when the Windows "Always show scrollbars" setting changes; new views follow it.
+* The mock-up approximates sizes (Fluent overlay minimal thumb is about 3–4 px depending on scale); check on a real Windows 11 build.
+
+### Compile-risk hotspots
+
+* `platform_style.cc`: new includes `ui/native_theme/features/native_theme_features.h` (`native_theme` public dep `features`) and `ui/native_theme/os_settings_provider.h` (`COMPONENT_EXPORT(NATIVE_THEME)`); `//ui/views` already depends on `//ui/native_theme`. `ui::ShouldUseOverlayScrollbar()` and `ui::OsSettingsProvider::Get().PrefersOverlayScrollbars()` checked against 159 headers.
+* `overlay_scroll_bar.cc`: `gfx::InsetsF::VH()`, `gfx::Canvas::DrawRoundRect(const gfx::RectF&, SkScalar, const cc::PaintFlags&)`; `kThumbStroke` and `kThumbStrokeVisualSize` are unused on Windows and marked `[[maybe_unused]]` (-Wunused-const-variable). `OverlayScrollBar` was already compiled on Windows (`ui/views/BUILD.gn` lists it for all platforms) but not used there before.
+* `chrome_color_mixers.cc`: only `ui::` colour ids that exist in 159 `ui/color/color_id.h` and `chrome_color_id.h`; `color_utils::AlphaBlend` already included by theme/0001.
+* Behaviour: enabling `kOverlayScrollbar` on Windows matches the Finch-tested Fluent overlay path, but web tests or pixel tests that assume classic scrollbars on Windows would differ (not run in this repo).

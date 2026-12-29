@@ -1,0 +1,64 @@
+Orbverse extras: bundle Geist for WebUI pages (docs/FEATURES-EXTRAS-PLAN.md
+sections 0.3 and 3.2).
+
+Geist Sans (variable, weights 100-900, 69,764 bytes, SIL OFL 1.1 with no
+Reserved Font Name; "geist" npm package 1.10.0) is added to the shared WebUI
+resources as fonts/geist_variable.woff2 (src-overlay/ui/webui/resources/
+fonts/). The shared resources source serves kWebuiResources to both
+chrome://resources and chrome-untrusted://resources, so Reading mode
+(chrome-untrusted) gets it too. text_defaults_md.css declares the
+@font-face, which finishes webui/0001's "bundled later" note: every Orbverse
+WebUI page uses Geist without it being installed. The font is memory-mapped
+from resources.pak and only read when a page uses it; no network request.
+Licence: //third_party/orbverse_geist (README.chromium, LICENSE), a
+licence-only dep of the webui resources so about:credits lists it.
+
+--- a/ui/webui/resources/BUILD.gn
++++ b/ui/webui/resources/BUILD.gn
+@@ -19,6 +19,10 @@
+   input_files = [ "test_loader.html" ]
+   input_files_base_dir = rebase_path(".", "//")
+ 
++  # ORBVERSE: Geist (variable, SIL OFL 1.1, //third_party/orbverse_geist) for
++  # every WebUI page and Reading mode, served at //resources/fonts/.
++  input_files += [ "fonts/geist_variable.woff2" ]
++
+   if (is_linux) {
+     # Only need to include on Linux.
+     #  - Android: Roboto-Regular and Roboto-Light is already available on
+@@ -161,6 +165,9 @@
+   enable_input_discovery_for_gn_analyze = false
+   source = "$target_gen_dir/webui_resources.grd"
+   deps = [ ":build_grd" ]
++
++  # ORBVERSE: licence-only target, so about:credits lists Geist.
++  deps += [ "//third_party/orbverse_geist" ]
+   public_deps = [ "//ui/base:webui_resource_path" ]
+ 
+   outputs = [
+--- a/ui/webui/resources/css/text_defaults_md.css
++++ b/ui/webui/resources/css/text_defaults_md.css
+@@ -36,9 +36,20 @@
+ }
+ </if>
+ 
+-/* Orbverse: Geist when it is available (installed, or bundled later; see
+- * docs/M1-IMPLEMENTATION.md), then Segoe UI Variable, then the platform
+- * default. 81.25% = 13 px, the design's body size. */
++/* Orbverse: Geist is bundled (one variable woff2, SIL OFL 1.1,
++ * third_party/orbverse_geist), so every WebUI page, chrome:// and
++ * chrome-untrusted:// alike, gets it without it being installed. It is
++ * memory-mapped from the resource pak and only read when a page uses it. */
++@font-face {
++  font-family: 'Geist';
++  font-style: normal;
++  font-weight: 100 900;
++  font-display: swap;
++  src: url(//resources/fonts/geist_variable.woff2) format('woff2');
++}
++
++/* Orbverse: Geist, then Segoe UI Variable, then the platform default.
++ * 81.25% = 13 px, the design's body size. */
+ body {
+   font-family: 'Geist', 'Segoe UI Variable Text', $i18nRaw{fontfamilyMd};
+   font-size: 81.25%;

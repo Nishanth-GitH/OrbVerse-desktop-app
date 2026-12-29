@@ -48,19 +48,13 @@ namespace {
 // clang-format off
 // Order = order within the Actions section when scores tie.
 //
-// TODO(orbverse lanes B/C, docs/FEATURES-EXTRAS-PLAN.md 0.1): add these rows
-// when their command ids exist (they are not defined yet, so they are not
-// referenced here):
-//   * split view (lane B, extras/0020-0039): IDC_ORB_SPLIT_SWAP 55620
-//     "Swap sides", IDC_ORB_SPLIT_SEPARATE 55621 "Separate views",
-//     IDC_ORB_SPLIT_CLOSE_OTHER_SIDE 55622 "Close the other side",
-//     IDC_ORB_SPLIT_FOCUS_OTHER_SIDE 55623, IDC_ORB_SPLIT_EQUAL_SIZES 55624;
-//   * screenshots (lane C, extras/0040-0059): IDC_ORB_SCREENSHOT 55660
-//     "Take a screenshot" (also add "take_screenshot" to
-//     kSuggestedActionIds), IDC_ORB_SCREENSHOT_VISIBLE 55661,
-//     IDC_ORB_SCREENSHOT_FULL_PAGE 55662, IDC_ORB_SCREENSHOT_SELECTION 55663.
-// Each is one kCommand row; IsActionAvailable() then follows the command's
-// enabled state.
+// TODO(orbverse lane C, docs/FEATURES-EXTRAS-PLAN.md 0.1): add the screenshot
+// rows when their command ids exist (extras/0040-0059; not defined yet, so
+// not referenced here): IDC_ORB_SCREENSHOT 55660 "Take a screenshot" (also
+// add "take_screenshot" to kSuggestedActionIds), IDC_ORB_SCREENSHOT_VISIBLE
+// 55661, IDC_ORB_SCREENSHOT_FULL_PAGE 55662, IDC_ORB_SCREENSHOT_SELECTION
+// 55663. Each is one kCommand row; IsActionAvailable() then follows the
+// command's enabled state.
 const Action kActions[] = {
     {"new_tab", IDS_ORBVERSE_CMDBAR_ACTION_NEW_TAB, 0, "open blank page",
      &vector_icons::kOrbversePlusIcon, ActionHandler::kCommand, IDC_NEW_TAB},
@@ -125,9 +119,26 @@ const Action kActions[] = {
     {"split_view", IDS_ORBVERSE_CMDBAR_ACTION_SPLIT_VIEW, 0,
      "side by side two tabs", &vector_icons::kOrbverseColumns2Icon,
      ActionHandler::kCommand, IDC_NEW_SPLIT_TAB},
+    // Split view actions (lane B, extras/0020): shown only while the active
+    // tab is split.
+    {"split_swap", IDS_ORBVERSE_SPLIT_ACTION_SWAP, 0,
+     "split reverse switch sides", &vector_icons::kOrbverseArrowLeftRightIcon,
+     ActionHandler::kCommand, IDC_ORB_SPLIT_SWAP},
+    {"split_separate", IDS_ORBVERSE_SPLIT_ACTION_SEPARATE, 0,
+     "split unsplit end", &vector_icons::kOrbverseAppWindowIcon,
+     ActionHandler::kCommand, IDC_ORB_SPLIT_SEPARATE},
+    {"split_close_other_side", IDS_ORBVERSE_SPLIT_ACTION_CLOSE_OTHER_SIDE, 0,
+     "split close", &vector_icons::kOrbverseXIcon, ActionHandler::kCommand,
+     IDC_ORB_SPLIT_CLOSE_OTHER_SIDE},
+    {"split_focus_other_side", IDS_ORBVERSE_SPLIT_ACTION_FOCUS_OTHER_SIDE, 0,
+     "split switch focus", &vector_icons::kOrbverseColumns2Icon,
+     ActionHandler::kCommand, IDC_ORB_SPLIT_FOCUS_OTHER_SIDE},
+    {"split_equal_sizes", IDS_ORBVERSE_SPLIT_ACTION_EQUAL_SIZES, 0,
+     "split resize half even", &vector_icons::kOrbverseFoldHorizontalIcon,
+     ActionHandler::kCommand, IDC_ORB_SPLIT_EQUAL_SIZES},
     {"reading_mode", IDS_ORBVERSE_CMDBAR_ACTION_READING_MODE, 0,
      "reader article read", &vector_icons::kOrbverseBookOpenIcon,
-     ActionHandler::kCommand, IDC_SHOW_READING_MODE},
+     ActionHandler::kCommand, IDC_SHOW_READING_MODE_KEYBOARD},
     {"search_tabs", IDS_ORBVERSE_CMDBAR_ACTION_SEARCH_TABS, 0, "find list",
      &vector_icons::kOrbverseListTreeIcon, ActionHandler::kCommand,
      IDC_TAB_SEARCH},
@@ -397,6 +408,15 @@ bool IsActionAvailable(const Action& action, BrowserWindowInterface* browser) {
       TabStripModel* model = browser->GetTabStripModel();
       tabs::TabInterface* tab = model ? model->GetActiveTab() : nullptr;
       return tab && !tab->IsSplit();
+    }
+    case IDC_ORB_SPLIT_SWAP:
+    case IDC_ORB_SPLIT_SEPARATE:
+    case IDC_ORB_SPLIT_CLOSE_OTHER_SIDE:
+    case IDC_ORB_SPLIT_FOCUS_OTHER_SIDE:
+    case IDC_ORB_SPLIT_EQUAL_SIZES: {
+      TabStripModel* model = browser->GetTabStripModel();
+      tabs::TabInterface* tab = model ? model->GetActiveTab() : nullptr;
+      return tab && tab->IsSplit();
     }
     case IDC_ORB_TOGGLE_SITE_PROTECTIONS:
       return IsWebPage(url);

@@ -21,12 +21,13 @@
 #   * profile pref orbverse.command_bar.recent_actions;
 #   * the strings part and the matcher unit tests.
 # Applies after workspaces/linkpreview/security (command ids, accelerator,
-# controller), ui/0005 (More submenu), webui/0018 and ntp/0001 (prefs) and
-# webui/0020 (BUILD.gn lines).
+# controller), ui/0005 (More submenu), webui/0018 and ntp/0001 (prefs),
+# webui/0020 (BUILD.gn lines) and extras/0020 (split ids and dispatch, grd
+# part next to its context).
 
 --- a/chrome/app/chrome_command_ids.h
 +++ b/chrome/app/chrome_command_ids.h
-@@ -599,6 +599,11 @@
+@@ -610,6 +610,11 @@
  // it (the lock-icon bubble's switch). Shortcut: Alt+Shift+S.
  #define IDC_ORB_TOGGLE_SITE_PROTECTIONS  55301
  
@@ -40,7 +41,7 @@
  // See http://msdn.microsoft.com/en-us/library/t2zechd4(VS.71).aspx
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
-@@ -394,6 +394,10 @@
+@@ -398,6 +398,10 @@
             docs/M1-IMPLEMENTATION.md "Round 4 (WebUI)") -->
        <part file="orbverse_webui_strings.grdp" />
  
@@ -126,7 +127,7 @@
  #include "chrome/browser/orbverse/protections/orbverse_protections.h"
  #include "chrome/browser/orbverse/workspaces/workspace_commands.h"  // nogncheck
  #include "chrome/browser/orbverse/workspaces/workspace_prefs.h"  // nogncheck
-@@ -696,6 +697,12 @@
+@@ -742,6 +743,12 @@
      base::TimeTicks time_stamp) {
    DCHECK(IsCommandEnabled(id)) << "Invalid/disabled command " << id;
  
@@ -139,7 +140,7 @@
    // ORBVERSE: Alt+Shift+S, "Protections for this site" on/off
    // (docs/SECURITY-SPEED-PLAN.md section 4.3).
    if (id == IDC_ORB_TOGGLE_SITE_PROTECTIONS) {
-@@ -2029,6 +2036,11 @@
+@@ -2081,6 +2088,11 @@
    // can't have per-site protections).
    command_updater_->UpdateCommandEnabled(IDC_ORB_TOGGLE_SITE_PROTECTIONS,
                                           true);

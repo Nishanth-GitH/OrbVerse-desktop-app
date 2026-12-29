@@ -1,0 +1,117 @@
+Orbverse extras: split view actions (docs/FEATURES-EXTRAS-PLAN.md section 2.2).
+
+Command ids IDC_ORB_SPLIT_* (55620-55639, Lane B of the extras block; 55620
+swap sides, 55621 separate views, 55622 close the other side, 55623 go to the
+other side, 55624 equal sizes). They have no default shortcuts: the command
+bar (Ctrl+K) and the split menu's "Equal sizes" item use them. Each acts on
+the active tab's split through the TabStripModel split API (the same calls
+SplitTabMenuModel makes) and does nothing when the active tab is not in a
+split; they are enabled in normal browser windows, like IDC_NEW_SPLIT_TAB.
+
+--- a/chrome/app/chrome_command_ids.h
++++ b/chrome/app/chrome_command_ids.h
+@@ -594,6 +594,17 @@
+ // preview").
+ #define IDC_CONTENT_CONTEXT_ORBVERSE_PREVIEW_LINK 55800
+ 
++// ORBVERSE: split view actions (55620-55639,
++// docs/FEATURES-EXTRAS-PLAN.md section 0.1). No default shortcuts; the
++// command bar and the split menu use them. Each acts on the active tab's
++// split and does nothing when the active tab is not in a split.
++#define IDC_ORB_SPLIT_SWAP               55620  // reverse the two sides
++#define IDC_ORB_SPLIT_SEPARATE           55621  // end the split
++#define IDC_ORB_SPLIT_CLOSE_OTHER_SIDE   55622  // close the inactive side
++#define IDC_ORB_SPLIT_FOCUS_OTHER_SIDE   55623  // activate the other side
++#define IDC_ORB_SPLIT_EQUAL_SIZES        55624  // ratio 0.5
++#define IDC_ORB_SPLIT_RANGE_LAST         55639
++
+ // ORBVERSE: security and privacy (55300-55399, docs/SECURITY-SPEED-PLAN.md).
+ // Turns "Protections for this site" on/off for the current tab and reloads
+ // it (the lock-icon bubble's switch). Shortcut: Alt+Shift+S.
+--- a/chrome/browser/ui/browser_command_controller.cc
++++ b/chrome/browser/ui/browser_command_controller.cc
+@@ -136,6 +136,7 @@
+ #include "components/skills/features.h"
+ #include "components/subscription_eligibility/ai_subscription_tier_names.h"
+ #include "components/tab_groups/tab_group_id.h"
++#include "components/tabs/public/split_tab_data.h"
+ #include "components/tabs/public/tab_interface.h"
+ #include "components/translate/core/browser/translate_manager.h"
+ #include "components/web_distiller/core/web_distiller_features.h"
+@@ -299,6 +300,51 @@
+ }
+ #endif  // BUILDFLAG(IS_CHROMEOS)
+ 
++// ORBVERSE: split view actions (IDC_ORB_SPLIT_*, 55620-55639). They act on
++// the active tab's split and do nothing when the active tab is not split.
++void ExecuteOrbverseSplitCommand(Browser* browser, int id) {
++  TabStripModel* const model = browser->tab_strip_model();
++  tabs::TabInterface* const active = model->GetActiveTab();
++  if (!active || !active->IsSplit()) {
++    return;
++  }
++  const split_tabs::SplitTabId split_id = active->GetSplit().value();
++  tabs::TabInterface* other = nullptr;
++  if (split_tabs::SplitTabData* const data = model->GetSplitData(split_id)) {
++    for (tabs::TabInterface* tab : data->ListTabs()) {
++      if (tab != active) {
++        other = tab;
++      }
++    }
++  }
++  switch (id) {
++    case IDC_ORB_SPLIT_SWAP:
++      model->ReverseTabsInSplit(split_id);
++      break;
++    case IDC_ORB_SPLIT_SEPARATE:
++      model->RemoveSplit(split_id);
++      break;
++    case IDC_ORB_SPLIT_CLOSE_OTHER_SIDE:
++      if (other) {
++        model->CloseWebContents(
++            other->GetContents(),
++            TabCloseTypes::CLOSE_USER_GESTURE |
++                TabCloseTypes::CLOSE_CREATE_HISTORICAL_TAB);
++      }
++      break;
++    case IDC_ORB_SPLIT_FOCUS_OTHER_SIDE:
++      if (other) {
++        model->ActivateTab(other);
++      }
++      break;
++    case IDC_ORB_SPLIT_EQUAL_SIZES:
++      model->UpdateSplitRatio(split_id, 0.5);
++      break;
++    default:
++      break;
++  }
++}
++
+ }  // namespace
+ 
+ ///////////////////////////////////////////////////////////////////////////////
+@@ -704,6 +750,12 @@
+     return;
+   }
+ 
++  // ORBVERSE: split view actions (55620-55639).
++  if (id >= IDC_ORB_SPLIT_SWAP && id <= IDC_ORB_SPLIT_RANGE_LAST) {
++    ExecuteOrbverseSplitCommand(browser_, id);
++    return;
++  }
++
+   // ORBVERSE: workspaces and profiles commands (55100-55199).
+   if (orbverse::workspaces::IsWorkspaceCommand(id)) {
+     orbverse::workspaces::ExecuteWorkspaceCommand(browser_, id);
+@@ -2957,6 +3009,11 @@
+   command_updater_->UpdateCommandEnabled(
+       IDC_NEW_SPLIT_TAB,
+       browser_->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL);
++  // ORBVERSE: split view actions (no-ops when the active tab isn't split).
++  for (int id = IDC_ORB_SPLIT_SWAP; id <= IDC_ORB_SPLIT_EQUAL_SIZES; ++id) {
++    command_updater_->UpdateCommandEnabled(
++        id, browser_->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL);
++  }
+   command_updater_->UpdateCommandEnabled(IDC_GROUP_UNGROUPED_TABS,
+                                          CanGroupAllUngroupedTabs(browser_));
+ 

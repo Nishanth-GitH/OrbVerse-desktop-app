@@ -1,0 +1,22 @@
+Name: Geist
+URL: https://vercel.com/font
+Version: 1.10.0
+Update Mechanism: Manual
+License: OFL-1.1
+License File: LICENSE
+Shipped: yes
+Security Critical: no
+
+Description:
+Geist Sans, the Orbverse interface and reading typeface, by Vercel in
+collaboration with basement.studio. One variable font file (weights 100 to
+900, about 70 KB) from the "geist" npm package 1.10.0
+(dist/fonts/geist-sans/Geist-Variable.woff2) is bundled in the WebUI shared
+resources as //ui/webui/resources/fonts/geist_variable.woff2 and used by every
+WebUI page (text_defaults_md.css) and by Reading mode. This directory only
+carries the licence so that it appears in about:credits. SIL Open Font
+License 1.1; no Reserved Font Name is declared.
+
+Local Modifications: Vendored by Orbverse (not part of upstream Chromium).
+The font file is unmodified; only its file name changed (Geist-Variable.woff2
+to geist_variable.woff2).
