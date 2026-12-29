@@ -104,6 +104,11 @@ All new patches go in one block, `patches/orbverse/extras/`, at the very end of 
 
 ## 1. Command bar (Ctrl+K)
 
+> **Status: implemented, not compiled yet** (2026-12-29, patch
+> `extras/0001-command-bar.patch` plus src-overlay; see §1.9). Owner
+> decisions applied: sites keep their own Ctrl+K (§7 Q1), "Command bar
+> Ctrl K" row in More (§7 Q2).
+
 ![Command bar while typing](../design/pictures-new/Plan_CommandBar.png)
 ![Command bar, empty, light](../design/pictures-new/Plan_CommandBarEmptyLight.png)
 
@@ -223,10 +228,33 @@ Idle cost is zero: one accelerator entry, and the view is not created until it i
 
 ### 1.7 Compile risks
 
-- `AutocompleteController` and `AutocompleteControllerConfig` field names. The NTP handler already compiles them (CI), so copy its includes.
-- `views::Textfield` controller key handling (`HandleKeyEvent`), and `BubbleDialogDelegateView` anchoring with no anchor view (anchor rect).
-- `TabStripModel` context-command enum names in 159 [U].
-- The accelerator edit sits near the workspaces/0003 and security/0026 lines (context drift).
+Checked against the 159.0.8154.112 sources while writing (§1.9); these are the
+places a compile can still fail:
+
+- `views::BubbleDialogDelegate` is used directly (not
+  `BubbleDialogDelegateView`, whose constructor is friend-only in 159), with a
+  client-owned delegate and `CreateBubble(delegate, on_close)` returning a
+  `CLIENT_OWNS_WIDGET` widget; `set_border_style({.draw_border_stroke =
+  false})` uses a designated initializer on `BorderStyle`.
+- `base::ListValue` (159 name; there is no `base::Value::List` alias) in
+  `command_bar_prefs.cc`.
+- `AutocompleteMatch::Type::k…` is used for match types:
+  `AutocompleteMatchType` is `omnibox::AutocompleteMatchType` in 159, with no
+  global alias. **The NTP handler (`orbverse_ntp_handler.cc` lines 246–247,
+  not part of this patch) uses the unqualified name and will probably not
+  compile**; fix there with `AutocompleteMatch::Type::kSearchWhatYouTyped`.
+- `WindowOpenDisposition::kCurrentTab` / `kNewForegroundTab` /
+  `kNewSplitView` (mojom names; the old `CURRENT_TAB` spellings are gone).
+- `Textfield::GetText()` returns `std::u16string_view` in 159.
+- New GN deps (all exist in 159, none has a `visibility` list):
+  `//chrome/browser/ui:browser_commands`, `//chrome/browser/themes`,
+  `//chrome/browser/ui/tabs:tabs`, `//chrome/browser/autocomplete`,
+  `//chrome/browser/search_engines`. Cycles are not possible: the new targets
+  are only depended on by `//chrome/browser`, the prefs target and the
+  command controller (header-only `:hooks`).
+- The accelerator, command-id, controller, menu, prefs and BUILD.gn hunks
+  sit next to lines of workspaces, security/0026, ui/0005, ntp/0001 and
+  linkpreview (context drift if those change).
 
 ### 1.8 Tests
 
@@ -242,6 +270,46 @@ Idle cost is zero: one accelerator entry, and the view is not created until it i
 - [ ] With the bar open, no network request is made while typing (`chrome://net-export`).
 - [ ] Closed, the bar adds no memory (`chrome://memory-internals` before and after).
 
+
+### 1.9 What was built (2026-12-29)
+
+- **Patch** `patches/orbverse/extras/0001-command-bar.patch` (last block of
+  `patches/series`): `IDC_ORB_COMMAND_BAR` 55600; Ctrl+K remapped from
+  `IDC_FOCUS_SEARCH`; enabled for `TYPE_NORMAL` in
+  `BrowserCommandController::InitCommandState()` and handled at the top of
+  `HandleCommandWithDisposition()`; More row after Search tabs (Lucide
+  `search` icon, shortcut from the accelerator table); pref registration;
+  the grd part; `//chrome/browser` links the views target; the matcher unit
+  tests are added to `unit_tests`.
+- **src-overlay** `chrome/browser/orbverse/command_bar/`: `:hooks`
+  (`ToggleCommandBar()` declaration), `:prefs`, `:matcher` (+ unit tests),
+  `:command_bar` (action table, 45-row settings index, model).
+  `chrome/browser/ui/views/orbverse/command_bar/`: controller (one bar at a
+  time, closes with its window), card view, row view, a local
+  `corner-down-left` icon target (so `components/vector_icons/BUILD.gn` is
+  not edited).
+- **Strings**: `src-overlay/chrome/app/orbverse_cmdbar_strings.grdp` (one
+  part file per lane instead of the shared `orbverse_extras_strings.grdp` of
+  §0.1, so the three lanes do not edit the same file).
+- **Actions**: every row of the §1.2 table except the split-view extras and
+  screenshots, which need lane B/C ids (`IDC_ORB_SPLIT_*` 55620–55624,
+  `IDC_ORB_SCREENSHOT*` 55660–55663). A TODO list at the top of
+  `command_bar_actions.cc` says where to add them; the empty state's
+  suggestions are split view and reading mode until "Take a screenshot"
+  exists. "Clear this site's data and reload" deletes cookies, storage and
+  cache for the registrable domain (the same data types as forget-on-close)
+  and reloads when the remover reports done. Light/dark uses
+  `ThemeService::SetBrowserColorScheme()`; the mode in use is hidden.
+- **Keys**: as in §1.3; Alt+Enter opens tab, history, bookmark and settings
+  rows with `WindowOpenDisposition::kNewSplitView`.
+- **Motion**: none of its own. The 150 ms fade and 6 px slide on open and
+  the fade on close come from ui/0007 and ui/0010, which animate every
+  bubble and skip it under reduced motion.
+- **Differences from §1.3**: the matched-text highlight is drawn as separate
+  label segments (only the last one elides, so a very long unmatched prefix
+  is clipped rather than ellipsised); section groups are headings plus a
+  flat listbox (no nested ARIA groups); the result count is announced after
+  every change while text is typed.
 ---
 
 ## 2. Split view

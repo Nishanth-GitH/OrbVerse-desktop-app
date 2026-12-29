@@ -198,3 +198,9 @@ orbverse/webui/0017-orbverse-pages-list.patch
 orbverse/webui/0018-settings-new-tab-page.patch
 orbverse/webui/0019-settings-search-field.patch
 orbverse/webui/0020-welcome-mojo.patch
+# orbverse/extras command bar (docs/FEATURES-EXTRAS-PLAN.md section 1):
+# Ctrl+K command bar. Kept at the end: it edits lines added by
+# workspaces/linkpreview/security (command ids, accelerator table, command
+# controller), ui/0005 (More submenu), ntp/0001 and webui/0018 (prefs) and
+# workspaces/linkpreview (chrome/browser/BUILD.gn, chrome/test/BUILD.gn).
+orbverse/extras/0001-command-bar.patch
