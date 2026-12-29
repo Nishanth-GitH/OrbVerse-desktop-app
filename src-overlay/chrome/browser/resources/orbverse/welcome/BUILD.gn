@@ -2,9 +2,11 @@
 # Proprietary and confidential. Use, copying or distribution requires
 # written permission. See the LICENSE file.
 
-# Frontend of chrome://welcome, the first-run Welcome page
-# (design/pictures/Welcome.png). Packed into orbverse_welcome_resources.pak
-# (patch defaultbrowser/0006).
+# Frontend of chrome://welcome, the first-run onboarding
+# (docs/ONBOARDING-PLAN.md, design/pictures-new/Onboard_*.png). Packed into
+# orbverse_welcome_resources.pak (patch defaultbrowser/0006). The grd has 10
+# ids (resource_ids.spec, 5420); welcome.html, the four .ts files, the .css.js
+# and the mojom .js use 7 of them.
 
 import("//ui/webui/resources/tools/build_webui.gni")
 
@@ -19,6 +21,7 @@ build_webui("build") {
     "browser_proxy.ts",
     "welcome_app.html.ts",
     "welcome_app.ts",
+    "welcome_icons.ts",
   ]
 
   css_files = [ "welcome_app.css" ]

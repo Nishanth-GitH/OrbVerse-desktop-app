@@ -1,8 +1,7 @@
 # First-run onboarding: design and plan
 
-Status: **design only**. Nothing in `patches/` or `src-overlay/` changes. Orbverse 1 still shows the one-page Welcome
-(`design/pictures-new/V1_Welcome.png`, docs/M1-IMPLEMENTATION.md "Default browser"). This document is the spec for the build
-that replaces it.
+Status: **built** (src-overlay only, no patch; see "Build status" at the end). The six steps replace the one-page
+Welcome at `chrome://welcome`. Not yet compiled in CI. The prototype and pictures below stay the visual reference.
 
 The owner approved the flow and the rules: simple, minimal, monochrome plus the logo accent `#0E7AFF`, Geist, Lucide, smooth
 100–220 ms animations, reduced motion respected, every step skippable, Back, Skip, Esc and progress dots.
@@ -304,7 +303,15 @@ copy in the tables above is the source text.
 7. **Size.** UI and handler 3–4 days. Firefox import wiring 1 day. Chromium-family importer 4–6 days. Pin 0.5 day plus the
    wait for Microsoft. Strings and tests 1–2 days.
 
-## Open questions for the owner
+## Open questions for the owner (answered)
+
+Owner-approved answers, built as listed: (1) the CSV route for Chrome/Edge passwords that can't be read directly;
+(2) the Pin row hidden until Orbverse has its own token (build-time switch, off); (3) "Skip setup" goes to step 6;
+(4) Continue allowed while the import runs (it finishes in the background, with a notice on a later step);
+(5) shortcut chips: Ctrl+L and Alt+Shift+N always, Ctrl+K and Ctrl+Shift+S when their commands are in the build;
+(6) no search-engine step.
+
+Original questions:
 
 1. **Chrome and Edge passwords.** If App-Bound Encryption blocks reading them, is the CSV route acceptable (export from
    Chrome, then pick the file in Orbverse)? The alternative is to leave passwords out for Chrome and Edge.
@@ -318,3 +325,63 @@ copy in the tables above is the source text.
    "Coming soon"?
 6. **Search engine.** Google is the decided default and the flow doesn't ask. Confirm that no search-engine step is wanted
    (the EU choice screen rules don't apply to a browser without Google's distribution deal [U]).
+
+## Build status
+
+Built in src-overlay (owned files only; `patches/series` unchanged, so no onboarding patch block exists):
+
+| Part | Where |
+|---|---|
+| Mojo interface (`Page` added for theme and import events) | `chrome/browser/ui/webui/orbverse/welcome/welcome.mojom` |
+| Handler, WebUI (ThemeSource, CSP for chrome://theme) | `welcome_handler.{h,cc}`, `welcome_ui.{h,cc}` |
+| Import job, source detection, counting `ProfileWriter` | `welcome_import.{h,cc}` |
+| Chrome / Edge reader and its unit test | `chrome/browser/orbverse/importer/` |
+| Window colours shared helper | `chrome/browser/orbverse/appearance/window_tint.{h,cc}` |
+| Page (router, six steps, icons, CSS) | `chrome/browser/resources/orbverse/welcome/` |
+| Strings (`IDS_ORB_ONBOARD_*`) | `chrome/app/orbverse_default_browser_strings.grdp` |
+
+Checked locally: tsc and the 159 ESLint rules (type-aware, Lit template rules) clean against a hand-written stub of the
+generated mojom; Stylelint (159 config) clean; a headless run of the page with a fake browser proxy walked all six
+steps, Back / Forward / Alt+Left / Esc, the import progress states, reduced motion (`getAnimations()` empty) and light
+mode with no console errors. The C++ was not compiled.
+
+Differences from the plan, on purpose:
+
+- **Completion prefs** `orbverse.welcome.completed_step` / `orbverse.welcome.done` are not added: nothing reads them
+  (first run is decided by `first_run::IsChromeFirstRun()`, the steps stay at `chrome://welcome`), and registering them
+  needs a `browser_prefs.cc` patch in a hotspot other lanes edit.
+- **Settings › Colour** still has its own tint table (webui/0013); `orbverse/appearance/window_tint` holds the same
+  values for Welcome. Moving AppearanceHandler onto it is a later clean-up.
+- **The Chromium-family importer runs on the thread pool in the browser process**, not in the importer utility process:
+  it only reads JSON and SQLite copies and needs DPAPI as the same user. Same read-only, no-network rules.
+- **Passwords route**: "Import file" opens `chrome://password-manager/settings?import=true`, which starts Chromium's own
+  CSV import (`PasswordImporter`, with its conflict handling and "delete the file" offer) in a new tab.
+- **History visits** are written with `history::SOURCE_IE_IMPORTED` (the generic imported-from-another-browser source
+  the legacy Edge importer uses); 20,000 most recent pages, 10,000 autofill entries at most.
+- **App-Bound Encryption** [U]: decided per value at run time. "v10"/"v11" values (key in Local State, DPAPI, same user,
+  no elevation) are imported; "v20" values (App-Bound, Chrome 127+ for cookies, and in newer Chrome versions possibly
+  passwords) and any value that fails to decrypt are counted as locked, and the row offers "Import file". Edge 159-era
+  profiles are expected to be "v10" for passwords, but this was not checked on real profiles.
+- **The Pin row's code** (`ShouldOfferToPin`, `PinAppToTaskbar`, `GetIsPinnedToTaskbarState`) is compiled only with the
+  GN arg `orbverse_taskbar_pin_laf = true`; its extra deps (`//chrome/browser/win:taskbar_manager`,
+  `//chrome/installer/util:with_no_strings`) are unchecked [U].
+
+Compile risks (C++ not compiled):
+
+- `sql::Database(DatabaseOptions(), "FirefoxImporter")`: the tag must be a `DatabaseTag` variant in
+  `tools/metrics/histograms/metadata/sql/histograms.xml` (consteval check); "FirefoxImporter" is one at 159 [V].
+- `CountingProfileWriter` overrides `ProfileWriter`'s virtual `AddPasswordForm`, `AddHistoryPage`, `AddBookmarks`,
+  `AddAutocompleteFormDataEntries` and relies on `RefCountedThreadSafe<ProfileWriter>` deleting through the virtual
+  protected destructor [V signatures at 159].
+- GN: Welcome now depends on `//chrome/browser/importer` (header target; `:impl` is linked by `//chrome/browser`),
+  `//chrome/browser/themes`, `//chrome/browser/ui/webui:theme_source`, `//chrome/app:command_ids`,
+  `//components/universal_optout`, `//components/autofill/core/browser`, `//sql`, `//crypto`. A dependency cycle
+  through `//chrome/browser/ui/webui` (which depends on Welcome) is the main `gn gen` risk [U].
+- `crypt32.lib` for `CryptUnprotectData`; `UNSAFE_BUFFERS` around the DPAPI output span.
+- `base::DictValue` / `base::ListValue` iteration and `FindDictByDottedPath`, `base::JSONReader::ReadDict`,
+  `base::CopyFileContents(File&, File&)`, `base::File::FLAG_WIN_SHARE_DELETE`, `crypto::aead::Open` [V at 159].
+- `content::PageNavigator::OpenURL(params, navigation_handle_callback)` two-argument form [V].
+- `ExternalProcessImporterHost` headless + Firefox lock calls `ImportEnded()` synchronously inside
+  `StartImportSettings()`; the job only posts `Finish()` from there.
+- The page's mojom TypeScript was checked against a hand-written stub; a name mismatch with the generated
+  `welcome.mojom-webui.ts` (enum or struct field names) would show as a tsc error at build time.

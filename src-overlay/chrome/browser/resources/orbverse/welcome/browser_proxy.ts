@@ -5,27 +5,44 @@
 // Mojo bridge to WelcomePageHandler (welcome.mojom,
 // chrome/browser/ui/webui/orbverse/welcome).
 
-import {PageHandlerFactory, PageHandlerRemote} from './welcome.mojom-webui.js';
-import type {DefaultBrowserState} from './welcome.mojom-webui.js';
+import {PageCallbackRouter, PageHandlerFactory, PageHandlerRemote} from './welcome.mojom-webui.js';
+import type {Appearance, ColorScheme, DefaultBrowserState, ImportItem, ImportSource, PinState, PrivacyRow, PrivacySetting, Shortcut} from './welcome.mojom-webui.js';
 
 export interface WelcomeBrowserProxy {
+  // Events from the browser: OnThemeChanged, OnImportProgress.
+  callbackRouter: PageCallbackRouter;
+
   getDefaultBrowserState(): Promise<DefaultBrowserState>;
   // Opens the system settings; resolves with the state once Settings
   // reported a change or gave up waiting (null when the row is not offered).
   makeDefault(): Promise<DefaultBrowserState|null>;
   // Replaces this page with a new tab page.
   startBrowsing(): void;
-  // The ad blocker's global switch (on by default).
-  getAdblockEnabled(): Promise<boolean>;
-  setAdblockEnabled(enabled: boolean): void;
+
+  getImportSources(): Promise<ImportSource[]>;
+  startImport(sourceId: number, items: ImportItem[]): void;
+  openPasswordFileImport(): void;
+
+  getAppearance(): Promise<Appearance>;
+  setColorScheme(colorScheme: ColorScheme): void;
+  setWindowTint(windowTint: number): void;
+
+  getPrivacyState(): Promise<PrivacyRow[]>;
+  setPrivacySetting(setting: PrivacySetting, enabled: boolean): void;
+
+  getPinState(): Promise<PinState>;
+  pinToTaskbar(): Promise<boolean>;
+
+  getShortcuts(): Promise<Shortcut[]>;
 }
 
 export class WelcomeBrowserProxyImpl implements WelcomeBrowserProxy {
-  private handler_: PageHandlerRemote;
+  callbackRouter: PageCallbackRouter = new PageCallbackRouter();
+  private handler_: PageHandlerRemote = new PageHandlerRemote();
 
   constructor() {
-    this.handler_ = new PageHandlerRemote();
     PageHandlerFactory.getRemote().createPageHandler(
+        this.callbackRouter.$.bindNewPipeAndPassRemote(),
         this.handler_.$.bindNewPipeAndPassReceiver());
   }
 
@@ -43,13 +60,54 @@ export class WelcomeBrowserProxyImpl implements WelcomeBrowserProxy {
     this.handler_.startBrowsing();
   }
 
-  async getAdblockEnabled(): Promise<boolean> {
-    const {enabled} = await this.handler_.getAdblockEnabled();
-    return enabled;
+  async getImportSources(): Promise<ImportSource[]> {
+    const {sources} = await this.handler_.getImportSources();
+    return sources;
   }
 
-  setAdblockEnabled(enabled: boolean) {
-    this.handler_.setAdblockEnabled(enabled);
+  startImport(sourceId: number, items: ImportItem[]) {
+    this.handler_.startImport(sourceId, items);
+  }
+
+  openPasswordFileImport() {
+    this.handler_.openPasswordFileImport();
+  }
+
+  async getAppearance(): Promise<Appearance> {
+    const {appearance} = await this.handler_.getAppearance();
+    return appearance;
+  }
+
+  setColorScheme(colorScheme: ColorScheme) {
+    this.handler_.setColorScheme(colorScheme);
+  }
+
+  setWindowTint(windowTint: number) {
+    this.handler_.setWindowTint(windowTint);
+  }
+
+  async getPrivacyState(): Promise<PrivacyRow[]> {
+    const {rows} = await this.handler_.getPrivacyState();
+    return rows;
+  }
+
+  setPrivacySetting(setting: PrivacySetting, enabled: boolean) {
+    this.handler_.setPrivacySetting(setting, enabled);
+  }
+
+  async getPinState(): Promise<PinState> {
+    const {state} = await this.handler_.getPinState();
+    return state;
+  }
+
+  async pinToTaskbar(): Promise<boolean> {
+    const {pinned} = await this.handler_.pinToTaskbar();
+    return pinned;
+  }
+
+  async getShortcuts(): Promise<Shortcut[]> {
+    const {shortcuts} = await this.handler_.getShortcuts();
+    return shortcuts;
   }
 
   static getInstance(): WelcomeBrowserProxy {

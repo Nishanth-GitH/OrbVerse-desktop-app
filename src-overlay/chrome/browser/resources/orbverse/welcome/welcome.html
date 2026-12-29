@@ -7,10 +7,15 @@
   <meta charset="utf-8">
   <meta name="color-scheme" content="light dark">
   <title>$i18n{title}</title>
+  <link rel="icon" href="chrome://theme/current-channel-logo@1x">
   <link rel="stylesheet" href="chrome://resources/css/md_colors.css">
+  <!-- The window's own colours (mode and window colour), reloaded by the
+       page when they change. -->
+  <link id="colorsCss" rel="stylesheet"
+      href="chrome://theme/colors.css?sets=ui,chrome">
   <style>
     html {
-      background: var(--color-sys-base, var(--md-background-color));
+      background: var(--color-sys-surface, var(--md-background-color));
     }
 
     body {
@@ -21,6 +26,7 @@
 <body>
   <welcome-app></welcome-app>
   <link rel="stylesheet" href="chrome://resources/css/text_defaults_md.css">
-  <script type="module" src="welcome_app.js"></script>
+  <!-- Absolute: every step's URL (/import, /look, ...) serves this page. -->
+  <script type="module" src="/welcome_app.js"></script>
 </body>
 </html>
