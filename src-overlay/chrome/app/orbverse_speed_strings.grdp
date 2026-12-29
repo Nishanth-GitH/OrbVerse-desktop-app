@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
-     Use of this source code is governed by a BSD-style license that can be
-     found in the LICENSE file. -->
+     Proprietary and confidential. Use, copying or distribution requires
+     written permission. See the LICENSE file. -->
 <!-- Orbverse speed strings (included from generated_resources.grd by patch
      speed/0008, docs/SPEED-PLAN.md). British spelling, short plain
      sentences (docs/DESIGN.md 1.2). -->

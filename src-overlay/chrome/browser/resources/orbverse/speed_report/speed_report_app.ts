@@ -1,6 +1,6 @@
 // Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
-// Use of this source code is governed by a BSD-style license that can be
-// found in the LICENSE file.
+// Proprietary and confidential. Use, copying or distribution requires
+// written permission. See the LICENSE file.
 
 // chrome://speed-report (docs/SPEED-PLAN.md 8): startup time, page loads,
 // tab and process memory, sleeping tabs, what the ad blocker stopped and the

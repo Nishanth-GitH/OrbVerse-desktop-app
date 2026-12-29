@@ -1,6 +1,6 @@
 # Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
-# Use of this source code is governed by a BSD-style license that can be
-# found in the LICENSE file.
+# Proprietary and confidential. Use, copying or distribution requires
+# written permission. See the LICENSE file.
 
 # Orbverse workspaces (docs/WORKSPACES-PROFILES-PLAN.md 4, 5). Linked into
 # //chrome/browser by patch workspaces/0002. Must not depend on

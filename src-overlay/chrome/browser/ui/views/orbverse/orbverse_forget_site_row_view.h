@@ -1,6 +1,6 @@
 // Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
-// Use of this source code is governed by a BSD-style license that can be
-// found in the LICENSE file.
+// Proprietary and confidential. Use, copying or distribution requires
+// written permission. See the LICENSE file.
 
 #ifndef CHROME_BROWSER_UI_VIEWS_ORBVERSE_ORBVERSE_FORGET_SITE_ROW_VIEW_H_
 #define CHROME_BROWSER_UI_VIEWS_ORBVERSE_ORBVERSE_FORGET_SITE_ROW_VIEW_H_

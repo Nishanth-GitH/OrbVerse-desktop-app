@@ -1,6 +1,6 @@
 // Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
-// Use of this source code is governed by a BSD-style license that can be
-// found in the LICENSE file.
+// Proprietary and confidential. Use, copying or distribution requires
+// written permission. See the LICENSE file.
 
 // chrome://welcome (design/pictures/Welcome.png): the first tab on first run.
 // "Make default" opens the system settings; Orbverse can never make itself

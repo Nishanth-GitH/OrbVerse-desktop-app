@@ -1,6 +1,6 @@
 # Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
-# Use of this source code is governed by a BSD-style license that can be
-# found in the LICENSE file.
+# Proprietary and confidential. Use, copying or distribution requires
+# written permission. See the LICENSE file.
 
 # Orbverse fingerprinting protection (docs/SECURITY-SPEED-PLAN.md §7).
 # Compiled into the blink_core component (third_party/blink/renderer/core/

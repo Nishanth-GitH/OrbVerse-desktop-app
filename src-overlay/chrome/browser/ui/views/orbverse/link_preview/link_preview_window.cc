@@ -1,6 +1,6 @@
 // Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
-// Use of this source code is governed by a BSD-style license that can be
-// found in the LICENSE file.
+// Proprietary and confidential. Use, copying or distribution requires
+// written permission. See the LICENSE file.
 
 #include "chrome/browser/ui/views/orbverse/link_preview/link_preview_window.h"
 

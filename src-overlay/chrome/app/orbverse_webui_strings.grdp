@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
-     Use of this source code is governed by a BSD-style license that can be
-     found in the LICENSE file. -->
+     Proprietary and confidential. Use, copying or distribution requires
+     written permission. See the LICENSE file. -->
 <!-- Orbverse WebUI strings (included from generated_resources.grd): the new
      tab page (design/pictures/NewTab*.png), the private window's new tab page
      (PrivateNewTab.png) and Settings rows (Settings.png, SettingsColour.png).

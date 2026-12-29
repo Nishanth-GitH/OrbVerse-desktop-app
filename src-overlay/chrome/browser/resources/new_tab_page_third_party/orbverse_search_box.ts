@@ -1,6 +1,6 @@
 // Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
-// Use of this source code is governed by a BSD-style license that can be
-// found in the LICENSE file.
+// Proprietary and confidential. Use, copying or distribution requires
+// written permission. See the LICENSE file.
 
 // The new tab page's prompt box (docs/NTP-PROMPT-BOX.md, approved
 // 2026-12-28; design/pictures-new/NtpPrompt_idle_dark.png,
