@@ -44,6 +44,18 @@ full build. Commands (all print JSON or plain log lines):
   build_cache.py restore --root DIR --build DIR  steps 1-7 above
   build_cache.py name    --root DIR --build DIR  artifact name of a finished
                                                  tree (exit 3: do not cache)
+
+Seeding from a failed run (docs/BUILD.md, "Seeding from a failed run"): the
+relay state of a run from before this cache existed has no manifest.
+scripts/build_seed.py reconstructs one offline (a seed); then
+
+  build_cache.py seed-install --seed FILE --build DIR
+        pick the seed variant whose expected final hashes match every tracked
+        file of build/src, write orbverse-cache/manifest.json (generation 0,
+        "seed" marker) and orbverse-cache/pristine/
+  build_cache.py restore --seed --build DIR
+        steps 1-7 with the key check relaxed (logged); the per-file hash
+        check of step 1 stays, plus a runner image / Visual Studio check
 """
 
 import argparse
@@ -77,6 +89,9 @@ DOMAIN_LIST = 'ungoogled-chromium-windows/domain_substitution.list'
 FULL_BUILD_TOKENS = ('[full build]', '[full-build]', '[no cache]')
 # Exit code of `name` when the finished tree must not be cached.
 EXIT_NO_CACHE = 3
+# Seed files (scripts/build_seed.py).
+SEED_SCHEMA = 1
+SEED_JSON = 'seed.json'
 
 
 class CacheError(Exception):
@@ -257,7 +272,7 @@ def _file_hash_or_none(path):
 
 
 def write_manifest(tree, cache_dir, states, components, root=ROOT, generation=0,
-                   base=None):
+                   base=None, extra=None):
     """After domain substitution: record the end state of every tracked file."""
     tree, cache_dir = Path(tree), Path(cache_dir)
     manifest = {
@@ -273,6 +288,7 @@ def write_manifest(tree, cache_dir, states, components, root=ROOT, generation=0,
         'files': {rel: {'pristine': st, 'final': _file_hash_or_none(tree / rel)}
                   for rel, st in sorted(states.items())},
     }
+    manifest.update(extra or {})
     cache_dir.mkdir(parents=True, exist_ok=True)
     tmp = cache_dir / (MANIFEST + '.tmp')
     tmp.write_text(json.dumps(manifest, indent=1, sort_keys=True))
@@ -371,16 +387,34 @@ def default_substitute(root, tree, rels):
 
 
 def restore(tree, cache_dir, components, root=ROOT, patch_bin=None, apply_fn=None,
-            substitute_fn=None, log=print, now_ns=None):
+            substitute_fn=None, log=print, now_ns=None, seed=False, env=None,
+            vs_version_fn=None):
     """Turn a restored cached tree into the tree a full build of the current
     commit would produce (for ORBVERSE-touched files), keeping the mtime of
     every file whose content did not change. Returns stats; raises CacheError
-    (or anything else) when the cache must not be used."""
+    (or anything else) when the cache must not be used.
+
+    seed=True: the manifest comes from seed-install (a failed run from before
+    the cache existed): the key check is replaced by check_seed_toolchain and
+    a loud log of the differing key components; everything else, including
+    the end-state hash of every tracked file, is checked as usual."""
     tree, cache_dir, root = Path(tree), Path(cache_dir), Path(root)
     apply_fn = apply_fn or default_apply
     substitute_fn = substitute_fn or default_substitute
     manifest = load_manifest(cache_dir)
-    check_compatible(manifest, components)
+    if seed:
+        if not isinstance(manifest.get('seed'), dict) or manifest.get('generation') != 0:
+            raise CacheError('seed mode needs a seed manifest (seed-install)')
+        check_seed_toolchain(manifest['seed'], env=env, vs_version_fn=vs_version_fn, log=log)
+        log('[orbverse-seed] WARNING: SEED MODE, cache key check relaxed. Seed from run {} '
+            '(commit {}); key components that differ: {}'.format(
+                manifest['seed'].get('run_id'), manifest.get('orbverse_commit'),
+                ', '.join(diff_components(manifest.get('components', {}), components))
+                or 'none'))
+    else:
+        if 'seed' in manifest:
+            raise CacheError('seed manifest outside seed mode')
+        check_compatible(manifest, components)
     if manifest.get('domain_substitution_list') != DOMAIN_LIST:
         raise CacheError('cache used another domain substitution list')
     if not (tree / 'BUILD.gn').is_file() or not (tree / 'out' / 'Default' / 'args.gn').is_file():
@@ -406,7 +440,14 @@ def restore(tree, cache_dir, components, root=ROOT, patch_bin=None, apply_fn=Non
     present = [rel for rel in fresh if before[rel][0]]
     domsub = cache_dir / DOMSUB_CACHE
     if present and not domsub.is_file():
-        raise CacheError('domain substitution cache missing')
+        # Only listed files can have been substituted. A seeded tree has no
+        # domain substitution cache; unlisted files are still fine.
+        listed = set(filter(len, (root / DOMAIN_LIST).read_text().splitlines()))
+        need = [rel for rel in present if rel in listed]
+        if need:
+            raise CacheError('domain substitution cache missing (needed for {})'.format(
+                ', '.join(need[:5])))
+        present = []
     originals, index = read_domsub_originals(domsub, present) if present else ({}, {})
     states = {rel: v['pristine'] for rel, v in old.items()}
     for rel in fresh:
@@ -461,10 +502,12 @@ def restore(tree, cache_dir, components, root=ROOT, patch_bin=None, apply_fn=Non
             (changed if was else added).append(rel)
         elif was:
             removed.append(rel)
+    lineage = manifest.get('seed') or manifest.get('seeded_from')
     new_manifest = write_manifest(
         tree, cache_dir, {rel: states[rel] for rel in union}, components, root=root,
         generation=int(manifest.get('generation', 0)) + 1,
-        base=manifest.get('base_full_build'))
+        base=manifest.get('base_full_build'),
+        extra={'seeded_from': lineage} if lineage else None)
     stats = {
         'tracked': len(union), 'unchanged': unchanged, 'changed': changed,
         'added': added, 'removed': removed, 'substituted': substituted,
@@ -479,6 +522,148 @@ def restore(tree, cache_dir, components, root=ROOT, patch_bin=None, apply_fn=Non
         for rel in items:
             log('[orbverse-cache]   {}: {}'.format(label, rel))
     return stats
+
+
+# --------------------------------------------------------------------------
+# Seed (docs/BUILD.md, "Seeding from a failed run"; scripts/build_seed.py)
+
+
+def visual_studio_version():
+    """installationVersion of the newest Visual Studio (vswhere), or None."""
+    if sys.platform != 'win32':
+        return None
+    vswhere = Path(os.environ.get('ProgramFiles(x86)', r'C:\Program Files (x86)'),
+                   'Microsoft Visual Studio', 'Installer', 'vswhere.exe')
+    try:
+        return subprocess.run([str(vswhere), '-products', '*', '-prerelease', '-latest',
+                               '-property', 'installationVersion'], check=True,
+                              stdout=subprocess.PIPE, text=True).stdout.strip() or None
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+
+def check_seed_toolchain(info, env=None, vs_version_fn=None, log=print):
+    """The old run's toolchain is not in the seed key (it was never recorded);
+    instead require the same runner image, or at least the same Visual Studio
+    (MSVC headers/libs are not tracked by ninja)."""
+    env = os.environ if env is None else env
+    want_image = str(info.get('runner_image') or '')
+    have_image = str(env.get('ImageVersion') or '')
+    if want_image and (have_image == want_image or have_image.startswith(want_image + '.')):
+        log('[orbverse-seed] runner image {} = seed runner image {}'.format(have_image,
+                                                                           want_image))
+        return
+    want_vs = info.get('visual_studio')
+    have_vs = (vs_version_fn or visual_studio_version)()
+    if want_vs and have_vs == want_vs:
+        log('[orbverse-seed] WARNING: runner image {} differs from the seed\'s {}, but Visual '
+            'Studio is the same ({})'.format(have_image or 'unknown', want_image, have_vs))
+        return
+    raise CacheError('seed toolchain mismatch: runner image {} (seed {}), Visual Studio {} '
+                     '(seed {})'.format(have_image or 'unknown', want_image or 'unknown',
+                                        have_vs or 'unknown', want_vs or 'unknown'))
+
+
+def read_seed(path):
+    """(meta, blobs) of a seed file; blobs {sha256: bytes} (content checked)."""
+    blobs, meta = {}, None
+    with tarfile.open(str(path), 'r:*') as tar:
+        for member in tar:
+            if not member.isfile():
+                continue
+            data = tar.extractfile(member).read()
+            if member.name == SEED_JSON:
+                meta = json.loads(data.decode('utf-8'))
+            elif member.name.startswith('blobs/'):
+                digest = member.name[len('blobs/'):]
+                if sha256_bytes(data) != digest:
+                    raise CacheError('seed blob {} is corrupt'.format(digest))
+                blobs[digest] = data
+    if not meta or meta.get('seed_schema') != SEED_SCHEMA:
+        raise CacheError('not a seed file (schema {})'.format(meta and meta.get('seed_schema')))
+    return meta, blobs
+
+
+def select_seed_variant(meta, tree, log=print):
+    """Name and entries of the one variant whose final hashes match every
+    tracked file of tree. Raises CacheError if none, or if several match with
+    different pristine content."""
+    tree = Path(tree)
+    variants = meta.get('variants') or {}
+    if not variants:
+        raise CacheError('seed has no variants')
+    rels = sorted(set().union(*[set(v) for v in variants.values()]))
+    actual = {}
+    for rel in rels:
+        actual[rel] = _stat(tree / rel)[1]
+    matches, report = [], []
+    for name in sorted(variants):
+        entries = variants[name]
+        bad = [rel for rel in rels if rel not in entries or entries[rel]['final'] != actual[rel]]
+        if bad:
+            report.append('{}: {} of {} differ (e.g. {})'.format(
+                name, len(bad), len(rels), ', '.join(bad[:3])))
+        else:
+            matches.append(name)
+    for line in report:
+        log('[orbverse-seed]   no match: ' + line)
+    if not matches:
+        raise CacheError('the unpacked tree matches no seed variant: it is not the tree the '
+                         'seed describes')
+    pristines = {json.dumps({r: e['pristine'] for r, e in variants[n].items()}, sort_keys=True)
+                 for n in matches}
+    if len(pristines) > 1:
+        raise CacheError('seed variants {} all match but disagree on pristine content'.format(
+            ', '.join(matches)))
+    log('[orbverse-seed] tree matches seed variant {} ({} tracked files{})'.format(
+        matches[0], len(rels), '; also ' + ', '.join(matches[1:]) if len(matches) > 1 else ''))
+    return matches[0], variants[matches[0]]
+
+
+def install_seed(seed_path, tree, cache_dir, log=print):
+    """Verify the tree against the seed and write the generation-0 manifest
+    and pristine copies, as if the old run had recorded them."""
+    tree, cache_dir = Path(tree), Path(cache_dir)
+    if not (tree / 'BUILD.gn').is_file():
+        raise CacheError('no tree at {}'.format(tree))
+    meta, blobs = read_seed(seed_path)
+    name, entries = select_seed_variant(meta, tree, log=log)
+    if cache_dir.exists():
+        shutil.rmtree(cache_dir)
+    pristine_dir = cache_dir / PRISTINE
+    files = {}
+    for rel, entry in sorted(entries.items()):
+        if entry['pristine'] is None:
+            files[rel] = {'pristine': 'absent', 'final': entry['final']}
+            continue
+        if entry['pristine'] not in blobs:
+            raise CacheError('seed blob missing for ' + rel)
+        dst = pristine_dir / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.write_bytes(blobs[entry['pristine']])
+        files[rel] = {'pristine': 'present', 'final': entry['final']}
+    info = dict(meta.get('info') or {}, variant=name,
+                seed_file=Path(seed_path).name, seed_sha256=sha256_file(seed_path))
+    components = meta.get('components') or {}
+    manifest = {
+        'schema': SCHEMA,
+        'key': cache_key(components),
+        'components': components,
+        'orbverse_commit': info.get('orbverse_commit', 'unknown'),
+        'orbverse_version': info.get('orbverse_version', 'unknown'),
+        'generation': 0,
+        'base_full_build': 'seed:run-{}@{}'.format(info.get('run_id'),
+                                                   info.get('orbverse_commit')),
+        'created': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+        'domain_substitution_list': DOMAIN_LIST,
+        'files': files,
+        'seed': info,
+    }
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    (cache_dir / MANIFEST).write_text(json.dumps(manifest, indent=1, sort_keys=True))
+    log('[orbverse-seed] installed seed manifest: run {}, commit {}, variant {}, {} files'.format(
+        info.get('run_id'), info.get('orbverse_commit'), name, len(files)))
+    return manifest
 
 
 # --------------------------------------------------------------------------
@@ -502,13 +687,25 @@ def main(argv=None):
     p_key = sub.add_parser('key')
     p_key.add_argument('--root', type=Path, default=ROOT)
     sub.add_parser('decide')
-    for name in ('restore', 'name'):
+    for name in ('restore', 'name', 'seed-install'):
         p = sub.add_parser(name)
         p.add_argument('--root', type=Path, default=ROOT)
         p.add_argument('--build', type=Path, required=True, help='C:\\orbverse\\build')
         if name == 'restore':
             p.add_argument('--patch-bin', type=Path, default=None)
+            p.add_argument('--seed', action='store_true',
+                           help='manifest from seed-install: relaxed key check')
+        if name == 'seed-install':
+            p.add_argument('--seed', type=Path, required=True, help='seed file (.tar.xz)')
     args = parser.parse_args(argv)
+
+    if args.cmd == 'seed-install':
+        try:
+            install_seed(args.seed, args.build / 'src', args.build / CACHE_DIR)
+        except CacheError as exc:
+            print('[orbverse-seed] seed not usable: {}'.format(exc), file=sys.stderr)
+            return 1
+        return 0
 
     if args.cmd == 'decide':
         mode, reason = decide(os.environ, _load_event())
@@ -532,7 +729,7 @@ def main(argv=None):
         return 0
     patch_bin = args.patch_bin or (tree / 'third_party' / 'git' / 'usr' / 'bin' / 'patch.exe')
     restore(tree, cache_dir, components, root=args.root,
-            patch_bin=patch_bin if patch_bin.exists() else None)
+            patch_bin=patch_bin if patch_bin.exists() else None, seed=args.seed)
     return 0
 
 
