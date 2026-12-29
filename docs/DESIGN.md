@@ -526,3 +526,23 @@ All of these are off under `prefers-reduced-motion: reduce` (the shield then sho
 ## 12. First-run onboarding design (added 2026-12-29, not built)
 
 Six steps that replace the one-page Welcome: Hello, Bring your stuff, Make it yours, Private by default, Open links in Orbverse (default browser + pin), You’re set. Spec, Chromium 159 mapping and open questions: `docs/ONBOARDING-PLAN.md`. Prototype: `design/Orbverse.html#Onboard_1_Hello` (source `design/source/src/onboard.js`, `src/onboard.html`, the onboarding block in `src/style.css`, boards at the end of `boards-new.mjs`); pictures `design/pictures-new/Onboard_*.png` at 2×; listed in `design/All screens.html`. The flow shows only on boards with `ob` in their start state, so `V1_Welcome` and every other screen are unchanged. All 236 screens load without script errors (Playwright).
+
+## 13. Scrollbars (added 2026-12-29)
+
+Picture: `design/pictures-new/Scrollbar.png` (before and after, dark and light, idle, hover and dragging). Patches `ui/0025`–`0027`; how it works in docs/M1-IMPLEMENTATION.md "Scrollbars".
+
+The owner did not like Chromium's default Windows scrollbar (classic Fluent: a 15 px track that is always visible, with arrow buttons). Orbverse uses overlay scrollbars instead, in web pages, Orbverse pages and browser UI:
+
+| Where | At rest | Hover | Dragging |
+|---|---|---|---|
+| Web pages and Orbverse pages (Blink Fluent overlay) | 3 px pill in `off`, no track; fades out shortly after scrolling stops | 9 px pill in `dim`; 15 px track on `base` with small arrows (Windows 11 style) | 9 px pill, 40 % `ink` over `dim` |
+| Browser UI: bubbles, dialogs, side panel, lists in prompts (Views overlay) | 4 px pill in `off`, 2 px from the edge, no outline | 8 px pill in `dim` | 8 px pill in `dim` |
+| WebUI pages that draw their own thin scrollbar (side panel, tab search) | their own shape, thumb in `off` | unchanged | unchanged |
+
+Rules:
+
+- Accessibility wins. With Windows Settings › Accessibility › Visual effects › "Always show scrollbars" on, every surface keeps the classic scrollbar (track and arrows), in the Orbverse colours (track and corner `base`, thumb and arrows `off`, hover `dim`). The setting applies at once to web pages; browser UI picks it up for newly opened views.
+- High contrast, forced colours and installed themes keep the native scrollbar colours.
+- Sites keep their own scrollbars. Pages that use `scrollbar-color`, `scrollbar-width` or `::-webkit-scrollbar` are drawn as the site asks; Orbverse only changes the defaults.
+- Orbverse pages have no custom scrollbar CSS: they use the native overlay scrollbar.
+- Menus have no scrollbar (long menus scroll with the arrow rows at the top and bottom, unchanged), and the address-bar suggestion list does not scroll.
