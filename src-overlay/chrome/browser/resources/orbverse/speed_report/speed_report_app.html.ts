@@ -41,6 +41,25 @@ export function getHtml(this: SpeedReportAppElement) {
         ${this.timing_(this.report_.startup.firstPagePaint)}
       </span>
     </div>
+    <div class="row">
+      <div class="label two-line">
+        <span>${this.i18n_('startupHistory')}</span>
+        <span class="host">${this.startupSummary_()}</span>
+      </div>
+      <div class="startup-bars" role="img"
+          aria-label="${this.startupSummary_()}">
+        ${this.startupBars_().map((sample, index, bars) => html`
+          <span class="startup-bar" ?latest="${index === bars.length - 1}"
+              title="${this.startupBarLabel_(sample)}"
+              style="height: ${this.startupBarHeight_(sample)}px"></span>
+        `)}
+      </div>
+      ${this.startupBars_().length > 0 ? html`
+        <cr-button class="text" @click="${this.onClearStartupClick_}">
+          ${this.i18n_('startupClear')}
+        </cr-button>
+      ` : ''}
+    </div>
   </section>
 
   <section aria-labelledby="pageLoadsTitle">

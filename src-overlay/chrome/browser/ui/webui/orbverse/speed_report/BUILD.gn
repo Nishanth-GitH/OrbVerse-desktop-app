@@ -36,6 +36,7 @@ source_set("speed_report") {
     "//chrome/browser:browser_process",
     "//chrome/browser/orbverse/adblock",
     "//chrome/browser/orbverse/speed:keep_awake",
+    "//chrome/browser/orbverse/speed:startup_history",
     "//chrome/browser/preloading:prefs",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/resources/orbverse/speed_report:resources",

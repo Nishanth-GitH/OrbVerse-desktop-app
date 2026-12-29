@@ -1,0 +1,164 @@
+# ORBVERSE extras, lane C: new tab page shortcut tint by site, not position
+# (docs/FEATURES-EXTRAS-PLAN.md 6d). MostVisitedTile gets orbverse_hue
+# (FNV-1a 32 of the lowercase registrable domain % 8 + 1; 0 = grey), set in
+# most_visited_handler.cc; the Orbverse block of most_visited.css (ntp/0001)
+# uses [data-hue] instead of :nth-child. Chrome's NTP ignores the field.
+
+diff --git a/chrome/browser/ui/webui/cr_components/most_visited/BUILD.gn b/chrome/browser/ui/webui/cr_components/most_visited/BUILD.gn
+--- a/chrome/browser/ui/webui/cr_components/most_visited/BUILD.gn
++++ b/chrome/browser/ui/webui/cr_components/most_visited/BUILD.gn
+@@ -41,6 +41,7 @@ source_set("most_visited") {
+     "//components/tabs:public",
+     "//content/public/browser",
+     "//mojo/public/cpp/bindings",
++    "//net",  # ORBVERSE: tile hue by site (extras/0046)
+     "//ui/base",
+     "//ui/webui/resources/cr_components/most_visited:mojom",
+     "//url",
+diff --git a/chrome/browser/ui/webui/cr_components/most_visited/most_visited_handler.cc b/chrome/browser/ui/webui/cr_components/most_visited/most_visited_handler.cc
+--- a/chrome/browser/ui/webui/cr_components/most_visited/most_visited_handler.cc
++++ b/chrome/browser/ui/webui/cr_components/most_visited/most_visited_handler.cc
+@@ -10,6 +10,7 @@
+ #include "base/feature_list.h"
+ #include "base/metrics/histogram_functions.h"
+ #include "base/scoped_observation.h"
++#include "base/strings/string_util.h"
+ #include "base/strings/utf_string_conversions.h"
+ #include "base/task/sequenced_task_runner.h"
+ #include "base/time/time.h"
+@@ -40,6 +41,7 @@
+ #include "components/strings/grit/components_strings.h"
+ #include "components/tabs/public/tab_interface.h"
+ #include "content/public/browser/web_contents.h"
++#include "net/base/registry_controlled_domains/registry_controlled_domain.h"
+ #include "services/network/public/cpp/constants.h"
+ #include "ui/base/accelerators/accelerator.h"
+ #include "ui/base/l10n/l10n_util.h"
+@@ -55,6 +57,26 @@
+ 
+ namespace {
+ 
++// ORBVERSE (extras/0046): tile tint from the registrable domain, so a site
++// keeps its colour when tiles move, after a restart and on another PC.
++// FNV-1a 32 of the lowercase eTLD+1, mod 8, plus 1; 0 (grey) when there is
++// no registrable domain. "mail.example.com" and "example.com" share a
++// colour by design.
++uint8_t OrbverseTileHue(const GURL& url) {
++  const std::string domain = base::ToLowerASCII(
++      net::registry_controlled_domains::GetDomainAndRegistry(
++          url, net::registry_controlled_domains::INCLUDE_PRIVATE_REGISTRIES));
++  if (domain.empty()) {
++    return 0;
++  }
++  uint32_t hash = 2166136261u;
++  for (const char c : domain) {
++    hash ^= static_cast<uint8_t>(c);
++    hash *= 16777619u;
++  }
++  return static_cast<uint8_t>(hash % 8 + 1);
++}
++
+ ntp_tiles::NTPTileImpression MakeNTPTileImpression(
+     const most_visited::mojom::MostVisitedTile& tile,
+     uint32_t index) {
+@@ -496,6 +518,7 @@ void MostVisitedHandler::OnURLsAvailable(
+             tile.url);
+     value->allow_user_edit = tile.allow_user_edit;
+     value->allow_user_delete = tile.allow_user_delete;
++    value->orbverse_hue = OrbverseTileHue(tile.url);  // ORBVERSE
+     tiles.push_back(std::move(value));
+   }
+   result->tiles = std::move(tiles);
+diff --git a/ui/webui/resources/cr_components/most_visited/most_visited.css b/ui/webui/resources/cr_components/most_visited/most_visited.css
+--- a/ui/webui/resources/cr_components/most_visited/most_visited.css
++++ b/ui/webui/resources/cr_components/most_visited/most_visited.css
+@@ -469,7 +469,7 @@ cr-toast-manager {
+ /* Orbverse new tab page (design/pictures/NewTab.png, NewTabLight.png):
+  * only for <cr-most-visited orbverse> on chrome://new-tab-page-third-party.
+  * Shortcuts are 60 px tiles with 22 px corners, a site's icon on a soft tint
+- * (the nine tab group hues in turn), the name under it, no circle and no
++ * (a tab group hue picked by site), the name under it, no circle and no
+  * grey hover square. Colours come from the page (--orbverse-*). */
+ /* stylelint-disable no-duplicate-selectors -- Orbverse block restates
+  * upstream selectors on purpose, kept apart from them. */
+@@ -495,39 +495,41 @@ cr-toast-manager {
+   transition: background-color 120ms ease-out;
+ }
+ 
+-:host([orbverse]) .tile:nth-child(9n+1) .tile-icon {
++/* ORBVERSE extras/0046: the tint follows the site (data-hue from a hash of
++ * its registrable domain, most_visited_handler.cc), not the position. */
++:host([orbverse]) .tile[data-hue='1'] .tile-icon {
+   --orbverse-tile: var(--orbverse-tile-blue);
+ }
+ 
+-:host([orbverse]) .tile:nth-child(9n+2) .tile-icon {
++:host([orbverse]) .tile[data-hue='2'] .tile-icon {
+   --orbverse-tile: var(--orbverse-tile-orange);
+ }
+ 
+-:host([orbverse]) .tile:nth-child(9n+3) .tile-icon {
++:host([orbverse]) .tile[data-hue='3'] .tile-icon {
+   --orbverse-tile: var(--orbverse-tile-cyan);
+ }
+ 
+-:host([orbverse]) .tile:nth-child(9n+4) .tile-icon {
++:host([orbverse]) .tile[data-hue='4'] .tile-icon {
+   --orbverse-tile: var(--orbverse-tile-pink);
+ }
+ 
+-:host([orbverse]) .tile:nth-child(9n+5) .tile-icon {
++:host([orbverse]) .tile[data-hue='5'] .tile-icon {
+   --orbverse-tile: var(--orbverse-tile-green);
+ }
+ 
+-:host([orbverse]) .tile:nth-child(9n+6) .tile-icon {
++:host([orbverse]) .tile[data-hue='6'] .tile-icon {
+   --orbverse-tile: var(--orbverse-tile-purple);
+ }
+ 
+-:host([orbverse]) .tile:nth-child(9n+7) .tile-icon {
++:host([orbverse]) .tile[data-hue='7'] .tile-icon {
+   --orbverse-tile: var(--orbverse-tile-yellow);
+ }
+ 
+-:host([orbverse]) .tile:nth-child(9n+8) .tile-icon {
++:host([orbverse]) .tile[data-hue='8'] .tile-icon {
+   --orbverse-tile: var(--orbverse-tile-red);
+ }
+ 
+-:host([orbverse]) .tile:nth-child(9n) .tile-icon {
++:host([orbverse]) .tile[data-hue='0'] .tile-icon {
+   --orbverse-tile: var(--orbverse-tile-grey);
+ }
+ 
+diff --git a/ui/webui/resources/cr_components/most_visited/most_visited.html.ts b/ui/webui/resources/cr_components/most_visited/most_visited.html.ts
+--- a/ui/webui/resources/cr_components/most_visited/most_visited.html.ts
++++ b/ui/webui/resources/cr_components/most_visited/most_visited.html.ts
+@@ -24,7 +24,8 @@ export function getHtml(this: MostVisitedElement) {
+         @click="${this.onTileClick_}" @mouseenter="${this.onTileMouseenter_}"
+         @mouseleave="${this.onTileMouseleave_}"
+         @mousedown="${this.onTileMousedown_}" @keydown="${this.onTileKeydown_}"
+-        draggable="${!this.nonEditable}" data-index="${index}">
++        draggable="${!this.nonEditable}" data-index="${index}"
++        data-hue="${item.orbverseHue}">
+       <a href="${this.inReorderMode_ ? '' : item.url}"
+           aria-label="${this.getTileAriaLabel_(item.title)}" draggable="false">
+       </a>
+diff --git a/ui/webui/resources/cr_components/most_visited/most_visited.mojom b/ui/webui/resources/cr_components/most_visited/most_visited.mojom
+--- a/ui/webui/resources/cr_components/most_visited/most_visited.mojom
++++ b/ui/webui/resources/cr_components/most_visited/most_visited.mojom
+@@ -21,6 +21,13 @@ struct MostVisitedTile {
+   // ======= METRICS =======
+   // Identifier of most visited entry title source (e.g. page's title tag).
+   int32 title_source;
++
++  // ORBVERSE (extras/0046, docs/FEATURES-EXTRAS-PLAN.md 6d): tint of the
++  // tile on the Orbverse new tab page, from a stable hash of the site's
++  // registrable domain: 1-8 = blue, orange, cyan, pink, green, purple,
++  // yellow, red; 0 = grey (IP addresses, file:, intranet hosts). Chrome's
++  // own new tab page ignores it.
++  uint8 orbverse_hue;
+ };
+ 
+ // Theme settings for the NTP MV tiles.

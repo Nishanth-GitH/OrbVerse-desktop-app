@@ -38,6 +38,7 @@ class SpeedReportPageHandler : public mojom::PageHandler {
   void SetKeepAwake(const std::string& host,
                     bool keep_awake,
                     SetKeepAwakeCallback callback) override;
+  void ClearStartupHistory(ClearStartupHistoryCallback callback) override;
 
   // Exposed for tests.
   mojom::ReportPtr BuildReport();

@@ -22,6 +22,7 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/orbverse/adblock/adblock_stats.h"
 #include "chrome/browser/orbverse/speed/keep_awake.h"
+#include "chrome/browser/orbverse/speed/startup_history.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/preloading/preloading_prefs.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -236,6 +237,12 @@ void SpeedReportPageHandler::SetKeepAwake(const std::string& host,
   std::move(callback).Run();
 }
 
+void SpeedReportPageHandler::ClearStartupHistory(
+    ClearStartupHistoryCallback callback) {
+  orbverse::speed::ClearStartupHistory(g_browser_process->local_state());
+  std::move(callback).Run();
+}
+
 mojom::ReportPtr SpeedReportPageHandler::BuildReport() {
   auto report = mojom::Report::New();
   PrefService* const local_state = g_browser_process->local_state();
@@ -247,6 +254,16 @@ mojom::ReportPtr SpeedReportPageHandler::BuildReport() {
       ToTiming(GetHistogramMean(kWindowFirstPaint));
   report->startup->first_page_paint =
       ToTiming(GetHistogramMean(kFirstPageNonEmptyPaint));
+  // Earlier launches (extras/0047): timings only, from Local State.
+  for (const orbverse::speed::StartupSample& sample :
+       orbverse::speed::GetStartupHistory(local_state)) {
+    auto entry = mojom::StartupSample::New();
+    entry->time = sample.time.InSecondsFSinceUnixEpoch();
+    entry->window_ms = sample.window_ms;
+    entry->first_page_paint = mojom::Timing::New(
+        sample.page_ms.has_value(), sample.page_ms.value_or(0));
+    report->startup->history.push_back(std::move(entry));
+  }
 
   // --- Page loads (this session) ---------------------------------------
   const std::optional<HistogramMean> fcp =

@@ -1,0 +1,151 @@
+# ORBVERSE extras, lane C (docs/FEATURES-EXTRAS-PLAN.md 4, 6b): shared
+# pieces for the screenshot tool and the protections toast.
+#   * generated_resources.grd: the lane C strings part
+#     (src-overlay/chrome/app/orbverse_capture_strings.grdp).
+#   * components/vector_icons: Lucide camera, scroll-text,
+#     square-dashed-mouse-pointer, shield, shield-off (same converter and
+#     licence as ui/0004).
+#   * Toasts (Chromium's toast framework, top centre of the page):
+#     ToastId kOrbverseScreenshotCopied/Saved (80, 81) and
+#     kOrbverseProtectionsOff/On (82, 83) with Undo. The protections toasts
+#     persist across the reload the switch causes. tools/metrics enums.xml
+#     is not built and is not updated.
+
+diff --git a/chrome/app/generated_resources.grd b/chrome/app/generated_resources.grd
+--- a/chrome/app/generated_resources.grd
++++ b/chrome/app/generated_resources.grd
+@@ -402,6 +402,10 @@ are declared in tools/grit/grit_args.gni.
+            docs/FEATURES-EXTRAS-PLAN.md section 1) -->
+       <part file="orbverse_cmdbar_strings.grdp" />
+ 
++      <!-- ORBVERSE: screenshot tool, automatic picture-in-picture, toasts
++           and leftovers (src-overlay, docs/FEATURES-EXTRAS-PLAN.md 4-6) -->
++      <part file="orbverse_capture_strings.grdp" />
++
+       <!-- Strings that are only used when VR devices are supported -->
+       <if expr="enable_vr">
+         <part file="vr_strings.grdp" />
+diff --git a/chrome/browser/ui/toasts/BUILD.gn b/chrome/browser/ui/toasts/BUILD.gn
+--- a/chrome/browser/ui/toasts/BUILD.gn
++++ b/chrome/browser/ui/toasts/BUILD.gn
+@@ -56,6 +56,7 @@ source_set("impl") {
+     "//chrome/browser/glic/browser_ui",
+     "//chrome/browser/indigo",
+     "//chrome/browser/indigo/resources:indigo_strings",
++    "//chrome/browser/orbverse/protections",  # ORBVERSE: Undo (extras/0040)
+     "//chrome/browser/profiles:profile",
+     "//chrome/browser/send_tab_to_self",
+     "//chrome/browser/skills:public",
+diff --git a/chrome/browser/ui/toasts/api/toast_id.cc b/chrome/browser/ui/toasts/api/toast_id.cc
+--- a/chrome/browser/ui/toasts/api/toast_id.cc
++++ b/chrome/browser/ui/toasts/api/toast_id.cc
+@@ -141,6 +141,15 @@ std::string_view GetToastName(ToastId toast_id) {
+       return "Glic";
+     case ToastId::kIndigoWebAndAppActivityOff:
+       return "IndigoWebAndAppActivityOff";
++    // ORBVERSE (extras/0040).
++    case ToastId::kOrbverseScreenshotCopied:
++      return "OrbverseScreenshotCopied";
++    case ToastId::kOrbverseScreenshotSaved:
++      return "OrbverseScreenshotSaved";
++    case ToastId::kOrbverseProtectionsOff:
++      return "OrbverseProtectionsOff";
++    case ToastId::kOrbverseProtectionsOn:
++      return "OrbverseProtectionsOn";
+   }
+ 
+   NOTREACHED();
+diff --git a/chrome/browser/ui/toasts/api/toast_id.h b/chrome/browser/ui/toasts/api/toast_id.h
+--- a/chrome/browser/ui/toasts/api/toast_id.h
++++ b/chrome/browser/ui/toasts/api/toast_id.h
+@@ -88,7 +88,13 @@ enum class ToastId {
+   kTtcInactivityTimeout = 65,
+   kGlic = 66,
+   kIndigoWebAndAppActivityOff = 73,
+-  kMaxValue = kIndigoWebAndAppActivityOff,
++  // ORBVERSE (extras/0040, docs/FEATURES-EXTRAS-PLAN.md 4 and 6b): kept
++  // apart from Chromium's numbers so upstream additions do not collide.
++  kOrbverseScreenshotCopied = 80,
++  kOrbverseScreenshotSaved = 81,
++  kOrbverseProtectionsOff = 82,
++  kOrbverseProtectionsOn = 83,
++  kMaxValue = kOrbverseProtectionsOn,
+ };
+ // LINT.ThenChange(/tools/metrics/histograms/metadata/toasts/enums.xml:ToastId)
+ 
+diff --git a/chrome/browser/ui/toasts/toast_service.cc b/chrome/browser/ui/toasts/toast_service.cc
+--- a/chrome/browser/ui/toasts/toast_service.cc
++++ b/chrome/browser/ui/toasts/toast_service.cc
+@@ -16,6 +16,7 @@
+ #include "chrome/browser/glic/resources/grit/glic_browser_resources.h"
+ #include "chrome/browser/indigo/indigo_page_action_controller.h"
+ #include "chrome/browser/indigo/resources/grit/indigo_strings.h"
++#include "chrome/browser/orbverse/protections/orbverse_protections.h"
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/send_tab_to_self/send_tab_to_self_client_service.h"
+ #include "chrome/browser/send_tab_to_self/send_tab_to_self_client_service_factory.h"
+@@ -801,4 +802,44 @@ void ToastService::RegisterToasts() {
+                                   IDS_TAB_GROUP_FOCUS_EXITED_TOAST_BODY)
+           .AddGlobalScoped()
+           .Build());
++
++  // ORBVERSE (extras/0040, docs/FEATURES-EXTRAS-PLAN.md 4 and 6b).
++  // Screenshot copied / saved: plain messages, nothing to act on.
++  toast_registry_->RegisterToast(
++      ToastId::kOrbverseScreenshotCopied,
++      ToastSpecification::Builder(vector_icons::kOrbverseCopyIcon,
++                                  IDS_ORBVERSE_TOAST_SCREENSHOT_COPIED)
++          .Build());
++  toast_registry_->RegisterToast(
++      ToastId::kOrbverseScreenshotSaved,
++      ToastSpecification::Builder(vector_icons::kOrbverseDownloadIcon,
++                                  IDS_ORBVERSE_TOAST_SCREENSHOT_SAVED)
++          .Build());
++  // Alt+Shift+S: "Protections off/on for $1" with Undo. The page reloads
++  // when protections change, so the toast survives the navigation. Undo
++  // flips the switch back for the active tab (and reloads it again).
++  const auto undo_protections =
++      base::BindRepeating([](BrowserWindowInterface* window) {
++        tabs::TabInterface* tab =
++            window ? window->GetActiveTabInterface() : nullptr;
++        if (tab) {
++          orbverse::protections::ToggleForWebContents(tab->GetContents());
++        }
++      });
++  toast_registry_->RegisterToast(
++      ToastId::kOrbverseProtectionsOff,
++      ToastSpecification::Builder(vector_icons::kOrbverseShieldOffIcon,
++                                  IDS_ORBVERSE_TOAST_PROTECTIONS_OFF)
++          .AddActionButton(IDS_ORBVERSE_TOAST_UNDO, undo_protections)
++          .AddCloseButton()
++          .SetPersistOnNavigation()
++          .Build());
++  toast_registry_->RegisterToast(
++      ToastId::kOrbverseProtectionsOn,
++      ToastSpecification::Builder(vector_icons::kOrbverseShieldIcon,
++                                  IDS_ORBVERSE_TOAST_PROTECTIONS_ON)
++          .AddActionButton(IDS_ORBVERSE_TOAST_UNDO, undo_protections)
++          .AddCloseButton()
++          .SetPersistOnNavigation()
++          .Build());
+ }  // RegisterToasts() end.
+diff --git a/components/vector_icons/BUILD.gn b/components/vector_icons/BUILD.gn
+--- a/components/vector_icons/BUILD.gn
++++ b/components/vector_icons/BUILD.gn
+@@ -579,6 +579,16 @@ if (current_toolchain == default_toolchain) {
+       "orbverse/orbverse_rows_2.icon",
+     ]
+ 
++    # ORBVERSE: screenshot tool and protections toasts (extras/0040, same
++    # Lucide set and converter as above).
++    sources += [
++      "orbverse/orbverse_camera.icon",
++      "orbverse/orbverse_scroll_text.icon",
++      "orbverse/orbverse_shield.icon",
++      "orbverse/orbverse_shield_off.icon",
++      "orbverse/orbverse_square_dashed_mouse_pointer.icon",
++    ]
++
+     if (is_chromeos) {
+       sources += [ "notification_download_old.icon" ]
+     }

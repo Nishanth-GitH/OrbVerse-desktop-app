@@ -21,3 +21,33 @@ source_set("keep_awake") {
     "//url",
   ]
 }
+
+# Startup history (docs/FEATURES-EXTRAS-PLAN.md 6e): the last 30 measured
+# starts in Local State. Pref and list helpers only (base + prefs), so
+# //chrome/browser/prefs:impl and the Speed report can depend on it.
+source_set("startup_history") {
+  sources = [
+    "startup_history.cc",
+    "startup_history.h",
+  ]
+  deps = [
+    "//base",
+    "//components/prefs",
+  ]
+}
+
+# Records one entry per launch (ChromeBrowserMainExtraParts, registered in
+# chrome_browser_main.cc by patch extras/0047).
+source_set("startup_history_recorder") {
+  sources = [
+    "startup_history_main_extra_parts.cc",
+    "startup_history_main_extra_parts.h",
+  ]
+  deps = [
+    ":startup_history",
+    "//base",
+    "//chrome/browser:browser_process",
+    "//chrome/browser:main_extra_parts",
+    "//components/prefs",
+  ]
+}

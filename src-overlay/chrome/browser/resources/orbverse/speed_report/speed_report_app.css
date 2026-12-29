@@ -131,3 +131,21 @@ footer {
   display: flex;
   justify-content: flex-start;
 }
+
+/* Startup history (extras/0047): 10 bars, 4 px wide, dim, the latest ink. */
+.startup-bars {
+  align-items: flex-end;
+  display: flex;
+  gap: 3px;
+  height: 28px;
+}
+
+.startup-bar {
+  background: var(--orb-dim);
+  border-radius: 2px;
+  width: 4px;
+}
+
+.startup-bar[latest] {
+  background: var(--orb-ink);
+}

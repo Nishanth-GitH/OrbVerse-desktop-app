@@ -1,0 +1,359 @@
+# ORBVERSE extras, lane C: search suggestions under the private new tab
+# page's prompt box, never history (docs/FEATURES-EXTRAS-PLAN.md 6c).
+#   * NewTabUI adds OrbversePrivateNtpSuggestHandler (src-overlay) for
+#     incognito profiles: search provider only, result filtered to engine
+#     suggestions (no kSearchHistory, no personalized rows).
+#   * ntp_resource_cache.cc: the first row's strings ("Ask AI Mode:",
+#     "Search <engine>:", Enter).
+#   * incognito_tab.{html,css,js}: the list, keyboard (Up/Down/Enter/Esc)
+#     and listbox semantics, as on the regular new tab page.
+
+diff --git a/chrome/browser/resources/new_tab_page_incognito_guest/incognito_tab.css b/chrome/browser/resources/new_tab_page_incognito_guest/incognito_tab.css
+--- a/chrome/browser/resources/new_tab_page_incognito_guest/incognito_tab.css
++++ b/chrome/browser/resources/new_tab_page_incognito_guest/incognito_tab.css
+@@ -616,3 +616,73 @@ body {
+   color: rgb(160, 160, 160);
+   margin: 0;
+ }
++
++/* ORBVERSE extras/0045: suggestion list under the prompt box, as on the
++ * regular new tab page (orbverse_search_box.css). Search suggestions only. */
++#orbverse-suggestions {
++  display: flex;
++  flex-direction: column;
++  margin: 0 -8px;
++  max-height: 0;
++  opacity: 0;
++  overflow: hidden;
++}
++
++#orbverse-prompt[open] #orbverse-suggestions {
++  border-top: 1px solid rgb(50, 50, 50);
++  margin: 16px -8px 0;
++  max-height: 420px;
++  opacity: 1;
++  padding-top: 6px;
++}
++
++.orbverse-suggestion {
++  align-items: center;
++  background: transparent;
++  border: 0;
++  border-radius: 14px;
++  color: rgb(242, 242, 242);
++  cursor: pointer;
++  display: flex;
++  flex: none;
++  font: inherit;
++  font-size: 15px;
++  gap: 14px;
++  height: 36px;
++  padding: 0 14px;
++  text-align: start;
++}
++
++.orbverse-suggestion .orbverse-icon {
++  color: rgb(160, 160, 160);
++}
++
++.orbverse-suggestion[aria-selected='true'],
++.orbverse-suggestion:hover {
++  background: rgb(50, 50, 50);
++}
++
++.orbverse-suggestion .words {
++  flex: 1 1 auto;
++  min-width: 0;
++  overflow: hidden;
++  text-overflow: ellipsis;
++  white-space: nowrap;
++}
++
++.orbverse-suggestion .text {
++  font-weight: 500;
++}
++
++.orbverse-suggestion .hint {
++  color: rgb(160, 160, 160);
++  flex: none;
++  font-size: 13px;
++}
++
++@media (prefers-reduced-motion: no-preference) {
++  #orbverse-suggestions {
++    transition: max-height 150ms ease-out, opacity 150ms ease-out,
++        margin 150ms ease-out;
++  }
++}
+diff --git a/chrome/browser/resources/new_tab_page_incognito_guest/incognito_tab.html b/chrome/browser/resources/new_tab_page_incognito_guest/incognito_tab.html
+--- a/chrome/browser/resources/new_tab_page_incognito_guest/incognito_tab.html
++++ b/chrome/browser/resources/new_tab_page_incognito_guest/incognito_tab.html
+@@ -32,10 +32,15 @@ document.querySelector('#incognitothemecss').href =
+        or Search, no suggestion list here (nothing from history is shown in
+        a private window). -->
+   <div id="orbverse-prompt" role="search"
+-      data-search-url="$i18n{orbverseSearchUrl}">
++      data-search-url="$i18n{orbverseSearchUrl}"
++      data-ask-ai="$i18n{orbverseAskAi}"
++      data-search-with="$i18n{orbverseSearchWith}"
++      data-enter-hint="$i18n{orbverseEnterHint}">
+     <textarea id="orbverse-prompt-field" rows="1" spellcheck="false"
+         placeholder="$i18n{orbversePromptHint}"
+-        aria-label="$i18n{orbversePromptHint}"></textarea>
++        aria-label="$i18n{orbversePromptHint}"
++        aria-autocomplete="list" aria-controls="orbverse-suggestions"
++        aria-expanded="false"></textarea>
+     <div class="orbverse-prompt-bar">
+       <div class="orbverse-prompt-start">
+         <!-- "+" menu (docs/NTP-PROMPT-BOX.md): plain links to Google's pages;
+@@ -128,6 +133,9 @@ document.querySelector('#incognitothemecss').href =
+         </svg>
+       </button>
+     </div>
++    <!-- ORBVERSE extras/0045: search suggestions only, never history. -->
++    <div id="orbverse-suggestions" role="listbox"
++        aria-label="$i18n{orbversePromptHint}"></div>
+   </div>
+   <div id="cookie-controls">
+     <div id="cookie-controls-description">
+diff --git a/chrome/browser/resources/new_tab_page_incognito_guest/incognito_tab.js b/chrome/browser/resources/new_tab_page_incognito_guest/incognito_tab.js
+--- a/chrome/browser/resources/new_tab_page_incognito_guest/incognito_tab.js
++++ b/chrome/browser/resources/new_tab_page_incognito_guest/incognito_tab.js
+@@ -19,7 +19,8 @@ window.addEventListener('load', function() {
+   // Orbverse prompt box (docs/NTP-PROMPT-BOX.md, PrivateNewTab.png). AI
+   // Mode is Google's AI Mode page; Search uses the default search engine
+   // (ntp_resource_cache.cc puts its results URL here, with ORBVERSEQUERY for
+-  // the words). No suggestions in a private window.
++  // the words). Suggestions are search suggestions only, never history
++  // (extras/0045, OrbversePrivateNtpSuggestHandler).
+   const prompt = $('orbverse-prompt');
+   const field = $('orbverse-prompt-field');
+   const send = $('orbverse-prompt-send');
+@@ -28,11 +29,111 @@ window.addEventListener('load', function() {
+   const searchUrl = prompt.dataset.searchUrl;
+   let aiMode = true;
+ 
++  // Suggestion list (extras/0045): row 0 runs what was typed in the
++  // current mode ("Ask AI Mode: ..." / "Search Google: ..."), then up to six
++  // search suggestions from the default engine.
++  const list = $('orbverse-suggestions');
++  let suggestions = [];
++  let selected = 0;
++  const makeIcon = paths => {
++    const ns = 'http://www.w3.org/2000/svg';
++    const svg = document.createElementNS(ns, 'svg');
++    svg.setAttribute('class', 'orbverse-icon');
++    svg.setAttribute('width', '16');
++    svg.setAttribute('height', '16');
++    svg.setAttribute('viewBox', '0 0 24 24');
++    svg.setAttribute('aria-hidden', 'true');
++    for (const d of paths) {
++      const path = document.createElementNS(ns, 'path');
++      path.setAttribute('d', d);
++      svg.appendChild(path);
++    }
++    return svg;
++  };
++  const sparkleIcon = [
++    'M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594' +
++        'l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594' +
++        'l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594' +
++        'l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z',
++  ];
++  const searchIcon =
++      ['m21 21-4.34-4.34', 'M11 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16'];
++  const makeText = (className, text) => {
++    const span = document.createElement('span');
++    span.className = className;
++    span.textContent = text;
++    return span;
++  };
++  const closeList = () => {
++    list.replaceChildren();
++    prompt.removeAttribute('open');
++    field.setAttribute('aria-expanded', 'false');
++    field.removeAttribute('aria-activedescendant');
++  };
++  const renderList = () => {
++    const words = field.value.trim();
++    list.replaceChildren();
++    if (!words || document.activeElement !== field) {
++      if (!words) {
++        closeList();
++      }
++      return;
++    }
++    const rows = [{icon: aiMode ? sparkleIcon : searchIcon,
++                   lead: aiMode ? prompt.dataset.askAi :
++                                  prompt.dataset.searchWith,
++                   text: words}];
++    for (const text of suggestions) {
++      rows.push({icon: searchIcon, lead: '', text});
++    }
++    rows.forEach((row, index) => {
++      const button = document.createElement('button');
++      button.className = 'orbverse-suggestion';
++      button.id = 'orbverse-suggestion-' + index;
++      button.tabIndex = -1;
++      button.setAttribute('role', 'option');
++      button.setAttribute('aria-selected', String(index === selected));
++      button.appendChild(makeIcon(row.icon));
++      const text = document.createElement('span');
++      text.className = 'words';
++      if (row.lead) {
++        text.appendChild(makeText('lead', row.lead + ' '));
++      }
++      text.appendChild(makeText('text', row.text));
++      button.appendChild(text);
++      if (index === 0 && index === selected) {
++        button.appendChild(makeText('hint', prompt.dataset.enterHint));
++      }
++      button.addEventListener('mousedown', e => e.preventDefault());
++      button.addEventListener('click', () => runRow(index));
++      list.appendChild(button);
++    });
++    prompt.setAttribute('open', '');
++    field.setAttribute('aria-expanded', 'true');
++    field.setAttribute('aria-activedescendant',
++                       'orbverse-suggestion-' + selected);
++  };
++  addWebUiListener('orbverse-suggestions', (query, rows) => {
++    if (query !== field.value.trim()) {
++      return;  // An answer for older words.
++    }
++    suggestions = rows;
++    selected = Math.min(selected, suggestions.length);
++    renderList();
++  });
++
+   const setMode = ai => {
+     aiMode = ai;
+     aiChip.setAttribute('aria-checked', String(ai));
+     searchChip.setAttribute('aria-checked', String(!ai));
+     field.focus();
++    renderList();
++  };
++  const runRow = index => {
++    if (index > 0 && suggestions[index - 1]) {
++      field.value = suggestions[index - 1];
++    }
++    run();
+   };
+   const run = () => {
+     const words = field.value.trim();
+@@ -55,13 +156,39 @@ window.addEventListener('load', function() {
+     send.disabled = !field.value.trim();
+     field.style.height = 'auto';
+     field.style.height = Math.min(field.scrollHeight, 96) + 'px';
++    selected = 0;
++    suggestions = [];
++    renderList();
++    chrome.send('orbverseQuerySuggest', [field.value.trim()]);
+   });
+   field.addEventListener('keydown', event => {
+-    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
++    const count = field.value.trim() ? suggestions.length + 1 : 0;
++    if (event.key === 'ArrowDown' && count > 0) {
+       event.preventDefault();
+-      run();
++      selected = (selected + 1) % count;
++      renderList();
++    } else if (event.key === 'ArrowUp' && count > 0) {
++      event.preventDefault();
++      selected = selected <= 0 ? count - 1 : selected - 1;
++      renderList();
++    } else if (event.key === 'Escape' && prompt.hasAttribute('open')) {
++      event.preventDefault();
++      closeList();
++    } else if (
++        event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
++      event.preventDefault();
++      runRow(selected);
+     }
+   });
++  field.addEventListener('focus', () => renderList());
++  field.addEventListener('blur', () => {
++    // Let a click on a row land first.
++    setTimeout(() => {
++      if (document.activeElement !== field) {
++        closeList();
++      }
++    }, 0);
++  });
+ 
+   // "+" menu (docs/NTP-PROMPT-BOX.md): plain links to Google's pages. The
+   // addresses live here, not in ntp_resource_cache.cc (that file is on
+diff --git a/chrome/browser/ui/webui/ntp/BUILD.gn b/chrome/browser/ui/webui/ntp/BUILD.gn
+--- a/chrome/browser/ui/webui/ntp/BUILD.gn
++++ b/chrome/browser/ui/webui/ntp/BUILD.gn
+@@ -61,6 +61,10 @@ if (!is_android) {
+     sources = [
+       "core_app_launcher_handler.cc",
+       "new_tab_ui.cc",
++
++      # ORBVERSE: private NTP search suggestions (extras/0045).
++      "orbverse_private_ntp_suggest_handler.cc",
++      "orbverse_private_ntp_suggest_handler.h",
+     ]
+     public = [
+       "core_app_launcher_handler.h",
+@@ -69,6 +73,9 @@ if (!is_android) {
+     deps = [
+       ":ntp_resource_cache",
+       "//base",
++      "//chrome/browser/autocomplete",  # ORBVERSE: extras/0045
++      "//components/omnibox/browser",  # ORBVERSE: extras/0045
++      "//third_party/metrics_proto",  # ORBVERSE: extras/0045
+       "//chrome/browser/profiles:profile",
+       "//chrome/browser/ui/webui:theme_handler",
+       "//chrome/browser/ui/webui:theme_source",
+diff --git a/chrome/browser/ui/webui/ntp/new_tab_ui.cc b/chrome/browser/ui/webui/ntp/new_tab_ui.cc
+--- a/chrome/browser/ui/webui/ntp/new_tab_ui.cc
++++ b/chrome/browser/ui/webui/ntp/new_tab_ui.cc
+@@ -20,6 +20,7 @@
+ #include "chrome/browser/ui/webui/ntp/core_app_launcher_handler.h"
+ #include "chrome/browser/ui/webui/ntp/ntp_resource_cache.h"
+ #include "chrome/browser/ui/webui/ntp/ntp_resource_cache_factory.h"
++#include "chrome/browser/ui/webui/ntp/orbverse_private_ntp_suggest_handler.h"
+ #include "chrome/browser/ui/webui/theme_handler.h"
+ #include "chrome/browser/ui/webui/theme_source.h"
+ #include "chrome/common/url_constants.h"
+@@ -102,6 +103,12 @@ NewTabUI::NewTabUI(content::WebUI* web_ui) : content::WebUIController(web_ui) {
+   if (!profile->IsGuestSession()) {
+     web_ui->AddMessageHandler(std::make_unique<ThemeHandler>());
+   }
++  // ORBVERSE: search suggestions (never history) under the private page's
++  // prompt box (extras/0045, docs/FEATURES-EXTRAS-PLAN.md 6c).
++  if (profile->IsIncognitoProfile()) {
++    web_ui->AddMessageHandler(
++        std::make_unique<OrbversePrivateNtpSuggestHandler>(profile));
++  }
+ 
+   // content::URLDataSource assumes the ownership of the html source.
+   content::URLDataSource::Add(profile, std::make_unique<NewTabHTMLSource>(
+diff --git a/chrome/browser/ui/webui/ntp/ntp_resource_cache.cc b/chrome/browser/ui/webui/ntp/ntp_resource_cache.cc
+--- a/chrome/browser/ui/webui/ntp/ntp_resource_cache.cc
++++ b/chrome/browser/ui/webui/ntp/ntp_resource_cache.cc
+@@ -342,6 +342,22 @@ void NTPResourceCache::CreateNewTabIncognitoHTML(
+     }
+   }
+   replacements["orbverseSearchUrl"] = orbverse_search_url;
++  // ORBVERSE extras/0045: first row of the suggestion list ("Ask AI Mode:" /
++  // "Search <engine>:") and its Enter hint, as on the regular NTP.
++  std::u16string orbverse_engine_name;
++  if (TemplateURLService* service =
++          TemplateURLServiceFactory::GetForProfile(profile_)) {
++    if (const TemplateURL* engine = service->GetDefaultSearchProvider()) {
++      orbverse_engine_name = engine->short_name();
++    }
++  }
++  replacements["orbverseAskAi"] =
++      l10n_util::GetStringUTF8(IDS_ORBVERSE_NTP_ASK_AI);
++  replacements["orbverseSearchWith"] =
++      l10n_util::GetStringFUTF8(IDS_ORBVERSE_NTP_SEARCH_WITH,
++                                orbverse_engine_name);
++  replacements["orbverseEnterHint"] =
++      l10n_util::GetStringUTF8(IDS_ORBVERSE_NTP_ENTER_HINT);
+ 
+   Profile* incognito_profile = profile_->GetAllOffTheRecordProfiles()[0];
+   const ui::ThemeProvider& tp =

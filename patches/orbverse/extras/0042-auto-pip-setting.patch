@@ -1,0 +1,242 @@
+# ORBVERSE extras, lane C: automatic picture-in-picture on tab switch
+# (docs/FEATURES-EXTRAS-PLAN.md 5).
+#   * runtime_enabled_features.json5: BrowserInitiatedAutomaticPictureInPicture
+#     and AutoPictureInPictureVideoHeuristics stable (the base::Features
+#     follow), so a playing video can offer browser-initiated pop-out.
+#   * AutoPictureInPictureTabHelper: the browser-initiated case only pops out
+#     when Settings > Appearance > "Pop out playing videos when you switch
+#     tabs" (orbverse.media.auto_pip_on_tab_switch, default off) is on; then
+#     Ask counts as Allow for it (no overlay). Block still wins, video calls
+#     keep Ask, private windows keep Ask = Block.
+#   * Settings row, strings (AddOrbverseExtrasStrings) and settingsPrivate
+#     allowlist.
+
+diff --git a/chrome/browser/extensions/api/settings_private/prefs_util.cc b/chrome/browser/extensions/api/settings_private/prefs_util.cc
+--- a/chrome/browser/extensions/api/settings_private/prefs_util.cc
++++ b/chrome/browser/extensions/api/settings_private/prefs_util.cc
+@@ -37,6 +37,7 @@
+ #include "chrome/browser/ui/toolbar/toolbar_pref_names.h"
+ #include "chrome/common/extensions/api/settings_private.h"
+ #include "chrome/browser/orbverse/link_preview/link_preview_prefs.h"  // nogncheck
++#include "chrome/browser/orbverse/media/auto_pip_prefs.h"  // nogncheck
+ #include "chrome/browser/orbverse/media/widevine_prefs.h"  // nogncheck
+ #include "chrome/browser/orbverse/ntp/ntp_prefs.h"  // nogncheck
+ #include "chrome/browser/orbverse/protections/orbverse_protections.h"  // nogncheck
+@@ -478,6 +479,10 @@ const PrefsUtil::TypedPrefMap& PrefsUtil::GetAllowlistedKeys() {
+   // (docs/M1-IMPLEMENTATION.md, "Link preview").
+   (*s_allowlist)[orbverse::link_preview::kLinkPreviewEnabledPref] =
+       settings_api::PrefType::kBoolean;
++  // ORBVERSE: Settings > Appearance, "Pop out playing videos when you switch
++  // tabs" (extras/0042, docs/FEATURES-EXTRAS-PLAN.md 5).
++  (*s_allowlist)[orbverse::media::kAutoPipOnTabSwitchPref] =
++      settings_api::PrefType::kBoolean;
+   // ORBVERSE: Settings > Appearance > New tab page (SettingsNewTab.png).
+   (*s_allowlist)[orbverse::ntp::kLogoVisible] =
+       settings_api::PrefType::kBoolean;
+diff --git a/chrome/browser/picture_in_picture/BUILD.gn b/chrome/browser/picture_in_picture/BUILD.gn
+--- a/chrome/browser/picture_in_picture/BUILD.gn
++++ b/chrome/browser/picture_in_picture/BUILD.gn
+@@ -103,6 +103,7 @@ source_set("impl") {
+     "//chrome/browser/content_settings:content_settings_factory",
+     "//chrome/browser/media",
+     "//chrome/browser/media/webrtc",
++    "//chrome/browser/orbverse/media:prefs",  # ORBVERSE: extras/0042
+     "//chrome/browser/permissions",
+     "//chrome/browser/profiles:profile",
+     "//chrome/browser/safe_browsing",
+@@ -111,6 +112,7 @@ source_set("impl") {
+     "//components/content_settings/browser",
+     "//components/content_settings/core/browser",
+     "//components/permissions",
++    "//components/prefs",  # ORBVERSE: extras/0042
+     "//components/safe_browsing/core/browser/db:v5_get_hash_protocol_manager",
+     "//components/tabs:public",
+     "//content/public/browser",
+diff --git a/chrome/browser/picture_in_picture/auto_picture_in_picture_tab_helper.cc b/chrome/browser/picture_in_picture/auto_picture_in_picture_tab_helper.cc
+--- a/chrome/browser/picture_in_picture/auto_picture_in_picture_tab_helper.cc
++++ b/chrome/browser/picture_in_picture/auto_picture_in_picture_tab_helper.cc
+@@ -15,6 +15,7 @@
+ #include "chrome/browser/media/media_engagement_service.h"
+ #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
+ #include "chrome/browser/media/webrtc/media_stream_capture_indicator.h"
++#include "chrome/browser/orbverse/media/auto_pip_prefs.h"
+ #include "chrome/browser/permissions/permission_decision_auto_blocker_factory.h"
+ #include "chrome/browser/picture_in_picture/auto_picture_in_picture_safe_browsing_checker_client.h"
+ #include "chrome/browser/picture_in_picture/auto_picture_in_picture_tab_observer_helper_base.h"
+@@ -26,6 +27,7 @@
+ #include "components/content_settings/browser/page_specific_content_settings.h"
+ #include "components/content_settings/core/browser/host_content_settings_map.h"
+ #include "components/permissions/permission_decision_auto_blocker.h"
++#include "components/prefs/pref_service.h"
+ #include "components/tabs/public/tab_interface.h"
+ #include "content/public/browser/media_session.h"
+ #include "content/public/browser/media_session_service.h"
+@@ -52,6 +54,20 @@ using OcclusionState =
+ 
+ DEFINE_USER_DATA(AutoPictureInPictureTabHelper);
+ 
++namespace {
++
++// ORBVERSE: Settings > Appearance > "Pop out playing videos when you switch
++// tabs" (orbverse.media.auto_pip_on_tab_switch, default off;
++// docs/FEATURES-EXTRAS-PLAN.md 5).
++bool OrbverseAutoPipOnTabSwitch(content::WebContents* web_contents) {
++  Profile* profile =
++      Profile::FromBrowserContext(web_contents->GetBrowserContext());
++  return profile && orbverse::media::IsAutoPipOnTabSwitchEnabled(
++                        profile->GetPrefs());
++}
++
++}  // namespace
++
+ // static
+ AutoPictureInPictureTabHelper* AutoPictureInPictureTabHelper::From(
+     tabs::TabInterface* tab) {
+@@ -757,6 +773,15 @@ bool AutoPictureInPictureTabHelper::IsEligibleForAutoPictureInPicture(
+     return false;
+   }
+ 
++  // ORBVERSE: browser-initiated pop-out of a plain playing video (no page
++  // opt-in, no camera or microphone) only when the user turned on the
++  // Orbverse Settings switch.
++  if (!IsUsingCameraOrMicrophone() &&
++      CanEnterBrowserInitiatedAutoPictureInPicture() &&
++      !OrbverseAutoPipOnTabSwitch(web_contents())) {
++    return false;
++  }
++
+   // Do not replace any PiP with autopip.  In the special case where the
+   // incoming active tab owns a pip window that will close as a result of the
+   // tab switch, it should have closed already by now.  Either it received a
+@@ -867,6 +892,18 @@ ContentSetting AutoPictureInPictureTabHelper::GetCurrentContentSetting() const {
+           url, ContentSettingsType::AUTO_PICTURE_IN_PICTURE)) {
+     return CONTENT_SETTING_BLOCK;
+   }
++  // ORBVERSE: the Orbverse Settings switch is the consent for plain playing
++  // videos (browser-initiated): Ask counts as Allow, so there is no
++  // Allow / Don't allow overlay on every new site. Block still wins, pages
++  // that register themselves (video calls) keep Ask, and private windows
++  // keep Ask = Block.
++  if (setting == CONTENT_SETTING_ASK &&
++      !web_contents()->GetBrowserContext()->IsOffTheRecord() &&
++      !IsUsingCameraOrMicrophone() &&
++      CanEnterBrowserInitiatedAutoPictureInPicture() &&
++      OrbverseAutoPipOnTabSwitch(web_contents())) {
++    return CONTENT_SETTING_ALLOW;
++  }
+   return setting;
+ }
+ 
+@@ -1071,6 +1108,15 @@ AutoPictureInPictureTabHelper::CreateOverlayPermissionViewIfNeeded(
+     return nullptr;
+   }
+ 
++  // ORBVERSE: no Allow / Don't allow overlay for a plain playing video when
++  // the Orbverse Settings switch is on: the switch is the consent (see
++  // GetCurrentContentSetting()).
++  if (auto_pip_trigger_reason_ ==
++          media::PictureInPictureEventsInfo::AutoPipReason::kBrowserInitiated &&
++      GetCurrentContentSetting() == CONTENT_SETTING_ALLOW) {
++    return nullptr;
++  }
++
+   // If we don't have a setting helper associated with this session (site) yet,
+   // then create one.
+   EnsureAutoPipSettingHelper();
+diff --git a/chrome/browser/prefs/browser_prefs.cc b/chrome/browser/prefs/browser_prefs.cc
+--- a/chrome/browser/prefs/browser_prefs.cc
++++ b/chrome/browser/prefs/browser_prefs.cc
+@@ -67,6 +67,7 @@
+ #include "chrome/browser/orbverse/media/widevine_prefs.h"
+ #include "chrome/browser/orbverse/security/orbverse_pref_defaults.h"
+ #include "chrome/browser/orbverse/screenshot/screenshot_prefs.h"
++#include "chrome/browser/orbverse/media/auto_pip_prefs.h"
+ #include "chrome/browser/permissions/quiet_notification_permission_ui_state.h"
+ #include "chrome/browser/platform_experience/prefs.h"
+ #include "chrome/browser/prefs/chrome_pref_service_factory.h"
+@@ -2654,6 +2655,7 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry,
+ 
+   // ORBVERSE: Orbverse extras (docs/FEATURES-EXTRAS-PLAN.md 0.1).
+   orbverse::screenshot::RegisterProfilePrefs(registry);  // extras/0041
++  orbverse::media::RegisterProfilePrefs(registry);       // extras/0042
+ 
+   // ORBVERSE: Orbverse's own security prefs, then Orbverse's safe defaults
+   // for upstream prefs. Must stay last: defaults can only be changed after
+diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts b/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
+@@ -274,6 +274,14 @@ export function getHtml(this: SettingsAppearancePageElement) {
+         label="$i18n{orbverseLinkPreview}"
+         sub-label="$i18n{orbverseLinkPreviewSublabel}">
+     </settings-toggle-button>
++    <!-- Orbverse: automatic picture-in-picture on tab switch
++         (docs/FEATURES-EXTRAS-PLAN.md 5). Off by default; on counts as
++         consent for plain playing videos (no first-use prompt). -->
++    <settings-toggle-button class="hr" id="orbverseAutoPip"
++        pref-key="orbverse.media.auto_pip_on_tab_switch"
++        label="$i18n{orbverseAutoPip}"
++        sub-label="$i18n{orbverseAutoPipSub}">
++    </settings-toggle-button>
+ 
+ <if expr="is_macosx">
+     ${this.showGlassEffectEnabled_ ? html`
+diff --git a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+--- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
++++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+@@ -4670,6 +4670,17 @@ void AddOrbverseMediaStrings(content::WebUIDataSource* html_source) {
+   html_source->AddLocalizedStrings(kLocalizedStrings);
+ }
+ 
++// ORBVERSE: Orbverse extras rows (docs/FEATURES-EXTRAS-PLAN.md 5 and 6a).
++// Strings in chrome/app/orbverse_capture_strings.grdp.
++void AddOrbverseExtrasStrings(content::WebUIDataSource* html_source) {
++  static constexpr webui::LocalizedString kLocalizedStrings[] = {
++      // Settings > Appearance (extras/0042).
++      {"orbverseAutoPip", IDS_ORBVERSE_SETTINGS_AUTO_PIP},
++      {"orbverseAutoPipSub", IDS_ORBVERSE_SETTINGS_AUTO_PIP_SUB},
++  };
++  html_source->AddLocalizedStrings(kLocalizedStrings);
++}
++
+ // ORBVERSE: Settings > Search rows (docs/SEARCH.md). Strings in
+ // chrome/app/orbverse_search_strings.grdp.
+ void AddOrbverseSearchStrings(content::WebUIDataSource* html_source) {
+@@ -4727,6 +4738,7 @@ void AddLocalizedStrings(content::WebUIDataSource* html_source,
+   AddOrbverseSecurityStrings(html_source);  // ORBVERSE
+   AddOrbverseMediaStrings(html_source);     // ORBVERSE
+   AddOrbverseSearchStrings(html_source);    // ORBVERSE
++  AddOrbverseExtrasStrings(html_source);    // ORBVERSE: extras/0042
+   AddSafetyHubStrings(html_source);
+   AddShortcutInputStrings(html_source);
+   AddResetStrings(html_source, profile);
+diff --git a/third_party/blink/renderer/platform/runtime_enabled_features.json5 b/third_party/blink/renderer/platform/runtime_enabled_features.json5
+--- a/third_party/blink/renderer/platform/runtime_enabled_features.json5
++++ b/third_party/blink/renderer/platform/runtime_enabled_features.json5
+@@ -879,8 +879,13 @@
+       settable_from_internals: true,
+     },
+     {
++      // ORBVERSE: stable (docs/FEATURES-EXTRAS-PLAN.md 5), so a playing
++      // video can offer browser-initiated automatic picture-in-picture. The
++      // pop-out itself only happens when Settings > Appearance > "Pop out
++      // playing videos when you switch tabs" is on (default off; checked in
++      // AutoPictureInPictureTabHelper).
+       name: "AutoPictureInPictureVideoHeuristics",
+-      status: "experimental",
++      status: "stable",
+     },
+     {
+       name: "AutoSizeUsesScrollWidthForOverflow",
+@@ -1048,9 +1053,11 @@
+       status: "stable",
+     },
+     {
++      // ORBVERSE: stable, gated by the Orbverse Settings switch (see
++      // AutoPictureInPictureVideoHeuristics above).
+       name: "BrowserInitiatedAutomaticPictureInPicture",
+       public: true,
+-      status: "experimental",
++      status: "stable",
+     },
+     {
+       name: "BufferedBytesConsumerLimitSize",

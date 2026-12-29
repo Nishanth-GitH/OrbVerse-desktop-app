@@ -220,3 +220,24 @@ orbverse/extras/0024-reading-mode-style.patch
 # workspaces/linkpreview (chrome/browser/BUILD.gn, chrome/test/BUILD.gn);
 # after extras/0020-0024, whose split command ids its action table uses.
 orbverse/extras/0001-command-bar.patch
+# orbverse/extras capture + pip + leftovers (docs/FEATURES-EXTRAS-PLAN.md 4, 5
+# and 6; lane C, extras/0040-0059, command ids 55660-55699). Kept at the end,
+# after extras/0001 (command bar) whose ids/accelerator/controller lines it
+# follows:
+# 0040 edits toast_service.cc and components/vector_icons/BUILD.gn after
+# ui/0004; 0041 edits lines of workspaces/security/linkpreview in
+# chrome_command_ids.h, accelerator_table.cc, browser_command_controller.cc,
+# app_menu_model.cc (ui/0005) and browser_prefs.cc; 0042 edits
+# runtime_enabled_features.json5 after security/0021 and the Appearance page
+# after webui/0018; 0044 edits the security/0026 hook; 0045 edits
+# incognito_tab.* and ntp_resource_cache.cc after ntp/0002; 0046 edits the
+# Orbverse block of most_visited.css (ntp/0001); 0047 edits
+# chrome_browser_main.cc after media/0002.
+orbverse/extras/0040-orbverse-toasts-and-icons.patch
+orbverse/extras/0041-screenshot-tool.patch
+orbverse/extras/0042-auto-pip-setting.patch
+orbverse/extras/0043-forget-sites-settings.patch
+orbverse/extras/0044-protections-toast.patch
+orbverse/extras/0045-private-ntp-suggestions.patch
+orbverse/extras/0046-ntp-tile-hue-by-site.patch
+orbverse/extras/0047-speed-startup-history.patch

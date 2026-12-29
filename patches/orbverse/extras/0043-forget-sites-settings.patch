@@ -1,0 +1,37 @@
+# ORBVERSE extras, lane C: "Sites forgotten when closed" in Settings > Privacy
+# and security (docs/FEATURES-EXTRAS-PLAN.md 6a). The list UI is in the
+# src-overlay settings-orbverse-privacy element; this allowlists
+# orbverse.security.forget_on_close_sites (list) for settingsPrivate and adds
+# its strings.
+
+diff --git a/chrome/browser/extensions/api/settings_private/prefs_util.cc b/chrome/browser/extensions/api/settings_private/prefs_util.cc
+--- a/chrome/browser/extensions/api/settings_private/prefs_util.cc
++++ b/chrome/browser/extensions/api/settings_private/prefs_util.cc
+@@ -464,6 +464,10 @@ const PrefsUtil::TypedPrefMap& PrefsUtil::GetAllowlistedKeys() {
+       settings_api::PrefType::kBoolean;
+   (*s_allowlist)[orbverse::protections::kSitesPref] =
+       settings_api::PrefType::kDictionary;
++  // ORBVERSE: "Sites forgotten when closed" list (extras/0043): shown and
++  // edited (Remove) in Settings; added from the lock-icon bubble.
++  (*s_allowlist)[orbverse::security::prefs::kForgetOnCloseSites] =
++      settings_api::PrefType::kList;
+   // Enhanced security "Balanced" (ungoogled registers this pref; Chromium's
+   // own UI goes through generated.javascript_optimizer).
+   (*s_allowlist)[::prefs::kJavascriptOptimizerBlockedForUnfamiliarSites] =
+diff --git a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+--- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
++++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+@@ -4677,6 +4677,13 @@ void AddOrbverseExtrasStrings(content::WebUIDataSource* html_source) {
+       // Settings > Appearance (extras/0042).
+       {"orbverseAutoPip", IDS_ORBVERSE_SETTINGS_AUTO_PIP},
+       {"orbverseAutoPipSub", IDS_ORBVERSE_SETTINGS_AUTO_PIP_SUB},
++      // Settings > Privacy and security (extras/0043).
++      {"orbverseForgetSites", IDS_ORBVERSE_SETTINGS_FORGET_SITES},
++      {"orbverseForgetSitesSub", IDS_ORBVERSE_SETTINGS_FORGET_SITES_SUB},
++      {"orbverseForgetSitesNone", IDS_ORBVERSE_SETTINGS_FORGET_SITES_NONE},
++      {"orbverseForgetSitesRemove", IDS_ORBVERSE_SETTINGS_FORGET_SITES_REMOVE},
++      {"orbverseForgetSitesRemoveLabel",
++       IDS_ORBVERSE_SETTINGS_FORGET_SITES_REMOVE_LABEL},
+   };
+   html_source->AddLocalizedStrings(kLocalizedStrings);
+ }

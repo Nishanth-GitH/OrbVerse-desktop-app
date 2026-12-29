@@ -48,13 +48,10 @@ namespace {
 // clang-format off
 // Order = order within the Actions section when scores tie.
 //
-// TODO(orbverse lane C, docs/FEATURES-EXTRAS-PLAN.md 0.1): add the screenshot
-// rows when their command ids exist (extras/0040-0059; not defined yet, so
-// not referenced here): IDC_ORB_SCREENSHOT 55660 "Take a screenshot" (also
-// add "take_screenshot" to kSuggestedActionIds), IDC_ORB_SCREENSHOT_VISIBLE
-// 55661, IDC_ORB_SCREENSHOT_FULL_PAGE 55662, IDC_ORB_SCREENSHOT_SELECTION
-// 55663. Each is one kCommand row; IsActionAvailable() then follows the
-// command's enabled state.
+// Screenshot rows (lane C, extras/0041, docs/FEATURES-EXTRAS-PLAN.md 4):
+// IDC_ORB_SCREENSHOT 55660 (capture bar, Ctrl+Shift+S) and the three direct
+// modes 55661-55663. kCommand rows: IsActionAvailable() follows the
+// commands' enabled state (off under the DisableScreenshots policy).
 const Action kActions[] = {
     {"new_tab", IDS_ORBVERSE_CMDBAR_ACTION_NEW_TAB, 0, "open blank page",
      &vector_icons::kOrbversePlusIcon, ActionHandler::kCommand, IDC_NEW_TAB},
@@ -139,6 +136,22 @@ const Action kActions[] = {
     {"reading_mode", IDS_ORBVERSE_CMDBAR_ACTION_READING_MODE, 0,
      "reader article read", &vector_icons::kOrbverseBookOpenIcon,
      ActionHandler::kCommand, IDC_SHOW_READING_MODE_KEYBOARD},
+    {"take_screenshot", IDS_ORBVERSE_CMDBAR_ACTION_SCREENSHOT, 0,
+     "screenshot capture snip picture image copy save",
+     &vector_icons::kOrbverseCameraIcon, ActionHandler::kCommand,
+     IDC_ORB_SCREENSHOT},
+    {"screenshot_visible", IDS_ORBVERSE_CMDBAR_ACTION_SCREENSHOT_VISIBLE, 0,
+     "screenshot capture snip visible area window",
+     &vector_icons::kOrbverseAppWindowIcon, ActionHandler::kCommand,
+     IDC_ORB_SCREENSHOT_VISIBLE},
+    {"screenshot_full_page", IDS_ORBVERSE_CMDBAR_ACTION_SCREENSHOT_FULL_PAGE,
+     0, "screenshot capture snip full whole page long scrolling",
+     &vector_icons::kOrbverseScrollTextIcon, ActionHandler::kCommand,
+     IDC_ORB_SCREENSHOT_FULL_PAGE},
+    {"screenshot_selection", IDS_ORBVERSE_CMDBAR_ACTION_SCREENSHOT_SELECTION,
+     0, "screenshot capture snip selection region area crop",
+     &vector_icons::kOrbverseSquareDashedMousePointerIcon,
+     ActionHandler::kCommand, IDC_ORB_SCREENSHOT_SELECTION},
     {"search_tabs", IDS_ORBVERSE_CMDBAR_ACTION_SEARCH_TABS, 0, "find list",
      &vector_icons::kOrbverseListTreeIcon, ActionHandler::kCommand,
      IDC_TAB_SEARCH},
@@ -199,7 +212,8 @@ const Action kActions[] = {
 // clang-format on
 
 // Empty state "suggested" rows (plan 1.2). Lane C adds "take_screenshot".
-constexpr const char* kSuggestedActionIds[] = {"split_view", "reading_mode"};
+constexpr const char* kSuggestedActionIds[] = {"split_view", "reading_mode",
+                                               "take_screenshot"};
 
 content::WebContents* ActiveContents(BrowserWindowInterface* browser) {
   TabStripModel* model = browser ? browser->GetTabStripModel() : nullptr;
