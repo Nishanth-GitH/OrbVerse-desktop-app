@@ -163,6 +163,11 @@ list add/remove transitions.
   (`design/licences/Geist.txt` already holds the text) and add the faces to
   `text_defaults_md.css`. No font binaries are shipped in M1, so no licence
   file is added to the build yet.
+  **Update 2026-12-29:** done in `extras/0022-geist-webui-font.patch`
+  (docs/FEATURES-EXTRAS-PLAN.md section 3.7): one variable woff2 in
+  `src-overlay/ui/webui/resources/fonts/`, `@font-face` in
+  `text_defaults_md.css`, licence in `src-overlay/third_party/orbverse_geist`
+  (about:credits) and NOTICE. Views still uses Segoe UI (reason above).
 * **orbverse:// alias**: done in round 5 (webui/0016) as a display alias
   in 4 files, without registering a new scheme: see "Round 5 (WebUI)".
 * **No new source files**: every code change lives in existing files
@@ -185,7 +190,8 @@ list add/remove transitions.
 * Settings structure (Appearance page rows, "Address bar" and "Tabs" rows),
   history/downloads/bookmarks list layouts beyond the shared variables,
   error pages, prompt cards (equal buttons), window-tint colours.
-* Geist bundling (see Decisions). (The orbverse:// alias: round 5.)
+* Geist bundling for Views (see Decisions; WebUI pages: extras/0022). (The
+  orbverse:// alias: round 5.)
 
 ## Risks / needs a CI compile
 

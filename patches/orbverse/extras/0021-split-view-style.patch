@@ -1,0 +1,920 @@
+Orbverse extras: split view restyle (docs/FEATURES-EXTRAS-PLAN.md section 2.2,
+design/pictures-new/Plan_SplitView.png).
+
+Chromium 159's split view (MultiContentsView, resize area, mini toolbar,
+split menu, session restore) is kept; only its look changes:
+  * the panes touch the window edges (kSplitViewContentInset 0), with no
+    padding or outline around them; the 8 px gap between them is the resize
+    area (4 px handle + 4 px padding), so the pointer target stays 8 px;
+  * only the corners facing the other pane are rounded, 12 px (RTL and the
+    stacked layout handled);
+  * the handle is 4 x 32, radius 2, hidden at rest, `off` on hover, `dim`
+    while dragged or focused, with a 2 px `dim` keyboard focus ring and a
+    120 ms fade (none with reduced motion);
+  * double-click / double-tap on the divider gives both panes equal sizes
+    (Chromium swapped them; "Swap sides" stays in the menu);
+  * the mini toolbar on the inactive pane is a floating `pop` pill (32 high,
+    radius 16, soft shadow, 12 px from the pane's bottom corner, the outer
+    corner for a left pane): favicon 14, host in `ink`, and a 24 px round
+    `sel` button with a Lucide ellipsis that opens the split menu. The active
+    pane has no mini toolbar (the address bar shows its site);
+  * split menu order and Lucide icons: Swap sides (arrow-left-right), Stack
+    top and bottom / Side by side (rows-2 / columns-2), Equal sizes
+    (fold-horizontal, hint "Double-click"), a gap, Separate views
+    (app-window), Close this side (x). Toggling the orientation from the mini
+    toolbar no longer reaches Chromium's NOTREACHED() (metrics source mapped
+    to the toolbar button);
+  * tab strip: a split pair reads as one `fill` pill, halves 2 px apart, the
+    active half `sel` mixed into `fill`;
+  * colours (Orbverse mixer): pane outlines transparent, the "look here"
+    highlight a faint ink line, mini toolbar text `ink`; the tab-drag drop
+    target has 12 px corners.
+Three Lucide icons are added (arrow_left_right, fold_horizontal, rows_2).
+Strings: src-overlay/chrome/app/orbverse_split_reading_strings.grdp.
+
+--- a/chrome/app/generated_resources.grd
++++ b/chrome/app/generated_resources.grd
+@@ -384,6 +384,10 @@
+       <!-- ORBVERSE: speed strings (src-overlay, docs/SPEED-PLAN.md) -->
+       <part file="orbverse_speed_strings.grdp" />
+ 
++      <!-- ORBVERSE: split view and reading mode strings (src-overlay,
++           docs/FEATURES-EXTRAS-PLAN.md sections 2 and 3) -->
++      <part file="orbverse_split_reading_strings.grdp" />
++
+       <!-- ORBVERSE: protected video (Widevine) strings (docs/WIDEVINE.md) -->
+       <part file="orbverse_media_strings.grdp" />
+ 
+--- a/chrome/browser/ui/color/chrome_color_mixers.cc
++++ b/chrome/browser/ui/color/chrome_color_mixers.cc
+@@ -335,6 +335,14 @@
+   mixer[kColorNewTabPageBackground] = {p.base};
+   mixer[kColorNewTabPageText] = {p.ink};
+   mixer[kColorDownloadToolbarButtonActive] = {p.ink};
++  // Split view (docs/FEATURES-EXTRAS-PLAN.md section 2): no pane outlines;
++  // the active pane's "look here" highlight is a faint ink line; the mini
++  // toolbar is a `pop` pill with `ink` text.
++  mixer[kColorMultiContentsViewActiveContentOutline] = {kNone};
++  mixer[kColorMultiContentsViewInactiveContentOutline] = {kNone};
++  mixer[kColorMultiContentsViewHighlightContentOutline] = {
++      ui::SetAlpha({p.ink}, 0x1F)};
++  mixer[kColorMultiContentsViewMiniToolbarForeground] = {p.ink};
+ 
+   // Tab groups: the name in the colour, on the colour at 12 % (Chromium
+   // derives the tinted chip from the strip colour).
+--- a/chrome/browser/ui/tabs/split_tab_menu_model.cc
++++ b/chrome/browser/ui/tabs/split_tab_menu_model.cc
+@@ -14,6 +14,7 @@
+ #include "base/metrics/user_metrics_action.h"
+ #include "base/notreached.h"
+ #include "base/strings/strcat.h"
++#include "chrome/app/chrome_command_ids.h"
+ #include "chrome/app/vector_icons/vector_icons.h"
+ #include "chrome/browser/feedback/show_feedback_page.h"
+ #include "chrome/browser/profiles/profile.h"
+@@ -118,23 +119,34 @@
+       tab_strip_model_(tab_strip_model),
+       menu_source_(menu_source),
+       split_tab_(split_tab) {
++  // Orbverse order (docs/FEATURES-EXTRAS-PLAN.md section 2.2): Swap sides,
++  // Stack top and bottom / Side by side, Equal sizes, a gap, Separate views,
++  // Close this side. Lucide icons.
++  AddItem(GetCommandIdInt(CommandId::kReversePosition), std::u16string());
++  AddItem(GetCommandIdInt(CommandId::kToggleOrientation), std::u16string());
+   AddItemWithStringIdAndIcon(
+-      GetCommandIdInt(CommandId::kExitSplit), IDS_SPLIT_TAB_SEPARATE_VIEWS,
+-      ui::ImageModel::FromVectorIcon(
+-          features::IsRoundedIconsEnabled() ? kOpenInFullIcon
+-                                            : kOpenInFullOldIcon,
+-          ui::kColorMenuIcon, ui::SimpleMenuModel::kDefaultIconSize));
++      IDC_ORB_SPLIT_EQUAL_SIZES, IDS_ORBVERSE_SPLIT_EQUAL_SIZES,
++      ui::ImageModel::FromVectorIcon(vector_icons::kOrbverseFoldHorizontalIcon,
++                                     ui::kColorMenuIcon,
++                                     ui::SimpleMenuModel::kDefaultIconSize));
++  SetMinorText(GetIndexOfCommandId(IDC_ORB_SPLIT_EQUAL_SIZES).value(),
++               l10n_util::GetStringUTF16(IDS_ORBVERSE_SPLIT_EQUAL_SIZES_HINT));
+   AddSeparator(ui::MenuSeparatorType::NORMAL_SEPARATOR);
+ 
++  AddItemWithStringIdAndIcon(
++      GetCommandIdInt(CommandId::kExitSplit), IDS_SPLIT_TAB_SEPARATE_VIEWS,
++      ui::ImageModel::FromVectorIcon(vector_icons::kOrbverseAppWindowIcon,
++                                     ui::kColorMenuIcon,
++                                     ui::SimpleMenuModel::kDefaultIconSize));
++
+   if (menu_source == MenuSource::kMiniToolbar) {
+     CHECK(split_tab_.Get());
+     AddItemWithStringIdAndIcon(
+-        GetCommandIdInt(CommandId::kCloseSpecifiedTab), IDS_SPLIT_TAB_CLOSE,
+-        ui::ImageModel::FromVectorIcon(
+-            features::IsRoundedIconsEnabled()
+-                ? vector_icons::kCloseIcon
+-                : vector_icons::kCloseChromeRefreshOldIcon,
+-            ui::kColorMenuIcon, ui::SimpleMenuModel::kDefaultIconSize));
++        GetCommandIdInt(CommandId::kCloseSpecifiedTab),
++        IDS_ORBVERSE_SPLIT_CLOSE_THIS_SIDE,
++        ui::ImageModel::FromVectorIcon(vector_icons::kOrbverseXIcon,
++                                       ui::kColorMenuIcon,
++                                       ui::SimpleMenuModel::kDefaultIconSize));
+     SetElementIdentifierAt(
+         GetIndexOfCommandId(GetCommandIdInt(CommandId::kCloseSpecifiedTab))
+             .value(),
+@@ -143,7 +155,6 @@
+              menu_source == MenuSource::kToolbarButton) {
+     AddItem(GetCommandIdInt(CommandId::kCloseStartTab), std::u16string());
+     AddItem(GetCommandIdInt(CommandId::kCloseEndTab), std::u16string());
+-    AddSeparator(ui::MenuSeparatorType::NORMAL_SEPARATOR);
+ 
+     SetElementIdentifierAt(
+         GetIndexOfCommandId(GetCommandIdInt(CommandId::kCloseStartTab)).value(),
+@@ -155,14 +166,11 @@
+     NOTREACHED() << "Unknown close menu item option";
+   }
+ 
+-  AddItem(GetCommandIdInt(CommandId::kToggleOrientation), std::u16string());
+   SetElementIdentifierAt(
+       GetIndexOfCommandId(GetCommandIdInt(CommandId::kToggleOrientation))
+           .value(),
+       kToggleOrientationMenuItem);
+ 
+-  AddItem(GetCommandIdInt(CommandId::kReversePosition), std::u16string());
+-
+   SetElementIdentifierAt(
+       GetIndexOfCommandId(GetCommandIdInt(CommandId::kReversePosition)).value(),
+       kReversePositionMenuItem);
+@@ -206,7 +214,8 @@
+   const CommandId id = GetCommandIdEnum(command_id);
+ 
+   if (id == CommandId::kReversePosition) {
+-    return l10n_util::GetStringUTF16(IDS_SPLIT_TAB_REVERSE_VIEWS);
++    // Orbverse: "Swap sides".
++    return l10n_util::GetStringUTF16(IDS_ORBVERSE_SPLIT_SWAP);
+   } else if (id == CommandId::kCloseStartTab) {
+     return l10n_util::GetStringUTF16(
+         GetSplitLayout() == split_tabs::SplitTabLayout::kSideBySide
+@@ -218,10 +227,11 @@
+             ? IDS_SPLIT_TAB_CLOSE_RIGHT_VIEW
+             : IDS_SPLIT_TAB_CLOSE_BOTTOM_VIEW);
+   } else if (id == CommandId::kToggleOrientation) {
++    // Orbverse: "Stack top and bottom" / "Side by side".
+     return l10n_util::GetStringUTF16(
+         GetSplitLayout() == split_tabs::SplitTabLayout::kSideBySide
+-            ? IDS_SPLIT_TAB_SHOW_STACKED
+-            : IDS_SPLIT_TAB_SHOW_SIDE_BY_SIDE);
++            ? IDS_ORBVERSE_SPLIT_STACK
++            : IDS_ORBVERSE_SPLIT_SIDE_BY_SIDE);
+   } else {
+     NOTREACHED() << "There are no other commands that are dynamic so this case "
+                     "should not be reached.";
+@@ -229,13 +239,11 @@
+ }
+ 
+ ui::ImageModel SplitTabMenuModel::GetIconForCommandId(int command_id) const {
+-  const split_tabs::SplitTabActiveLocation active_split_tab_location =
+-      split_tabs::GetLastActiveTabLocation(tab_strip_model_, GetSplitTabId());
+-
+   const CommandId id = GetCommandIdEnum(command_id);
+   const gfx::VectorIcon* icon = nullptr;
+   if (id == CommandId::kReversePosition) {
+-    icon = &GetReversePositionIcon(active_split_tab_location);
++    // Orbverse: Lucide arrow-left-right whatever the layout.
++    icon = &vector_icons::kOrbverseArrowLeftRightIcon;
+   } else if (id == CommandId::kCloseStartTab) {
+     icon =
+         GetSplitLayout() == split_tabs::SplitTabLayout::kSideBySide
+@@ -252,10 +260,10 @@
+             : &(features::IsRoundedIconsEnabled() ? kBottomPanelCloseIcon
+                                                   : kBottomPanelCloseOldIcon);
+   } else if (id == CommandId::kToggleOrientation) {
++    // Orbverse: Lucide rows-2 (stack) / columns-2 (side by side).
+     icon = GetSplitLayout() == split_tabs::SplitTabLayout::kSideBySide
+-               ? &kSplitScene2Icon
+-               : &(features::IsRoundedIconsEnabled() ? kSplitSceneIcon
+-                                                     : kSplitSceneOldIcon);
++               ? &vector_icons::kOrbverseRows2Icon
++               : &vector_icons::kOrbverseColumns2Icon;
+   }
+   CHECK(icon);
+   return ui::ImageModel::FromVectorIcon(*icon, ui::kColorMenuIcon,
+@@ -264,6 +272,11 @@
+ 
+ void SplitTabMenuModel::ExecuteCommand(int command_id, int event_flags) {
+   const split_tabs::SplitTabId split_id = GetSplitTabId();
++  // Orbverse: "Equal sizes" (not one of Chromium's logged menu entries).
++  if (command_id == IDC_ORB_SPLIT_EQUAL_SIZES) {
++    tab_strip_model_->UpdateSplitRatio(split_id, 0.5);
++    return;
++  }
+   split_tabs::SplitTabData* const split_tab_data =
+       tab_strip_model_->GetSplitData(split_id);
+   std::vector<tabs::TabInterface*> tabs_in_split = split_tab_data->ListTabs();
+@@ -308,6 +321,11 @@
+         case MenuSource::kTabContextMenu:
+           source = split_tabs::SplitTabOrientationChangeSource::kTabContextMenu;
+           break;
++        case MenuSource::kMiniToolbar:
++          // Orbverse: the mini toolbar has the split menu too; Chromium's
++          // metrics enum has no value for it (metrics are off anyway).
++          source = split_tabs::SplitTabOrientationChangeSource::kToolbarButton;
++          break;
+         default:
+           NOTREACHED() << "Unknown menu source";
+       }
+--- a/chrome/browser/ui/views/frame/contents_container_view.cc
++++ b/chrome/browser/ui/views/frame/contents_container_view.cc
+@@ -54,7 +54,10 @@
+ #endif
+ 
+ namespace {
+-constexpr int kSplitViewContentPadding = 4;
++// Orbverse: no padding or outline around split panes (the 8 px gap is the
++// resize area), and the mini toolbar floats 12 px from the pane's corner.
++constexpr int kSplitViewContentPadding = 0;
++constexpr int kOrbverseMiniToolbarMargin = 12;
+ constexpr int kNewTabFooterSeparatorHeight = 1;
+ constexpr int kNewTabFooterHeight = 56;
+ }  // namespace
+@@ -212,8 +215,7 @@
+     }
+   } else {
+     if (split_changed) {
+-      SetBorder(views::CreateEmptyBorder(gfx::Insets(
+-          kSplitViewContentPadding + ContentsContainerOutline::kThickness)));
++      SetBorder(views::CreateEmptyBorder(gfx::Insets(kSplitViewContentPadding)));
+       UpdateBorderRoundedCorners();
+     }
+ 
+@@ -235,6 +237,14 @@
+ #endif  //  BUILDFLAG(IS_CHROMEOS)
+ }
+ 
++void ContentsContainerView::SetMiniToolbarAtLeadingEdge(bool leading) {
++  if (mini_toolbar_at_leading_edge_ == leading) {
++    return;
++  }
++  mini_toolbar_at_leading_edge_ = leading;
++  InvalidateLayout();
++}
++
+ void ContentsContainerView::SetBorderRoundedCornersFrom(
+     const gfx::RoundedCornersF& corner_radii) {
+   // Update devtools rounded corners. Note, devtools exists behind the contents
+@@ -610,8 +620,13 @@
+                             -ContentsContainerOutline::kCornerRadius);
+     gfx::Size mini_toolbar_size =
+         mini_toolbar_->GetPreferredSize(available_space);
+-    const int offset_x = width - mini_toolbar_size.width();
+-    const int offset_y = height - mini_toolbar_size.height();
++    // Orbverse: a floating pill 12 px from the bottom corner.
++    const int offset_x =
++        mini_toolbar_at_leading_edge_
++            ? kOrbverseMiniToolbarMargin
++            : width - mini_toolbar_size.width() - kOrbverseMiniToolbarMargin;
++    const int offset_y =
++        height - mini_toolbar_size.height() - kOrbverseMiniToolbarMargin;
+     const gfx::Rect mini_toolbar_rect =
+         gfx::Rect(offset_x, offset_y, mini_toolbar_size.width(),
+                   mini_toolbar_size.height());
+--- a/chrome/browser/ui/views/frame/contents_container_view.h
++++ b/chrome/browser/ui/views/frame/contents_container_view.h
+@@ -123,6 +123,10 @@
+                               bool is_active,
+                               bool is_highlighted);
+ 
++  // Orbverse: puts the split-view mini toolbar at the bottom leading corner
++  // (a left pane) instead of the bottom trailing one.
++  void SetMiniToolbarAtLeadingEdge(bool leading);
++
+   void ShowCaptureContentsBorder();
+   void HideCaptureContentsBorder();
+   void SetCaptureContentsBorderLocation(
+@@ -167,6 +171,8 @@
+       const views::SizeBounds& size_bounds) const override;
+ 
+   bool is_in_split_ = false;
++  // Orbverse: see SetMiniToolbarAtLeadingEdge().
++  bool mini_toolbar_at_leading_edge_ = false;
+ 
+   raw_ptr<BrowserView> browser_view_ = nullptr;
+ 
+--- a/chrome/browser/ui/views/frame/multi_contents_drop_target_view.cc
++++ b/chrome/browser/ui/views/frame/multi_contents_drop_target_view.cc
+@@ -33,7 +33,8 @@
+ 
+ namespace {
+ 
+-constexpr float kInnerCornerRadius = 6;
++// Orbverse: the drop target is a soft wash with 12 px corners.
++constexpr float kInnerCornerRadius = 12;
+ constexpr int kOuterPadding = 8;
+ constexpr int kIconSize = 24;
+ constexpr int kAnimationDurationMs = 450;
+--- a/chrome/browser/ui/views/frame/multi_contents_resize_area.cc
++++ b/chrome/browser/ui/views/frame/multi_contents_resize_area.cc
+@@ -7,6 +7,7 @@
+ #include "base/i18n/number_formatting.h"
+ #include "base/i18n/rtl.h"
+ #include "base/numerics/safe_conversions.h"
++#include "base/time/time.h"
+ #include "chrome/browser/ui/color/chrome_color_id.h"
+ #include "chrome/browser/ui/views/frame/multi_contents_view.h"
+ #include "chrome/grit/generated_resources.h"
+@@ -14,7 +15,10 @@
+ #include "ui/base/l10n/l10n_util.h"
+ #include "ui/base/metadata/metadata_impl_macros.h"
+ #include "ui/compositor/layer.h"
++#include "ui/compositor/layer_animator.h"
+ #include "ui/compositor/layer_type.h"
++#include "ui/compositor/scoped_layer_animation_settings.h"
++#include "ui/gfx/animation/animation.h"
+ #include "ui/gfx/geometry/size.h"
+ #include "ui/views/accessibility/view_accessibility.h"
+ #include "ui/views/background.h"
+@@ -24,7 +28,9 @@
+ 
+ namespace {
+ constexpr int kHandleCornerRadius = 2;
+-constexpr int kHandleOffAxisSize = 24;
++// Orbverse: a 4 x 32 handle, radius 2, that fades in over 120 ms.
++constexpr int kHandleOffAxisSize = 32;
++constexpr base::TimeDelta kHandleFadeDuration = base::Milliseconds(120);
+ constexpr int kResizeIncrement = 50;
+ }  // namespace
+ 
+@@ -43,19 +49,56 @@
+   SetCanProcessEventsWithinSubtree(false);
+   SetFocusBehavior(FocusBehavior::ALWAYS);
+   views::FocusRing::Install(this);
++  // Orbverse: a 2 px `dim` focus ring (keyboard focus only).
++  views::FocusRing::Get(this)->SetColorId(kColorToolbarButtonIcon);
+   GetViewAccessibility().SetRole(ax::mojom::Role::kSlider);
+   GetViewAccessibility().SetName(
+       l10n_util::GetStringUTF16(IDS_ACCNAME_SPLIT_TABS_RESIZE));
+   SetProperty(views::kElementIdentifierKey,
+               kMultiContentsResizeHandleElementId);
+ 
+-  SetBackground(views::CreateRoundedRectBackground(
+-      kColorSidePanelHoverResizeAreaHandle, kHandleCornerRadius));
++  // Orbverse: hidden at rest; `off` on hover, `dim` while dragged or
++  // focused. The layer stays visible and fades through its opacity.
++  layer()->SetOpacity(0.0f);
++  UpdateColor();
+ }
+ 
+ void MultiContentsResizeHandle::UpdateVisibility() {
+-  layer()->SetVisible(parent()->GetVisible() &&
+-                      (HasFocus() || parent()->IsMouseHovered()));
++  const bool visible =
++      parent()->GetVisible() &&
++      (HasFocus() || dragging_ || parent()->IsMouseHovered());
++  UpdateColor();
++  const float opacity = visible ? 1.0f : 0.0f;
++  if (layer()->GetTargetOpacity() == opacity) {
++    return;
++  }
++  ui::ScopedLayerAnimationSettings settings(layer()->GetAnimator());
++  settings.SetPreemptionStrategy(
++      ui::LayerAnimator::IMMEDIATELY_ANIMATE_TO_NEW_TARGET);
++  // No fade with reduced motion.
++  settings.SetTransitionDuration(gfx::Animation::ShouldRenderRichAnimation()
++                                     ? kHandleFadeDuration
++                                     : base::TimeDelta());
++  layer()->SetOpacity(opacity);
++}
++
++void MultiContentsResizeHandle::SetDragging(bool dragging) {
++  if (dragging_ == dragging) {
++    return;
++  }
++  dragging_ = dragging;
++  UpdateVisibility();
++}
++
++void MultiContentsResizeHandle::UpdateColor() {
++  const bool emphasised = dragging_ || HasFocus();
++  if (emphasised_ == emphasised) {
++    return;
++  }
++  emphasised_ = emphasised;
++  SetBackground(views::CreateRoundedRectBackground(
++      emphasised ? kColorToolbarButtonIcon : kColorToolbarButtonIconInactive,
++      kHandleCornerRadius));
+ }
+ 
+ void MultiContentsResizeHandle::AddedToWidget() {
+@@ -100,22 +143,36 @@
+ 
+ void MultiContentsResizeArea::OnGestureEvent(ui::GestureEvent* event) {
+   // If the gesture event was a double tap and was not part of a resizing event,
+-  // swap the contents views.
++  // Orbverse: give both panes equal sizes (the split menu's "Equal sizes"
++  // item), instead of swapping them.
+   if (!is_resizing() && event->type() == ui::EventType::kGestureTap &&
+       event->details().tap_count() == 2) {
+-    multi_contents_view_->OnSwap();
++    multi_contents_view_->OnResetSizes();
+   }
+   ResizeArea::OnGestureEvent(event);
+ }
+ 
+ void MultiContentsResizeArea::OnMouseReleased(const ui::MouseEvent& event) {
+   // If the mouse event was a left double click and was not part of a resizing
+-  // event, swap the contents views.
++  // event, Orbverse: give both panes equal sizes instead of swapping them (the
++  // split menu's "Equal sizes" item shows "Double-click" as its hint).
+   if (!is_resizing() && event.IsOnlyLeftMouseButton() &&
+       event.GetClickCount() == 2) {
+-    multi_contents_view_->OnSwap();
++    multi_contents_view_->OnResetSizes();
+   }
+   ResizeArea::OnMouseReleased(event);
++  resize_handle_->SetDragging(false);
++}
++
++bool MultiContentsResizeArea::OnMouseDragged(const ui::MouseEvent& event) {
++  const bool handled = ResizeArea::OnMouseDragged(event);
++  resize_handle_->SetDragging(is_resizing());
++  return handled;
++}
++
++void MultiContentsResizeArea::OnMouseCaptureLost() {
++  ResizeArea::OnMouseCaptureLost();
++  resize_handle_->SetDragging(false);
+ }
+ 
+ bool MultiContentsResizeArea::OnKeyPressed(const ui::KeyEvent& event) {
+--- a/chrome/browser/ui/views/frame/multi_contents_resize_area.h
++++ b/chrome/browser/ui/views/frame/multi_contents_resize_area.h
+@@ -5,6 +5,8 @@
+ #ifndef CHROME_BROWSER_UI_VIEWS_FRAME_MULTI_CONTENTS_RESIZE_AREA_H_
+ #define CHROME_BROWSER_UI_VIEWS_FRAME_MULTI_CONTENTS_RESIZE_AREA_H_
+ 
++#include <optional>
++
+ #include "base/memory/raw_ptr.h"
+ #include "components/split_tabs/split_tab_visual_data.h"
+ #include "ui/base/interaction/element_identifier.h"
+@@ -36,12 +38,22 @@
+ 
+   void UpdateVisibility();
+ 
++  // Orbverse: `dim` while the divider is dragged (`off` on hover).
++  void SetDragging(bool dragging);
++
+   // views::View:
+   void AddedToWidget() override;
+   void RemovedFromWidget() override;
+ 
+   // FocusChangeListener:
+   void OnDidChangeFocus(views::View* before, views::View* now) override;
++
++ private:
++  // Orbverse: `dim` while dragged or focused, `off` otherwise.
++  void UpdateColor();
++
++  bool dragging_ = false;
++  std::optional<bool> emphasised_;
+ };
+ 
+ // ResizeArea meant to draw in between WebContents within a MultiContentsView,
+@@ -50,7 +62,9 @@
+   METADATA_HEADER(MultiContentsResizeArea, ResizeArea)
+ 
+  public:
+-  static constexpr int kHandleResizeAxisPadding = 6;
++  // Orbverse: the divider is the whole 8 px gap between the panes (4 px
++  // handle plus 4 px padding), which is also its pointer target.
++  static constexpr int kHandleResizeAxisPadding = 4;
+   static constexpr int kHandleResizeAxisSize = 4;
+ 
+   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kMultiContentsResizeAreaElementId);
+@@ -62,6 +76,8 @@
+   // views::ResizeArea:
+   void OnGestureEvent(ui::GestureEvent* event) override;
+   void OnMouseReleased(const ui::MouseEvent& event) override;
++  bool OnMouseDragged(const ui::MouseEvent& event) override;
++  void OnMouseCaptureLost() override;
+   bool OnKeyPressed(const ui::KeyEvent& event) override;
+   void OnMouseMoved(const ui::MouseEvent& event) override;
+   void OnMouseExited(const ui::MouseEvent& event) override;
+--- a/chrome/browser/ui/views/frame/multi_contents_view.cc
++++ b/chrome/browser/ui/views/frame/multi_contents_view.cc
+@@ -8,6 +8,7 @@
+ #include <cstdlib>
+ 
+ #include "base/check_deref.h"
++#include "base/i18n/rtl.h"
+ #include "base/notreached.h"
+ #include "chrome/browser/actor/ui/actor_overlay_web_view.h"
+ #include "chrome/browser/browser_process.h"
+@@ -54,7 +55,22 @@
+ 
+ namespace {
+ constexpr int kSnapDistance = 15;
++
++// Orbverse: in a split only the corners that face the other pane are rounded;
++// the outer edges touch the window. Layer corner radii are not mirrored, so
++// RTL (start pane on the right) is handled here.
++gfx::RoundedCornersF GetOrbverseSplitCorners(bool is_start,
++                                             split_tabs::SplitTabLayout layout) {
++  constexpr float kRadius = MultiContentsView::kSplitViewContentCornerRadius;
++  if (layout == split_tabs::SplitTabLayout::kStacked) {
++    return is_start ? gfx::RoundedCornersF(0, 0, kRadius, kRadius)
++                    : gfx::RoundedCornersF(kRadius, kRadius, 0, 0);
++  }
++  const bool is_left = is_start != base::i18n::IsRTL();
++  return is_left ? gfx::RoundedCornersF(0, kRadius, kRadius, 0)
++                 : gfx::RoundedCornersF(kRadius, 0, 0, kRadius);
+ }
++}  // namespace
+ 
+ void MultiContentsView::ContentsSeparators::Reset() {
+   top_separator = nullptr;
+@@ -350,6 +366,8 @@
+ 
+   visual_data_ = visual_data;
+   resize_area_->SetLayout(visual_data.split_layout());
++  // Orbverse: the rounded inner corners depend on the orientation.
++  UpdateContentsBorderAndOverlay();
+   InvalidateLayout();
+ }
+ 
+@@ -374,6 +392,13 @@
+   delegate_->ReverseWebContents();
+ }
+ 
++void MultiContentsView::OnResetSizes() {
++  if (!IsInSplitView()) {
++    return;
++  }
++  delegate_->ResizeWebContents(0.5, /*done_resizing=*/true);
++}
++
+ void MultiContentsView::SetTargetContentBounds(
+     std::optional<TargetContentBounds> target_content_bounds) {
+   if (target_content_bounds_ == target_content_bounds) {
+@@ -796,13 +821,20 @@
+ 
+ void MultiContentsView::UpdateContentsBorderAndOverlay() {
+   const bool is_in_split = IsInSplitView();
+-  for (auto& contents_container_view : contents_container_views_) {
++  for (size_t i = 0; i < contents_container_views_.size(); ++i) {
++    ContentsContainerView* const contents_container_view =
++        contents_container_views_[i];
+     const bool is_active =
+         contents_container_view->contents_view() == GetActiveContentsView();
+     contents_container_view->SetRoundedCorners(
+         is_in_split
+-            ? kSplitViewContentRoundedCorners
++            ? GetOrbverseSplitCorners(i == 0, GetSplitLayout())
+             : (is_active ? GetBackgroundRadii() : gfx::RoundedCornersF()));
++    // Orbverse: the mini toolbar of a left pane sits at its outer (left)
++    // corner, away from the divider.
++    contents_container_view->SetMiniToolbarAtLeadingEdge(
++        is_in_split && i == 0 &&
++        GetSplitLayout() == split_tabs::SplitTabLayout::kSideBySide);
+     contents_container_view->UpdateBorderAndOverlay(
+         is_in_split, is_active, is_active && active_contents_view_highlighted_);
+   }
+--- a/chrome/browser/ui/views/frame/multi_contents_view.h
++++ b/chrome/browser/ui/views/frame/multi_contents_view.h
+@@ -64,8 +64,11 @@
+     int end = 0;
+   };
+ 
+-  static constexpr int kSplitViewContentInset = 8;
+-  static constexpr float kSplitViewContentCornerRadius = 6;
++  // Orbverse: the panes touch the window edges (no outer inset); the 8 px
++  // gap between them is the resize area. Inner corners are 12
++  // (docs/DESIGN.md "Split view gap 8").
++  static constexpr int kSplitViewContentInset = 0;
++  static constexpr float kSplitViewContentCornerRadius = 12;
+   static constexpr gfx::RoundedCornersF kSplitViewContentRoundedCorners{
+       kSplitViewContentCornerRadius};
+ 
+@@ -139,6 +142,10 @@
+   // If in a split view, swaps the positions of the two active tabs.
+   void OnSwap();
+ 
++  // Orbverse: if in a split view, gives both panes equal sizes (double-click
++  // on the divider, the split menu's "Equal sizes").
++  void OnResetSizes();
++
+   // If non-null, specifies an increase in target size so that web contents
+   // maintain their maximum extents during browser animations to prevent
+   // issues with reflow on some platforms.
+--- a/chrome/browser/ui/views/frame/multi_contents_view_mini_toolbar.cc
++++ b/chrome/browser/ui/views/frame/multi_contents_view_mini_toolbar.cc
+@@ -7,6 +7,7 @@
+ #include <optional>
+ 
+ #include "base/functional/bind.h"
++#include "cc/paint/paint_flags.h"
+ #include "base/metrics/user_metrics.h"
+ #include "base/metrics/user_metrics_action.h"
+ #include "base/strings/utf_string_conversions.h"
+@@ -17,6 +18,7 @@
+ #include "chrome/browser/ui/tabs/alert/tab_alert_controller.h"
+ #include "chrome/browser/ui/tabs/alert/tab_alert_icon.h"
+ #include "chrome/browser/ui/tabs/public/tab_features.h"
++#include "chrome/browser/ui/tabs/split_tab_menu_model.h"
+ #include "chrome/browser/ui/tabs/tab_enums.h"
+ #include "chrome/browser/ui/tabs/tab_strip_model.h"
+ #include "chrome/browser/ui/views/frame/browser_view.h"
+@@ -27,29 +29,44 @@
+ #include "components/tabs/public/tab_alert.h"
+ #include "components/tabs/public/tab_interface.h"
+ #include "components/url_formatter/url_formatter.h"
++#include "components/vector_icons/vector_icons.h"
+ #include "content/public/browser/web_contents.h"
+ #include "ui/base/l10n/l10n_util.h"
+ #include "ui/base/metadata/metadata_impl_macros.h"
+ #include "ui/base/models/image_model.h"
++#include "ui/base/mojom/menu_source_type.mojom.h"
+ #include "ui/base/ui_base_features.h"
++#include "ui/color/color_id.h"
+ #include "ui/color/color_provider.h"
+ #include "ui/compositor/layer.h"
++#include "ui/gfx/canvas.h"
++#include "ui/gfx/color_utils.h"
+ #include "ui/gfx/geometry/insets.h"
+ #include "ui/gfx/image/image_skia_operations.h"
++#include "ui/gfx/shadow_value.h"
++#include "ui/gfx/skia_paint_util.h"
+ #include "ui/views/background.h"
+ #include "ui/views/controls/button/image_button.h"
+ #include "ui/views/controls/button/image_button_factory.h"
+ #include "ui/views/controls/highlight_path_generator.h"
+ #include "ui/views/controls/image_view.h"
+ #include "ui/views/controls/label.h"
++#include "ui/views/controls/menu/menu_runner.h"
+ #include "ui/views/layout/flex_layout.h"
+ #include "ui/views/view.h"
+ #include "ui/views/view_utils.h"
+ #include "url/url_constants.h"
+ 
+ namespace {
+-constexpr int kMiniToolbarContentPadding = 4;
+ constexpr int kMiniToolbarDomainMaxWidth = 140;
++// Orbverse: a 32 px pill (radius 16) with a soft shadow drawn inside a 6 px
++// margin; favicon 14, host in `ink`, a 24 px round `sel` menu button with
++// a 14 px ellipsis.
++constexpr int kOrbverseShadowMargin = 6;
++constexpr int kOrbversePillHeight = 32;
++constexpr int kOrbverseFaviconSize = 14;
++constexpr int kOrbverseMenuButtonSize = 24;
++constexpr int kOrbverseMenuIconSize = 14;
+ 
+ tabs::TabInterface* GetTabInterface(content::WebContents* web_contents) {
+   return web_contents ? tabs::TabInterface::MaybeGetFromContents(web_contents)
+@@ -85,6 +102,8 @@
+ 
+   // Add favicon, domain label, alert state indicator, and close button.
+   favicon_ = AddChildView(std::make_unique<views::ImageView>());
++  favicon_->SetImageSize(
++      gfx::Size(kOrbverseFaviconSize, kOrbverseFaviconSize));
+   const views::FlexSpecification icon_flex_spec =
+       views::FlexSpecification(views::MinimumFlexSizeRule::kPreferredSnapToZero,
+                                views::MaximumFlexSizeRule::kPreferred);
+@@ -102,19 +121,22 @@
+   domain_label_->SetElideBehavior(gfx::ELIDE_HEAD);
+   domain_label_->SetSubpixelRenderingEnabled(false);
+   domain_label_->SetEnabledColor(kColorMultiContentsViewMiniToolbarForeground);
+-  domain_label_->SetBackgroundColor(kColorToolbar);
++  domain_label_->SetBackgroundColor(ui::kColorMenuBackground);
+   alert_state_indicator_ = AddChildView(std::make_unique<views::ImageView>());
+   alert_state_indicator_->SetProperty(views::kFlexBehaviorKey,
+                                       icon_flex_spec.WithOrder(2));
+ 
++  // Orbverse: the button opens the split menu ("Close this side" is in it).
+   close_button_ = AddChildView(views::CreateVectorImageButtonWithNativeTheme(
+-      base::BindRepeating(&MultiContentsViewMiniToolbar::CloseCurrentView,
++      base::BindRepeating(&MultiContentsViewMiniToolbar::ShowSplitMenu,
+                           base::Unretained(this)),
+-      features::IsRoundedIconsEnabled() ? kCloseWeight500CustomIcon
+-                                        : kCloseTabChromeRefreshOldIcon,
+-      features::IsRoundedIconsEnabled() ? 14 : 16,
++      vector_icons::kOrbverseEllipsisIcon, kOrbverseMenuIconSize,
+       kColorMultiContentsViewMiniToolbarForeground));
+-  SetAccessibleNameAndTooltip(close_button_, IDS_SPLIT_TAB_CLOSE);
++  close_button_->SetPreferredSize(
++      gfx::Size(kOrbverseMenuButtonSize, kOrbverseMenuButtonSize));
++  close_button_->SetBackground(views::CreateRoundedRectBackground(
++      ui::kColorMenuItemBackgroundSelected, kOrbverseMenuButtonSize / 2));
++  SetAccessibleNameAndTooltip(close_button_, IDS_ORBVERSE_SPLIT_MENU);
+   close_button_->SetProperty(
+       views::kFlexBehaviorKey,
+       views::FlexSpecification(views::MinimumFlexSizeRule::kPreferred,
+@@ -138,27 +160,19 @@
+ 
+ void MultiContentsViewMiniToolbar::UpdateState(bool is_active,
+                                                bool is_highlighted) {
+-  const int contents_container_outline_thickness =
+-      ContentsContainerOutline::GetThickness(is_highlighted);
+-
+-  gfx::Insets kInactiveInteriorMargins = gfx::Insets::TLBR(
+-      ContentsContainerOutline::kCornerRadius + kMiniToolbarContentPadding,
+-      ContentsContainerOutline::kCornerRadius * 2,
+-      contents_container_outline_thickness,
+-      contents_container_outline_thickness);
+-
+-  // Reduce the margins in the case of showing only the close button.
+-  gfx::Insets kActiveInteriorMargins = gfx::Insets::TLBR(
+-      ContentsContainerOutline::kCornerRadius + kMiniToolbarContentPadding,
+-      ContentsContainerOutline::kCornerRadius + kMiniToolbarContentPadding,
+-      contents_container_outline_thickness,
+-      contents_container_outline_thickness);
+-
++  // Orbverse: a 32 px pill (4 px around the 24 px menu button, 10 px before
++  // the favicon), inside the shadow margin. Only the inactive pane has one:
++  // the address bar already shows the active pane's site.
++  const int vertical_padding =
++      (kOrbversePillHeight - kOrbverseMenuButtonSize) / 2;
+   static_cast<views::FlexLayout*>(GetLayoutManager())
+-      ->SetInteriorMargin(is_active ? kActiveInteriorMargins
+-                                    : kInactiveInteriorMargins);
++      ->SetInteriorMargin(gfx::Insets::TLBR(
++          kOrbverseShadowMargin + vertical_padding,
++          kOrbverseShadowMargin + 10,
++          kOrbverseShadowMargin + vertical_padding,
++          kOrbverseShadowMargin + vertical_padding));
+ 
+-  SetVisible(!is_highlighted);
++  SetVisible(!is_active && !is_highlighted);
+ 
+   favicon_->SetVisible(!is_active);
+   domain_label_->SetVisible(!is_active);
+@@ -224,8 +238,24 @@
+ }
+ 
+ void MultiContentsViewMiniToolbar::OnPaint(gfx::Canvas* canvas) {
+-  // Paint the mini toolbar background to match the toolbar.
+-  ThemedBackground::PaintBackground(canvas, this, browser_view_);
++  // Orbverse: a `pop` pill with a soft shadow instead of a toolbar-coloured
++  // notch in the pane's outline.
++  const ui::ColorProvider* const color_provider = GetColorProvider();
++  if (!color_provider) {
++    return;
++  }
++  gfx::RectF pill(GetLocalBounds());
++  pill.Inset(kOrbverseShadowMargin);
++  const SkColor pill_color =
++      color_provider->GetColor(ui::kColorMenuBackground);
++  cc::PaintFlags flags;
++  flags.setAntiAlias(true);
++  flags.setColor(pill_color);
++  flags.setLooper(gfx::CreateShadowDrawLooper({gfx::ShadowValue(
++      gfx::Vector2d(0, 2), 2 * (kOrbverseShadowMargin - 2),
++      SkColorSetA(SK_ColorBLACK,
++                  color_utils::IsDark(pill_color) ? 0x8C : 0x29))}));
++  canvas->DrawRoundRect(pill, pill.height() / 2, flags);
+ }
+ 
+ void MultiContentsViewMiniToolbar::OnThemeChanged() {
+@@ -309,5 +339,21 @@
+                               TabCloseTypes::CLOSE_CREATE_HISTORICAL_TAB);
+ }
+ 
++void MultiContentsViewMiniToolbar::ShowSplitMenu() {
++  tabs::TabInterface* const tab = GetTabInterface(web_contents_);
++  if (!tab || !tab->IsSplit()) {
++    return;
++  }
++  split_menu_model_ = std::make_unique<SplitTabMenuModel>(
++      browser_view_->browser()->GetTabStripModel(),
++      SplitTabMenuModel::MenuSource::kMiniToolbar, tab->GetHandle());
++  split_menu_runner_ = std::make_unique<views::MenuRunner>(
++      split_menu_model_.get(), views::MenuRunner::HAS_MNEMONICS);
++  split_menu_runner_->RunMenuAt(
++      GetWidget(), nullptr, close_button_->GetBoundsInScreen(),
++      views::MenuAnchorPosition::kBubbleTopRight,
++      ui::mojom::MenuSourceType::kMouse);
++}
++
+ BEGIN_METADATA(MultiContentsViewMiniToolbar)
+ END_METADATA
+--- a/chrome/browser/ui/views/frame/multi_contents_view_mini_toolbar.h
++++ b/chrome/browser/ui/views/frame/multi_contents_view_mini_toolbar.h
+@@ -5,6 +5,7 @@
+ #ifndef CHROME_BROWSER_UI_VIEWS_FRAME_MULTI_CONTENTS_VIEW_MINI_TOOLBAR_H_
+ #define CHROME_BROWSER_UI_VIEWS_FRAME_MULTI_CONTENTS_VIEW_MINI_TOOLBAR_H_
+ 
++#include <memory>
+ #include <optional>
+ 
+ #include "base/memory/raw_ptr.h"
+@@ -14,6 +15,7 @@
+ 
+ class BrowserView;
+ class ContentsWebView;
++class SplitTabMenuModel;
+ class TabUIHelper;
+ 
+ namespace content {
+@@ -28,11 +30,14 @@
+ class ImageButton;
+ class ImageView;
+ class Label;
++class MenuRunner;
+ class WebView;
+ }  // namespace views
+ 
+ // MultiContentsViewMiniToolbar is shown for the inactive side of a split and
+ // displays the favicon, domain, tab alert state, and a close button.
++// Orbverse: a floating pill whose last button opens the split menu (Swap
++// sides, Stack or Side by side, Equal sizes, Separate views, Close this side).
+ class MultiContentsViewMiniToolbar : public views::View {
+   METADATA_HEADER(MultiContentsViewMiniToolbar, views::View)
+ 
+@@ -64,6 +69,9 @@
+ 
+   void CloseCurrentView();
+ 
++  // Orbverse: opens the split menu under the pill's menu button.
++  void ShowSplitMenu();
++
+   raw_ptr<views::ImageView> favicon_;
+   raw_ptr<views::Label> domain_label_;
+   raw_ptr<views::ImageView> alert_state_indicator_;
+@@ -75,6 +83,10 @@
+   base::CallbackListSubscription web_contents_detached_subscription_;
+   std::optional<base::CallbackListSubscription> tab_alert_status_subscription_;
+   std::optional<base::CallbackListSubscription> tab_ui_updated_subscription_;
++
++  // Orbverse: the split menu while it is open.
++  std::unique_ptr<SplitTabMenuModel> split_menu_model_;
++  std::unique_ptr<views::MenuRunner> split_menu_runner_;
+ };
+ 
+ #endif  // CHROME_BROWSER_UI_VIEWS_FRAME_MULTI_CONTENTS_VIEW_MINI_TOOLBAR_H_
+--- a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
++++ b/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
+@@ -29,8 +29,10 @@
+ #include "third_party/skia/include/core/SkPathBuilder.h"
+ #include "third_party/skia/include/core/SkRRect.h"
+ #include "ui/base/theme_provider.h"
++#include "ui/color/color_provider.h"
+ #include "ui/gfx/animation/tween.h"
+ #include "ui/gfx/canvas.h"
++#include "ui/gfx/color_utils.h"
+ #include "ui/gfx/favicon_size.h"
+ #include "ui/gfx/geometry/insets.h"
+ #include "ui/gfx/geometry/skia_conversions.h"
+@@ -165,6 +167,15 @@
+         top_left_corner_radius = 0;
+         bottom_left_corner_radius = 0;
+       }
++      // Orbverse: the two halves of a split pill are 2 px apart (no divider
++      // line). The hit test still covers the gap.
++      if (path_type != TabStyle::PathType::kHitTest) {
++        if (delegate_->IsLeftSplitTab()) {
++          right -= scale;
++        } else if (delegate_->IsRightSplitTab()) {
++          left += scale;
++        }
++      }
+     }
+ 
+     // Radii are clockwise from top left.
+@@ -727,6 +738,26 @@
+           ? delegate_->GetView()->GetWidget()->ShouldPaintAsActive()
+           : true;
+   const bool frame_glass = delegate_->IsGlassFrame();
++  // Orbverse: a split pair reads as one `fill` pill. The other half (which
++  // Chromium keeps selected) is `fill`, and the active half is `sel` mixed
++  // into `fill`.
++  const ui::ColorProvider* const color_provider =
++      delegate_->GetView()->GetColorProvider();
++  if (delegate_->IsSplit() && !hovered && color_provider &&
++      (selection_state == TabStyle::TabSelectionState::kActive ||
++       selection_state == TabStyle::TabSelectionState::kSelected)) {
++    const SkColor fill = color_provider->GetColor(
++        frame_active ? kColorTabBackgroundActiveFrameActive
++                     : kColorTabBackgroundActiveFrameInactive);
++    if (selection_state == TabStyle::TabSelectionState::kSelected) {
++      return fill;
++    }
++    return color_utils::AlphaBlend(
++        color_provider->GetColor(frame_active
++                                     ? kColorTabBackgroundSelectedFrameActive
++                                     : kColorTabBackgroundSelectedFrameInactive),
++        fill, 0.5f);
++  }
+   return tab_style()->GetCurrentTabBackgroundColor(
+       selection_state, hovered, GetHoverAnimationValue(), frame_active,
+       frame_glass, delegate_->GetView()->GetColorProvider());
+--- a/components/vector_icons/BUILD.gn
++++ b/components/vector_icons/BUILD.gn
+@@ -572,6 +572,13 @@
+       "orbverse/orbverse_zoom_in.icon",
+     ]
+ 
++    # ORBVERSE extras: split view menu (docs/FEATURES-EXTRAS-PLAN.md section 2).
++    sources += [
++      "orbverse/orbverse_arrow_left_right.icon",
++      "orbverse/orbverse_fold_horizontal.icon",
++      "orbverse/orbverse_rows_2.icon",
++    ]
++
+     if (is_chromeos) {
+       sources += [ "notification_download_old.icon" ]
+     }

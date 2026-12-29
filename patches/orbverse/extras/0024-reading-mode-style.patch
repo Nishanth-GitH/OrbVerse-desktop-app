@@ -1,0 +1,231 @@
+Orbverse extras: Reading mode restyle (docs/FEATURES-EXTRAS-PLAN.md section
+3.3, design/pictures-new/Plan_ReadingMode*.png).
+
+Chromium's full-tab ("immersive") Reading mode, its default presentation, is
+kept; styles only (CSS custom properties and colour ids, one small template
+addition):
+  * colours: "Default" follows the Orbverse tokens (base page, ink text and
+    links, dim visited links and toolbar icons, sel selection, pop menus,
+    fill audio pill, no separators); "Light" and "Dark" use the light and
+    dark tokens; Chromium's other colour themes are unchanged;
+  * toolbar: one 48 px row, Lucide book-open and "Reading mode" in `dim` on
+    the left (full-tab view only), 32 px round icon buttons in `dim`, `ink`
+    on hover; Geist for the toolbar and menus;
+  * content: a centred column at most 648 px wide, 44 px under the toolbar;
+    titles 36/44 weight 500 at the default size (relative to the text size
+    setting); links underlined 1 px with a 4 px offset; images with 12 px
+    corners; a 150 ms fade in, none with reduced motion.
+
+--- a/chrome/browser/resources/side_panel/read_anything/app/app.css
++++ b/chrome/browser/resources/side_panel/read_anything/app/app.css
+@@ -14,7 +14,9 @@
+   display: flex;
+   flex-direction: column;
+   height: 100%;
+-  --immersive-menu-font: 'Google Sans Text', 'Google Sans', system-ui, sans-serif;
++  /* Orbverse: Geist (bundled), then the Windows UI font. */
++  --immersive-menu-font: 'Geist', 'Segoe UI Variable Text', system-ui,
++      sans-serif;
+   --immersive-menu-font-size: 13px;
+   --immersive-menu-line-height: 20px;
+   --immersive-menu-font-weight: 400;
+@@ -396,6 +398,52 @@
+   display: none;
+ }
+ 
++/* Orbverse (docs/FEATURES-EXTRAS-PLAN.md section 3.3): the full-tab view is
++ * one centred column, at most 648 px wide, 44 px under the toolbar. Titles
++ * are larger (36/44 at the default size, weight 500), links are underlined
++ * 1 px with a 4 px offset, images have 12 px corners, and the view fades in
++ * over 150 ms (not with reduced motion). Sizes stay relative to the text
++ * size setting. */
++.immersive.full-page #containerParent {
++  padding-top: 44px;
++}
++
++.immersive.full-page #container {
++  max-width: min(var(--max-width), 648px);
++}
++
++#appFlexParent #container h1 {
++  font-size: 2.12em;
++  font-weight: 500;
++  line-height: 1.22;
++}
++
++#appFlexParent a:link,
++#appFlexParent a:visited {
++  text-decoration-thickness: 1px;
++  text-underline-offset: 4px;
++}
++
++#appFlexParent img.distilled-full-width-img {
++  border-radius: 12px;
++}
++
++@media (prefers-reduced-motion: no-preference) {
++  #appFlexParent.immersive.full-page {
++    animation: orbverse-reading-fade-in 150ms ease-out;
++  }
++}
++
++@keyframes orbverse-reading-fade-in {
++  from {
++    opacity: 0;
++  }
++
++  to {
++    opacity: 1;
++  }
++}
++
+ @media print {
+   #toolbar-container,
+   #lineFocus,
+--- a/chrome/browser/resources/side_panel/read_anything/app/read_anything_toolbar.css
++++ b/chrome/browser/resources/side_panel/read_anything/app/read_anything_toolbar.css
+@@ -73,7 +73,10 @@
+   align-items: center;
+   justify-content: end;
+   overflow: visible;
+-  padding: 16px;
++  /* Orbverse: a 48 px row. */
++  box-sizing: border-box;
++  min-height: 48px;
++  padding: 8px 16px;
+   font-family: var(--immersive-menu-font);
+   font-size: var(--immersive-menu-font-size);
+   font-style: normal;
+@@ -132,6 +135,36 @@
+   border-radius: 12px;
+ }
+ 
++/* Orbverse (docs/FEATURES-EXTRAS-PLAN.md section 3.3): in the toolbar row,
++ * on the left a book icon and "Reading mode" in `dim`; on the right 32 px round
++ * icon buttons in `dim`, `ink` on hover. */
++#toolbarContainer > cr-icon-button {
++  --cr-icon-button-icon-size: 16px;
++  --cr-icon-button-size: 32px;
++}
++
++#toolbarContainer > cr-icon-button:hover {
++  --cr-icon-button-fill-color: var(--foreground-color);
++}
++
++#orbverseTitle {
++  align-items: center;
++  color: var(--toolbar-icon-color);
++  display: flex;
++  gap: 8px;
++  margin-inline-end: auto;
++}
++
++#orbverseTitle svg {
++  fill: none;
++  height: 16px;
++  stroke: currentColor;
++  stroke-linecap: round;
++  stroke-linejoin: round;
++  stroke-width: 1.5;
++  width: 16px;
++}
++
+ @media (forced-colors: active) {
+   cr-icon-button,
+   #audio-controls cr-icon-button,
+--- a/chrome/browser/resources/side_panel/read_anything/app/read_anything_toolbar.html.ts
++++ b/chrome/browser/resources/side_panel/read_anything/app/read_anything_toolbar.html.ts
+@@ -11,6 +11,15 @@
+ <div id="toolbarContainer" role="toolbar"
+     aria-label="$i18n{readingModeReadAloudToolbarLabel}" tabindex="0"
+     @keydown="${this.onToolbarKeydown_}">
++  ${this.isImmersiveMode ? html`
++    <span id="orbverseTitle">
++      <svg viewBox="0 0 24 24" aria-hidden="true">
++        <path d="M12 5v16"></path>
++        <path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"></path>
++      </svg>
++      $i18n{readAnythingTabTitle}
++    </span>
++  ` : ''}
+   ${this.isLineFocusShowing ? html`
+     <cr-button class="toolbar-button" id="line-focus-off" tabindex="-1"
+         @click="${this.onLineFocusOffClick_}">
+--- a/chrome/browser/ui/color/chrome_color_mixers.cc
++++ b/chrome/browser/ui/color/chrome_color_mixers.cc
+@@ -344,6 +344,75 @@
+       ui::SetAlpha({p.ink}, 0x1F)};
+   mixer[kColorMultiContentsViewMiniToolbarForeground] = {p.ink};
+ 
++  // Reading mode (docs/FEATURES-EXTRAS-PLAN.md section 3.3): "Default" is
++  // "Match Orbverse" (the window's tokens); "Light" and "Dark" use the light
++  // and dark tokens. Chromium's other colour choices are left as they are.
++  struct ReadingColors {
++    ui::ColorId background;
++    ui::ColorId foreground;
++    ui::ColorId link;
++    ui::ColorId visited_link;
++    ui::ColorId selection;
++    ui::ColorId separator;
++    ui::ColorId dropdown_background;
++    ui::ColorId dropdown_selected;
++    ui::ColorId toolbar_icon;
++    ui::ColorId toolbar_icon_hover;
++    ui::ColorId audio_background;
++    ui::ColorId audio_icon;
++    ui::ColorId audio_controls_icon;
++    const OrbversePalette* palette;
++    bool dark;
++  };
++  const ReadingColors kReading[] = {
++      {kColorReadAnythingBackground, kColorReadAnythingForeground,
++       kColorReadAnythingLinkDefault, kColorReadAnythingLinkVisited,
++       kColorReadAnythingTextSelection, kColorReadAnythingSeparator,
++       kColorReadAnythingDropdownBackground,
++       kColorReadAnythingDropdownSelected, kColorReadAnythingToolbarIcon,
++       kColorReadAnythingToolbarIconHoverBackground,
++       kColorReadAnythingAudioPlayerBackground,
++       kColorReadAnythingAudioPlayerIcon, kColorReadAnythingAudioControlsIcon,
++       &p, dark},
++      {kColorReadAnythingBackgroundLight, kColorReadAnythingForegroundLight,
++       kColorReadAnythingLinkDefaultLight, kColorReadAnythingLinkVisitedLight,
++       kColorReadAnythingTextSelectionLight, kColorReadAnythingSeparatorLight,
++       kColorReadAnythingDropdownBackgroundLight,
++       kColorReadAnythingDropdownSelectedLight,
++       kColorReadAnythingToolbarIconLight,
++       kColorReadAnythingToolbarIconHoverBackgroundLight,
++       kColorReadAnythingAudioPlayerBackgroundLight,
++       kColorReadAnythingAudioPlayerIconLight,
++       kColorReadAnythingAudioControlsIconLight, &kOrbverseLight, false},
++      {kColorReadAnythingBackgroundDark, kColorReadAnythingForegroundDark,
++       kColorReadAnythingLinkDefaultDark, kColorReadAnythingLinkVisitedDark,
++       kColorReadAnythingTextSelectionDark, kColorReadAnythingSeparatorDark,
++       kColorReadAnythingDropdownBackgroundDark,
++       kColorReadAnythingDropdownSelectedDark,
++       kColorReadAnythingToolbarIconDark,
++       kColorReadAnythingToolbarIconHoverBackgroundDark,
++       kColorReadAnythingAudioPlayerBackgroundDark,
++       kColorReadAnythingAudioPlayerIconDark,
++       kColorReadAnythingAudioControlsIconDark, &kOrbverseDark, true},
++  };
++  for (const ReadingColors& r : kReading) {
++    const OrbversePalette& rp = *r.palette;
++    mixer[r.background] = {rp.base};
++    mixer[r.foreground] = {rp.ink};
++    mixer[r.link] = {rp.ink};
++    mixer[r.visited_link] = {rp.dim};
++    mixer[r.selection] = {color_utils::AlphaBlend(rp.ink, rp.sel, 0.26f)};
++    mixer[r.separator] = {kNone};
++    mixer[r.dropdown_background] = {rp.pop};
++    mixer[r.dropdown_selected] = {rp.sel};
++    mixer[r.toolbar_icon] = {rp.dim};
++    mixer[r.toolbar_icon_hover] = {
++        SkColorSetA(rp.ink, r.dark ? 0x14 : 0x0F)};
++    mixer[r.audio_background] = {rp.fill};
++    mixer[r.audio_icon] = {rp.ink};
++    mixer[r.audio_controls_icon] = {rp.dim};
++  }
++
+   // Tab groups: the name in the colour, on the colour at 12 % (Chromium
+   // derives the tinted chip from the strip colour).
+   struct GroupColors {

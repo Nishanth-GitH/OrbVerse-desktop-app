@@ -34,5 +34,14 @@ This repository contains or builds on third-party work:
   (zxcvbn_dicts.txt, with LICENSE.txt and README.orbverse) and bundled in
   the browser for password strength checks.
 
+* Geist (Geist Sans, variable font)
+  https://vercel.com/font (npm package "geist" 1.10.0)
+  Copyright (c) 2023 Vercel, in collaboration with basement.studio.
+  SIL Open Font License 1.1 (no Reserved Font Name). The unmodified font
+  file is committed as src-overlay/ui/webui/resources/fonts/
+  geist_variable.woff2 and bundled in the browser for its own pages and
+  Reading mode; the licence text is in src-overlay/third_party/
+  orbverse_geist/LICENSE and appears in chrome://credits.
+
 "Chrome" and "Google" are trademarks of Google LLC. Orbverse is not
 affiliated with or endorsed by Google.

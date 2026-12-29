@@ -1,0 +1,42 @@
+// Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+// Proprietary and confidential. Use, copying or distribution requires
+// written permission. See the LICENSE file.
+//
+// Lucide "fold-horizontal" (lucide-static 1.96.0, ISC licence:
+// third_party/orbverse_lucide/LICENSE). 24 px canvas, stroke 1.5, round
+// caps and joins, as in design/source/build.mjs.
+
+CANVAS_DIMENSIONS, 24,
+STROKE, 1.5f,
+MOVE_TO, 12, 10,
+LINE_TO, 12, 8,
+NEW_PATH,
+STROKE, 1.5f,
+MOVE_TO, 12, 16,
+LINE_TO, 12, 14,
+NEW_PATH,
+STROKE, 1.5f,
+MOVE_TO, 12, 22,
+LINE_TO, 12, 20,
+NEW_PATH,
+STROKE, 1.5f,
+MOVE_TO, 12, 4,
+LINE_TO, 12, 2,
+NEW_PATH,
+STROKE, 1.5f,
+MOVE_TO, 16, 12,
+LINE_TO, 22, 12,
+NEW_PATH,
+STROKE, 1.5f,
+MOVE_TO, 19, 15,
+LINE_TO, 16, 12,
+LINE_TO, 19, 9,
+NEW_PATH,
+STROKE, 1.5f,
+MOVE_TO, 2, 12,
+LINE_TO, 8, 12,
+NEW_PATH,
+STROKE, 1.5f,
+MOVE_TO, 5, 15,
+LINE_TO, 8, 12,
+LINE_TO, 5, 9,
