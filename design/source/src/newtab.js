@@ -57,7 +57,7 @@ const TAB = {
       logoDark: !!this.opt('nlogo') && (!!d || back), logoLight: !!this.opt('nlogo') && !d && !back, plate: ownPic ? '14px 26px' : '0', plateBg: ownPic ? 'rgba(20,22,26,.72)' : 'transparent',
       hasSearch: !!this.opt('nsearch'), hasCuts: !!this.opt('ncuts') && (n > 0), canAdd: add, add: () => this.askLink(-1), cw: col + 'px', dotsAt: Math.round(col / 2 - 42) + 'px',
       cuts: cuts.map((c, i) => {
-        const hue = TILE[c.id] || 'Gray', s = c.id && SITES[c.id];
+        const hue = tileHue(c), s = c.id && SITES[c.id]; // extras/0046: the tint follows the site (src/xtras.js)
         return { name: c.name, ic: s ? icon(s.icon) : null, letter: s ? '' : c.name[0].toUpperCase(), tint: tile(hue), ink: HUES[hue][shade], more: 'Change ' + c.name, held: st.panel === 'ctx' && st.of === 'c' + i ? 'true' : 'false', run: () => this.openCut(c), menu: (e) => this.menuAt(e, 'c' + i), drag: own ? 'true' : 'false', fade: st.lift === i ? '0.4' : '1', lift: () => { if (own) this.setState({ lift: i }); }, over: (e) => { if (st.lift >= 0) e.preventDefault(); }, drop: (e) => { e.preventDefault(); this.shift(this.state.lift, i); this.setState({ lift: -1 }); }, end: () => this.setState({ lift: -1 }) };
       }),
       fresh: !!this.opt('ncuts') && !cuts.length && own, bring: () => this.visit('welcome'),
