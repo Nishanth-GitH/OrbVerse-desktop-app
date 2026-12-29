@@ -243,8 +243,8 @@ void OrbverseNtpHandler::OnResultChanged(AutocompleteController* controller,
       break;
     }
     auto row = new_tab_page_third_party::mojom::OrbverseSuggestion::New();
-    if (match.type == AutocompleteMatchType::kSearchWhatYouTyped ||
-        match.type == AutocompleteMatchType::kUrlWhatYouTyped) {
+    if (match.type == AutocompleteMatch::Type::kSearchWhatYouTyped ||
+        match.type == AutocompleteMatch::Type::kUrlWhatYouTyped) {
       // The first row of the box already offers what was typed.
       continue;
     }
