@@ -522,3 +522,7 @@ Added to the animation table:
 | Lock-bubble switches | knob glides, track fades (as the Settings switches) | 150 ms | lock bubble screens |
 
 All of these are off under `prefers-reduced-motion: reduce` (the shield then shows the final count at once). Rebuilt as in section 8 (`design-files/` restored afterwards). All 226 screens load without script errors (Playwright), and the "+" menu (mouse, arrows, Home/End, Esc, click outside, Tab, focus return, typed text, private window), the bubble switches, Alt+Shift+S, the Welcome switch, the shield motion, the New tab page settings and orbverse:// editing were driven with Playwright, with and without reduced motion.
+
+## 12. First-run onboarding design (added 2026-12-29, not built)
+
+Six steps that replace the one-page Welcome: Hello, Bring your stuff, Make it yours, Private by default, Open links in Orbverse (default browser + pin), You’re set. Spec, Chromium 159 mapping and open questions: `docs/ONBOARDING-PLAN.md`. Prototype: `design/Orbverse.html#Onboard_1_Hello` (source `design/source/src/onboard.js`, `src/onboard.html`, the onboarding block in `src/style.css`, boards at the end of `boards-new.mjs`); pictures `design/pictures-new/Onboard_*.png` at 2×; listed in `design/All screens.html`. The flow shows only on boards with `ob` in their start state, so `V1_Welcome` and every other screen are unchanged. All 236 screens load without script errors (Playwright).
