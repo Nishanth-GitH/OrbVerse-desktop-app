@@ -1,0 +1,69 @@
+# ORBVERSE extras, lane C: on-screen confirmation for Alt+Shift+S
+# (docs/FEATURES-EXTRAS-PLAN.md 6b). After security/0026's toggle, shows the
+# "Protections off/on for <site>" toast (registered in extras/0040) with
+# Undo.
+
+diff --git a/chrome/browser/ui/BUILD.gn b/chrome/browser/ui/BUILD.gn
+--- a/chrome/browser/ui/BUILD.gn
++++ b/chrome/browser/ui/BUILD.gn
+@@ -681,6 +681,8 @@ if (!is_android) {
+       "//chrome/browser/orbverse/command_bar:hooks",  # ORBVERSE
+       "//chrome/browser/orbverse/protections",  # ORBVERSE
+       "//chrome/browser/orbverse/screenshot:commands",  # ORBVERSE
++      "//chrome/browser/ui/toasts",  # ORBVERSE: extras/0044
++      "//chrome/browser/ui/toasts/api:toasts",  # ORBVERSE: extras/0044
+       "//chrome/browser/orbverse/workspaces",  # ORBVERSE
+       ":accelerator_table",
+       ":browser_actions",
+diff --git a/chrome/browser/ui/browser_command_controller.cc b/chrome/browser/ui/browser_command_controller.cc
+--- a/chrome/browser/ui/browser_command_controller.cc
++++ b/chrome/browser/ui/browser_command_controller.cc
+@@ -7,6 +7,7 @@
+ #include <stddef.h>
+ 
+ #include <algorithm>
++#include <optional>
+ #include <string>
+ #include <string_view>
+ 
+@@ -22,6 +23,7 @@
+ #include "base/metrics/user_metrics.h"
+ #include "base/notimplemented.h"
+ #include "base/strings/strcat.h"
++#include "base/strings/utf_string_conversions.h"
+ #include "base/time/time.h"
+ #include "build/branding_buildflags.h"
+ #include "build/build_config.h"
+@@ -46,6 +48,8 @@
+ #include "chrome/browser/orbverse/command_bar/command_bar_hooks.h"
+ #include "chrome/browser/orbverse/protections/orbverse_protections.h"
+ #include "chrome/browser/orbverse/screenshot/screenshot_commands.h"
++#include "chrome/browser/ui/toasts/api/toast_id.h"
++#include "chrome/browser/ui/toasts/toast_controller.h"
+ #include "chrome/browser/orbverse/workspaces/workspace_commands.h"  // nogncheck
+ #include "chrome/browser/orbverse/workspaces/workspace_prefs.h"  // nogncheck
+ #include "chrome/browser/profiles/profile.h"
+@@ -753,8 +757,21 @@ void BrowserCommandController::HandleCommandWithDisposition(
+   // ORBVERSE: Alt+Shift+S, "Protections for this site" on/off
+   // (docs/SECURITY-SPEED-PLAN.md section 4.3).
+   if (id == IDC_ORB_TOGGLE_SITE_PROTECTIONS) {
+-    orbverse::protections::ToggleForWebContents(
+-        browser_->tab_strip_model()->GetActiveWebContents());
++    content::WebContents* contents =
++        browser_->tab_strip_model()->GetActiveWebContents();
++    const std::optional<bool> enabled =
++        orbverse::protections::ToggleForWebContents(contents);
++    // ORBVERSE extras/0044: "Protections off/on for site" toast with Undo
++    // (docs/FEATURES-EXTRAS-PLAN.md 6b).
++    ToastController* toasts = ToastController::From(browser_.get());
++    if (enabled.has_value() && contents && toasts) {
++      ToastParams params(*enabled ? ToastId::kOrbverseProtectionsOn
++                                  : ToastId::kOrbverseProtectionsOff);
++      params.body_string_replacement_params.push_back(
++          base::UTF8ToUTF16(orbverse::protections::GetSiteKey(
++              contents->GetLastCommittedURL())));
++      toasts->MaybeShowToast(std::move(params));
++    }
+     return;
+   }
+ 

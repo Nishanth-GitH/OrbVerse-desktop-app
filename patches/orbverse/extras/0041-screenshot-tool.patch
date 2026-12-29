@@ -1,0 +1,328 @@
+# ORBVERSE extras, lane C: screenshot tool (docs/FEATURES-EXTRAS-PLAN.md 4).
+# Local only: no upload, no Lens, no sharing hub.
+#   * IDC_ORB_SCREENSHOT (55660, Ctrl+Shift+S: capture bar in the last mode),
+#     IDC_ORB_SCREENSHOT_VISIBLE / _FULL_PAGE / _SELECTION (55661-55663, for
+#     the command bar). Disabled by the DisableScreenshots policy.
+#   * BrowserCommandController runs them through
+#     orbverse::screenshot::ExecuteScreenshotCommand (src-overlay
+#     //chrome/browser/ui/views/orbverse/screenshot, linked into
+#     //chrome/browser here).
+#   * App menu, More: "Screenshot" under "Save page as".
+#   * image_editor::ScreenshotFlow (selection overlay, reused): Orbverse
+#     scrim, 1.5 px edge with corner dots, size label, Enter = visible area.
+#   * orbverse.screenshot.last_mode profile pref.
+
+diff --git a/chrome/app/chrome_command_ids.h b/chrome/app/chrome_command_ids.h
+--- a/chrome/app/chrome_command_ids.h
++++ b/chrome/app/chrome_command_ids.h
+@@ -605,6 +605,15 @@
+ #define IDC_ORB_SPLIT_EQUAL_SIZES        55624  // ratio 0.5
+ #define IDC_ORB_SPLIT_RANGE_LAST         55639
+ 
++// ORBVERSE: screenshot tool (55660-55679, docs/FEATURES-EXTRAS-PLAN.md 0.1
++// and 4). IDC_ORB_SCREENSHOT opens the capture bar in the last mode
++// (Ctrl+Shift+S); the others capture at once (command bar, menu).
++// 55680-55699 stay reserved for picture-in-picture and the leftovers.
++#define IDC_ORB_SCREENSHOT               55660
++#define IDC_ORB_SCREENSHOT_VISIBLE       55661
++#define IDC_ORB_SCREENSHOT_FULL_PAGE     55662
++#define IDC_ORB_SCREENSHOT_SELECTION     55663
++
+ // ORBVERSE: security and privacy (55300-55399, docs/SECURITY-SPEED-PLAN.md).
+ // Turns "Protections for this site" on/off for the current tab and reloads
+ // it (the lock-icon bubble's switch). Shortcut: Alt+Shift+S.
+diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
+--- a/chrome/browser/BUILD.gn
++++ b/chrome/browser/BUILD.gn
+@@ -2612,6 +2612,8 @@ source_set("browser") {
+     "//chrome/browser/ui/blocked_content:impl",
+     "//chrome/browser/ui/bluetooth",
+     "//chrome/browser/ui/bluetooth:impl",
++    "//chrome/browser/orbverse/screenshot",  # ORBVERSE: extras/0041
++    "//chrome/browser/ui/views/orbverse/screenshot",  # ORBVERSE: extras/0041
+     "//chrome/browser/ui/browser_window:create_browser_window",
+     "//chrome/browser/ui/browser_window/internal",
+     "//chrome/browser/ui/dialogs",
+diff --git a/chrome/browser/image_editor/BUILD.gn b/chrome/browser/image_editor/BUILD.gn
+--- a/chrome/browser/image_editor/BUILD.gn
++++ b/chrome/browser/image_editor/BUILD.gn
+@@ -24,6 +24,7 @@ static_library("image_editor") {
+ 
+   deps = [
+     "//base",
++    "//cc/paint",  # ORBVERSE: capture style (extras/0040)
+     "//components/lens",
+     "//content/public/browser",
+     "//ui/base/cursor",
+diff --git a/chrome/browser/image_editor/screenshot_flow.cc b/chrome/browser/image_editor/screenshot_flow.cc
+--- a/chrome/browser/image_editor/screenshot_flow.cc
++++ b/chrome/browser/image_editor/screenshot_flow.cc
+@@ -4,14 +4,18 @@
+ 
+ #include "chrome/browser/image_editor/screenshot_flow.h"
+ 
++#include <algorithm>
+ #include <memory>
++#include <string>
+ 
+ #include "base/files/file_path.h"
+ #include "base/functional/callback.h"
+ #include "base/logging.h"
+ #include "base/memory/raw_ptr.h"
++#include "base/strings/string_number_conversions.h"
+ #include "base/supports_user_data.h"
+ #include "build/build_config.h"
++#include "cc/paint/paint_flags.h"
+ #include "content/public/browser/render_widget_host.h"
+ #include "content/public/browser/web_contents.h"
+ #include "content/public/browser/web_contents_observer.h"
+@@ -21,6 +25,9 @@
+ #include "ui/compositor/paint_recorder.h"
+ #include "ui/events/event_target.h"
+ #include "ui/gfx/canvas.h"
++#include "ui/gfx/font_list.h"
++#include "ui/gfx/scoped_canvas.h"
++#include "ui/gfx/text_utils.h"
+ #include "ui/gfx/geometry/point.h"
+ #include "ui/gfx/geometry/rect.h"
+ #include "ui/gfx/geometry/rect_f.h"
+@@ -45,11 +52,22 @@
+ namespace image_editor {
+ 
+ // Colors for semitransparent overlay.
++// ORBVERSE: Orbverse capture style (docs/FEATURES-EXTRAS-PLAN.md section
++// 4.2): the page-modal scrim rgba(0, 0, 0, .45), a 1.5 px #F2F2F2 edge with
++// 5 px corner dots, and the selection size in a dark pill under the
++// bottom-right corner.
+ static constexpr SkColor kColorSemitransparentOverlayMask =
+-    SkColorSetARGB(0x9F, 0x00, 0x00, 0x00);
++    SkColorSetARGB(0x73, 0x00, 0x00, 0x00);
+ static constexpr SkColor kColorSemitransparentOverlayVisible =
+     SkColorSetARGB(0x00, 0x00, 0x00, 0x00);
+-static constexpr SkColor kColorSelectionRect = SkColorSetRGB(0xEE, 0xEE, 0xEE);
++static constexpr SkColor kColorSelectionRect = SkColorSetRGB(0xF2, 0xF2, 0xF2);
++static constexpr SkColor kColorSizeLabelBackground =
++    SkColorSetARGB(0xF2, 0x1C, 0x1C, 0x1E);
++static constexpr float kSelectionEdgeWidth = 1.5f;
++static constexpr float kCornerDotRadius = 2.5f;
++static constexpr int kSizeLabelHeight = 24;
++static constexpr int kSizeLabelPadding = 10;
++static constexpr int kSizeLabelGap = 8;
+ 
+ // Minimum selection rect edge size to treat as a valid capture region.
+ static constexpr int kMinimumValidSelectionEdgePixels = 30;
+@@ -233,6 +251,16 @@ void ScreenshotFlow::OnKeyEvent(ui::KeyEvent* event) {
+       event->key_code() == ui::VKEY_ESCAPE) {
+     event->StopPropagation();
+     CompleteCapture(ScreenshotCaptureResultCode::USER_ESCAPE_EXIT, gfx::Rect());
++    return;
++  }
++  // ORBVERSE: Enter without a drag takes the visible area (the keyboard path
++  // of the Orbverse screenshot tool, docs/FEATURES-EXTRAS-PLAN.md 4.3).
++  if (event->type() == ui::EventType::kKeyPressed &&
++      event->key_code() == ui::VKEY_RETURN && !is_dragging_ &&
++      capture_mode_ != CaptureMode::NOT_CAPTURING && web_contents_) {
++    event->StopPropagation();
++    CompleteCapture(ScreenshotCaptureResultCode::SUCCESS,
++                    gfx::Rect(web_contents_->GetSize()));
+   }
+ }
+ 
+@@ -407,19 +435,64 @@ void ScreenshotFlow::RequestRepaint(gfx::Rect region) {
+ void ScreenshotFlow::PaintSelectionLayer(gfx::Canvas* canvas,
+                                          const gfx::Rect& selection,
+                                          const gfx::Rect& invalidation_region) {
+-  // Adjust for hidpi and lodpi support.
+-  canvas->UndoDeviceScaleFactor();
+-
+-  // Clear the canvas with our mask color.
+-  canvas->DrawColor(kColorSemitransparentOverlayMask);
+-  // Allow the user's selection to show through, and add a border around it.
+-  if (!selection.IsEmpty()) {
+-    float scale_factor = screen_capture_layer_->device_scale_factor();
+-    gfx::Rect selection_scaled =
+-        gfx::ScaleToEnclosingRect(selection, scale_factor);
+-    canvas->FillRect(selection_scaled, kColorSemitransparentOverlayVisible,
+-                     SkBlendMode::kClear);
+-    canvas->DrawRect(gfx::RectF(selection_scaled), kColorSelectionRect);
++  {
++    gfx::ScopedCanvas scoped_canvas(canvas);
++    // Adjust for hidpi and lodpi support.
++    canvas->UndoDeviceScaleFactor();
++
++    // Clear the canvas with our mask color.
++    canvas->DrawColor(kColorSemitransparentOverlayMask);
++    // Allow the user's selection to show through, and add a border around it.
++    if (!selection.IsEmpty()) {
++      float scale_factor = screen_capture_layer_->device_scale_factor();
++      gfx::Rect selection_scaled =
++          gfx::ScaleToEnclosingRect(selection, scale_factor);
++      canvas->FillRect(selection_scaled, kColorSemitransparentOverlayVisible,
++                       SkBlendMode::kClear);
++      // ORBVERSE: 1.5 px edge and corner dots (see the colours above).
++      cc::PaintFlags edge;
++      edge.setAntiAlias(true);
++      edge.setStyle(cc::PaintFlags::kStroke_Style);
++      edge.setStrokeWidth(kSelectionEdgeWidth * scale_factor);
++      edge.setColor(kColorSelectionRect);
++      canvas->DrawRect(gfx::RectF(selection_scaled), edge);
++      cc::PaintFlags dot;
++      dot.setAntiAlias(true);
++      dot.setStyle(cc::PaintFlags::kFill_Style);
++      dot.setColor(kColorSelectionRect);
++      const gfx::RectF r(selection_scaled);
++      for (const gfx::PointF& corner :
++           {r.origin(), r.top_right(), r.bottom_left(), r.bottom_right()}) {
++        canvas->DrawCircle(corner, kCornerDotRadius * scale_factor, dot);
++      }
++    }
++  }
++
++  // ORBVERSE: the selection size ("676 × 300") under the bottom-right
++  // corner, in DIPs, inside the overlay.
++  if (selection.width() > 1 && selection.height() > 1) {
++    const std::u16string text =
++        base::NumberToString16(selection.width() - 1) + u" \u00D7 " +
++        base::NumberToString16(selection.height() - 1);
++    const gfx::FontList font_list;
++    const int width =
++        gfx::GetStringWidth(text, font_list) + 2 * kSizeLabelPadding;
++    const gfx::Size bounds = screen_capture_layer_->size();
++    int x = selection.right() - width;
++    int y = selection.bottom() + kSizeLabelGap;
++    if (y + kSizeLabelHeight > bounds.height()) {
++      y = selection.bottom() - kSizeLabelGap - kSizeLabelHeight;
++    }
++    x = std::clamp(x, 0, std::max(0, bounds.width() - width));
++    const gfx::Rect pill(x, y, width, kSizeLabelHeight);
++    cc::PaintFlags background;
++    background.setAntiAlias(true);
++    background.setColor(kColorSizeLabelBackground);
++    canvas->DrawRoundRect(gfx::RectF(pill), kSizeLabelHeight / 2.0f,
++                          background);
++    gfx::Rect text_bounds = pill;
++    text_bounds.Inset(gfx::Insets::VH(0, kSizeLabelPadding));
++    canvas->DrawStringRect(text, font_list, kColorSelectionRect, text_bounds);
+   }
+ }
+ 
+diff --git a/chrome/browser/prefs/BUILD.gn b/chrome/browser/prefs/BUILD.gn
+--- a/chrome/browser/prefs/BUILD.gn
++++ b/chrome/browser/prefs/BUILD.gn
+@@ -481,6 +481,9 @@ source_set("impl") {
+   # ORBVERSE: file-type policy prefs are registered without Safe Browsing too.
+   deps += [ "//components/safe_browsing/content/common/file_type_policies" ]
+ 
++  # ORBVERSE: Orbverse extras prefs (docs/FEATURES-EXTRAS-PLAN.md 0.1).
++  deps += [ "//chrome/browser/orbverse/screenshot:prefs" ]
++
+   if (is_mac) {
+     deps += [
+       "//chrome/browser/ui/cocoa",
+diff --git a/chrome/browser/prefs/browser_prefs.cc b/chrome/browser/prefs/browser_prefs.cc
+--- a/chrome/browser/prefs/browser_prefs.cc
++++ b/chrome/browser/prefs/browser_prefs.cc
+@@ -66,6 +66,7 @@
+ #include "chrome/browser/orbverse/ntp/ntp_prefs.h"
+ #include "chrome/browser/orbverse/media/widevine_prefs.h"
+ #include "chrome/browser/orbverse/security/orbverse_pref_defaults.h"
++#include "chrome/browser/orbverse/screenshot/screenshot_prefs.h"
+ #include "chrome/browser/permissions/quiet_notification_permission_ui_state.h"
+ #include "chrome/browser/platform_experience/prefs.h"
+ #include "chrome/browser/prefs/chrome_pref_service_factory.h"
+@@ -2651,6 +2652,9 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry,
+ 
+   registry->RegisterBooleanPref(prefs::kStaticStorageQuotaEnabled, false);
+ 
++  // ORBVERSE: Orbverse extras (docs/FEATURES-EXTRAS-PLAN.md 0.1).
++  orbverse::screenshot::RegisterProfilePrefs(registry);  // extras/0041
++
+   // ORBVERSE: Orbverse's own security prefs, then Orbverse's safe defaults
+   // for upstream prefs. Must stay last: defaults can only be changed after
+   // the pref is registered.
+diff --git a/chrome/browser/ui/BUILD.gn b/chrome/browser/ui/BUILD.gn
+--- a/chrome/browser/ui/BUILD.gn
++++ b/chrome/browser/ui/BUILD.gn
+@@ -680,6 +680,7 @@ if (!is_android) {
+     deps = [
+       "//chrome/browser/orbverse/command_bar:hooks",  # ORBVERSE
+       "//chrome/browser/orbverse/protections",  # ORBVERSE
++      "//chrome/browser/orbverse/screenshot:commands",  # ORBVERSE
+       "//chrome/browser/orbverse/workspaces",  # ORBVERSE
+       ":accelerator_table",
+       ":browser_actions",
+diff --git a/chrome/browser/ui/accelerator_table.cc b/chrome/browser/ui/accelerator_table.cc
+--- a/chrome/browser/ui/accelerator_table.cc
++++ b/chrome/browser/ui/accelerator_table.cc
+@@ -282,6 +282,10 @@ constexpr AcceleratorMapping kLinuxAndWinAcceleratorMap[] = {
+      IDC_ORB_WORKSPACE_NEXT},
+     {ui::VKEY_PRIOR, ui::EF_SHIFT_DOWN | ui::EF_ALT_DOWN,
+      IDC_ORB_WORKSPACE_PREVIOUS},
++    // ORBVERSE: screenshot bar (extras/0041). Ctrl+Shift+S is free in
++    // Chromium 159's Windows table (only Ctrl+S, Save page, exists); pages
++    // that handle it first keep it.
++    {ui::VKEY_S, ui::EF_CONTROL_DOWN | ui::EF_SHIFT_DOWN, IDC_ORB_SCREENSHOT},
+     // ORBVERSE: "Protections for this site" on/off (security/0026). Alt+Shift+S
+     // is free in Chromium 159's Windows table; pages that handle it first
+     // keep it (accelerators only see unhandled keys).
+diff --git a/chrome/browser/ui/browser_command_controller.cc b/chrome/browser/ui/browser_command_controller.cc
+--- a/chrome/browser/ui/browser_command_controller.cc
++++ b/chrome/browser/ui/browser_command_controller.cc
+@@ -45,6 +45,7 @@
+ #include "chrome/browser/prefs/incognito_mode_prefs.h"
+ #include "chrome/browser/orbverse/command_bar/command_bar_hooks.h"
+ #include "chrome/browser/orbverse/protections/orbverse_protections.h"
++#include "chrome/browser/orbverse/screenshot/screenshot_commands.h"
+ #include "chrome/browser/orbverse/workspaces/workspace_commands.h"  // nogncheck
+ #include "chrome/browser/orbverse/workspaces/workspace_prefs.h"  // nogncheck
+ #include "chrome/browser/profiles/profile.h"
+@@ -763,6 +764,12 @@ void BrowserCommandController::HandleCommandWithDisposition(
+     return;
+   }
+ 
++  // ORBVERSE: screenshot tool (55660-55663, extras/0041).
++  if (orbverse::screenshot::IsScreenshotCommand(id)) {
++    orbverse::screenshot::ExecuteScreenshotCommand(browser_, id);
++    return;
++  }
++
+   // ORBVERSE: workspaces and profiles commands (55100-55199).
+   if (orbverse::workspaces::IsWorkspaceCommand(id)) {
+     orbverse::workspaces::ExecuteWorkspaceCommand(browser_, id);
+@@ -2084,6 +2091,19 @@ void BrowserCommandController::InitCommandState() {
+   // ORBVERSE: workspaces and profiles commands.
+   orbverse::workspaces::UpdateWorkspaceCommands(command_updater_.get(),
+                                                 browser_);
++  // ORBVERSE: screenshot tool (extras/0041), unless the DisableScreenshots
++  // policy is set. Normal and app windows; the capture only reads the tab.
++  {
++    const bool screenshots =
++        !profile()->GetPrefs()->GetBoolean(prefs::kDisableScreenshots);
++    command_updater_->UpdateCommandEnabled(IDC_ORB_SCREENSHOT, screenshots);
++    command_updater_->UpdateCommandEnabled(IDC_ORB_SCREENSHOT_VISIBLE,
++                                           screenshots);
++    command_updater_->UpdateCommandEnabled(IDC_ORB_SCREENSHOT_FULL_PAGE,
++                                           screenshots);
++    command_updater_->UpdateCommandEnabled(IDC_ORB_SCREENSHOT_SELECTION,
++                                           screenshots);
++  }
+   // ORBVERSE: "Protections for this site" shortcut (no-op on pages that
+   // can't have per-site protections).
+   command_updater_->UpdateCommandEnabled(IDC_ORB_TOGGLE_SITE_PROTECTIONS,
+diff --git a/chrome/browser/ui/toolbar/app_menu_model.cc b/chrome/browser/ui/toolbar/app_menu_model.cc
+--- a/chrome/browser/ui/toolbar/app_menu_model.cc
++++ b/chrome/browser/ui/toolbar/app_menu_model.cc
+@@ -2550,6 +2550,13 @@ bool AppMenuModel::OrbverseBuild() {
+   more->AddSeparator(ui::NORMAL_SEPARATOR);
+   AddItemWithStringIdAndVectorIcon(more, IDC_SAVE_PAGE, IDS_ORBVERSE_MENU_SAVE_PAGE,
+                   vector_icons::kOrbverseDownloadIcon);
++  // ORBVERSE: screenshot tool (extras/0041); Ctrl+Shift+S is shown from the
++  // accelerator table. Hidden by the DisableScreenshots policy.
++  if (!profile->GetPrefs()->GetBoolean(prefs::kDisableScreenshots)) {
++    AddItemWithStringIdAndVectorIcon(more, IDC_ORB_SCREENSHOT,
++                                     IDS_ORBVERSE_SCREENSHOT_MENU,
++                                     vector_icons::kOrbverseCameraIcon);
++  }
+   AddItemWithStringIdAndVectorIcon(more, IDC_CREATE_SHORTCUT, IDS_ORBVERSE_MENU_INSTALL_APP,
+                   vector_icons::kOrbverseAppWindowIcon);
+   AddItemWithStringIdAndVectorIcon(more, IDC_SHOW_READING_MODE, IDS_ORBVERSE_MENU_READING_MODE,

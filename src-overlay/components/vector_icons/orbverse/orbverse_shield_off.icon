@@ -1,0 +1,29 @@
+// Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+// Proprietary and confidential. Use, copying or distribution requires
+// written permission. See the LICENSE file.
+//
+// Lucide "shield-off" (lucide-static 1.96.0, ISC licence:
+// third_party/orbverse_lucide/LICENSE). 24 px canvas, stroke 1.5, round
+// caps and joins, as in design/source/build.mjs.
+
+CANVAS_DIMENSIONS, 24,
+STROKE, 1.5f,
+MOVE_TO, 2, 2,
+LINE_TO, 22, 22,
+NEW_PATH,
+STROKE, 1.5f,
+MOVE_TO, 5, 5,
+ARC_TO, 1, 1, 0, 0, 0, 4, 6,
+LINE_TO, 4, 13,
+CUBIC_TO, 4, 18, 7.5f, 20.5f, 11.67f, 21.94f,
+ARC_TO, 1, 1, 0, 0, 0, 12.34f, 21.95f,
+CUBIC_TO, 14.69f, 21.13f, 16.82f, 19.98f, 18.24f, 18.24f,
+NEW_PATH,
+STROKE, 1.5f,
+MOVE_TO, 9.309f, 3.652f,
+ARC_TO, 12.3f, 12.3f, 0, 0, 0, 11.24f, 2.28f,
+ARC_TO, 1.17f, 1.17f, 0, 0, 1, 12.76f, 2.28f,
+CUBIC_TO, 14.51f, 3.81f, 17, 5, 19, 5,
+ARC_TO, 1, 1, 0, 0, 1, 20, 6,
+LINE_TO, 20, 13,
+ARC_TO, 10, 10, 0, 0, 1, 19.92f, 14.264f,

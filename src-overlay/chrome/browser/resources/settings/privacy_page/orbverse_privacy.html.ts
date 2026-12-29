@@ -120,5 +120,34 @@ ${this.getExceptionSites_().length === 0 ? html`
     pref-key="orbverse.security.clear_on_exit.cache"
     label="$i18n{orbverseClearOnExitCache}">
 </settings-toggle-button>
+<div class="cr-row" id="forgetSitesRow">
+  <div class="flex cr-padded-text">
+    <div>$i18n{orbverseForgetSites}</div>
+    <div class="secondary">$i18n{orbverseForgetSitesSub}</div>
+  </div>
+  <div class="secondary" aria-hidden="true">${this.getForgetSites_().length}</div>
+</div>
+${this.getForgetSites_().length === 0 ? html`
+  <div class="list-frame">
+    <div class="list-item secondary">$i18n{orbverseForgetSitesNone}</div>
+  </div>
+` : html`
+  <div class="list-frame" role="list" id="forgetSitesList">
+    ${this.getForgetSites_().map(site => html`
+      <div class="list-item" role="listitem">
+        <div aria-hidden="true"
+            style="background-image: ${this.getSiteFavicon_(site)};
+                   background-size: 16px; flex-shrink: 0; height: 16px;
+                   margin-inline-end: 12px; width: 16px;"></div>
+        <div class="flex cr-padded-text">${site}</div>
+        <cr-button data-site="${site}"
+            aria-label="${this.getForgetRemoveLabel_(site)}"
+            @click="${this.onForgetRemoveClick_}">
+          $i18n{orbverseForgetSitesRemove}
+        </cr-button>
+      </div>
+    `)}
+  </div>
+`}
 <!--_html_template_end_-->`;
 }

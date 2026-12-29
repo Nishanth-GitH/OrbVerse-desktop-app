@@ -1,6 +1,7 @@
 # Orbverse extras: plan for six features
 
-> Status: **plan only, nothing implemented** (2026-12-29). Base: ungoogled-chromium
+> Status: sections 4–6 **implemented, not compiled yet** (6f); see the other
+> sections for their own state (2026-12-29). Base: ungoogled-chromium
 > 159.0.8154.112-1 for Windows. Rules that apply to every item: ₹0, no paid or
 > Google services, no GPL code in the product, keep it simple, the owner's
 > design wins (Geist, monochrome tokens, Lucide, 100–220 ms motion that
@@ -763,6 +764,48 @@ The Settings row reuses webui/0006 row metrics: 44 high, label 13/20 `ink`, subt
   - [ ] "Clear" empties the list.
   - [ ] A crash or forced kill records nothing wrong (entries are written only when complete).
   - [ ] Copy report includes the history.
+
+### 6f. Implementation of sections 4, 5 and 6 (2026-12-29, not compiled yet)
+
+Lane C of the extras block: patches `extras/0040`–`0047` (0048–0059 free),
+command ids 55660–55663 (55664–55699 free), strings in
+`src-overlay/chrome/app/orbverse_capture_strings.grdp`. The block sits at the
+end of `patches/series`, after `extras/0001` (command bar). Owner decisions
+applied: Copy is the card's main button (Q6), toasts at the top centre
+(Chromium's place, Q7), Ctrl+Shift+S.
+
+| Patch | Content |
+|---|---|
+| `0040-orbverse-toasts-and-icons` | grd part line; Lucide `camera`, `scroll_text`, `shield`, `shield_off`, `square_dashed_mouse_pointer`; `ToastId` 80–83 (`kOrbverseScreenshotCopied/Saved`, `kOrbverseProtectionsOff/On`) registered in `toast_service.cc` (protections: Undo + close, kept across the reload). |
+| `0041-screenshot-tool` | Ids, Ctrl+Shift+S, controller hook (`orbverse::screenshot::ExecuteScreenshotCommand`), More menu row, `ScreenshotFlow` restyle (scrim .45, 1.5 px `#F2F2F2` edge, 5 px dots, size pill, Enter = visible area), `orbverse.screenshot.last_mode`, links the src-overlay targets. |
+| `0042-auto-pip-setting` | Runtime features stable, tab-helper gate and Ask = Allow for the browser-initiated case only, Settings > Appearance row, allowlist, strings. |
+| `0043-forget-sites-settings` | Allowlist (`kList`) and strings; the list itself is in `orbverse_privacy.{ts,html.ts}` (overlay). |
+| `0044-protections-toast` | Toast after `ToggleForWebContents` in the security/0026 hook. |
+| `0045-private-ntp-suggestions` | `OrbversePrivateNtpSuggestHandler` (overlay) on the incognito `NewTabUI`, first-row strings, list in `incognito_tab.*`. |
+| `0046-ntp-tile-hue-by-site` | `MostVisitedTile.orbverse_hue`, FNV-1a in the handler, `[data-hue]` CSS. |
+| `0047-speed-startup-history` | Local State list, `StartupHistoryMainExtraParts` registered in `chrome_browser_main.cc`; Speed report mojom, handler and page (overlay). |
+
+New src-overlay code: `chrome/browser/orbverse/screenshot/` (prefs, commands
+header, `FullPageCapture`, save, decode and thumbnail helpers),
+`chrome/browser/ui/views/orbverse/screenshot/` (controller, capture bar,
+result card), `chrome/browser/orbverse/media/auto_pip_prefs.*`,
+`chrome/browser/orbverse/speed/startup_history*`,
+`chrome/browser/ui/webui/ntp/orbverse_private_ntp_suggest_handler.*`. The
+command bar lists `take_screenshot` (suggested), `screenshot_visible`,
+`screenshot_full_page` and `screenshot_selection`.
+
+Resolved [U] items:
+
+- **DevTools client (159):** `DevToolsAgentHostClient::DispatchProtocolMessage(DevToolsAgentHost*, base::span<const uint8_t>)` and `AgentHostClosed(DevToolsAgentHost*)` are the only pure virtuals. `DevToolsAgentHost::GetOrCreateFor(WebContents*)` gives the frame target, so `Page.*` needs no `Target.attachToTarget`. `AttachClient` returns false when policy refuses; the controller then takes the visible area.
+- **Save:** written straight to the profile's download folder (`DownloadPrefs::DownloadPath()`, `base::GetUniquePath`) on the thread pool. The old bubble's data-URL download is not used, because a full-page PNG is larger than Mojo's 2 MB URL limit. So the file does **not** appear in the downloads bubble or list; the toast says "Saved to Downloads".
+- **Views:** in 159, `BubbleDialogDelegateView`'s constructor is private to a friend list. The bar and the card therefore subclass `LocationBarBubbleDelegateView`, as the ad-block panel does.
+- **Toasts:** `ToastSpecification` requires a close button with an action button. Toasts close on `PrimaryPageChanged` unless `SetPersistOnNavigation()`. Position: Chromium's default (top centre). The toast restyle in `toast_view.cc` is **not done** (left to the theme work).
+- **Feature defaults:** blink runtime features are switched with `status: "stable"` in `runtime_enabled_features.json5` (as in security/0021), not in `chrome_feature_list_creator.cc`.
+- **Startup history:** no histogram observer. One check 15 s after `PostBrowserStart` (again at 60 s) reads the same histograms as the Speed report.
+- **Autocomplete match types** are `omnibox::AutocompleteMatchType` in 159. The private-page filter keeps only `kSearchSuggest`, `kSearchSuggestEntity` and `kSearchSuggestTail`.
+
+Not done: the height animation when a forgotten-sites row is removed, and
+`enums.xml` entries for the new toast ids (not built).
 
 ---
 

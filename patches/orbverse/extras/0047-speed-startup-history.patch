@@ -1,0 +1,75 @@
+# ORBVERSE extras, lane C: Speed report startup history
+# (docs/FEATURES-EXTRAS-PLAN.md 6e). Registers the Local State list
+# orbverse.speed.startup_history and adds
+# orbverse::speed::StartupHistoryMainExtraParts (src-overlay), which appends
+# one entry per launch. The Speed report (src-overlay) shows the last 10
+# starts, the median and Clear.
+
+diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
+--- a/chrome/browser/BUILD.gn
++++ b/chrome/browser/BUILD.gn
+@@ -1387,6 +1387,7 @@ source_set("core") {
+     "//components/pdf/common:util",
+     "//chrome/browser/orbverse/adblock",  # ORBVERSE: built-in ad blocker
+     "//chrome/browser/orbverse/media",  # ORBVERSE: Widevine (WIDEVINE.md)
++    "//chrome/browser/orbverse/speed:startup_history_recorder",  # ORBVERSE
+     "//components/performance_manager",
+     "//components/policy/content",
+     "//components/policy/content:safe_sites_navigation_throttle",
+diff --git a/chrome/browser/chrome_browser_main.cc b/chrome/browser/chrome_browser_main.cc
+--- a/chrome/browser/chrome_browser_main.cc
++++ b/chrome/browser/chrome_browser_main.cc
+@@ -72,6 +72,7 @@
+ #include "chrome/browser/profiles/profiles_state.h"
+ #include "chrome/browser/orbverse/adblock/adblock_main_extra_parts.h"  // nogncheck
+ #include "chrome/browser/orbverse/media/widevine_main_extra_parts.h"
++#include "chrome/browser/orbverse/speed/startup_history_main_extra_parts.h"  // nogncheck
+ #include "chrome/browser/segmentation_platform/chrome_browser_main_extra_parts_segmentation_platform.h"
+ #include "chrome/browser/sessions/chrome_serialized_navigation_driver.h"
+ #include "chrome/browser/shell_integration.h"
+@@ -869,6 +870,11 @@ std::unique_ptr<content::BrowserMainParts> ChromeBrowserMainParts::Create(
+   main_parts->AddParts(
+       std::make_unique<orbverse::media::WidevineMainExtraParts>());
+ 
++  // ORBVERSE: startup history for the Speed report (extras/0047,
++  // docs/FEATURES-EXTRAS-PLAN.md 6e). One Local State write per launch.
++  main_parts->AddParts(
++      std::make_unique<orbverse::speed::StartupHistoryMainExtraParts>());
++
+   chrome::AddMetricsExtraParts(main_parts.get());
+ 
+   main_parts->AddParts(
+diff --git a/chrome/browser/prefs/BUILD.gn b/chrome/browser/prefs/BUILD.gn
+--- a/chrome/browser/prefs/BUILD.gn
++++ b/chrome/browser/prefs/BUILD.gn
+@@ -482,7 +482,10 @@ source_set("impl") {
+   deps += [ "//components/safe_browsing/content/common/file_type_policies" ]
+ 
+   # ORBVERSE: Orbverse extras prefs (docs/FEATURES-EXTRAS-PLAN.md 0.1).
+-  deps += [ "//chrome/browser/orbverse/screenshot:prefs" ]
++  deps += [
++    "//chrome/browser/orbverse/screenshot:prefs",
++    "//chrome/browser/orbverse/speed:startup_history",
++  ]
+ 
+   if (is_mac) {
+     deps += [
+diff --git a/chrome/browser/prefs/browser_prefs.cc b/chrome/browser/prefs/browser_prefs.cc
+--- a/chrome/browser/prefs/browser_prefs.cc
++++ b/chrome/browser/prefs/browser_prefs.cc
+@@ -68,6 +68,7 @@
+ #include "chrome/browser/orbverse/security/orbverse_pref_defaults.h"
+ #include "chrome/browser/orbverse/screenshot/screenshot_prefs.h"
+ #include "chrome/browser/orbverse/media/auto_pip_prefs.h"
++#include "chrome/browser/orbverse/speed/startup_history.h"
+ #include "chrome/browser/permissions/quiet_notification_permission_ui_state.h"
+ #include "chrome/browser/platform_experience/prefs.h"
+ #include "chrome/browser/prefs/chrome_pref_service_factory.h"
+@@ -2107,6 +2108,7 @@ void RegisterLocalState(PrefRegistrySimple* registry) {
+   orbverse::security::RegisterLocalStatePrefs(registry);  // ORBVERSE
+   orbverse_adblock::RegisterLocalStatePrefs(registry);    // ORBVERSE
+   orbverse::media::RegisterLocalStatePrefs(registry);     // ORBVERSE
++  orbverse::speed::RegisterLocalStatePrefs(registry);     // ORBVERSE extras
+ 
+   // This is intentionally last.
+   RegisterLocalStatePrefsForMigration(registry);

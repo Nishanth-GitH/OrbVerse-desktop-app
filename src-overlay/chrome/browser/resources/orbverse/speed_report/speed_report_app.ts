@@ -18,7 +18,7 @@ import {SpeedReportBrowserProxy} from './browser_proxy.js';
 import {getCss} from './speed_report_app.css.js';
 import {getHtml} from './speed_report_app.html.js';
 import {EnergySaver, MemorySaverTiming, Preload} from './speed_report.mojom-webui.js';
-import type {Report, Timing} from './speed_report.mojom-webui.js';
+import type {Report, StartupSample, Timing} from './speed_report.mojom-webui.js';
 
 // The page asks for fresh memory numbers, then reads the report again after
 // this delay (the measurement is asynchronous).
@@ -27,6 +27,10 @@ const MEMORY_REFRESH_DELAY_MS = 1500;
 const AUTO_REFRESH_MS = 10000;
 // How long the "Copied" label stays on the copy button.
 const COPIED_MS = 2000;
+// Launches shown in the Startup card's chart (extras/0047).
+const STARTUP_BARS = 10;
+// Height of the tallest bar, in px.
+const STARTUP_BAR_MAX_PX = 28;
 
 export function formatBytes(bytes: number): string {
   const mib = bytes / (1024 * 1024);
@@ -129,6 +133,44 @@ export class SpeedReportAppElement extends CrLitElement {
     return timing.measured ? formatMs(timing.ms) : this.i18n_('notMeasured');
   }
 
+  // The last STARTUP_BARS launches, oldest first.
+  protected startupBars_(): StartupSample[] {
+    const history = this.report_?.startup.history || [];
+    return history.slice(-STARTUP_BARS);
+  }
+
+  protected startupBarHeight_(sample: StartupSample): number {
+    const bars = this.startupBars_();
+    const slowest = Math.max(...bars.map(s => s.windowMs), 1);
+    return Math.max(2, Math.round(
+        sample.windowMs / slowest * STARTUP_BAR_MAX_PX));
+  }
+
+  protected startupBarLabel_(sample: StartupSample): string {
+    return `${new Date(sample.time * 1000).toLocaleString()}: ${
+        formatMs(sample.windowMs)}`;
+  }
+
+  // "Median 640 ms · fastest 410 ms" over the bars shown.
+  protected startupSummary_(): string {
+    const values = this.startupBars_().map(s => s.windowMs).sort(
+        (a, b) => a - b);
+    if (values.length === 0) {
+      return this.i18n_('startupNoHistory');
+    }
+    const middle = Math.floor(values.length / 2);
+    const median = values.length % 2 ?
+        values[middle]! :
+        (values[middle - 1]! + values[middle]!) / 2;
+    return this.i18nf_(
+        'startupMedian', formatMs(median), formatMs(values[0]!));
+  }
+
+  protected async onClearStartupClick_() {
+    await this.proxy_.handler.clearStartupHistory();
+    await this.refresh_(/*measureMemory=*/ false);
+  }
+
   protected bytes_(bytes: number): string {
     return formatBytes(bytes);
   }
@@ -214,6 +256,15 @@ export class SpeedReportAppElement extends CrLitElement {
         this.timing_(r.startup.windowFirstPaint)}`);
     lines.push(`  ${this.i18n_('startupFirstPage')}: ${
         this.timing_(r.startup.firstPagePaint)}`);
+    if (r.startup.history.length > 0) {
+      lines.push(`  ${this.i18n_('startupHistory')}: ${
+          this.startupSummary_()}`);
+      for (const sample of r.startup.history) {
+        lines.push(`    ${new Date(sample.time * 1000).toISOString()}  ${
+            formatMs(sample.windowMs)} / ${
+            this.timing_(sample.firstPagePaint)}`);
+      }
+    }
     lines.push(`${this.i18n_('pageLoadsTitle')} (${
         this.i18nf_('pageLoadsCount', r.pageLoads.count)})`);
     lines.push(`  ${this.i18n_('pageLoadsFcp')}: ${

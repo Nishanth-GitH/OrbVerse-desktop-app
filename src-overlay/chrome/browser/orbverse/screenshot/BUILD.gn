@@ -1,0 +1,55 @@
+# Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+# Proprietary and confidential. Use, copying or distribution requires
+# written permission. See the LICENSE file.
+
+# Orbverse screenshot tool (docs/FEATURES-EXTRAS-PLAN.md section 4): capture
+# a selection, the visible area or the whole page of the current tab, then
+# copy it or save it to Downloads. Local only: no upload, no Lens, no sharing
+# hub.
+#
+# These targets have no dependency on //chrome/browser or on views, so the
+# low-level targets can depend on them without a cycle:
+#   * //chrome/browser/prefs:impl registers the pref (extras/0040);
+#   * //chrome/browser/ui:browser_command_controller runs the commands
+#     through :commands (extras/0040).
+# ExecuteScreenshotCommand() (screenshot_commands.h) is defined by
+# //chrome/browser/ui/views/orbverse/screenshot, which //chrome/browser links
+# (extras/0040).
+
+source_set("prefs") {
+  sources = [
+    "screenshot_prefs.cc",
+    "screenshot_prefs.h",
+  ]
+  deps = [
+    "//base",
+    "//components/prefs",
+  ]
+}
+
+source_set("commands") {
+  sources = [ "screenshot_commands.h" ]
+  deps = [ "//chrome/app:command_ids" ]
+}
+
+# Capture and save helpers used by the views UI.
+source_set("screenshot") {
+  sources = [
+    "full_page_capture.cc",
+    "full_page_capture.h",
+    "screenshot_save.cc",
+    "screenshot_save.h",
+  ]
+  public_deps = [
+    ":prefs",
+    "//base",
+    "//content/public/browser",
+    "//skia",
+    "//ui/gfx",
+    "//url",
+  ]
+  deps = [
+    "//chrome/browser/download",
+    "//ui/gfx/codec",
+  ]
+}

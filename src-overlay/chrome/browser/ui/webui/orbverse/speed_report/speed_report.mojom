@@ -13,11 +13,22 @@ struct Timing {
   double ms;
 };
 
+// One earlier launch (orbverse/speed/startup_history.h, Local State).
+struct StartupSample {
+  // Seconds since the Unix epoch.
+  double time;
+  double window_ms;
+  Timing first_page_paint;
+};
+
 struct Startup {
   // Startup.BrowserWindow.FirstPaint.
   Timing window_first_paint;
   // Startup.FirstWebContents.NonEmptyPaint3.
   Timing first_page_paint;
+  // Up to 30 earlier launches, oldest first (docs/FEATURES-EXTRAS-PLAN.md
+  // 6e). The page shows the last 10.
+  array<StartupSample> history;
 };
 
 // Means of every page load since the browser started.
@@ -126,4 +137,6 @@ interface PageHandler {
   RefreshMemory();
   // Edits the "Keep these sites awake" list (orbverse/speed/keep_awake.h).
   SetKeepAwake(string host, bool keep_awake) => ();
+  // Empties the startup history ("Clear" in the Startup card).
+  ClearStartupHistory() => ();
 };

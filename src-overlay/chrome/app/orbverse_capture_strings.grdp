@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+     Proprietary and confidential. Use, copying or distribution requires
+     written permission. See the LICENSE file. -->
+<!-- Orbverse extras, lane C (docs/FEATURES-EXTRAS-PLAN.md sections 4, 5
+     and 6): screenshot tool, automatic picture-in-picture, browser toasts
+     and the leftovers (forgotten sites, startup history). Included from
+     generated_resources.grd. British spelling, short plain sentences
+     (docs/DESIGN.md 1.2). -->
+<grit-part>
+  <!-- Screenshot tool (section 4) -->
+  <message name="IDS_ORBVERSE_SCREENSHOT_MENU" desc="Row in the app menu's More submenu that opens the screenshot bar (capture a selection, the visible area or the whole page). The keyboard shortcut is shown next to it.">
+    Screenshot
+  </message>
+  <message name="IDS_ORBVERSE_SCREENSHOT_TITLE" desc="Title of the card shown after taking a screenshot of the page.">
+    Screenshot
+  </message>
+  <message name="IDS_ORBVERSE_SCREENSHOT_BAR_NAME" desc="Accessible name of the bar under the toolbar where the user picks what to capture.">
+    Screenshot mode
+  </message>
+  <message name="IDS_ORBVERSE_SCREENSHOT_SELECTION" desc="Screenshot mode: drag a rectangle on the page to capture it.">
+    Selection
+  </message>
+  <message name="IDS_ORBVERSE_SCREENSHOT_VISIBLE" desc="Screenshot mode: capture the part of the page shown in the window.">
+    Visible area
+  </message>
+  <message name="IDS_ORBVERSE_SCREENSHOT_FULL_PAGE" desc="Screenshot mode: capture the whole page, including the parts you need to scroll to.">
+    Full page
+  </message>
+  <message name="IDS_ORBVERSE_SCREENSHOT_CANCEL" desc="Tooltip and accessible name of the round close button of the screenshot bar.">
+    Cancel (Esc)
+  </message>
+  <message name="IDS_ORBVERSE_SCREENSHOT_COPY" desc="Main button on the screenshot card: copy the picture to the clipboard.">
+    Copy
+  </message>
+  <message name="IDS_ORBVERSE_SCREENSHOT_SAVE" desc="Button on the screenshot card: save the picture as a PNG file in the Downloads folder.">
+    Save
+  </message>
+  <message name="IDS_ORBVERSE_SCREENSHOT_SIZE" desc="Size of a screenshot in pixels, width by height.">
+    <ph name="WIDTH">$1<ex>1,200</ex></ph> × <ph name="HEIGHT">$2<ex>9,600</ex></ph>
+  </message>
+  <message name="IDS_ORBVERSE_SCREENSHOT_CAPTION" desc="Line under the screenshot preview when the page has no site name: the mode, then the size.">
+    <ph name="MODE">$1<ex>Full page</ex></ph> · <ph name="SIZE">$2<ex>1,200 × 9,600</ex></ph>
+  </message>
+  <message name="IDS_ORBVERSE_SCREENSHOT_CAPTION_WITH_SITE" desc="Line under the screenshot preview: the mode, the site, then the size.">
+    <ph name="MODE">$1<ex>Full page</ex></ph> · <ph name="SITE">$2<ex>example.com</ex></ph> · <ph name="SIZE">$3<ex>1,200 × 9,600</ex></ph>
+  </message>
+  <message name="IDS_ORBVERSE_SCREENSHOT_CUT" desc="Note under the screenshot preview when the page was taller than the largest picture Orbverse can make, so the bottom is missing.">
+    Cut at 16,384 px
+  </message>
+
+  <!-- Command bar actions (extras/0001 action table) -->
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_SCREENSHOT" desc="Command bar action: opens the screenshot bar to capture a selection, the visible area or the whole page.">
+    Take a screenshot
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_SCREENSHOT_VISIBLE" desc="Command bar action: takes a screenshot of the part of the page shown in the window.">
+    Screenshot the visible area
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_SCREENSHOT_FULL_PAGE" desc="Command bar action: takes a screenshot of the whole page, including the parts you need to scroll to.">
+    Screenshot the full page
+  </message>
+  <message name="IDS_ORBVERSE_CMDBAR_ACTION_SCREENSHOT_SELECTION" desc="Command bar action: lets the user drag a rectangle on the page to capture it.">
+    Screenshot a selection
+  </message>
+
+  <!-- Browser toasts (sections 4 and 6b). Shown at the top centre of the page. -->
+  <message name="IDS_ORBVERSE_TOAST_SCREENSHOT_COPIED" desc="Short message shown after a screenshot was copied to the clipboard.">
+    Copied
+  </message>
+  <message name="IDS_ORBVERSE_TOAST_SCREENSHOT_SAVED" desc="Short message shown after a screenshot was saved as a file in the Downloads folder.">
+    Saved to Downloads
+  </message>
+  <message name="IDS_ORBVERSE_TOAST_PROTECTIONS_OFF" desc="Short message shown after the user pressed Alt+Shift+S to turn off Orbverse protections (ad and tracker blocking, fingerprinting protection, link cleaning) for the current site.">
+    Protections off for <ph name="SITE">$1<ex>example.com</ex></ph>
+  </message>
+  <message name="IDS_ORBVERSE_TOAST_PROTECTIONS_ON" desc="Short message shown after the user pressed Alt+Shift+S to turn Orbverse protections back on for the current site.">
+    Protections on for <ph name="SITE">$1<ex>example.com</ex></ph>
+  </message>
+  <message name="IDS_ORBVERSE_TOAST_UNDO" desc="Button in a short message that reverses what was just done.">
+    Undo
+  </message>
+
+  <!-- Automatic picture-in-picture (section 5) -->
+  <message name="IDS_ORBVERSE_SETTINGS_AUTO_PIP" desc="Settings > Appearance switch: when on, a video that is playing with sound moves to a small floating window when the user switches to another tab.">
+    Pop out playing videos when you switch tabs
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_AUTO_PIP_SUB" desc="Line under the 'Pop out playing videos when you switch tabs' switch.">
+    A video with sound keeps playing in a small window. Video calls ask first.
+  </message>
+
+  <!-- Sites forgotten when closed (section 6a) -->
+  <message name="IDS_ORBVERSE_SETTINGS_FORGET_SITES" desc="Settings > Privacy and security row: the list of sites whose cookies and data are deleted when their last tab closes.">
+    Sites forgotten when closed
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_FORGET_SITES_SUB" desc="Line under 'Sites forgotten when closed'.">
+    Their cookies and site data are deleted when you close their last tab
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_FORGET_SITES_NONE" desc="Shown in the 'Sites forgotten when closed' list when it is empty. 'Forget this site when I close it' is the name of a switch in the site information menu (lock icon).">
+    None. Turn on “Forget this site when I close it” in a site’s lock-icon menu.
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_FORGET_SITES_REMOVE" desc="Button next to a site in the 'Sites forgotten when closed' list: stop forgetting this site.">
+    Remove
+  </message>
+  <message name="IDS_ORBVERSE_SETTINGS_FORGET_SITES_REMOVE_LABEL" desc="Accessible name of the Remove button next to a site in the 'Sites forgotten when closed' list.">
+    Remove <ph name="SITE">$1<ex>example.com</ex></ph>
+  </message>
+
+  <!-- Speed report, startup history (section 6e) -->
+  <message name="IDS_ORB_SPEED_REPORT_STARTUP_HISTORY" desc="Speed report row: a small bar chart of how long the last ten browser starts took.">
+    Last 10 starts
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_STARTUP_MEDIAN" desc="Speed report: summary under the startup chart. The placeholders are times such as '640 ms'.">
+    Median <ph name="MEDIAN">$1<ex>640 ms</ex></ph> · fastest <ph name="FASTEST">$2<ex>410 ms</ex></ph>
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_STARTUP_NO_HISTORY" desc="Speed report: shown instead of the startup chart before any start was measured.">
+    No starts measured yet
+  </message>
+  <message name="IDS_ORB_SPEED_REPORT_STARTUP_CLEAR" desc="Link in the Speed report that deletes the saved startup times.">
+    Clear
+  </message>
+</grit-part>

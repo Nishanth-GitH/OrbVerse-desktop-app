@@ -1,0 +1,48 @@
+# Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+# Proprietary and confidential. Use, copying or distribution requires
+# written permission. See the LICENSE file.
+
+# Views UI of the Orbverse screenshot tool (docs/FEATURES-EXTRAS-PLAN.md
+# section 4): the per-tab controller, the capture bar under the toolbar and
+# the result card under the menu button. Defines
+# orbverse::screenshot::ExecuteScreenshotCommand(), declared in
+# //chrome/browser/orbverse/screenshot/screenshot_commands.h. Linked into
+# //chrome/browser by patch extras/0040.
+source_set("screenshot") {
+  sources = [
+    "capture_bar_view.cc",
+    "capture_bar_view.h",
+    "screenshot_card_view.cc",
+    "screenshot_card_view.h",
+    "screenshot_controller.cc",
+    "screenshot_controller.h",
+  ]
+  deps = [
+    "//base",
+    "//base:i18n",
+    "//chrome/app:command_ids",
+    "//chrome/app:generated_resources",
+    "//chrome/browser/image_editor",
+    "//chrome/browser/orbverse/screenshot",
+    "//chrome/browser/orbverse/screenshot:commands",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/toasts",
+    "//chrome/browser/ui/toasts/api:toasts",
+    "//chrome/browser/ui/views/frame:toolbar_button_provider",
+    "//chrome/browser/ui/views/location_bar",
+    "//chrome/common:constants",
+    "//components/prefs",
+    "//components/tabs:public",
+    "//components/vector_icons",
+    "//content/public/browser",
+    "//skia",
+    "//ui/base",
+    "//ui/base/clipboard",
+    "//ui/color",
+    "//ui/compositor",
+    "//ui/gfx",
+    "//ui/views",
+    "//url",
+  ]
+}

@@ -4,9 +4,12 @@
 
 # Orbverse protected video: Widevine CDM component (docs/WIDEVINE.md).
 
-# Pref name and registration. Used by //chrome/browser/prefs:impl.
+# Pref names and registration. Used by //chrome/browser/prefs:impl and
+# (auto_pip_prefs.h) //chrome/browser/picture_in_picture:impl.
 source_set("prefs") {
   sources = [
+    "auto_pip_prefs.cc",
+    "auto_pip_prefs.h",
     "widevine_prefs.cc",
     "widevine_prefs.h",
   ]
