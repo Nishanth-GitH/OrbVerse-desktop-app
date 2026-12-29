@@ -4,7 +4,8 @@
 
 #include "chrome/browser/orbverse/ntp/ntp_prefs.h"
 
-#include "base/containers/contains.h"
+#include <algorithm>
+
 #include "components/prefs/pref_registry_simple.h"
 
 namespace orbverse::ntp {
@@ -21,7 +22,7 @@ void RegisterProfilePrefs(PrefRegistrySimple* registry) {
 bool IsValidBackground(std::string_view name) {
   static constexpr std::string_view kBackgrounds[] = {
       kBackgroundNone, "winter", "dusk", "pines", "own"};
-  return base::Contains(kBackgrounds, name);
+  return std::ranges::contains(kBackgrounds, name);
 }
 
 }  // namespace orbverse::ntp
