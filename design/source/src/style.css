@@ -73,3 +73,11 @@ a{color:inherit}a:hover{color:inherit}
 @keyframes stripin{0%{opacity:1}35%{opacity:0;transform:none}36%{transform:translateX(-8px)}100%{opacity:1;transform:none}}
 .segglide{position:fixed;z-index:20;pointer-events:none;background:var(--sel);transition:left .15s cubic-bezier(.4,0,.2,1),width .15s cubic-bezier(.4,0,.2,1)}
 @media (prefers-reduced-motion:reduce){.hov,.ico,.ico2,.lit,.veil,.strip .tab,.sw,.sw>span,.bar-done{transition:none}.strip .tab,.popin,.fadein,.hovin,.ntplist,.bar,.pane,.strip{animation:none!important}[data-leaving] .popin,[data-leaving] .fadein,[data-leaving] .hovin,[data-leaving] .ntplist{animation:none!important}.segglide{display:none}}
+/* After-merge update (docs/DESIGN.md §11, "Prototype update 2026-12-29"): ad blocker shield motion (adblock round 3). */
+.abwait{opacity:0}
+.abin{animation:fadein .15s ease-out}
+.tick1{animation:tick1 .12s ease-out}
+@keyframes tick1{from{opacity:.35}}
+.tick2{animation:tick2 .12s ease-out}
+@keyframes tick2{from{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.abin,.tick1,.tick2{animation:none}.abwait{opacity:1}}
