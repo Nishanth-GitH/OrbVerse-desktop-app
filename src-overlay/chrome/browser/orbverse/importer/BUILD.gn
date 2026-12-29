@@ -1,0 +1,48 @@
+# Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+# Proprietary and confidential. Use, copying or distribution requires
+# written permission. See the LICENSE file.
+
+# Reads Google Chrome and Microsoft Edge (Chromium) profiles for the Welcome
+# page's "Bring your stuff" step (docs/ONBOARDING-PLAN.md). Read-only on the
+# other browser, no network, blocking (runs on the thread pool). Writing into
+# this profile goes through Chromium's ProfileWriter (chrome://welcome,
+# welcome_import.cc), like the Firefox importer.
+
+assert(is_win || is_mac || is_linux)
+
+source_set("importer") {
+  sources = [
+    "chromium_importer.cc",
+    "chromium_importer.h",
+  ]
+  public_deps = [
+    "//base",
+    "//components/autofill/core/browser",
+    "//components/history/core/browser",
+    "//components/password_manager/core/browser:password_form",
+    "//components/user_data_importer/common",
+    "//url",
+  ]
+  deps = [
+    "//crypto",
+    "//sql",
+  ]
+  if (is_win) {
+    # CryptUnprotectData (DPAPI) for the Local State password key.
+    libs = [ "crypt32.lib" ]
+  }
+}
+
+# Not wired into //chrome/test:unit_tests yet (like the other Orbverse
+# unit_tests targets); see docs/ONBOARDING-PLAN.md.
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "chromium_importer_unittest.cc" ]
+  deps = [
+    ":importer",
+    "//base",
+    "//base/test:test_support",
+    "//sql",
+    "//testing/gtest",
+  ]
+}

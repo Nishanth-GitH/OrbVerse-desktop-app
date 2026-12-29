@@ -10,6 +10,7 @@
 #include "chrome/browser/ui/webui/orbverse/welcome/welcome.mojom.h"
 #include "content/public/browser/webui_config.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "ui/webui/mojo_web_ui_controller.h"
 
@@ -28,8 +29,10 @@ class WelcomeUIConfig : public content::DefaultWebUIConfig<WelcomeUI> {
   bool IsWebUIEnabled(content::BrowserContext* browser_context) override;
 };
 
-// The Welcome page (design/pictures/Welcome.png), shown in the first tab on
-// first run. First choices on one page; nothing here needs an account.
+// The first-run onboarding (docs/ONBOARDING-PLAN.md,
+// design/pictures-new/Onboard_*.png), shown in the first tab on first run and
+// any time at chrome://welcome: six steps, each its own URL. Nothing here
+// needs an account or the network.
 class WelcomeUI : public ui::MojoWebUIController,
                   public mojom::PageHandlerFactory {
  public:
@@ -40,12 +43,12 @@ class WelcomeUI : public ui::MojoWebUIController,
 
   // Registered in chrome_browser_interface_binders_webui_parts_desktop.cc
   // (patch webui/0020).
-  void BindInterface(
-      mojo::PendingReceiver<mojom::PageHandlerFactory> receiver);
+  void BindInterface(mojo::PendingReceiver<mojom::PageHandlerFactory> receiver);
 
  private:
   // mojom::PageHandlerFactory:
   void CreatePageHandler(
+      mojo::PendingRemote<mojom::Page> page,
       mojo::PendingReceiver<mojom::PageHandler> receiver) override;
 
   std::unique_ptr<WelcomePageHandler> page_handler_;

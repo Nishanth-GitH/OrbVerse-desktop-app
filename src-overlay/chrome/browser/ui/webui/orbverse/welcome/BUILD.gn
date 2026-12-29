@@ -2,17 +2,26 @@
 # Proprietary and confidential. Use, copying or distribution requires
 # written permission. See the LICENSE file.
 
-# chrome://welcome (orbverse://welcome once the orbverse:// alias lands): the
-# first-run Welcome page, design/pictures/Welcome.png. Opened in the first tab
-# on first run instead of ungoogled-chromium's page (patch
-# defaultbrowser/0006). For now it has the "Default browser" row and "Start
-# browsing"; import, mode and search rows can be added by their lanes.
-# Mojo (welcome.mojom), bound in
+# chrome://welcome (orbverse://welcome): the first-run onboarding
+# (docs/ONBOARDING-PLAN.md, design/pictures-new/Onboard_*.png). Opened in the
+# first tab on first run instead of ungoogled-chromium's page (patch
+# defaultbrowser/0006). Six steps, each its own URL: Hello, Bring your stuff
+# (import from Chrome, Edge, Firefox), Make it yours (mode and window colour),
+# Private by default, Open links in Orbverse (default browser, taskbar pin),
+# You're set (shortcuts). Mojo (welcome.mojom), bound in
 # chrome_browser_interface_binders_webui_parts_desktop.cc (webui/0020).
 
 import("//mojo/public/tools/bindings/mojom.gni")
 
 assert(is_win || is_mac || is_linux)
+
+declare_args() {
+  # "Pin to taskbar" on the default-browser step. Needs Orbverse's own
+  # Windows limited-access-feature token for com.microsoft.windows.taskbar.pin
+  # (a branding patch to base/win/limited_access_features.cc); until
+  # Microsoft issues it the row is hidden and this stays false.
+  orbverse_taskbar_pin_laf = false
+}
 
 mojom("mojo_bindings") {
   sources = [ "welcome.mojom" ]
@@ -23,28 +32,52 @@ source_set("welcome") {
   sources = [
     "welcome_handler.cc",
     "welcome_handler.h",
+    "welcome_import.cc",
+    "welcome_import.h",
     "welcome_ui.cc",
     "welcome_ui.h",
   ]
   public_deps = [
     ":mojo_bindings",
+    "//chrome/browser/importer",
+    "//chrome/browser/orbverse/importer",
+    "//chrome/browser/themes",
     "//content/public/browser",
     "//mojo/public/cpp/bindings",
     "//ui/webui",
   ]
   deps = [
     "//base",
+    "//chrome/app:command_ids",
     "//chrome/app:generated_resources",
     "//chrome/browser:browser_process",
     "//chrome/browser:shell_integration",
+    "//chrome/browser/orbverse/appearance",
     "//chrome/browser/orbverse/default_browser",
+    "//chrome/browser/orbverse/security:prefs",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/resources/orbverse/welcome:resources",
+    "//chrome/browser/ui/webui:theme_source",
     "//chrome/common",
     "//chrome/common:constants",
+    "//components/autofill/core/browser",
+    "//components/history/core/browser",
     "//components/orbverse_adblock/core",
+    "//components/password_manager/core/browser:password_form",
     "//components/prefs",
+    "//components/universal_optout",
+    "//components/user_data_importer/common",
+    "//services/network/public/mojom",
     "//ui/base",
     "//url",
   ]
+  if (is_win && orbverse_taskbar_pin_laf) {
+    defines = [ "ORBVERSE_TASKBAR_PIN_LAF" ]
+
+    # [U] target names not checked: only built once the token exists.
+    deps += [
+      "//chrome/browser/win:taskbar_manager",
+      "//chrome/installer/util:with_no_strings",
+    ]
+  }
 }

@@ -1151,8 +1151,11 @@ heading, 44 high row, round buttons, main button at the end, Lucide
 
 ### Still not done
 
-* Welcome page rows for import, mode and search engine (design) belong to
-  their lanes; the page is a plain Lit page they can add rows to.
+* Done (onboarding round): the one-page Welcome is replaced by the six-step
+  first-run onboarding of docs/ONBOARDING-PLAN.md (Hello, Bring your stuff,
+  Make it yours, Private by default, Open links in Orbverse, You're set), with
+  the Default browser row moved to step 5 and "Block ads and trackers" to
+  step 4. See "First-run onboarding" below. No search-engine step (owner).
 * Ad blocker round 3 added "Block ads and trackers" (switch, on) under
   "Make it yours"; the section now always shows and only the Default
   browser row hides when Orbverse cannot be the default
@@ -1178,12 +1181,65 @@ heading, 44 high row, round buttons, main button at the end, Lucide
   `base/strings/escape.h` (`//base`), `base::win::RegKey` on `HKCR`,
   `::ShellExecute`; uses `GetPackageAppUserModelId()` from install/0001, so
   0004 must stay after install/0001.
-* Welcome WebUI: grit ids 5420 (+10) between ttc and workspaces; config,
-  URL constant and `ChromeURLHosts()` entry inside the win/mac/linux blocks;
-  ESLint type-aware checks off (chrome.send), tsc and Stylelint still run.
+* Welcome WebUI: grit ids 5420 (+10) between ttc and workspaces (the
+  onboarding uses 7); config, URL constant and `ChromeURLHosts()` entry
+  inside the win/mac/linux blocks; on Mojo since webui/0020, so type-aware
+  ESLint, tsc and Stylelint all run.
 * Upstream tests that check Chromium's prompt counters or surfaces
   (`default_browser_prompt_manager_unittest.cc`, bubble interactive tests)
   would fail if built; CI does not build tests.
+
+## First-run onboarding
+
+Spec: docs/ONBOARDING-PLAN.md (owner-approved answers to its open questions
+are listed there). Code, all in src-overlay, no patch:
+`chrome/browser/ui/webui/orbverse/welcome/` (WebUI, `welcome.mojom`, handler,
+`welcome_import.{h,cc}`), `chrome/browser/resources/orbverse/welcome/` (Lit:
+one element, one template, a small router on `location.pathname`),
+`chrome/browser/orbverse/importer/` (Chrome and Edge reader, unit test),
+`chrome/browser/orbverse/appearance/` (window colours), strings in
+`chrome/app/orbverse_default_browser_strings.grdp`.
+
+* **Steps and URLs.** `chrome://welcome/`, `/import`, `/look`, `/privacy`,
+  `/default`, `/done`; each is a history entry (`pushState`), so Back,
+  Forward, Alt+Left and reload work. Esc skips a step (Get started on step 1,
+  Start browsing on step 6). "Skip setup" goes to step 6. Focus moves to the
+  step's h1. Step 5 is skipped when Orbverse already is default (and pinned,
+  if pinning is offered) or when neither can be offered, but never once it
+  has been shown.
+* **Import.** Sources: Chrome and Edge profiles (Local State
+  `profile.info_cache`, Orbverse's reader on the thread pool) and Firefox
+  (Chromium's `ImporterList`); the system default browser first (Windows
+  UserChoice ProgId), then Chrome, Edge, Firefox. Writing goes through a
+  counting `ProfileWriter` subclass, so the result is the same as Settings,
+  Import and the rows get counts. Firefox runs headless through
+  `ExternalProcessImporterHost`; an open Firefox gives "Close Firefox to
+  import" with Retry. Chrome/Edge: bookmarks JSON, History and Web Data
+  copied to a temp folder (read-only, shared-read open), passwords decrypted
+  with the DPAPI-protected Local State key for "v10" values; "v20"
+  (App-Bound) values are counted as locked and the row offers "Import file",
+  which opens `chrome://password-manager/settings?import=true` (Chromium's
+  CSV importer). Continue is allowed while it runs; the job outlives the page
+  and a notice shows on a later step when it ends.
+* **Theme.** `ThemeService::SetBrowserColorScheme` and the window colours
+  (Grey = `UseDefaultTheme`, hues = `SetUserColorAndBrowserColorVariant`
+  tonal spot). The page loads `chrome://theme/colors.css` (ThemeSource added
+  by WelcomeUI) and reloads it on `Page.OnThemeChanged` (ThemeServiceObserver)
+  or a system light/dark change.
+* **Privacy.** Rows map to `orbverse.adblock.enabled`, `dns_over_https.mode`
+  (+ Quad9 template), `orbverse.security.fingerprinting_level`,
+  `orbverse.security.strip_tracking_params`, `universal_optout.enabled`;
+  policy-managed prefs show disabled with "Controlled by your organisation".
+* **Pin.** Hidden: `GetPinState` returns false unless the build arg
+  `orbverse_taskbar_pin_laf` is true (needs Orbverse's own Microsoft LAF
+  token; that code path is compiled out today).
+* **Shortcuts.** Ctrl+L and Alt+Shift+N always; Ctrl+K when
+  `IDC_ORB_COMMAND_BAR` exists (extras/0001, enabled in every normal window);
+  Ctrl+Shift+S when `IDC_ORB_SCREENSHOT` exists (extras/0041) and the
+  DisableScreenshots policy is off, the same conditions as
+  BrowserCommandController.
+
+Compile risks: see docs/ONBOARDING-PLAN.md "Build status".
 
 ## Link preview
 

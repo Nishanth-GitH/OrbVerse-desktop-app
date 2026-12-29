@@ -3,8 +3,9 @@
      Proprietary and confidential. Use, copying or distribution requires
      written permission. See the LICENSE file. -->
 <!-- Orbverse "default browser" strings: the one-time startup bubble
-     (design/pictures-new/DefaultBrowser.png), the Welcome page
-     (design/pictures/Welcome.png) and the Settings row. Included from
+     (design/pictures-new/DefaultBrowser.png), the first-run onboarding at
+     chrome://welcome (design/pictures-new/Onboard_*.png) and the Settings
+     row. Included from
      generated_resources.grd by patch defaultbrowser/0001. British spelling,
      short plain sentences (docs/DESIGN.md 1.2). -->
 <grit-part>
@@ -41,12 +42,268 @@
   <message name="IDS_ORB_WELCOME_ADBLOCK" desc="Label of the Welcome page row with a switch for Orbverse's built-in ad blocker. The switch is already on.">
     Block ads and trackers
   </message>
-  <message name="IDS_ORB_WELCOME_ADBLOCK_SUBLABEL" desc="Second line of the Welcome page 'Block ads and trackers' row.">
-    Pages load faster. Change it any time in Settings, Privacy.
+  <message name="IDS_ORB_WELCOME_ADBLOCK_SUBLABEL" desc="Second line of the 'Block ads and trackers' switch on the onboarding privacy step.">
+    Pages load faster and use less data
   </message>
   <message name="IDS_ORB_WELCOME_START_BROWSING" desc="Main button at the bottom of the Welcome page. Opens a new tab page in place of the Welcome page.">
     Start browsing
   </message>
+
+  <!-- First-run onboarding, chrome://welcome/... (docs/ONBOARDING-PLAN.md,
+       design/pictures-new/Onboard_*.png). Source text from the plan. -->
+  <message name="IDS_ORB_ONBOARD_STEP_LABEL" desc="Accessible label of the row of progress dots at the top of the first-run onboarding, read by screen readers.">
+    Step <ph name="STEP">$1<ex>2</ex></ph> of <ph name="TOTAL">$2<ex>6</ex></ph>
+  </message>
+  <message name="IDS_ORB_ONBOARD_BACK" desc="Button at the bottom left of an onboarding step. Goes to the previous step.">
+    Back
+  </message>
+  <message name="IDS_ORB_ONBOARD_SKIP" desc="Button at the bottom of an onboarding step. Goes to the next step without changing anything.">
+    Skip
+  </message>
+  <message name="IDS_ORB_ONBOARD_CONTINUE" desc="Main button at the bottom of an onboarding step. Goes to the next step.">
+    Continue
+  </message>
+  <message name="IDS_ORB_ONBOARD_HELLO_TAGLINE" desc="Orbverse&#x27;s tagline, under &#x27;Welcome to Orbverse&#x27; on the first onboarding step.">
+    Maximum capability. Minimum interface.
+  </message>
+  <message name="IDS_ORB_ONBOARD_HELLO_GET_STARTED" desc="Main button of the first onboarding step. Starts the short setup.">
+    Get started
+  </message>
+  <message name="IDS_ORB_ONBOARD_HELLO_SKIP_SETUP" desc="Button under &#x27;Get started&#x27; on the first onboarding step. Skips the setup steps and keeps the defaults; the last step with keyboard shortcuts is still shown.">
+    Skip setup
+  </message>
+  <message name="IDS_ORB_ONBOARD_HELLO_SMALL_PRINT" desc="Small print on the first onboarding step.">
+    About a minute. Every step can be skipped, and changed later in Settings.
+  </message>
+  <message name="IDS_ORB_ONBOARD_IMPORT_TITLE" desc="Title of the onboarding step that copies bookmarks, passwords and history from another browser.">
+    Bring your stuff
+  </message>
+  <message name="IDS_ORB_ONBOARD_IMPORT_SUBTITLE" desc="Line under the title of the import step.">
+    Copy what you use from another browser. It all stays on this device.
+  </message>
+  <message name="IDS_ORB_ONBOARD_IMPORT_FOUND" desc="Heading above the list of other browsers (and their profiles) found on this computer.">
+    Found on this PC
+  </message>
+  <message name="IDS_ORB_ONBOARD_IMPORT_PROFILE" desc="Second line of a browser in the import list: the name of that browser&#x27;s profile.">
+    Profile: <ph name="PROFILE_NAME">$1<ex>Person 1</ex></ph>
+  </message>
+  <message name="IDS_ORB_ONBOARD_IMPORT_WHAT" desc="Heading above the check boxes for what to import.">
+    What to bring
+  </message>
+  <message name="IDS_ORB_ONBOARD_IMPORT_BOOKMARKS" desc="Check box and progress row: import bookmarks.">
+    Bookmarks
+  </message>
+  <message name="IDS_ORB_ONBOARD_IMPORT_PASSWORDS" desc="Check box and progress row: import saved passwords.">
+    Passwords
+  </message>
+  <message name="IDS_ORB_ONBOARD_IMPORT_HISTORY" desc="Check box and progress row: import browsing history.">
+    History
+  </message>
+  <message name="IDS_ORB_ONBOARD_IMPORT_AUTOFILL" desc="Check box and progress row: import form entries the other browser remembered.">
+    Autofill
+  </message>
+  <message name="IDS_ORB_ONBOARD_IMPORT_NOTE" desc="Note under the import choices.">
+    Not listed? Import a bookmarks or passwords file any time in Settings › Import.
+  </message>
+  <message name="IDS_ORB_ONBOARD_IMPORT_BUTTON" desc="Main button of the import step. Starts copying the chosen items.">
+    Import
+  </message>
+  <message name="IDS_ORB_ONBOARD_IMPORT_RUNNING" desc="Shown while the import runs.">
+    Importing from <ph name="BROWSER">$1<ex>Chrome</ex></ph>…
+  </message>
+  <message name="IDS_ORB_ONBOARD_IMPORT_RUNNING_SUB" desc="Second line while the import runs.">
+    You can carry on. It finishes in the background.
+  </message>
+  <message name="IDS_ORB_ONBOARD_IMPORT_DONE" desc="Shown when the import has finished. Also the name of the bookmarks folder that holds imported bookmarks when the bookmarks bar already has bookmarks, and the notice shown on a later step.">
+    Imported from <ph name="BROWSER">$1<ex>Chrome</ex></ph>
+  </message>
+  <message name="IDS_ORB_ONBOARD_IMPORT_DONE_SUB" desc="Second line when the import has finished.">
+    Everything is saved on this device.
+  </message>
+  <message name="IDS_ORB_ONBOARD_IMPORT_ITEM_RUNNING" desc="Status at the end of an import row while it is copied.">
+    Importing…
+  </message>
+  <message name="IDS_ORB_ONBOARD_IMPORT_ITEM_WAITING" desc="Status at the end of an import row that hasn&#x27;t started yet.">
+    Waiting
+  </message>
+  <message name="IDS_ORB_ONBOARD_IMPORT_ITEM_FAILED" desc="Status at the end of an import row that failed. The other rows go on.">
+    Couldn’t import
+  </message>
+  <message name="IDS_ORB_ONBOARD_IMPORT_LOCKED" desc="Status of an import row when the other browser is open and holds its files. A Retry button follows.">
+    Close <ph name="BROWSER">$1<ex>Firefox</ex></ph> to import
+  </message>
+  <message name="IDS_ORB_ONBOARD_IMPORT_RETRY" desc="Button that tries an import row again after the other browser was closed.">
+    Retry
+  </message>
+  <message name="IDS_ORB_ONBOARD_IMPORT_PASSWORDS_LOCKED" desc="Status of the Passwords import row when the other browser keeps its saved passwords locked so other apps can&#x27;t read them.">
+    Locked to <ph name="BROWSER">$1<ex>Chrome</ex></ph>
+  </message>
+  <message name="IDS_ORB_ONBOARD_IMPORT_PASSWORDS_FILE" desc="Button in the Passwords import row. Opens the password manager&#x27;s settings, where the user picks a passwords file exported from the other browser.">
+    Import file
+  </message>
+  <message name="IDS_ORB_ONBOARD_IMPORT_PASSWORDS_HELP" desc="Explains how to bring passwords the other browser keeps locked.">
+    <ph name="BROWSER">$1<ex>Chrome</ex></ph> keeps its saved passwords locked to itself. Export them there (Password Manager › Settings › Export passwords), then press Import file and choose that file.
+  </message>
+  <message name="IDS_ORB_ONBOARD_IMPORT_NONE" desc="Shown on the import step when no other browser was found.">
+    No other browsers found on this PC.
+  </message>
+  <message name="IDS_ORB_ONBOARD_LOOK_SUBTITLE" desc="Line under &#x27;Make it yours&#x27; on the appearance step.">
+    Pick a mode and a window colour. You see it as you pick.
+  </message>
+  <message name="IDS_ORB_ONBOARD_LOOK_MODE" desc="Label of the light/dark mode choice.">
+    Mode
+  </message>
+  <message name="IDS_ORB_ONBOARD_MODE_SYSTEM" desc="Mode choice: follow the operating system&#x27;s light or dark setting.">
+    System
+  </message>
+  <message name="IDS_ORB_ONBOARD_MODE_LIGHT" desc="Mode choice: always light.">
+    Light
+  </message>
+  <message name="IDS_ORB_ONBOARD_MODE_DARK" desc="Mode choice: always dark.">
+    Dark
+  </message>
+  <message name="IDS_ORB_ONBOARD_MODE_FOLLOWS" desc="Shown under &#x27;Mode&#x27; while System is picked.">
+    Follows Windows
+  </message>
+  <message name="IDS_ORB_ONBOARD_LOOK_COLOUR" desc="Label of the window colour choice.">
+    Window colour
+  </message>
+  <message name="IDS_ORB_ONBOARD_HUE_GREY" desc="Window colour name.">
+    Grey
+  </message>
+  <message name="IDS_ORB_ONBOARD_HUE_BLUE" desc="Window colour name.">
+    Blue
+  </message>
+  <message name="IDS_ORB_ONBOARD_HUE_RED" desc="Window colour name.">
+    Red
+  </message>
+  <message name="IDS_ORB_ONBOARD_HUE_YELLOW" desc="Window colour name.">
+    Yellow
+  </message>
+  <message name="IDS_ORB_ONBOARD_HUE_GREEN" desc="Window colour name.">
+    Green
+  </message>
+  <message name="IDS_ORB_ONBOARD_HUE_PINK" desc="Window colour name.">
+    Pink
+  </message>
+  <message name="IDS_ORB_ONBOARD_HUE_PURPLE" desc="Window colour name.">
+    Purple
+  </message>
+  <message name="IDS_ORB_ONBOARD_HUE_CYAN" desc="Window colour name.">
+    Cyan
+  </message>
+  <message name="IDS_ORB_ONBOARD_HUE_ORANGE" desc="Window colour name.">
+    Orange
+  </message>
+  <message name="IDS_ORB_ONBOARD_LOOK_NOTE" desc="Note at the end of the appearance step.">
+    Change these any time in Settings › Appearance.
+  </message>
+  <message name="IDS_ORB_ONBOARD_PRIVATE_TITLE" desc="Title of the onboarding step with the privacy switches.">
+    Private by default
+  </message>
+  <message name="IDS_ORB_ONBOARD_PRIVATE_SUBTITLE" desc="Line under the title of the privacy step. Must not promise anonymity.">
+    These are already on. They make tracking harder, but they don’t make you anonymous.
+  </message>
+  <message name="IDS_ORB_ONBOARD_SECURE_DNS" desc="Privacy switch: DNS over HTTPS with the Quad9 provider.">
+    Secure DNS (Quad9)
+  </message>
+  <message name="IDS_ORB_ONBOARD_SECURE_DNS_SUBLABEL" desc="Second line of the Secure DNS switch.">
+    Encrypts the names of sites you look up, and blocks known dangerous ones
+  </message>
+  <message name="IDS_ORB_ONBOARD_FINGERPRINTING" desc="Privacy switch: fingerprinting protection.">
+    Fingerprinting protection
+  </message>
+  <message name="IDS_ORB_ONBOARD_FINGERPRINTING_SUBLABEL" desc="Second line of the fingerprinting switch.">
+    Makes small changes to what sites can measure about your device
+  </message>
+  <message name="IDS_ORB_ONBOARD_STRIP_TRACKING" desc="Privacy switch: remove tracking parameters from links.">
+    Remove tracking from links
+  </message>
+  <message name="IDS_ORB_ONBOARD_STRIP_TRACKING_SUBLABEL" desc="Second line of the tracking-parameters switch. fbclid and gclid are not translated.">
+    Takes identifiers such as fbclid and gclid out of links you open
+  </message>
+  <message name="IDS_ORB_ONBOARD_GPC" desc="Privacy switch: send the Global Privacy Control signal.">
+    Ask sites not to sell my data
+  </message>
+  <message name="IDS_ORB_ONBOARD_GPC_SUBLABEL" desc="Second line of the Global Privacy Control switch. &#x27;Global Privacy Control&#x27; is the name of a standard.">
+    Sends Global Privacy Control. In some places, sites must honour it.
+  </message>
+  <message name="IDS_ORB_ONBOARD_MANAGED" desc="Shown on a privacy row whose setting a policy controls; its switch is disabled.">
+    Controlled by your organisation
+  </message>
+  <message name="IDS_ORB_ONBOARD_PRIVATE_NOTE" desc="Note at the end of the privacy step.">
+    Change any time in Settings › Privacy.
+  </message>
+  <message name="IDS_ORB_ONBOARD_DEFAULT_TITLE" desc="Title of the onboarding step with the default-browser (and taskbar pin) rows.">
+    Open links in Orbverse
+  </message>
+  <message name="IDS_ORB_ONBOARD_DEFAULT_SUBTITLE" desc="Line under the title of the default-browser step.">
+    Make Orbverse your default browser and keep it one click away.
+  </message>
+  <message name="IDS_ORB_ONBOARD_PIN" desc="Row that pins Orbverse to the Windows taskbar.">
+    Pin to taskbar
+  </message>
+  <message name="IDS_ORB_ONBOARD_PIN_SUBLABEL" desc="Second line of the &#x27;Pin to taskbar&#x27; row.">
+    Open Orbverse from the taskbar
+  </message>
+  <message name="IDS_ORB_ONBOARD_PIN_BUTTON" desc="Button that asks Windows to pin Orbverse to the taskbar.">
+    Pin
+  </message>
+  <message name="IDS_ORB_ONBOARD_PIN_ASKING" desc="Second line of the pin row while Windows shows its confirmation.">
+    Windows is asking you to confirm.
+  </message>
+  <message name="IDS_ORB_ONBOARD_PINNED" desc="Shown next to a check mark when Orbverse is pinned to the taskbar.">
+    Pinned
+  </message>
+  <message name="IDS_ORB_ONBOARD_DEFAULT_NOTE_BOTH" desc="Note at the end of the default-browser step when both rows are shown.">
+    Windows asks you to confirm both. Orbverse can’t change them on its own.
+  </message>
+  <message name="IDS_ORB_ONBOARD_DEFAULT_NOTE" desc="Note at the end of the default-browser step when only the default-browser row is shown.">
+    Windows asks you to confirm. Orbverse can’t change it on its own.
+  </message>
+  <message name="IDS_ORB_ONBOARD_DONE_TITLE" desc="Title of the last onboarding step.">
+    You’re set
+  </message>
+  <message name="IDS_ORB_ONBOARD_DONE_SUBTITLE" desc="Line under the title of the last step, above a few keyboard shortcuts.">
+    A few keys worth knowing.
+  </message>
+  <message name="IDS_ORB_ONBOARD_SHORTCUTS" desc="Accessible label of the list of keyboard shortcuts on the last step.">
+    Keyboard shortcuts
+  </message>
+  <message name="IDS_ORB_ONBOARD_SHORTCUT_COMMAND_BAR" desc="Keyboard shortcut chip: opens the command bar.">
+    Command bar
+  </message>
+  <message name="IDS_ORB_ONBOARD_SHORTCUT_ADDRESS_BAR" desc="Keyboard shortcut chip: moves to the address bar.">
+    Address bar
+  </message>
+  <message name="IDS_ORB_ONBOARD_SHORTCUT_SPLIT_VIEW" desc="Keyboard shortcut chip: shows two tabs side by side.">
+    Split view
+  </message>
+  <message name="IDS_ORB_ONBOARD_SHORTCUT_SCREENSHOT" desc="Keyboard shortcut chip: takes a screenshot of the page.">
+    Screenshot
+  </message>
+  <message name="IDS_ORB_ONBOARD_KEY_CTRL" desc="Name of the Control key on a keycap.">
+    Ctrl
+  </message>
+  <message name="IDS_ORB_ONBOARD_KEY_SHIFT" desc="Name of the Shift key on a keycap.">
+    Shift
+  </message>
+  <message name="IDS_ORB_ONBOARD_KEY_ALT" desc="Name of the Alt key on a keycap.">
+    Alt
+  </message>
+  <message name="IDS_ORB_ONBOARD_IMPORT_COUNT_BOOKMARKS" desc="Number of bookmarks imported, at the end of the Bookmarks import row.">
+    {COUNT, plural, =1 {1 bookmark} other {# bookmarks}}
+  </message>
+  <message name="IDS_ORB_ONBOARD_IMPORT_COUNT_PASSWORDS" desc="Number of passwords imported.">
+    {COUNT, plural, =1 {1 password} other {# passwords}}
+  </message>
+  <message name="IDS_ORB_ONBOARD_IMPORT_COUNT_PAGES" desc="Number of history pages imported.">
+    {COUNT, plural, =1 {1 page} other {# pages}}
+  </message>
+  <message name="IDS_ORB_ONBOARD_IMPORT_COUNT_AUTOFILL" desc="Number of remembered form entries imported.">
+    {COUNT, plural, =1 {1 entry} other {# entries}}
+  </message>
+
 
   <!-- Settings > Default browser (defaultbrowser/0005) -->
   <message name="IDS_ORB_SETTINGS_DEFAULT_BROWSER_SUBLABEL" desc="Second line of the 'Default browser' row in Settings, shown while Orbverse is not the default browser, next to the 'Make default' button.">

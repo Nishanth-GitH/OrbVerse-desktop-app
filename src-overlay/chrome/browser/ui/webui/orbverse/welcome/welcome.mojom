@@ -2,9 +2,10 @@
 // Proprietary and confidential. Use, copying or distribution requires
 // written permission. See the LICENSE file.
 
-// chrome://welcome (orbverse://welcome), the first-run Welcome page
-// (design/pictures/Welcome.png). Mojo, like the other Orbverse pages, so the
-// build's type-aware ESLint runs for it.
+// chrome://welcome (orbverse://welcome), the first-run onboarding
+// (docs/ONBOARDING-PLAN.md, design/pictures-new/Onboard_*.png): six steps,
+// each its own URL (/, /import, /look, /privacy, /default, /done). Mojo, like
+// the other Orbverse pages, so the build's type-aware ESLint runs for it.
 module orbverse.welcome.mojom;
 
 struct DefaultBrowserState {
@@ -14,10 +15,116 @@ struct DefaultBrowserState {
   bool can_be_default;
 };
 
+// Step 2, "Bring your stuff". The four things the page offers.
+enum ImportItem {
+  kBookmarks,
+  kPasswords,
+  kHistory,
+  kAutofill,
+};
+
+// One browser profile found on this PC. The page lists one radio row per
+// source, the current default browser first, then Chrome, Edge, Firefox.
+struct ImportSource {
+  // Index into the handler's list; pass it back to StartImport().
+  int32 id;
+  // "Chrome", "Edge" or "Firefox" (product names, not translated).
+  string browser_name;
+  // Display name of the profile, for example "Person 1".
+  string profile_name;
+  // What this source can give. Items it can't give are hidden on the page.
+  array<ImportItem> items;
+};
+
+enum ImportItemState {
+  kWaiting,
+  kRunning,
+  kDone,
+  // Something went wrong for this item only; the other items go on.
+  kFailed,
+  // The other browser is open and holds its files (Firefox): "Close Firefox
+  // to import" with Retry.
+  kSourceLocked,
+  // Chrome or Edge keep (some of) their passwords locked to themselves
+  // (App-Bound Encryption): the page offers the export-as-file route.
+  kPasswordsLocked,
+};
+
+struct ImportItemProgress {
+  ImportItem item;
+  ImportItemState state;
+  // "412 bookmarks" once done (formatted in the browser for plurals);
+  // empty otherwise.
+  string count_label;
+};
+
+struct ImportProgress {
+  int32 source_id;
+  array<ImportItemProgress> items;
+  // True once every item has ended (done, failed or locked).
+  bool finished;
+};
+
+// Step 3, "Make it yours".
+enum ColorScheme {
+  kSystem,
+  kLight,
+  kDark,
+};
+
+struct Appearance {
+  ColorScheme color_scheme;
+  // 0 Grey (no user colour), 1 Blue, 2 Red, 3 Yellow, 4 Green, 5 Pink,
+  // 6 Purple, 7 Cyan, 8 Orange: the same list as Settings, Appearance,
+  // Colour.
+  int32 window_tint;
+};
+
+// Step 4, "Private by default". Each row is the same pref as Settings,
+// Privacy (docs/ONBOARDING-PLAN.md, "Step 4: privacy rows to prefs").
+enum PrivacySetting {
+  // Local state orbverse.adblock.enabled.
+  kAdblock,
+  // Local state dns_over_https.mode (automatic + Quad9 when on).
+  kSecureDns,
+  // orbverse.security.fingerprinting_level (Standard when on).
+  kFingerprinting,
+  // orbverse.security.strip_tracking_params.
+  kStripTracking,
+  // universal_optout.enabled (Global Privacy Control).
+  kGlobalPrivacyControl,
+};
+
+struct PrivacyRow {
+  PrivacySetting setting;
+  bool enabled;
+  // A policy controls the pref: the switch is disabled, with "Controlled by
+  // your organisation".
+  bool managed;
+};
+
+// Step 5, "Pin to taskbar".
+struct PinState {
+  // False until Orbverse has its own Windows limited-access-feature token
+  // for the taskbar pin API (build-time switch, off): the row is hidden.
+  bool can_offer;
+  bool pinned;
+};
+
+// Step 6, "You're set": the shortcut chips. The browser returns only the
+// commands this build has.
+enum Shortcut {
+  kCommandBar,
+  kAddressBar,
+  kSplitView,
+  kScreenshot,
+};
+
 // Bound by WelcomeUI (chrome_browser_interface_binders_webui_parts_desktop.cc,
 // webui/0020).
 interface PageHandlerFactory {
-  CreatePageHandler(pending_receiver<PageHandler> handler);
+  CreatePageHandler(pending_remote<Page> page,
+                    pending_receiver<PageHandler> handler);
 };
 
 interface PageHandler {
@@ -34,4 +141,40 @@ interface PageHandler {
   // orbverse.adblock.enabled, the same pref as Settings, Privacy, Ad blocker).
   GetAdblockEnabled() => (bool enabled);
   SetAdblockEnabled(bool enabled);
+
+  // Step 2. Detection reads only folder names and small settings files of
+  // the other browsers; nothing is copied until StartImport().
+  GetImportSources() => (array<ImportSource> sources);
+  // Starts copying `items` from source `source_id`. Progress arrives through
+  // Page.OnImportProgress(). The import goes on when the user moves to
+  // another step, and also when the page is closed.
+  StartImport(int32 source_id, array<ImportItem> items);
+  // The export-as-file route for passwords Chrome or Edge keep locked: opens
+  // Orbverse's Password Manager settings in a new tab and starts its own
+  // file import (Chromium's CSV password importer).
+  OpenPasswordFileImport();
+
+  // Step 3. Changes apply at once; Page.OnThemeChanged() follows.
+  GetAppearance() => (Appearance appearance);
+  SetColorScheme(ColorScheme color_scheme);
+  SetWindowTint(int32 window_tint);
+
+  // Step 4. Rows whose pref this build doesn't have are left out.
+  GetPrivacyState() => (array<PrivacyRow> rows);
+  SetPrivacySetting(PrivacySetting setting, bool enabled);
+
+  // Step 5.
+  GetPinState() => (PinState state);
+  // Shows Windows' own confirmation. Answers whether Orbverse is pinned now.
+  PinToTaskbar() => (bool pinned);
+
+  // Step 6.
+  GetShortcuts() => (array<Shortcut> shortcuts);
+};
+
+interface Page {
+  // The mode or window colour changed (here, in Settings or in Windows): the
+  // page reloads chrome://theme/colors.css.
+  OnThemeChanged();
+  OnImportProgress(ImportProgress progress);
 };
