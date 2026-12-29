@@ -32,6 +32,7 @@
   field; type-aware ESLint back on for workspaces, profiles, ad blocker and
   Welcome (Welcome moved to Mojo); big workspaces open in batches in a new
   window; profile button follows profiles added/removed in open windows.
+- Run 52291526052 (old code): stages 1-4 passed, stage 5 failed at 40.2k/59.1k steps on one typo in security/0012 (String::FromUTF8 -> FromUtf8); fixed 2026-12-29, new full build of all current code started.
 - Owner steps pending:
   Microsoft Partner Center identity values (docs/PACKAGING.md), lawyer
   review of licences before sale.

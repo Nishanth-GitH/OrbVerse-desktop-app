@@ -144,7 +144,7 @@ diff --git a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_ba
 +                blink::features::kOrbverseFingerprintingStandard)) {
 +          return WebGLAny(
 +              script_state,
-+              String::FromUTF8(OrbverseBucketGpuRenderer(
++              String::FromUtf8(OrbverseBucketGpuRenderer(
 +                  String(ContextGL()->GetString(GL_RENDERER)).Utf8())));
 +        }
          return WebGLAny(script_state,
