@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+     Proprietary and confidential. Use, copying or distribution requires
+     written permission. See the LICENSE file. -->
+<!-- Orbverse split view and reading mode strings (included from
+     generated_resources.grd, docs/FEATURES-EXTRAS-PLAN.md sections 2 and 3).
+     British spelling, short plain words (docs/DESIGN.md 1.2). -->
+<grit-part>
+  <!-- Split view menu (mini toolbar, split button, tab menu). -->
+  <message name="IDS_ORBVERSE_SPLIT_MENU" desc="Accessible name and tooltip of the round '...' button on the small pill shown in the corner of the inactive half of a split view. It opens the split view menu.">
+    Split view options
+  </message>
+  <message name="IDS_ORBVERSE_SPLIT_SWAP" desc="Split view menu item that swaps the two pages of the split view (left and right, or top and bottom).">
+    Swap sides
+  </message>
+  <message name="IDS_ORBVERSE_SPLIT_STACK" desc="Split view menu item that puts the two pages of a side-by-side split view one above the other.">
+    Stack top and bottom
+  </message>
+  <message name="IDS_ORBVERSE_SPLIT_SIDE_BY_SIDE" desc="Split view menu item that puts the two pages of a stacked split view side by side.">
+    Side by side
+  </message>
+  <message name="IDS_ORBVERSE_SPLIT_EQUAL_SIZES" desc="Split view menu item that gives both pages of the split view the same size.">
+    Equal sizes
+  </message>
+  <message name="IDS_ORBVERSE_SPLIT_EQUAL_SIZES_HINT" desc="Hint shown at the end of the 'Equal sizes' split view menu item: double-clicking the divider between the two pages does the same.">
+    Double-click
+  </message>
+  <message name="IDS_ORBVERSE_SPLIT_CLOSE_THIS_SIDE" desc="Split view menu item, opened from the pill in the corner of one page of a split view, that closes that page.">
+    Close this side
+  </message>
+
+  <!-- Split view actions for the command bar (Ctrl+K). -->
+  <message name="IDS_ORBVERSE_SPLIT_ACTION_SWAP" desc="Command bar action: swaps the two pages of the current split view.">
+    Split view: swap sides
+  </message>
+  <message name="IDS_ORBVERSE_SPLIT_ACTION_SEPARATE" desc="Command bar action: ends the current split view and keeps both pages as normal tabs.">
+    Split view: separate views
+  </message>
+  <message name="IDS_ORBVERSE_SPLIT_ACTION_CLOSE_OTHER_SIDE" desc="Command bar action: closes the page of the current split view that is not active.">
+    Split view: close other side
+  </message>
+  <message name="IDS_ORBVERSE_SPLIT_ACTION_FOCUS_OTHER_SIDE" desc="Command bar action: moves focus to the other page of the current split view.">
+    Split view: go to other side
+  </message>
+  <message name="IDS_ORBVERSE_SPLIT_ACTION_EQUAL_SIZES" desc="Command bar action: gives both pages of the current split view the same size.">
+    Split view: equal sizes
+  </message>
+</grit-part>

@@ -1,0 +1,10 @@
+# Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+# Proprietary and confidential. Use, copying or distribution requires
+# written permission. See the LICENSE file.
+
+# Licence-only target: puts Geist (README.chromium, LICENSE) in the GN graph
+# so tools/licenses/licenses.py lists it in about:credits. The font file is
+# //ui/webui/resources/fonts/geist_variable.woff2, served at
+# chrome://resources/fonts/ and chrome-untrusted://resources/fonts/.
+group("orbverse_geist") {
+}

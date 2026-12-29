@@ -33,6 +33,10 @@
   Welcome (Welcome moved to Mojo); big workspaces open in batches in a new
   window; profile button follows profiles added/removed in open windows.
 - Run 52291526052 (old code): stages 1-4 passed, stage 5 failed at 40.2k/59.1k steps on one typo in security/0012 (String::FromUTF8 -> FromUtf8); fixed 2026-12-29, new full build of all current code started.
+- Extras Lane B (on branch, not compiled): split view restyle and actions
+  (55620-55639), Geist bundled for WebUI pages, Reading mode without Google
+  hosts (Geist default font, F9, no address-bar chip) and restyled
+  (patches/orbverse/extras/0020-0024, docs/FEATURES-EXTRAS-PLAN.md 2.6/3.7).
 - Owner steps pending:
   Microsoft Partner Center identity values (docs/PACKAGING.md), lawyer
   review of licences before sale.

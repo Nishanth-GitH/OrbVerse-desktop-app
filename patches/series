@@ -202,3 +202,14 @@ orbverse/webui/0020-welcome-mojo.patch
 orbverse/ui/0025-overlay-scrollbar-default.patch
 orbverse/ui/0026-scrollbar-colours.patch
 orbverse/ui/0027-views-overlay-scrollbar.patch
+# orbverse/extras split + reading (docs/FEATURES-EXTRAS-PLAN.md sections 2
+# and 3; Lane B: extras/0020-0039, command ids 55620-55639). Split view
+# actions and restyle, Geist bundled for WebUI pages, Reading mode without
+# Google hosts (Geist default font, F9) and restyled. 0021/0024 edit lines of
+# theme/0001 and ui/0002 (colour mixer, pill tabs), 0021 the ui/0004 icon list
+# and 0022 the webui/0001 font stack.
+orbverse/extras/0020-split-view-commands.patch
+orbverse/extras/0021-split-view-style.patch
+orbverse/extras/0022-geist-webui-font.patch
+orbverse/extras/0023-reading-mode-fonts-privacy.patch
+orbverse/extras/0024-reading-mode-style.patch

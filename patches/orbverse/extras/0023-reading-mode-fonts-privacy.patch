@@ -1,0 +1,293 @@
+Orbverse extras: Reading mode without Google services, Geist fonts and F9
+(docs/FEATURES-EXTRAS-PLAN.md section 3.2).
+
+  * CSP of chrome-untrusted://read-anything-side-panel.top-chrome: drop
+    translate.googleapis.com, translate.google.com, fonts.googleapis.com,
+    www.gstatic.com and fonts.gstatic.com (connect-src is 'self' only).
+  * Fonts: GetSupportedFonts() returns Geist (bundled, the default, so
+    kAccessibilityReadAnythingFontName now defaults to "Geist" with no change
+    to read_anything_prefs.cc), Serif, Sans and Mono for every language;
+    GetValidatedFontName() maps them to Geist / Georgia / Segoe UI Variable /
+    Cascadia Mono family lists. A stored Google font name falls back to
+    Geist. The Google Fonts stylesheet is no longer requested (fonts are
+    marked loaded at once, so no "(loading)" labels); the font menu previews
+    each name in its family list.
+  * Read aloud keeps the device's voices. kWasmTtsEngineAutoInstallDisabled
+    is on, and the page never asks for a natural-voice download (no
+    "downloading voices" prompts).
+  * The address bar "Reading mode" chip is off (kReadAnythingOmniboxChip,
+    owner decision Q4). Translate's entry point is already off in 159.
+  * F9 is a second shortcut for IDC_SHOW_READING_MODE_KEYBOARD (free in the
+    159 table), after Alt+Shift+R.
+
+--- a/chrome/browser/resources/side_panel/read_anything/app/read_anything_toolbar.ts
++++ b/chrome/browser/resources/side_panel/read_anything/app/read_anything_toolbar.ts
+@@ -287,25 +287,10 @@
+     this.visualBrowserProxy_.close();
+   }
+ 
+-  // Loading the fonts stylesheet can take a while, especially with slow
+-  // Internet connections. Since we don't want this to block the rest of
+-  // Reading Mode from loading, we load this stylesheet asynchronously
+-  // in TypeScript instead of in read_anything.html
++  // Orbverse: the reading fonts are bundled (Geist) or system fonts, so no
++  // Google Fonts stylesheet is loaded and the fonts are ready straight away.
+   loadFontsStylesheet() {
+-    const link = document.createElement('link');
+-    link.rel = 'preload';
+-    link.as = 'style';
+-    link.href = 'https://fonts.googleapis.com/css?family=';
+-    link.href += this.visualBrowserProxy_.getAllFonts().join('|');
+-    link.href = link.href.replace(' ', '+');
+-
+-    link.addEventListener('load', () => {
+-      link.media = 'all';
+-      link.rel = 'stylesheet';
+-      this.setFontsLoaded();
+-    }, {once: true});
+-
+-    document.head.appendChild(link);
++    this.setFontsLoaded();
+   }
+ 
+   setFontsLoaded() {
+--- a/chrome/browser/resources/side_panel/read_anything/menus/font_menu.ts
++++ b/chrome/browser/resources/side_panel/read_anything/menus/font_menu.ts
+@@ -89,7 +89,11 @@
+     this.options_ = fontList.map(font => ({
+                                    title: this.getFontItemLabel_(font),
+                                    data: font,
+-                                   style: `font-family:${font}`,
++                                   // Orbverse: preview each name in its
++                                   // CSS family list ("Mono" is not one).
++                                   style: `font-family:${
++                                       this.visualBrowserProxy_
++                                           .getValidatedFontName(font)}`,
+                                  }));
+   }
+ 
+--- a/chrome/browser/resources/side_panel/read_anything/read_aloud/voice_language_controller.ts
++++ b/chrome/browser/resources/side_panel/read_anything/read_aloud/voice_language_controller.ts
+@@ -20,6 +20,12 @@
+ import {VoiceLanguageModel} from './voice_language_model.js';
+ import {VoiceNotificationManager} from './voice_notification_manager.js';
+ 
++// Orbverse: natural voices come from a Google download, which Orbverse never
++// makes (docs/FEATURES-EXTRAS-PLAN.md section 3.2).
++function orbverseNaturalVoiceDownloadsEnabled(): boolean {
++  return false;
++}
++
+ export interface VoiceLanguageListener {
+   onEnabledLangsChange(): void;
+   onAvailableVoicesChange(): void;
+@@ -861,6 +867,12 @@
+   // Returns true if this requested either an install or more info.
+   private requestInstall_(
+       language: string, retryIfPreviousInstallFailed: boolean): boolean {
++    // Orbverse: natural voices are a Google download, so never ask for one
++    // (no "downloading voices" prompts); Read aloud falls back to the voices
++    // installed on the device.
++    if (!orbverseNaturalVoiceDownloadsEnabled()) {
++      return false;
++    }
+     const serverStatus = this.getServerStatus(language);
+     if (!serverStatus) {
+       if (retryIfPreviousInstallFailed) {
+--- a/chrome/browser/ui/accelerator_table.cc
++++ b/chrome/browser/ui/accelerator_table.cc
+@@ -177,6 +177,9 @@
+      IDC_FOCUS_INACTIVE_POPUP_FOR_ACCESSIBILITY},
+     {ui::VKEY_R, ui::EF_SHIFT_DOWN | ui::EF_ALT_DOWN,
+      IDC_SHOW_READING_MODE_KEYBOARD},
++    // ORBVERSE: F9 also opens and closes Reading mode (as in Firefox and
++    // Edge). Listed after Alt+Shift+R so menus keep showing that one.
++    {ui::VKEY_F9, ui::EF_NONE, IDC_SHOW_READING_MODE_KEYBOARD},
+ #if !BUILDFLAG(IS_CHROMEOS)
+     {ui::VKEY_LMENU, ui::EF_NONE, IDC_FOCUS_MENU_BAR},
+     {ui::VKEY_MENU, ui::EF_NONE, IDC_FOCUS_MENU_BAR},
+--- a/chrome/browser/ui/webui/side_panel/read_anything/read_anything_untrusted_ui.cc
++++ b/chrome/browser/ui/webui/side_panel/read_anything/read_anything_untrusted_ui.cc
+@@ -251,23 +251,22 @@
+   source->SetDefaultResource(
+       IDR_SIDE_PANEL_READ_ANYTHING_APP_READ_ANYTHING_HTML);
+   source->AddResourcePaths(kSidePanelSharedResources);
++  // Orbverse: no Google hosts. Translate is left out and the reading fonts
++  // are bundled (Geist) or system fonts, so the page only loads its own
++  // resources (docs/FEATURES-EXTRAS-PLAN.md section 3.2).
+   source->OverrideContentSecurityPolicy(
+       network::mojom::CSPDirectiveName::ScriptSrc,
+       "script-src 'self' chrome-untrusted://resources "
+-      "chrome-untrusted://webui-test https://translate.googleapis.com "
+-      "https://translate.google.com;");
++      "chrome-untrusted://webui-test;");
+   source->OverrideContentSecurityPolicy(
+-      network::mojom::CSPDirectiveName::ConnectSrc,
+-      "connect-src 'self' https://translate.googleapis.com "
+-      "https://translate.google.com;");
++      network::mojom::CSPDirectiveName::ConnectSrc, "connect-src 'self';");
+   source->OverrideContentSecurityPolicy(
+       network::mojom::CSPDirectiveName::StyleSrc,
+       "style-src 'self' chrome-untrusted://resources chrome-untrusted://theme "
+-      "https://fonts.googleapis.com https://www.gstatic.com 'unsafe-inline';");
++      "'unsafe-inline';");
+   source->OverrideContentSecurityPolicy(
+       network::mojom::CSPDirectiveName::FontSrc,
+-      "font-src 'self' chrome-untrusted://resources "
+-      "https://fonts.gstatic.com;");
++      "font-src 'self' chrome-untrusted://resources;");
+   source->OverrideContentSecurityPolicy(
+       network::mojom::CSPDirectiveName::ImgSrc,
+       "img-src 'self' data: chrome://resources https: "
+--- a/chrome/common/read_anything/read_anything_util.cc
++++ b/chrome/common/read_anything/read_anything_util.cc
+@@ -10,7 +10,6 @@
+ #include <vector>
+ 
+ #include "base/containers/fixed_flat_map.h"
+-#include "base/containers/fixed_flat_set.h"
+ #include "base/metrics/histogram_functions.h"
+ #include "base/numerics/safe_conversions.h"
+ 
+@@ -30,84 +29,13 @@
+ }  // namespace
+ 
+ std::vector<std::string> GetSupportedFonts(std::string_view language_code) {
+-  // If you modify the set of fonts here, also change `LogFontName()` below.
+-  static constexpr auto kPoppinsLangs =
+-      base::MakeFixedFlatSet<std::string_view>(
+-          {"af", "ca", "cs", "da", "de", "en", "es", "et", "fi", "fil",
+-           "fr", "hi", "hr", "hu", "id", "it", "lt", "lv", "mr", "ms",
+-           "nl", "pl", "pt", "ro", "sk", "sl", "sv", "sw", "tr"});
+-  static constexpr auto kComicNeueLangs =
+-      base::MakeFixedFlatSet<std::string_view>(
+-          {"af", "ca",  "cs", "da", "de", "en", "es", "et",
+-           "fi", "fil", "fr", "hr", "hu", "id", "it", "ms",
+-           "nl", "pl",  "pt", "sk", "sl", "sv", "sw"});
+-  static constexpr auto kLexendDecaLangs =
+-      base::MakeFixedFlatSet<std::string_view>(
+-          {"af", "ca", "cs", "da", "de", "en", "es", "et", "fi", "fil",
+-           "fr", "hr", "hu", "id", "it", "lt", "lv", "ms", "nl", "pl",
+-           "pt", "ro", "sk", "sl", "sv", "sw", "tr", "vi"});
+-  static constexpr auto kEbGaramondLangs =
+-      base::MakeFixedFlatSet<std::string_view>(
+-          {"af", "bg", "ca", "cs", "da", "de", "en", "es", "et", "fi", "fil",
+-           "fr", "hr", "hu", "id", "it", "lt", "lv", "ms", "nl", "pl", "pt",
+-           "ro", "ru", "sk", "sl", "sr", "sv", "sw", "tr", "uk", "vi"});
+-  static constexpr auto kStixTwoTextLangs =
+-      base::MakeFixedFlatSet<std::string_view>(
+-          {"af", "bg", "ca", "cs", "da", "de", "en", "es", "et", "fi", "fil",
+-           "fr", "hr", "hu", "id", "it", "lt", "lv", "ms", "nl", "pl", "pt",
+-           "ro", "ru", "sk", "sl", "sr", "sv", "sw", "tr", "uk", "vi"});
+-  static constexpr auto kAndikaLangs = base::MakeFixedFlatSet<std::string_view>(
+-      {"af", "bg",  "ca", "cs", "da", "de", "en", "es", "et",
+-       "fi", "fil", "fr", "hr", "hu", "id", "it", "kr", "lt",
+-       "lu", "lv",  "ms", "nd", "nl", "nr", "pl", "pt", "ro",
+-       "ru", "sk",  "sl", "sr", "sv", "sw", "tr", "uk", "vi"});
+-  static constexpr auto kAtkinsonHyperlegibleNextLangs =
+-      base::MakeFixedFlatSet<std::string_view>(
+-          {"aa",  "aat", "abq", "af",  "ami", "an",  "are", "ast", "aud", "ay",
+-           "ba",  "bi",  "bik", "br",  "bs",  "cak", "cbk", "ceb", "ch",  "cic",
+-           "cim", "co",  "con", "crh", "crs", "cs",  "csb", "cy",  "da",  "de",
+-           "del", "dhu", "en",  "es",  "et",  "eu",  "fi",  "fil", "fj",  "fo",
+-           "fol", "fr",  "fur", "fy",  "ga",  "gag", "gcf", "gd",  "gil", "gl",
+-           "gni", "gsw", "guc", "gv",  "gwi", "haa", "hil", "hop", "hr",  "ht",
+-           "hu",  "ia",  "id",  "ie",  "igl", "ilo", "io",  "is",  "it",  "jam",
+-           "jbo", "jer", "jv",  "kaa", "krl", "kea", "kek", "kg",  "kj",  "la",
+-           "lb",  "lij", "lld", "lmo", "lt",  "lua", "luo", "moh", "moe", "mrq",
+-           "ms",  "mt",  "mus", "mwf", "mwp", "nag", "nap", "nd",  "nds", "ngy",
+-           "nl",  "no",  "nov", "oc",  "om",  "os",  "pam", "pap", "pau", "pl",
+-           "pms", "pot", "pt",  "qu",  "rar", "rm",  "rn",  "ro",  "roo", "rup",
+-           "ruo", "ruq", "rw",  "sc",  "scn", "se",  "sei", "sg",  "shw", "sl",
+-           "slv", "sm",  "sn",  "so",  "sq",  "sr",  "srm", "srn", "ss",  "st",
+-           "su",  "sv",  "sw",  "szl", "tet", "tkl", "tl",  "tlh", "tn",  "tpi",
+-           "tr",  "ts",  "ttm", "tum", "tzo", "ulk", "uz",  "vec", "vep", "vmw",
+-           "vo",  "vro", "wa",  "war", "wbp", "wen", "wim", "win", "wir", "xh",
+-           "yap", "yij", "zap", "zu",  "zun"});
+-
+-  std::vector<std::string> font_choices = {"Sans-serif", "Serif"};
+-  if (language_code.empty() || kPoppinsLangs.contains(language_code)) {
+-    // Make this default by putting it first.
+-    font_choices.insert(font_choices.begin(), "Poppins");
+-  }
+-  if (language_code.empty() || kComicNeueLangs.contains(language_code)) {
+-    font_choices.push_back("Comic Neue");
+-  }
+-  if (language_code.empty() || kLexendDecaLangs.contains(language_code)) {
+-    font_choices.push_back("Lexend Deca");
+-  }
+-  if (language_code.empty() || kEbGaramondLangs.contains(language_code)) {
+-    font_choices.push_back("EB Garamond");
+-  }
+-  if (language_code.empty() || kStixTwoTextLangs.contains(language_code)) {
+-    font_choices.push_back("STIX Two Text");
+-  }
+-  if (language_code.empty() || kAndikaLangs.contains(language_code)) {
+-    font_choices.push_back("Andika");
+-  }
+-  if (language_code.empty() ||
+-      kAtkinsonHyperlegibleNextLangs.contains(language_code)) {
+-    font_choices.push_back("Atkinson Hyperlegible Next");
+-  }
+-
+-  return font_choices;
++  // Orbverse: Geist (bundled in the browser, the default) and three system
++  // font families, for every language. Chromium's other choices (Poppins,
++  // Comic Neue, Lexend Deca, EB Garamond, STIX Two Text, Andika, Atkinson
++  // Hyperlegible Next) are Google Fonts, which Orbverse never downloads. The
++  // CSS family behind each name is in
++  // ReadAnythingAppController::GetValidatedFontName().
++  return {"Geist", "Serif", "Sans", "Mono"};
+ }
+ 
+ void LogFontName(std::string_view font_name) {
+--- a/chrome/renderer/accessibility/read_anything/read_anything_app_controller.cc
++++ b/chrome/renderer/accessibility/read_anything/read_anything_app_controller.cc
+@@ -2122,6 +2122,21 @@
+   if (!std::ranges::contains(model_.supported_fonts(), validated_font)) {
+     validated_font = model_.supported_fonts().front();
+   }
++  // Orbverse: the font names from GetSupportedFonts() map to a CSS family
++  // list: Geist is bundled (chrome-untrusted://resources/fonts/), the others
++  // are Windows system fonts with generic fallbacks.
++  if (validated_font == "Geist") {
++    return "Geist, \"Segoe UI Variable Text\", \"Segoe UI\", sans-serif";
++  }
++  if (validated_font == "Serif") {
++    return "Georgia, serif";
++  }
++  if (validated_font == "Sans") {
++    return "\"Segoe UI Variable Text\", \"Segoe UI\", sans-serif";
++  }
++  if (validated_font == "Mono") {
++    return "\"Cascadia Mono\", Consolas, monospace";
++  }
+   if (validated_font == "Serif" || validated_font == "Sans-serif") {
+     return base::ToLowerASCII(validated_font);
+   }
+--- a/ui/accessibility/accessibility_features.cc
++++ b/ui/accessibility/accessibility_features.cc
+@@ -375,7 +375,10 @@
+       ::features::kReadAnythingReadAloudPhraseHighlighting);
+ }
+ 
+-BASE_FEATURE(kReadAnythingOmniboxChip, base::FEATURE_ENABLED_BY_DEFAULT);
++// Orbverse: no "Reading mode" chip in the address bar (the address row shows
++// icons only while they matter); the More menu, Alt+Shift+R, F9 and the
++// command bar open Reading mode.
++BASE_FEATURE(kReadAnythingOmniboxChip, base::FEATURE_DISABLED_BY_DEFAULT);
+ bool IsReadAnythingOmniboxChipEnabled() {
+   return base::FeatureList::IsEnabled(::features::kReadAnythingOmniboxChip);
+ }
+@@ -463,8 +466,10 @@
+ #endif  // BUILDFLAG(IS_MAC)
+ 
+ #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
++// Orbverse: never install Google's natural-voice engine; Read aloud uses the
++// voices installed on the device.
+ BASE_FEATURE(kWasmTtsEngineAutoInstallDisabled,
+-             base::FEATURE_DISABLED_BY_DEFAULT);
++             base::FEATURE_ENABLED_BY_DEFAULT);
+ bool IsWasmTtsEngineAutoInstallDisabled() {
+   return base::FeatureList::IsEnabled(
+       ::features::kWasmTtsEngineAutoInstallDisabled);
