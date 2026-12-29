@@ -132,7 +132,7 @@ class SeedTest(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.tmp)
 
-    def make_seed(self, patch_modes=(MODE,), starts=None):
+    def make_seed(self, patch_modes=(MODE,), starts=None, old_touched=True):
         starts = starts or {'checkout-lf': upstream_start(self.union)}
         work = self.tmp / 'seedwork'
         work.mkdir(exist_ok=True)
@@ -142,10 +142,13 @@ class SeedTest(unittest.TestCase):
         info = {'run_id': 1, 'orbverse_commit': 'v1sha', 'orbverse_version': '1.0',
                 'runner_image': IMAGE, 'visual_studio': VS}
         comps = build_cache.key_components(self.repo1, toolchain={'seed': True})
-        return build_seed.write_seed(self.seed, info, comps, variants, blobs)
+        return build_seed.write_seed(
+            self.seed, info, comps, variants, blobs,
+            old_touched=lib.orbverse_touched_files(self.repo1) if old_touched else None)
 
-    def install(self):
-        return build_cache.install_seed(self.seed, self.tree, self.cache, log=self.logs.append)
+    def install(self, **kw):
+        return build_cache.install_seed(self.seed, self.tree, self.cache, log=self.logs.append,
+                                        root=self.repo2, **kw)
 
     def restore(self, repo, **kw):
         return build_cache.restore(self.tree, self.cache, tbc.components(repo), root=repo,
@@ -280,6 +283,117 @@ class SeedTest(unittest.TestCase):
         self.assertEqual((self.cache / 'pristine' / 'chrome/d.cc').read_text(), 'int d = 1;\n')
         self.assertIn('chrome/d.cc', stats['changed'])
 
+    # --- pristine content from the tree (files untouched at the seed commit)
+
+    def test_untouched_file_mismatch_takes_tree_pristine(self):
+        # CRLF_FILE: only v2 touches it; the old run's checkout had other
+        # content than the seed's offline fetch (like a DEPS repository file).
+        old_run_tree(self.repo1, self.tree)
+        tree_content = b'let a = 1;\r\nlet b = 2;\r\nlet extra = 0;\r\n'
+        tbc.write(self.tree / CRLF_FILE, tree_content)
+        os.utime(self.tree / CRLF_FILE, ns=(OLD, OLD))
+        self.make_seed()
+        manifest = self.install()
+        self.assertEqual(manifest['pristine_from_tree'], [CRLF_FILE])
+        self.assertEqual(manifest['seed']['pristine_from_tree'], [CRLF_FILE])
+        self.assertTrue(manifest['files'][CRLF_FILE]['pristine_from_tree'])
+        self.assertEqual(manifest['files'][CRLF_FILE]['final'], build_seed.sha256(tree_content))
+        self.assertEqual((self.cache / 'pristine' / CRLF_FILE).read_bytes(), tree_content)
+        self.assertTrue(any('PRISTINE FROM TREE' in l and CRLF_FILE in l for l in self.logs))
+        stats = self.restore(self.repo2, now_ns=OLD + 3600 * 10**9)
+        self.assertIn(CRLF_FILE, stats['changed'])
+        # v2's patch applied to the tree's content (msys patch: LF output).
+        self.assertEqual((self.tree / CRLF_FILE).read_bytes(),
+                         b'let a = 1;\nlet b = 3;\nlet extra = 0;\n')
+        self.assertEqual(build_cache.load_manifest(self.cache)['seeded_from']
+                         ['pristine_from_tree'], [CRLF_FILE])
+
+    def test_touched_file_mismatch_is_refused(self):
+        old_run_tree(self.repo1, self.tree)
+        tbc.write(self.tree / CRLF_FILE, b'other\r\n')       # adoptable alone
+        tbc.write(self.tree / 'chrome/b.cc', 'int b = 43;\n')  # touched by v1
+        self.make_seed()
+        with self.assertRaisesRegex(build_cache.CacheError, 'matches no seed variant'):
+            self.install()
+        self.assertTrue(any('not adoptable' in l and 'chrome/b.cc' in l and
+                            'touched by ORBVERSE at the seed commit' in l for l in self.logs))
+        self.assertFalse((self.cache / build_cache.MANIFEST).exists())
+
+    def test_seed_without_old_touched_is_strict(self):
+        old_run_tree(self.repo1, self.tree)
+        tbc.write(self.tree / CRLF_FILE, b'other\r\n')
+        self.make_seed(old_touched=False)
+        with self.assertRaisesRegex(build_cache.CacheError, 'matches no seed variant'):
+            self.install()
+        self.assertTrue(any('seed has no old_touched list' in l for l in self.logs))
+
+    def test_too_many_mismatches_are_refused(self):
+        old_run_tree(self.repo1, self.tree)
+        tbc.write(self.tree / CRLF_FILE, b'other\r\n')
+        # Only v2 adds it: the seed expects it absent from the old tree.
+        tbc.write(self.tree / 'chrome/orbverse/new2.cc', 'stray\n')
+        self.make_seed()
+        with self.assertRaisesRegex(build_cache.CacheError, 'matches no seed variant'):
+            self.install(max_from_tree=1)
+        self.assertTrue(any('more than 1 differ' in l for l in self.logs))
+        manifest = self.install()  # default cap
+        self.assertEqual(manifest['pristine_from_tree'],
+                         sorted([CRLF_FILE, 'chrome/orbverse/new2.cc']))
+
+    def test_missing_untouched_file_is_refused(self):
+        old_run_tree(self.repo1, self.tree)
+        (self.tree / CRLF_FILE).unlink()
+        self.make_seed()
+        with self.assertRaisesRegex(build_cache.CacheError, 'matches no seed variant'):
+            self.install()
+        self.assertTrue(any('not in the tree' in l for l in self.logs))
+
+    def domsub_case(self, tree_text):
+        # chrome/c.cc: in the domain substitution list, untouched at v1, in
+        # the seed (as if the current commit touched it).
+        self.union = sorted(set(self.union) | {'chrome/c.cc'})
+        old_run_tree(self.repo1, self.tree)
+        tbc.write(self.tree / 'chrome/c.cc', tree_text)
+        self.make_seed()
+
+    def test_domsub_listed_file_without_regex_match_is_adopted(self):
+        text = 'int c = 7;\nconst char* kC = "https://9oo91e.qjz9zk/c";\n'
+        self.domsub_case(text)
+        manifest = self.install()
+        self.assertEqual(manifest['pristine_from_tree'], ['chrome/c.cc'])
+        self.assertEqual((self.cache / 'pristine' / 'chrome/c.cc').read_text(), text)
+
+    def test_domsub_listed_file_with_regex_match_is_refused(self):
+        self.domsub_case('int c = 7;\nconst char* kC = "https://google.com/c";\n')
+        with self.assertRaisesRegex(build_cache.CacheError, 'matches no seed variant'):
+            self.install()
+        self.assertTrue(any('chrome/c.cc (domain regex' in l for l in self.logs))
+
+    def test_tie_prefers_msys(self):
+        old_run_tree(self.repo1, self.tree)
+        meta = self.make_seed()
+        name, entries = next(iter(meta['variants'].items()))
+        meta2, blobs2 = build_cache.read_seed(self.seed)
+        build_seed.write_seed(self.seed, meta2['info'], meta2['components'],
+                              {'a+patch-posix+b': entries, 'z+patch-msys+b': entries}, blobs2,
+                              old_touched=meta2['old_touched'])
+        self.assertEqual(self.install()['seed']['variant'], 'z+patch-msys+b')
+
+
+class DomsubSafeTest(unittest.TestCase):
+    """build_cache.domsub_safe with ungoogled's real domain_regex.list."""
+
+    @unittest.skipIf(tbc.apply_orbverse is None, 'ungoogled-chromium submodule not checked out')
+    def test_real_regex_list(self):
+        safe = lambda data: build_cache.domsub_safe(ROOT, data)
+        self.assertIsNone(safe(b''))
+        self.assertIsNone(safe(b'"https://www.9oo91e.qjz9zk/search?q={searchTerms}"\n'))
+        self.assertIsNone(safe(b'{"name": "DuckDuckGo", "url": "https://duckduckgo.com/"}\n'))
+        self.assertIsNotNone(safe(b'"https://www.google.com/"'))
+        # goo.gl -> goo.gl.qjz9zk matches its own output: not idempotent.
+        self.assertIn('matches', safe(b'https://goo.gl.qjz9zk/x'))
+        self.assertIsNotNone(safe(b'https://goo.gle.qjz9zk/x'))
+
 
 class ToolchainCheckTest(unittest.TestCase):
     INFO = {'runner_image': IMAGE, 'visual_studio': VS}
@@ -339,6 +453,13 @@ class CommittedSeedTest(unittest.TestCase):
                 if entry['pristine'] is not None:
                     self.assertIn(entry['pristine'], blobs, rel)
         self.assertLess(SEED_FILE.stat().st_size, 8 * 10**6)
+        # seed-install may adopt tree content only for files NOT in this list.
+        old_touched = set(meta['old_touched'])
+        self.assertGreater(len(old_touched), 100)
+        self.assertNotIn('third_party/search_engines_data/resources/definitions/'
+                         'prepopulated_engines.json', old_touched)
+        for entries in meta['variants'].values():
+            self.assertLessEqual(old_touched, set(entries))
 
 
 class SeedWorkflowTest(unittest.TestCase):

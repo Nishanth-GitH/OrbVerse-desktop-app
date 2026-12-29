@@ -92,6 +92,9 @@ EXIT_NO_CACHE = 3
 # Seed files (scripts/build_seed.py).
 SEED_SCHEMA = 1
 SEED_JSON = 'seed.json'
+# seed-install: at most this many files may take their pristine copy from the
+# unpacked tree instead of the seed (select_seed_variant).
+SEED_MAX_FROM_TREE = 20
 
 
 class CacheError(Exception):
@@ -584,55 +587,161 @@ def read_seed(path):
     return meta, blobs
 
 
-def select_seed_variant(meta, tree, log=print):
-    """Name and entries of the one variant whose final hashes match every
-    tracked file of tree. Raises CacheError if none, or if several match with
-    different pristine content."""
-    tree = Path(tree)
+def domsub_safe(root, data):
+    """None if adopting data (a file's content in an already substituted tree)
+    as the PRE-substitution pristine copy is exact, else the reason it is not.
+
+    restore() runs domain substitution again on whatever it builds from the
+    pristine copy. ungoogled's regex list is NOT idempotent in general:
+    goo\\.gl(e?) -> goo.gl\\g<1>.qjz9zk matches its own output. So instead of
+    trusting idempotence, require that no pattern matches data at all: then
+    substitution leaves every line of data unchanged (no pattern spans a
+    line), lines ORBVERSE adds are substituted as in a full build, and the
+    result equals a full build of the true pristine content."""
+    if not data:
+        return None
+    sys.path.insert(0, str(ROOT / 'ungoogled-chromium' / 'utils'))
+    import domain_substitution  # pylint: disable=import-outside-toplevel
+    sys.path.pop(0)
+    content = None
+    for encoding in domain_substitution.TREE_ENCODINGS:
+        try:
+            content = data.decode(encoding)
+            break
+        except UnicodeDecodeError:
+            continue
+    if content is None:
+        return 'cannot be decoded'
+    for pair in domain_substitution.DomainRegexList(Path(root) / DOMAIN_REGEX).regex_pairs:
+        match = pair.pattern.search(content)
+        if match:
+            return 'domain regex {!r} matches {!r}: substitution would change it again'.format(
+                pair.pattern.pattern, match.group(0))
+    return None
+
+
+def _from_tree_reason(rel, entry, tree, old_touched, listed, root):
+    """None if a mismatching file may take its pristine copy from the tree
+    (see select_seed_variant), else why not."""
+    if old_touched is None:
+        return 'seed has no old_touched list'
+    if rel in old_touched:
+        return 'touched by ORBVERSE at the seed commit'
+    path = tree / rel
+    if not path.is_file():
+        return 'not in the tree'
+    if rel not in listed and entry.get('pristine') != entry.get('final'):
+        # Untouched and unsubstituted: the seed itself must say final == pristine.
+        return 'seed entry is inconsistent (final != pristine)'
+    if rel in listed:
+        return domsub_safe(root, path.read_bytes())
+    return None
+
+
+def select_seed_variant(meta, tree, log=print, root=ROOT, max_from_tree=SEED_MAX_FROM_TREE,
+                        actual=None):
+    """(name, entries, from_tree) of the variant that describes tree.
+
+    A variant matches exactly when its final hashes match every tracked file.
+    Without an exact match, a variant still qualifies when every mismatching
+    file was NOT touched by ORBVERSE at the seed commit (seed `old_touched`),
+    is present in the tree, and at most max_from_tree files mismatch: the
+    tree's content of such a file is upstream content after the ungoogled
+    patches (and after domain substitution, which _from_tree_reason checks is
+    harmless), i.e. its true pristine state, while the seed's copy came from
+    an offline fetch that can differ from the runner's checkout (DEPS
+    repositories). from_tree {rel: tree sha256} lists those files.
+
+    Exact matches win; otherwise the fewest mismatches; ties are refused if
+    their (effective) pristine content differs, else the patch-msys variant
+    is preferred. Raises CacheError if nothing qualifies."""
+    tree, root = Path(tree), Path(root)
     variants = meta.get('variants') or {}
     if not variants:
         raise CacheError('seed has no variants')
+    old_touched = set(meta['old_touched']) if 'old_touched' in meta else None
+    listed = set(filter(len, (root / DOMAIN_LIST).read_text().splitlines()))
     rels = sorted(set().union(*[set(v) for v in variants.values()]))
-    actual = {}
-    for rel in rels:
-        actual[rel] = _stat(tree / rel)[1]
-    matches, report = [], []
+    if actual is None:
+        actual = {rel: _stat(tree / rel)[1] for rel in rels}
+    candidates, report = [], []
     for name in sorted(variants):
         entries = variants[name]
         bad = [rel for rel in rels if rel not in entries or entries[rel]['final'] != actual[rel]]
-        if bad:
-            report.append('{}: {} of {} differ (e.g. {})'.format(
-                name, len(bad), len(rels), ', '.join(bad[:3])))
-        else:
-            matches.append(name)
+        if not bad:
+            candidates.append((0, name, {}))
+            continue
+        line = '{}: {} of {} differ (e.g. {})'.format(name, len(bad), len(rels),
+                                                       ', '.join(bad[:3]))
+        if len(bad) > max_from_tree:
+            report.append(line + '; more than {} differ'.format(max_from_tree))
+            continue
+        refused = []
+        for rel in bad:
+            why = (_from_tree_reason(rel, entries[rel], tree, old_touched, listed, root)
+                   if rel in entries else 'not in this variant')
+            if why:
+                refused.append('{} ({})'.format(rel, why))
+        if refused:
+            report.append(line + '; not adoptable: ' + ', '.join(refused[:3]))
+            continue
+        candidates.append((len(bad), name, {rel: actual[rel] for rel in bad}))
     for line in report:
         log('[orbverse-seed]   no match: ' + line)
-    if not matches:
+    if not candidates:
         raise CacheError('the unpacked tree matches no seed variant: it is not the tree the '
                          'seed describes')
-    pristines = {json.dumps({r: e['pristine'] for r, e in variants[n].items()}, sort_keys=True)
-                 for n in matches}
-    if len(pristines) > 1:
+    best = min(c[0] for c in candidates)
+    group = [c for c in candidates if c[0] == best]
+
+    def effective(cand):
+        _count, name, from_tree = cand
+        return json.dumps({r: (('tree', from_tree[r]) if r in from_tree else e['pristine'])
+                           for r, e in variants[name].items()}, sort_keys=True)
+
+    if len({effective(c) for c in group}) > 1:
         raise CacheError('seed variants {} all match but disagree on pristine content'.format(
-            ', '.join(matches)))
-    log('[orbverse-seed] tree matches seed variant {} ({} tracked files{})'.format(
-        matches[0], len(rels), '; also ' + ', '.join(matches[1:]) if len(matches) > 1 else ''))
-    return matches[0], variants[matches[0]]
+            ', '.join(c[1] for c in group)))
+    group.sort(key=lambda c: ('+patch-msys+' not in c[1], c[1]))
+    _count, name, from_tree = group[0]
+    others = [c[1] for c in group[1:]]
+    log('[orbverse-seed] tree matches seed variant {} ({} tracked files{}{})'.format(
+        name, len(rels),
+        '; {} with pristine content from the tree'.format(len(from_tree)) if from_tree else '',
+        '; also ' + ', '.join(others) if others else ''))
+    for rel in sorted(from_tree):
+        log('[orbverse-seed] WARNING: PRISTINE FROM TREE: {} differs from the seed (seed final '
+            '{}, tree {}); not touched by ORBVERSE at the seed commit, so the tree\'s content '
+            'is taken as its pristine state'.format(rel, variants[name][rel]['final'],
+                                                    from_tree[rel]))
+    return name, variants[name], from_tree
 
 
-def install_seed(seed_path, tree, cache_dir, log=print):
+def install_seed(seed_path, tree, cache_dir, log=print, root=ROOT,
+                 max_from_tree=SEED_MAX_FROM_TREE):
     """Verify the tree against the seed and write the generation-0 manifest
     and pristine copies, as if the old run had recorded them."""
     tree, cache_dir = Path(tree), Path(cache_dir)
     if not (tree / 'BUILD.gn').is_file():
         raise CacheError('no tree at {}'.format(tree))
     meta, blobs = read_seed(seed_path)
-    name, entries = select_seed_variant(meta, tree, log=log)
+    name, entries, from_tree = select_seed_variant(meta, tree, log=log, root=root,
+                                                   max_from_tree=max_from_tree)
     if cache_dir.exists():
         shutil.rmtree(cache_dir)
     pristine_dir = cache_dir / PRISTINE
     files = {}
     for rel, entry in sorted(entries.items()):
+        if rel in from_tree:
+            data = (tree / rel).read_bytes()
+            if sha256_bytes(data) != from_tree[rel]:
+                raise CacheError('tree file changed during seed-install: ' + rel)
+            dst = pristine_dir / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_bytes(data)
+            files[rel] = {'pristine': 'present', 'final': from_tree[rel],
+                          'pristine_from_tree': True}
+            continue
         if entry['pristine'] is None:
             files[rel] = {'pristine': 'absent', 'final': entry['final']}
             continue
@@ -644,6 +753,9 @@ def install_seed(seed_path, tree, cache_dir, log=print):
         files[rel] = {'pristine': 'present', 'final': entry['final']}
     info = dict(meta.get('info') or {}, variant=name,
                 seed_file=Path(seed_path).name, seed_sha256=sha256_file(seed_path))
+    if from_tree:
+        # Travels on as `seeded_from` in every later manifest.
+        info['pristine_from_tree'] = sorted(from_tree)
     components = meta.get('components') or {}
     manifest = {
         'schema': SCHEMA,
@@ -658,11 +770,14 @@ def install_seed(seed_path, tree, cache_dir, log=print):
         'domain_substitution_list': DOMAIN_LIST,
         'files': files,
         'seed': info,
+        'pristine_from_tree': sorted(from_tree),
     }
     cache_dir.mkdir(parents=True, exist_ok=True)
     (cache_dir / MANIFEST).write_text(json.dumps(manifest, indent=1, sort_keys=True))
-    log('[orbverse-seed] installed seed manifest: run {}, commit {}, variant {}, {} files'.format(
-        info.get('run_id'), info.get('orbverse_commit'), name, len(files)))
+    log('[orbverse-seed] installed seed manifest: run {}, commit {}, variant {}, {} files{}'.format(
+        info.get('run_id'), info.get('orbverse_commit'), name, len(files),
+        ' ({} pristine from tree: {})'.format(len(from_tree), ', '.join(sorted(from_tree)))
+        if from_tree else ''))
     return manifest
 
 
