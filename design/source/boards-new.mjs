@@ -126,7 +126,7 @@ export default [
   { file: 'V1_LinkPreview', title: 'v1: link preview after Alt+click', start: { main: four, groups: g, lp: 'ferry' } },
   { file: 'V1_LinkPreviewLight', title: 'v1: link preview, light', theme: 'light', start: { main: four, groups: g, lp: 'wave' } },
   { file: 'V1_LinkMenu', title: 'v1: right-click a link, Preview link', start: { main: four, groups: g, panel: 'ctx', of: 'link', x: 420, y: 300 } },
-  { file: 'V1_Welcome', title: 'v1: chrome://welcome on first run', start: { main: T(['o:welcome'], 0), groups: {} } },
+  { file: 'V1_Welcome', title: 'v1: chrome://welcome on first run, step 1 Hello', wait: 1100, start: { main: T(['o:welcome'], 0), groups: {} } },
   { file: 'V1_DefaultBubble', title: 'v1: Open links in Orbverse? (once per install)', start: { main: T(['tide'], 0), groups: {}, pops: [{ at: 'left', title: 'Open links in Orbverse?', text: 'Windows asks you to pick it in its own settings.', btns: ['Not now', '*Make default'] }] } },
   { file: 'V1_SettingsAppearance', title: 'v1: Settings, Appearance', h: 900, start: own('settings/appearance') },
   { file: 'V1_SettingsColour', title: 'v1: Settings, Colour, nine hues', start: own('settings/colour') },
@@ -154,7 +154,47 @@ export default [
   { file: 'V1_InternalPages', title: 'v1: orbverse://pages', h: 1400, start: own('pages') },
   { file: 'V1_SettingsNewTab', title: 'v1: Settings, Appearance, New tab page', start: own('settings/newtab') },
   { file: 'V1_SettingsAddress', title: 'v1: orbverse:// in the address bar, full address', start: { ...own('settings/privacy'), set: { addr: 'Full address' } } },
-  // First-run onboarding, design only (docs/ONBOARDING-PLAN.md). Not built yet; v1 still shows V1_Welcome.
+  // Extras merged 2026-12-29 (docs/DESIGN.md §11, "Prototype update 2026-12-29, extras").
+  ...(() => {
+    const ex = T(['tide', 'kiln', 'wave', 'maps'], 0), xg = { groups: {} };
+    const W = (ob) => ({ main: T(['o:welcome'], 0), groups: {}, ob });
+    const rows = (st) => Object.entries(st).map(([k, v]) => ({ k, st: v }));
+    return [
+      { file: 'V1_CommandBar', title: 'v1: command bar, typing "clear"', start: { main: ex, ...xg, cb: { q: 'clear', sel: 0 } } },
+      { file: 'V1_CommandBarEmpty', title: 'v1: command bar, empty: recent, open tabs, suggested actions', start: { main: ex, ...xg, cb: { q: '', sel: 0 }, cbRecent: ['protections', 'new_workspace'] } },
+      { file: 'V1_CommandBarEmptyLight', title: 'v1: command bar, empty, light', theme: 'light', start: { main: ex, ...xg, cb: { q: '', sel: 0 }, cbRecent: ['protections', 'new_workspace'] } },
+      { file: 'V1_CommandBarActions', title: 'v1: command bar, ">scr" (actions only)', start: { main: ex, ...xg, cb: { q: '>scr', sel: 1 } } },
+      { file: 'V1_CommandBarNone', title: 'v1: command bar, no matches', start: { main: ex, ...xg, cb: { q: 'qqzx', sel: 0 } } },
+      { file: 'V1_MoreMenu', title: 'v1: menu, More: Command bar and Screenshot rows', start: { main: ex, ...xg, panel: 'more' } },
+      { file: 'V1_Split', title: 'v1: split view, one pill in the tab strip, mini toolbar on the other side', start: { main: ex, ...xg, split: 't1', splRatio: 0.5 } },
+      { file: 'V1_SplitMenu', title: 'v1: split view, mini toolbar menu', start: { main: ex, ...xg, split: 't1', splRatio: 0.5, splMenu: true } },
+      { file: 'V1_SplitStacked', title: 'v1: split view, stacked top and bottom, 60 / 40', start: { main: ex, ...xg, split: 't1', splRatio: 0.6, splStack: true } },
+      { file: 'V1_SplitLight', title: 'v1: split view, light, pointer on the divider handle', theme: 'light', mouse: [600, 400], start: { main: ex, ...xg, split: 't1', splRatio: 0.5 } },
+      { file: 'V1_Reading', title: 'v1: reading mode (F9), full tab, Geist', start: { main: ex, ...xg, rdTabs: ['t0'] } },
+      { file: 'V1_ReadingFont', title: 'v1: reading mode, font menu', start: { main: ex, ...xg, rdTabs: ['t0'], rdMenu: 'font' } },
+      { file: 'V1_ReadingColours', title: 'v1: reading mode, colours menu, Light picked', start: { main: ex, ...xg, rdTabs: ['t0'], rdMenu: 'col', rdCol: 'Light' } },
+      { file: 'V1_ReadingSerifDark', title: 'v1: reading mode, Serif on Dark, in a light window', theme: 'light', start: { main: ex, ...xg, rdTabs: ['t0'], rdFont: 'Serif', rdCol: 'Dark' } },
+      { file: 'V1_ScreenshotBar', title: 'v1: screenshot, capture bar (Ctrl+Shift+S)', start: { main: ex, ...xg, cap: { m: 'bar', mode: 'sel', box: null } } },
+      { file: 'V1_ScreenshotSelect', title: 'v1: screenshot, drawing a selection', start: { main: ex, ...xg, cap: { m: 'bar', mode: 'sel', box: { x: 262, y: 154, w: 676, h: 300 } } } },
+      { file: 'V1_ScreenshotCard', title: 'v1: screenshot, result card, Copy first', start: { main: ex, ...xg, cap: { m: 'card', kind: 'full', w: 1200, h: 4180 } } },
+      { file: 'V1_ScreenshotCardLight', title: 'v1: screenshot, result card of a selection, light', theme: 'light', start: { main: ex, ...xg, cap: { m: 'card', kind: 'sel', w: 676, h: 300 } } },
+      { file: 'V1_ScreenshotSaved', title: 'v1: screenshot, "Saved to Downloads" toast (top centre)', start: { main: ex, ...xg, xt: { kind: 'saved' } } },
+      { file: 'V1_ProtectionsToast', title: 'v1: Alt+Shift+S, "Protections off" toast with Undo', start: { main: ex, ...xg, protOff: ['tidelines.example'], xt: { kind: 'prot', host: 'tidelines.example', off: true } } },
+      { file: 'V1_SettingsForgotten', title: 'v1: Settings, Privacy, sites forgotten when closed', h: 1760, start: { ...own('settings/privacy'), forget: ['tidelines.example', 'oldmaps.example'], fgOpen: true } },
+      { file: 'V1_PrivateNewTabSuggest', title: 'v1: private window new tab page, search suggestions only', start: { win: 'priv', priv: T(['new'], 0), focus: true, typed: true, q: 'tide' } },
+      { file: 'V1_Scrollbar', title: 'v1: overlay scrollbar at rest (pointer over the page)', start: own('settings/privacy') },
+      { file: 'V1_ScrollbarHover', title: 'v1: overlay scrollbar, pointer on it', mouse: [1194, 220], start: own('settings/privacy') },
+      { file: 'V1_ScrollbarLight', title: 'v1: overlay scrollbar, command bar list, light', theme: 'light', mouse: [880, 300], start: { main: ex, ...xg, cb: { q: 'e', sel: 0 } } },
+      { file: 'V1_Welcome_Import', title: 'v1: welcome 2, Bring your stuff: one row per profile', start: W({ step: 1 }) },
+      { file: 'V1_Welcome_ImportChrome', title: 'v1: welcome 2, imported from Chrome: counts, passwords locked, Import file', start: W({ step: 1, imp: 'done', rows: rows({ bm: 'done', pw: 'pwlock', hist: 'done' }) }) },
+      { file: 'V1_Welcome_ImportFirefox', title: 'v1: welcome 2, Firefox is open: Close Firefox to import, Retry', start: W({ step: 1, browser: 'firefox', imp: 'done', ffOpen: false, rows: rows({ bm: 'locked', pw: 'locked', hist: 'locked' }) }) },
+      { file: 'V1_Welcome_Importing', title: 'v1: welcome 2, importing in the background', start: W({ step: 1, imp: 'run', rows: rows({ bm: 'done', pw: 'run', hist: 'wait' }) }) },
+      { file: 'V1_Welcome_Toast', title: 'v1: welcome 3, "Imported from Chrome" notice after carrying on', start: W({ step: 2, imp: 'done', toast: 'Imported from Chrome' }) },
+      { file: 'V1_Welcome_Default', title: 'v1: welcome 5, Default browser only (Pin row hidden)', start: W({ step: 4 }) },
+      { file: 'V1_Welcome_Done', title: 'v1: welcome 6, You’re set', wait: 900, start: W({ step: 5 }) }
+    ];
+  })(),
+  // First-run onboarding design (docs/ONBOARDING-PLAN.md). Built since; these stay the visual reference (with the Pin row).
   ...[
     ['Onboard_1_Hello', 'Onboarding 1: Hello', { step: 0 }],
     ['Onboard_2_Import', 'Onboarding 2: Bring your stuff', { step: 1 }],
@@ -166,5 +206,5 @@ export default [
     ['Onboard_5_Default', 'Onboarding 5: Default browser and taskbar', { step: 4 }],
     ['Onboard_5_Default_Done', 'Onboarding 5: Orbverse is default, Pinned', { step: 4, def: 2, pin: 2 }],
     ['Onboard_6_Done', 'Onboarding 6: You’re set', { step: 5 }]
-  ].map(([file, title, ob, theme, set]) => ({ file, title: 'Design, not built: ' + title, ...(theme ? { theme } : {}), scale: 2, wait: 1100, start: { main: T(['o:welcome'], 0), groups: {}, ob, ...(set ? { set } : {}) } }))
+  ].map(([file, title, ob, theme, set]) => ({ file, title: 'Design reference: ' + title, ...(theme ? { theme } : {}), scale: 2, wait: 1100, start: { main: T(['o:welcome'], 0), groups: {}, ob: { pinOffer: true, ...ob }, ...(set ? { set } : {}) } }))
 ].map((b) => ({ ...b, file: b.file + '.dc.html', page: 'new', x: 0, y: 0, w: b.w || 1200, h: b.h || 760 }));

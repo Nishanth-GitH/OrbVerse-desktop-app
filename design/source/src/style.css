@@ -114,3 +114,37 @@ a{color:inherit}a:hover{color:inherit}
 @keyframes obspin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.obfwd,.obback,.obring,.obsettle,.obrise,.obpop,.obspin{animation:none}.obring{stroke-dashoffset:0}.obsettle{opacity:1}.obdot,.obmini,.obmini span,.obstage,.obrow,.obhue,.orbverse .obp,.orbverse .obs{transition:none}}
 [data-theme=light] .obmini{box-shadow:0 8px 28px rgba(0,0,0,.09)!important}
+/* Extras merged 2026-12-29 (docs/DESIGN.md §11): split view, command bar, reading mode, screenshot tool. */
+.splitgrip>span{background:transparent;transition:background-color .12s ease-out}
+.splitgrip:hover>span{background:var(--off)}
+.splitgrip[data-drag=true]>span,.splitgrip:focus-visible>span{background:var(--dim)}
+.splitgrip:focus-visible>span{box-shadow:0 0 0 2px var(--dim)}
+.cbout{animation:popout .12s ease-out forwards;pointer-events:none}
+.capdot{position:absolute;width:7px;height:7px;border-radius:4px;background:#F2F2F2;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+.capseg{transition:background-color .12s ease-out,color .12s ease-out}
+.capseg[aria-checked=false]:hover{color:var(--ink)!important;background:var(--fill)!important}
+.capbtn{transition:opacity .12s ease-out}
+.capbtn:hover{opacity:.88}
+.capscrim{animation:fadein .12s ease-out}
+.rdin{animation:fadein .15s ease-out}
+.rdb{color:var(--rdim);transition:background-color .12s ease-out,color .12s ease-out}
+.rdb:hover{background:var(--rsel)}
+.rdb:hover{color:inherit}
+.rdrow{transition:background-color .12s ease-out}
+.rdrow:hover{background:var(--rsel)}
+@media (prefers-reduced-motion:reduce){.splitgrip>span,.capseg,.capbtn,.rdb,.rdrow{transition:none}.cbout,.capscrim,.rdin{animation:none}}
+/* Overlay scrollbars everywhere (docs/DESIGN.md §13, Scrollbar.png): no track or arrows; a 3 px pill in off that
+   shows while you scroll or point at the area, 9 px in dim when you point at it, 40 % ink while dragging. Browser
+   UI lists (.uisb: command bar, menus, side panel) use the Views overlay: 4 px pill 2 px from the edge, 8 px on hover. */
+::-webkit-scrollbar{width:11px;height:11px;background:transparent}
+::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
+::-webkit-scrollbar-button{display:none;width:0;height:0}
+::-webkit-scrollbar-thumb{min-height:32px;border:4px solid transparent;border-radius:6px;background-clip:padding-box;background-color:transparent}
+.sbhov::-webkit-scrollbar-thumb,.sbon::-webkit-scrollbar-thumb{background-color:var(--off,#6B6B6B)}
+::-webkit-scrollbar-thumb:hover{border-width:1px;background-color:var(--dim,#A0A0A0)}
+::-webkit-scrollbar-thumb:active{border-width:1px;background-color:color-mix(in srgb,var(--ink,#F2F2F2) 40%,var(--dim,#A0A0A0))}
+.uisb::-webkit-scrollbar,aside::-webkit-scrollbar{width:12px}
+.uisb::-webkit-scrollbar-thumb,aside::-webkit-scrollbar-thumb{border-width:2px 2px 2px 6px}
+.uisb::-webkit-scrollbar-thumb:hover,.uisb::-webkit-scrollbar-thumb:active,aside::-webkit-scrollbar-thumb:hover{border-width:2px;background-color:var(--dim,#A0A0A0)}
+.strip::-webkit-scrollbar{display:none}
+@media (forced-colors:active){::-webkit-scrollbar{all:unset}}
