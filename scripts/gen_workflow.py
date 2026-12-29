@@ -100,6 +100,12 @@ STAGE = '''  build-{n}:
     runs-on: windows-2022
     timeout-minutes: 360
     steps:
+      # First step: the job limit counts from here. The stage action stops
+      # ninja in time to save the relay state (docs/BUILD.md "Time budget").
+      - name: Record job start
+        shell: pwsh
+        run: |
+          "ORBVERSE_JOB_START_MS=$([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())" >> $env:GITHUB_ENV
       - uses: actions/checkout@v7
         with:
           submodules: 'recursive'

@@ -32,6 +32,10 @@ const CACHE_VOLUME = '4g';
 // Job limit (timeout-minutes in build-x64.yml) and safety margin.
 const JOB_LIMIT_MIN = 360;
 const JOB_MARGIN_MIN = 15;
+// Time to pack (7z) and upload the relay state after ninja stopped. Measured
+// in the relay stages of 2026-12-27..29: ninja interrupt to artifact
+// finalized 11-16.5 min (pack 9-14 min, upload 1.5-2.5 min); twice that.
+const STATE_SAVE_MIN = 30;
 // Do not start packing the cache with less time left than this.
 const CACHE_MIN_REMAINING_MIN = 75;
 const CACHE_MIN_FREE_GB = 60;
@@ -67,13 +71,22 @@ async function uploadWithRetry(artifact, name, files, rootDir) {
 }
 
 function jobStartMs() {
-    // Set by the prepare action (first step of the job).
+    // Set by the first step of the job (build-x64.yml; the prepare action as
+    // a fallback). Without it, this process start: a few minutes after the
+    // real job start, which JOB_MARGIN_MIN covers.
     const v = Number(process.env.ORBVERSE_JOB_START_MS);
     return Number.isFinite(v) && v > 0 ? v : STAGE_START_MS;
 }
 
 function jobDeadlineMs() {
     return jobStartMs() + (JOB_LIMIT_MIN - JOB_MARGIN_MIN) * 60 * 1000;
+}
+
+// ninja must stop by then (build.py --ninja-deadline): the relay state is
+// packed and uploaded before the job limit, whatever stage 1 spent on a cache
+// or seed restore and the full preparation.
+function ninjaDeadlineMs() {
+    return jobDeadlineMs() - STATE_SAVE_MIN * 60 * 1000;
 }
 
 function minutesLeft() {
@@ -456,7 +469,13 @@ async function run() {
     // Repository variable ORBVERSE_NINJA_JOBS overrides (e.g. 2 after an OOM).
     const jobs = ninjaJobs(process.env.ORBVERSE_NINJA_JOBS);
     console.log(`ninja jobs: ${jobs}`);
-    const retCode = await exec.exec('python', ['build.py', '--ci', '-j', String(jobs)], {
+    const ninjaDeadline = ninjaDeadlineMs();
+    console.log(`[orbverse-time] job start ${new Date(jobStartMs()).toISOString()}, ninja deadline ` +
+        `${new Date(ninjaDeadline).toISOString()} (job limit ${JOB_LIMIT_MIN} min - ` +
+        `${STATE_SAVE_MIN} min state save - ${JOB_MARGIN_MIN} min margin; ` +
+        `${Math.floor((ninjaDeadline - Date.now()) / 60000)} min from now)`);
+    const retCode = await exec.exec('python', ['build.py', '--ci', '-j', String(jobs),
+        '--ninja-deadline', String(Math.floor(ninjaDeadline / 1000))], {
         cwd: ROOT,
         ignoreReturnCode: true
     });

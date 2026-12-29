@@ -46,10 +46,24 @@ _ROOT_DIR = Path(__file__).resolve().parent
 _GLUE_DIR = _ROOT_DIR / 'ungoogled-chromium-windows'
 _PATCH_BIN_RELPATH = Path('third_party/git/usr/bin/patch.exe')
 _BUILD_TIMEOUT_EXIT_CODE = 124
+# CI ninja time limit (seconds). With --ninja-deadline the limit is the time
+# left until that deadline, clamped to [min, max]; without it, max.
+_NINJA_TIMEOUT_MAX = 4.5 * 60 * 60
+_NINJA_TIMEOUT_MIN = 30 * 60
 
 
 class _BuildTimeout(Exception):
     """Raised when the CI build time limit is reached."""
+
+
+def _ninja_timeout(deadline, now=None):
+    """Seconds ninja may run in CI. deadline: Unix time (seconds) by which
+    ninja must have stopped so the relay state can still be packed and
+    uploaded within the job limit (.github/actions/stage/index.js), or None."""
+    if deadline is None:
+        return _NINJA_TIMEOUT_MAX
+    now = time.time() if now is None else now
+    return min(_NINJA_TIMEOUT_MAX, max(_NINJA_TIMEOUT_MIN, deadline - now))
 
 
 def _get_vcvars_path(name='64'):
@@ -230,6 +244,12 @@ def main():
         '--tarball',
         action='store_true'
     )
+    parser.add_argument(
+        '--ninja-deadline',
+        type=float,
+        default=None,
+        help=('CI: Unix time (seconds) by which ninja must stop. Its time limit is '
+              'the time left, clamped to 30 min .. 4.5 h (default: 4.5 h)'))
     args = parser.parse_args()
 
     # Set common variables
@@ -477,8 +497,13 @@ def main():
 
     # Run ninja
     if args.ci:
+        timeout = _ninja_timeout(args.ninja_deadline)
+        print('[orbverse-time] ninja time limit {:.0f} min{}'.format(
+            timeout / 60, ' (deadline {})'.format(time.strftime(
+                '%Y-%m-%dT%H:%M:%SZ', time.gmtime(args.ninja_deadline)))
+            if args.ninja_deadline is not None else ''), flush=True)
         try:
-            _run_build_process_timeout(*ninja_commandline, timeout=4.5*60*60)
+            _run_build_process_timeout(*ninja_commandline, timeout=timeout)
         finally:
             _report_disk('after ninja')
             _report_dir_size('thinlto-cache', Path('out') / 'Default' / 'thinlto-cache')

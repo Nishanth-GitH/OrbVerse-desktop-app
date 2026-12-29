@@ -394,5 +394,49 @@ class WorkflowTest(unittest.TestCase):
         self.assertIn('parts.push(CACHE_DIR)', self.js)
 
 
+class TimeBudgetTest(unittest.TestCase):
+    """ninja stops in time to save the relay state (docs/BUILD.md "Time budget")."""
+
+    def setUp(self):
+        self.yml = (ROOT / '.github' / 'workflows' / 'build-x64.yml').read_text()
+        self.js = (ROOT / '.github' / 'actions' / 'stage' / 'index.js').read_text()
+
+    def test_every_stage_records_job_start_first_and_has_job_limit(self):
+        jobs = [j for j in self.yml.split('\n  build-')[1:]]
+        self.assertGreater(len(jobs), 1)
+        for job in jobs:
+            self.assertIn('timeout-minutes: 360', job)
+            steps = job.split('    steps:\n', 1)[1]
+            first = steps.split('\n      - ')[1] if steps.lstrip().startswith('#') else steps
+            self.assertIn('name: Record job start', first.split('\n      - uses:')[0])
+            self.assertLess(job.index('ORBVERSE_JOB_START_MS='),
+                            job.index('uses: actions/checkout'))
+
+    def test_stage_passes_ninja_deadline(self):
+        self.assertIn("'--ninja-deadline'", self.js)
+        self.assertIn('const JOB_LIMIT_MIN = 360;', self.js)
+        self.assertIn('ORBVERSE_JOB_START_MS', self.js)
+        # the timeout exit code still leads to packing + uploading the state
+        self.assertIn('retCode === BUILD_TIMEOUT_EXIT_CODE', self.js)
+        self.assertIn('const BUILD_TIMEOUT_EXIT_CODE = 124;', self.js)
+
+    def test_ninja_timeout_clamped(self):
+        import importlib.util  # pylint: disable=import-outside-toplevel
+        try:
+            spec = importlib.util.spec_from_file_location('orbverse_build', ROOT / 'build.py')
+            build = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(build)
+        except ImportError as exc:
+            self.skipTest('build.py not importable here: {}'.format(exc))
+        hour = 3600
+        self.assertEqual(build._BUILD_TIMEOUT_EXIT_CODE, 124)  # pylint: disable=protected-access
+        timeout = build._ninja_timeout  # pylint: disable=protected-access
+        self.assertEqual(timeout(None), 4.5 * hour)  # local / no deadline
+        self.assertEqual(timeout(10 * hour, now=0), 4.5 * hour)
+        self.assertEqual(timeout(3 * hour, now=0), 3 * hour)
+        self.assertEqual(timeout(10 * 60, now=0), 30 * 60)
+        self.assertEqual(timeout(0, now=hour), 30 * 60)
+
+
 if __name__ == '__main__':
     unittest.main()
