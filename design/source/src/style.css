@@ -81,3 +81,36 @@ a{color:inherit}a:hover{color:inherit}
 .tick2{animation:tick2 .12s ease-out}
 @keyframes tick2{from{opacity:.35}}
 @media (prefers-reduced-motion:reduce){.abin,.tick1,.tick2{animation:none}.abwait{opacity:1}}
+/* First-run onboarding (design, docs/ONBOARDING-PLAN.md): steps glide in 220 ms, logo ring draws, dot settles. */
+.orbverse .obp{height:36px;padding:0 18px;border-radius:18px;background:var(--ink);color:var(--base);font-weight:500;transition:opacity .12s ease-out,transform .12s ease-out}
+.orbverse .obp:hover{opacity:.88}
+.orbverse .obp:active{transform:scale(.98)}
+.orbverse .obp:disabled{opacity:.35}
+.orbverse .obg{height:36px;padding:0 14px;border-radius:18px;color:var(--dim)}
+.orbverse .obg:hover{color:var(--ink);background:var(--fill)}
+.orbverse .obs{flex:none;height:32px;padding:0 14px;border-radius:16px;background:var(--sel);transition:background-color .12s ease-out}
+.orbverse .obs:hover{background:color-mix(in srgb,var(--sel) 70%,var(--ink) 8%)}
+.obrow{transition:background-color .15s ease-out}
+.obrow:hover{background:var(--fill)!important}
+.obhue{transition:box-shadow .15s ease-out}
+.obhue:hover{background:var(--fill)}
+.obkey{min-width:24px;height:24px;box-sizing:border-box;padding:0 7px;border-radius:7px;background:var(--sel);color:var(--ink);font:12px/24px 'Geist Mono',monospace;text-align:center}
+.obdot{transition:width .18s cubic-bezier(.4,0,.2,1),background-color .18s ease-out,opacity .18s ease-out}
+.obmini,.obmini span,.obstage{transition:background-color .18s ease-out}
+[data-ob-h]:focus{outline:none}
+.obfwd{animation:obfwd .22s cubic-bezier(.2,0,0,1) both}
+@keyframes obfwd{from{opacity:0;transform:translateX(16px)}}
+.obback{animation:obback .22s cubic-bezier(.2,0,0,1) both}
+@keyframes obback{from{opacity:0;transform:translateX(-16px)}}
+.obring{stroke-dasharray:1 1;stroke-dashoffset:1;animation:obring .48s cubic-bezier(.4,0,.2,1) .06s forwards}
+@keyframes obring{to{stroke-dashoffset:0}}
+.obsettle{opacity:0;transform-box:fill-box;transform-origin:center;animation:obsettle .22s cubic-bezier(.2,0,0,1) .42s forwards}
+@keyframes obsettle{from{opacity:0;transform:translate(10px,-12px) scale(.5)}to{opacity:1;transform:none}}
+.obrise{animation:obrise .22s cubic-bezier(.2,0,0,1) both}
+@keyframes obrise{from{opacity:0;transform:translateY(6px)}}
+.obpop{animation:obpop .15s ease-out}
+@keyframes obpop{from{opacity:0;transform:scale(.85)}}
+.obspin{animation:obspin .8s linear infinite}
+@keyframes obspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.obfwd,.obback,.obring,.obsettle,.obrise,.obpop,.obspin{animation:none}.obring{stroke-dashoffset:0}.obsettle{opacity:1}.obdot,.obmini,.obmini span,.obstage,.obrow,.obhue,.orbverse .obp,.orbverse .obs{transition:none}}
+[data-theme=light] .obmini{box-shadow:0 8px 28px rgba(0,0,0,.09)!important}

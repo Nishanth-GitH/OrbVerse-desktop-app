@@ -153,5 +153,18 @@ export default [
   { file: 'V1_SavePasswordWeak', title: 'v1: Save password?, easy to guess', start: { main: four, groups: g, keyIcon: true, pops: [{ at: 'barRight', w: 340, title: 'Save password?', text: 'For tidelines.example', fields: [{ label: 'Name', v: 'harbourmaster' }, { label: 'Password', v: '••••••', eye: true }], note: 'This password is easy to guess. Change it on this site to a stronger one.', btns: ['Never', '*Save'] }] } },
   { file: 'V1_InternalPages', title: 'v1: orbverse://pages', h: 1400, start: own('pages') },
   { file: 'V1_SettingsNewTab', title: 'v1: Settings, Appearance, New tab page', start: own('settings/newtab') },
-  { file: 'V1_SettingsAddress', title: 'v1: orbverse:// in the address bar, full address', start: { ...own('settings/privacy'), set: { addr: 'Full address' } } }
+  { file: 'V1_SettingsAddress', title: 'v1: orbverse:// in the address bar, full address', start: { ...own('settings/privacy'), set: { addr: 'Full address' } } },
+  // First-run onboarding, design only (docs/ONBOARDING-PLAN.md). Not built yet; v1 still shows V1_Welcome.
+  ...[
+    ['Onboard_1_Hello', 'Onboarding 1: Hello', { step: 0 }],
+    ['Onboard_2_Import', 'Onboarding 2: Bring your stuff', { step: 1 }],
+    ['Onboard_2_Importing', 'Onboarding 2: importing from Chrome', { step: 1, imp: 'run', k: 1 }],
+    ['Onboard_2_Imported', 'Onboarding 2: import done', { step: 1, imp: 'done', k: 3 }],
+    ['Onboard_3_Look', 'Onboarding 3: Make it yours', { step: 2 }],
+    ['Onboard_3_Look_Light', 'Onboarding 3: Make it yours, light with Blue', { step: 2 }, 'light', { tint: 'Blue' }],
+    ['Onboard_4_Private', 'Onboarding 4: Private by default', { step: 3 }],
+    ['Onboard_5_Default', 'Onboarding 5: Default browser and taskbar', { step: 4 }],
+    ['Onboard_5_Default_Done', 'Onboarding 5: Orbverse is default, Pinned', { step: 4, def: 2, pin: 2 }],
+    ['Onboard_6_Done', 'Onboarding 6: You’re set', { step: 5 }]
+  ].map(([file, title, ob, theme, set]) => ({ file, title: 'Design, not built: ' + title, ...(theme ? { theme } : {}), scale: 2, wait: 1100, start: { main: T(['o:welcome'], 0), groups: {}, ob, ...(set ? { set } : {}) } }))
 ].map((b) => ({ ...b, file: b.file + '.dc.html', page: 'new', x: 0, y: 0, w: b.w || 1200, h: b.h || 760 }));
