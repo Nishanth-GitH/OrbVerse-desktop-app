@@ -1,0 +1,102 @@
+Orbverse new tab page: prompt box modes.
+
+docs/NTP-PROMPT-BOX.md "Modes" (owner-approved mock-ups
+NtpPrompt_mode_{image,file,create,canvas}_dark.png). The "+" menu items no
+longer open a Google page at once: each switches the prompt box into a mode
+(Image, File, Create image, Canvas) where the person types the prompt (and
+adds a picture or a file) in the box; Enter hands it off to the mode's
+Google page. The box itself is src-overlay (orbverse_search_box.ts/.css,
+orbverse_ntp.ts, orbverse_ntp_handler.cc, orbverse_webui_strings.grdp);
+this patch only touches the upstream files around it.
+  * new_tab_page_third_party.mojom: OrbverseTool now names a mode, and
+    SearchImageWithLens(image, width, height, query) => (sent) sends Image
+    mode's picture (a JPEG the page drew again at most 1000 px a side) and
+    question to Google Lens as a form post in this tab, as Chromium's own
+    "Search image with Google Lens" does.
+  * new_tab_page_third_party_ui.cc: the modes' words (chip names, the x's
+    label, hints, placeholders, "Remove", the Lens fallback line).
+  * BUILD.gn: //services/network/public/cpp for the post body.
+
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn
+@@ -99,6 +99,7 @@
+       "//components/sessions",
+       "//components/tabs:public",
+       "//net",
++      "//services/network/public/cpp",
+       "//third_party/metrics_proto",
+       "//url",
+     ]
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+@@ -88,16 +88,19 @@
+   string url;
+ };
+ 
+-// An item of the prompt box "+" menu (docs/NTP-PROMPT-BOX.md). The browser
+-// builds the Google address for each; the page never sends one.
++// A mode of the prompt box, picked from its "+" menu (docs/NTP-PROMPT-BOX.md
++// "Modes"). The browser builds the Google address for each; the page never
++// sends one.
+ enum OrbverseTool {
+-  // Google Lens, to pick a picture.
++  // Image mode without a picture (or the picture could not be sent): the
++  // Google Lens home page, where the person drops the picture.
+   kAddImages,
+-  // Google's AI Mode page, to upload a file.
++  // File mode: Google's AI Mode page with the question; the file is attached
++  // again there (a link cannot carry it).
+   kAddFiles,
+-  // Gemini, to create pictures.
++  // Create image mode: Gemini with the description.
+   kCreateImages,
+-  // Gemini, where Canvas is chosen.
++  // Canvas mode: Gemini with the request, asking for Canvas.
+   kCanvas,
+ };
+ 
+@@ -119,9 +122,17 @@
+   // (google.com/search?udm=50). Otherwise the default search engine's own
+   // results page (Google by default, with its Orbverse parameters).
+   Search(string query, bool ai_mode);
+-  // Opens the Google page of a "+" menu item in this tab. `query` (what is
+-  // typed, may be empty) is passed only where Google takes it (AI Mode).
++  // Hands a prompt box mode off to its Google page in this tab, with `query`
++  // (what is typed, may be empty) filled in where the page takes it.
+   OpenTool(OrbverseTool tool, string query);
++  // Image mode: sends `image` (a JPEG the page drew again at most 1000 px a
++  // side, `width` x `height`, which also drops the original's metadata) and
++  // `query` to Google Lens as a form post in this tab, as Chromium's own
++  // "Search image with Google Lens" does. Only after Enter; nothing is kept.
++  // `sent` is false when the picture was refused (not a JPEG, too big,
++  // empty); the page then falls back to OpenTool(kAddImages).
++  SearchImageWithLens(array<uint8> image, int32 width, int32 height,
++                      string query) => (bool sent);
+   // Starts Chromium's autocomplete (search suggestions when the suggestions
+   // setting is on, history, bookmarks) for `query`; results arrive through
+   // OrbversePage.SuggestionsChanged.
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_ui.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_ui.cc
+@@ -111,6 +111,22 @@
+       {"orbverseAddFiles", IDS_ORBVERSE_NTP_ADD_FILES},
+       {"orbverseCreateImages", IDS_ORBVERSE_NTP_CREATE_IMAGES},
+       {"orbverseCanvas", IDS_ORBVERSE_NTP_CANVAS},
++      // Prompt box modes (docs/NTP-PROMPT-BOX.md "Modes").
++      {"orbverseModeImage", IDS_ORBVERSE_NTP_MODE_IMAGE},
++      {"orbverseModeFile", IDS_ORBVERSE_NTP_MODE_FILE},
++      {"orbverseModeCreate", IDS_ORBVERSE_NTP_MODE_CREATE},
++      {"orbverseModeCanvas", IDS_ORBVERSE_NTP_MODE_CANVAS},
++      {"orbverseModeClose", IDS_ORBVERSE_NTP_MODE_CLOSE},
++      {"orbverseHintImage", IDS_ORBVERSE_NTP_HINT_IMAGE},
++      {"orbverseHintFile", IDS_ORBVERSE_NTP_HINT_FILE},
++      {"orbverseHintCreate", IDS_ORBVERSE_NTP_HINT_CREATE},
++      {"orbverseHintCanvas", IDS_ORBVERSE_NTP_HINT_CANVAS},
++      {"orbversePlaceholderImage", IDS_ORBVERSE_NTP_PLACEHOLDER_IMAGE},
++      {"orbversePlaceholderFile", IDS_ORBVERSE_NTP_PLACEHOLDER_FILE},
++      {"orbversePlaceholderCreate", IDS_ORBVERSE_NTP_PLACEHOLDER_CREATE},
++      {"orbversePlaceholderCanvas", IDS_ORBVERSE_NTP_PLACEHOLDER_CANVAS},
++      {"orbverseRemoveAttachment", IDS_ORBVERSE_NTP_REMOVE_ATTACHMENT},
++      {"orbverseLensFallback", IDS_ORBVERSE_NTP_LENS_FALLBACK},
+       {"orbverseRecentlyClosed", IDS_ORBVERSE_NTP_RECENTLY_CLOSED},
+       {"orbverseTabGroups", IDS_ORBVERSE_NTP_TAB_GROUPS},
+       {"orbverseOneTab", IDS_ORBVERSE_NTP_ONE_TAB},

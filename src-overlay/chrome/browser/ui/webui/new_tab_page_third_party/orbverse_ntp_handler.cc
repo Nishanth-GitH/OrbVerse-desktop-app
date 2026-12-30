@@ -6,11 +6,17 @@
 
 #include <optional>
 #include <set>
+#include <string>
 #include <utility>
+#include <vector>
 
+#include "base/containers/span.h"
 #include "base/functional/bind.h"
+#include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/time/time.h"
 #include "base/uuid.h"
 #include "chrome/browser/autocomplete/chrome_autocomplete_provider_client.h"
 #include "chrome/browser/autocomplete/chrome_autocomplete_scheme_classifier.h"
@@ -43,7 +49,10 @@
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/page_navigator.h"
 #include "content/public/browser/web_contents.h"
+#include "net/base/mime_util.h"
 #include "net/base/url_util.h"
+#include "net/http/http_request_headers.h"
+#include "services/network/public/cpp/resource_request_body.h"
 #include "third_party/metrics_proto/omnibox_event.pb.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
@@ -59,12 +68,40 @@ constexpr size_t kMaxListRows = 4;
 constexpr int kMaxSuggestions = 6;
 // Google's results page; with udm=50 it is AI Mode.
 constexpr char kGoogleSearchUrl[] = "https://www.google.com/search";
-// The prompt box "+" menu (docs/NTP-PROMPT-BOX.md): Google Lens upload page
-// and the Gemini app (Create images; Canvas is chosen inside Gemini). Kept
-// here, in an overlay file, because overlay files are not on
-// ungoogled-chromium's domain_substitution.list.
+// The prompt box modes (docs/NTP-PROMPT-BOX.md "Modes"). Kept here, in an
+// overlay file, because overlay files are not on ungoogled-chromium's
+// domain_substitution.list (scripts/test_ntp_modes.py checks that these stay
+// real Google hosts and that this file never gets on the list).
+//
+// Image mode without a picture, or when the picture cannot be sent: the
+// Lens home page, where the person drops the picture.
 constexpr char kGoogleLensUrl[] = "https://lens.google.com/";
+// Image mode: the address Chromium itself posts a picture to for "Search
+// image with Google Lens" (search_terms_data.cc GoogleBaseSearchByImageURL
+// with kLensStandalone, "https://lens.google.com/v3/", plus "upload" from the
+// Google engine's image_url). Not a documented API: Google can change it, in
+// which case Lens shows its own error page and the person can drop the
+// picture there.
+constexpr char kGoogleLensUploadUrl[] = "https://lens.google.com/v3/upload";
+// Create image and Canvas: Gemini with the prompt filled in. This is the
+// address Chromium 159's own "@gemini" address bar shortcut uses
+// (components/search_engines/template_url_starter_pack_data.cc:
+// "https://gemini.google.com/app?q={searchTerms}").
 constexpr char kGeminiAppUrl[] = "https://gemini.google.com/app";
+// Gemini cannot be told to make a picture or open Canvas from the address,
+// so the request says it. English, as Gemini reads it in any language.
+constexpr char kGeminiCreateImagePrefix[] = "Create an image: ";
+constexpr char kGeminiCanvasPrefix[] = "Use Canvas for this: ";
+// The picture the page sends for Lens: a JPEG it drew again at most this
+// many pixels a side (LENS_MAX_SIDE in orbverse_ntp.ts), so a few hundred
+// KB; anything bigger is refused rather than sent.
+constexpr int kLensMaxImageSide = 1000;
+constexpr size_t kLensMaxImageBytes = 4 * 1024 * 1024;
+
+bool IsJpeg(base::span<const uint8_t> bytes) {
+  return bytes.size() > 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 &&
+         bytes[2] == 0xFF;
+}
 
 BrowserWindowInterface* BrowserFor(content::WebContents* contents) {
   if (tabs::TabInterface* tab = tabs::TabInterface::MaybeGetFromContents(
@@ -164,10 +201,14 @@ void OrbverseNtpHandler::OpenTool(
   GURL url;
   switch (tool) {
     case OrbverseTool::kAddImages:
+      // Image mode without a picture, or the fallback when it could not be
+      // sent (SearchImageWithLens): Lens's own page takes a dropped picture.
       url = GURL(kGoogleLensUrl);
       break;
     case OrbverseTool::kAddFiles: {
-      // AI Mode, where Google offers the upload; typed words go along.
+      // File mode: AI Mode with the question. A link cannot carry a file
+      // and Orbverse uploads none itself, so the person attaches it again on
+      // Google's page (the box's hint says so).
       url = net::AppendOrReplaceQueryParameter(GURL(kGoogleSearchUrl), "udm",
                                                "50");
       const std::u16string terms =
@@ -179,15 +220,100 @@ void OrbverseNtpHandler::OpenTool(
       break;
     }
     case OrbverseTool::kCreateImages:
-    case OrbverseTool::kCanvas:
-      // Gemini has no documented way to prefill a prompt, so typed words
-      // are not passed.
+    case OrbverseTool::kCanvas: {
+      // Gemini with the prompt filled in (q=, as Chromium's "@gemini"
+      // shortcut); it needs a Google sign-in on gemini.google.com.
       url = GURL(kGeminiAppUrl);
+      const std::u16string terms =
+          base::CollapseWhitespace(base::UTF8ToUTF16(query), false);
+      if (!terms.empty()) {
+        url = net::AppendOrReplaceQueryParameter(
+            url, "q",
+            base::StrCat({tool == OrbverseTool::kCanvas
+                              ? kGeminiCanvasPrefix
+                              : kGeminiCreateImagePrefix,
+                          base::UTF16ToUTF8(terms)}));
+      }
       break;
+    }
   }
   if (url.is_valid()) {
     Navigate(url);
   }
+}
+
+void OrbverseNtpHandler::SearchImageWithLens(
+    const std::vector<uint8_t>& image,
+    int32_t width,
+    int32_t height,
+    const std::string& query,
+    SearchImageWithLensCallback callback) {
+  // Image mode (docs/NTP-PROMPT-BOX.md "Modes"): the picture and the question
+  // go to Google Lens only, only now (after Enter), as a form post in this
+  // tab, the way CoreTabHelper::PostContentToURL sends a picture for "Search
+  // image with Google Lens". Nothing is written to disk and nothing is sent
+  // anywhere else. The page re-encoded the picture as a JPEG of at most
+  // kLensMaxImageSide pixels a side; anything else is refused, and the page
+  // then opens the Lens home page instead.
+  if (image.empty() || image.size() > kLensMaxImageBytes || !IsJpeg(image) ||
+      width <= 0 || height <= 0 || width > kLensMaxImageSide ||
+      height > kLensMaxImageSide) {
+    std::move(callback).Run(false);
+    return;
+  }
+  StopAutocomplete();
+
+  // The same query parameters Chromium adds for a context-menu Lens search
+  // (lens_url_utils.cc: entry point "ccm", desktop full-page rendering "df",
+  // start time), minus the Chromium-surface marker (s=4), which asks Lens for
+  // the side-panel integration Orbverse does not have, and the latency logs.
+  // The question goes in q=, the parameter Lens uses for the text of a
+  // picture-plus-text search (lens_url_utils.h kTextQueryParameterKey).
+  GURL url(kGoogleLensUploadUrl);
+  url = net::AppendOrReplaceQueryParameter(url, "ep", "ccm");
+  url = net::AppendOrReplaceQueryParameter(url, "re", "df");
+  url = net::AppendOrReplaceQueryParameter(
+      url, "st",
+      base::NumberToString(base::Time::Now().InMillisecondsSinceUnixEpoch()));
+  const std::u16string terms =
+      base::CollapseWhitespace(base::UTF8ToUTF16(query), false);
+  if (!terms.empty()) {
+    url = net::AppendOrReplaceQueryParameter(url, "q",
+                                             base::UTF16ToUTF8(terms));
+  }
+
+  // The form Chromium posts (TemplateURLRef::EncodeFormData with the Google
+  // engine's image_url_post_params): the picture as encoded_image, and its
+  // size. No page address (image_url) and no source marker.
+  const std::string boundary = net::GenerateMimeMultipartBoundary();
+  const std::string size = base::StrCat(
+      {base::NumberToString(width), ",", base::NumberToString(height)});
+  std::string body;
+  net::AddMultipartValueForUpload(
+      "encoded_image", std::string(image.begin(), image.end()), boundary,
+      "image/jpeg", &body);
+  net::AddMultipartValueForUpload("original_width", base::NumberToString(width),
+                                  boundary, std::string(), &body);
+  net::AddMultipartValueForUpload("original_height",
+                                  base::NumberToString(height), boundary,
+                                  std::string(), &body);
+  net::AddMultipartValueForUpload("processed_image_dimensions", size, boundary,
+                                  std::string(), &body);
+  net::AddMultipartFinalDelimiterForUpload(boundary, &body);
+
+  content::OpenURLParams params(url, content::Referrer(),
+                                ui::mojom::WindowOpenDisposition::kCurrentTab,
+                                ui::PAGE_TRANSITION_GENERATED,
+                                /*is_renderer_initiated=*/false);
+  params.post_data = network::ResourceRequestBody::CreateFromCopyOfBytes(
+      base::as_byte_span(body));
+  params.extra_headers = base::StrCat(
+      {net::HttpRequestHeaders::kContentType,
+       ": multipart/form-data; boundary=", boundary, "\r\n"});
+  // Reply before navigating: the navigation replaces this page and its
+  // handler.
+  std::move(callback).Run(true);
+  web_contents_->OpenURL(params, /*navigation_handle_callback=*/{});
 }
 
 void OrbverseNtpHandler::QueryAutocomplete(const std::string& query) {

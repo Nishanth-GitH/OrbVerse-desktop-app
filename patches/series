@@ -286,3 +286,7 @@ orbverse/icons/0006-context-menu-icons.patch
 orbverse/icons/0007-bookmark-bubble-and-media-panel.patch
 orbverse/icons/0008-tab-group-editor-bubble.patch
 orbverse/icons/0009-lucide-webui-icons.patch
+# orbverse new tab page prompt box modes (docs/NTP-PROMPT-BOX.md "Modes"):
+# the "+" items switch the box into Image / File / Create image / Canvas.
+# Kept last: edits lines ntp/0001 and ntp/0004 added.
+orbverse/ntp/0005-prompt-box-modes.patch

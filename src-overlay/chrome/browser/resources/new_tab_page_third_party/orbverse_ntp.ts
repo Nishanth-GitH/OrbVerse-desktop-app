@@ -31,14 +31,20 @@ const BACKGROUNDS = ['none', 'winter', 'dusk', 'pines', 'own'];
 // A picture of the person's own is scaled to fit this many pixels wide
 // before it is kept, so it fits in the page's storage.
 const OWN_PICTURE_MAX_WIDTH = 2560;
-// The prompt box's "+" menu items, as the browser knows them (the browser
-// builds the Google addresses; docs/NTP-PROMPT-BOX.md "+ menu").
+// The prompt box's modes ("+" menu items), as the browser knows them (the
+// browser builds the Google addresses; docs/NTP-PROMPT-BOX.md "Modes").
 const TOOLS: Record<SearchBoxTool, OrbverseTool> = {
   addImages: OrbverseTool.kAddImages,
   addFiles: OrbverseTool.kAddFiles,
   createImages: OrbverseTool.kCreateImages,
   canvas: OrbverseTool.kCanvas,
 };
+// Image mode: the picture is drawn again at most this many pixels a side
+// (Chromium's own Lens image search sends at most 1000) and sent as a JPEG,
+// which keeps the upload small and drops the original's metadata (camera,
+// place). Matches kLensMaxImageSide in orbverse_ntp_handler.cc.
+const LENS_MAX_SIDE = 1000;
+const LENS_JPEG_QUALITY = 0.9;
 // Tile column width (648 / 6) and the most per row.
 const SHORTCUT_COLUMN = 108;
 const SHORTCUT_COLUMNS = 6;
@@ -70,6 +76,51 @@ function makeFavicon(url: string): HTMLSpanElement {
   icon.setAttribute('aria-hidden', 'true');
   icon.style.backgroundImage = getFaviconForPageURL(url, false);
   return icon;
+}
+
+interface LensImage {
+  bytes: number[];
+  width: number;
+  height: number;
+}
+
+// The picture (a data: URL) drawn again for Google Lens, in this page's
+// memory only; null when it cannot be decoded.
+function encodeForLens(dataUrl: string): Promise<LensImage|null> {
+  return new Promise(resolve => {
+    const image = new Image();
+    image.onerror = () => resolve(null);
+    image.onload = () => {
+      const scale = Math.min(
+          1, LENS_MAX_SIDE / Math.max(image.naturalWidth, image.naturalHeight));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const context = canvas.getContext('2d');
+      if (!context) {
+        resolve(null);
+        return;
+      }
+      // JPEG has no transparency: transparent parts become white.
+      context.fillStyle = '#fff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob(blob => {
+        if (!blob) {
+          resolve(null);
+          return;
+        }
+        blob.arrayBuffer().then(
+            buffer => resolve({
+              bytes: Array.from(new Uint8Array(buffer)),
+              width: canvas.width,
+              height: canvas.height,
+            }),
+            () => resolve(null));
+      }, 'image/jpeg', LENS_JPEG_QUALITY);
+    };
+    image.src = dataUrl;
+  });
 }
 
 function makeText(className: string, text: string): HTMLSpanElement {
@@ -107,6 +158,16 @@ export class OrbverseNtp {
           openTool: (tool: SearchBoxTool, query: string) => {
             this.handler_.openTool(TOOLS[tool], query);
           },
+          searchImage: async (image: string, query: string):
+              Promise<boolean> => {
+                const encoded = await encodeForLens(image);
+                if (!encoded) {
+                  return false;
+                }
+                const {sent} = await this.handler_.searchImageWithLens(
+                    encoded.bytes, encoded.width, encoded.height, query);
+                return sent;
+              },
           openUrl: (url: string) => this.handler_.openUrl(url),
           queryAutocomplete: (query: string) => {
             this.handler_.queryAutocomplete(query);
@@ -128,6 +189,23 @@ export class OrbverseNtp {
           addFiles: loadTimeData.getString('orbverseAddFiles'),
           createImages: loadTimeData.getString('orbverseCreateImages'),
           canvas: loadTimeData.getString('orbverseCanvas'),
+          modeImage: loadTimeData.getString('orbverseModeImage'),
+          modeFile: loadTimeData.getString('orbverseModeFile'),
+          modeCreate: loadTimeData.getString('orbverseModeCreate'),
+          modeCanvas: loadTimeData.getString('orbverseModeCanvas'),
+          modeClose: loadTimeData.getString('orbverseModeClose'),
+          hintImage: loadTimeData.getString('orbverseHintImage'),
+          hintFile: loadTimeData.getString('orbverseHintFile'),
+          hintCreate: loadTimeData.getString('orbverseHintCreate'),
+          hintCanvas: loadTimeData.getString('orbverseHintCanvas'),
+          placeholderImage: loadTimeData.getString('orbversePlaceholderImage'),
+          placeholderFile: loadTimeData.getString('orbversePlaceholderFile'),
+          placeholderCreate:
+              loadTimeData.getString('orbversePlaceholderCreate'),
+          placeholderCanvas:
+              loadTimeData.getString('orbversePlaceholderCanvas'),
+          removeAttachment: loadTimeData.getString('orbverseRemoveAttachment'),
+          lensFallback: loadTimeData.getString('orbverseLensFallback'),
         });
     router.suggestionsChanged.addListener(
         (query: string, suggestions: OrbverseSuggestion[]) => {

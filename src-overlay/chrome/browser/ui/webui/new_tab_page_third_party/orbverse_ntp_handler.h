@@ -54,6 +54,11 @@ class OrbverseNtpHandler
   void Search(const std::string& query, bool ai_mode) override;
   void OpenTool(new_tab_page_third_party::mojom::OrbverseTool tool,
                 const std::string& query) override;
+  void SearchImageWithLens(const std::vector<uint8_t>& image,
+                           int32_t width,
+                           int32_t height,
+                           const std::string& query,
+                           SearchImageWithLensCallback callback) override;
   void QueryAutocomplete(const std::string& query) override;
   void StopAutocomplete() override;
   void GetSearchEngineName(GetSearchEngineNameCallback callback) override;

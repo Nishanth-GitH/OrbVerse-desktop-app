@@ -45,14 +45,59 @@
   <message name="IDS_ORBVERSE_NTP_ADD_IMAGES" desc="Item in the prompt box '+' menu: opens Google Lens, where the person picks a picture to ask about.">
     Add images
   </message>
-  <message name="IDS_ORBVERSE_NTP_ADD_FILES" desc="Item in the prompt box '+' menu: opens Google's AI Mode page, where the person can upload a file.">
+  <message name="IDS_ORBVERSE_NTP_ADD_FILES" desc="Item in the prompt box '+' menu: switches the box to File mode and lets the person pick a file.">
     Add files
   </message>
-  <message name="IDS_ORBVERSE_NTP_CREATE_IMAGES" desc="Item in the prompt box '+' menu: opens Google Gemini to create pictures.">
+  <message name="IDS_ORBVERSE_NTP_CREATE_IMAGES" desc="Item in the prompt box '+' menu: switches the box to Create image mode (the description is handed to Google Gemini).">
     Create images
   </message>
-  <message name="IDS_ORBVERSE_NTP_CANVAS" desc="Item in the prompt box '+' menu: opens Google Gemini, where Canvas (Gemini's writing and coding space; product name) is chosen.">
+  <message name="IDS_ORBVERSE_NTP_CANVAS" desc="Item in the prompt box '+' menu: switches the box to Canvas mode (the request is handed to Google Gemini Canvas, Gemini's writing and coding space; product name).">
     Canvas
+  </message>
+  <message name="IDS_ORBVERSE_NTP_MODE_IMAGE" desc="Chip in the prompt box while it is in Image mode (a picture plus a question, sent to Google Lens).">
+    Image
+  </message>
+  <message name="IDS_ORBVERSE_NTP_MODE_FILE" desc="Chip in the prompt box while it is in File mode (a question about a file, handed to Google AI Mode).">
+    File
+  </message>
+  <message name="IDS_ORBVERSE_NTP_MODE_CREATE" desc="Chip in the prompt box while it is in Create image mode (a description handed to Google Gemini).">
+    Create image
+  </message>
+  <message name="IDS_ORBVERSE_NTP_MODE_CANVAS" desc="Chip in the prompt box while it is in Canvas mode (a request handed to Google Gemini Canvas; product name).">
+    Canvas
+  </message>
+  <message name="IDS_ORBVERSE_NTP_MODE_CLOSE" desc="Accessible label of the x on the prompt box's mode chip; leaves the mode. $1 is the mode name, for example 'Image'.">
+    Leave <ph name="MODE">$1<ex>Image</ex></ph>
+  </message>
+  <message name="IDS_ORBVERSE_NTP_HINT_IMAGE" desc="Hint under the prompt box in Image mode.">
+    Enter opens Google Lens with your image and question
+  </message>
+  <message name="IDS_ORBVERSE_NTP_HINT_FILE" desc="Hint under the prompt box in File mode. The file cannot be passed to Google in a link, so the person attaches it again on Google's page.">
+    Enter opens Google AI Mode with your question — attach the file again there (Google has no way to receive it from a link)
+  </message>
+  <message name="IDS_ORBVERSE_NTP_HINT_CREATE" desc="Hint under the prompt box in Create image mode.">
+    Enter opens Gemini with your description
+  </message>
+  <message name="IDS_ORBVERSE_NTP_HINT_CANVAS" desc="Hint under the prompt box in Canvas mode.">
+    Enter opens Gemini Canvas with your request
+  </message>
+  <message name="IDS_ORBVERSE_NTP_PLACEHOLDER_IMAGE" desc="Placeholder of the prompt box in Image mode.">
+    Ask about this image…
+  </message>
+  <message name="IDS_ORBVERSE_NTP_PLACEHOLDER_FILE" desc="Placeholder of the prompt box in File mode.">
+    Ask about this file…
+  </message>
+  <message name="IDS_ORBVERSE_NTP_PLACEHOLDER_CREATE" desc="Placeholder of the prompt box in Create image mode.">
+    Describe the image…
+  </message>
+  <message name="IDS_ORBVERSE_NTP_PLACEHOLDER_CANVAS" desc="Placeholder of the prompt box in Canvas mode.">
+    What should we write or build?
+  </message>
+  <message name="IDS_ORBVERSE_NTP_REMOVE_ATTACHMENT" desc="Accessible label of the x on a picture or file attached to the prompt box.">
+    Remove
+  </message>
+  <message name="IDS_ORBVERSE_NTP_LENS_FALLBACK" desc="Shown under the prompt box when the picture could not be sent to Google Lens, just before Google Lens opens without it.">
+    Couldn't send the image. Opening Google Lens — drop your image there.
   </message>
   <message name="IDS_ORBVERSE_NTP_RECENTLY_CLOSED" desc="Heading of the list of recently closed tabs on the new tab page.">
     Recently closed
