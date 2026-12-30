@@ -8,7 +8,11 @@ docs/M1-IMPLEMENTATION.md "First build UI fixes" (bugs 2, 5, 7, 10, 11, 13,
     "Address bar: Full address", so the bar was never centred and showed
     "https://www." at rest. The pref is registered false again: Centred is
     the default and the domain is elided at rest; "Full address" still
-    turns it on.
+    turns it on. Reload/stop moves from the right end to the left end inside
+    the bar (owner spec 2026-12-31): at rest [reload] then the centred lock
+    + domain; on focus reload hides and the address glides into its place;
+    on blur it glides back and reload fades in (120 ms; reduced motion: an
+    instant swap). The ad blocker shield is now the right-most item.
   * Only the ad blocker shield, the star and reload in the bar (14): the
     "JavaScript optimisation is off" shield (kActionShowJsOptimizationsIcon,
     shown on every unfamiliar site because security/0002 blocks the V8
@@ -58,7 +62,45 @@ docs/M1-IMPLEMENTATION.md "First build UI fixes" (bugs 2, 5, 7, 10, 11, 13,
      views::InstallPillHighlightPathGenerator(this);
  
  #if BUILDFLAG(OS_LEVEL_GEOLOCATION_PERMISSION_SUPPORTED)
-@@ -1628,9 +1632,14 @@
+@@ -959,6 +963,18 @@
+   // label/chip.
+   const double kLeadingDecorationMaxFraction = 0.5;
+ 
++  // Orbverse: reload/stop is the left-most item inside the bar (26 x 26;
++  // docs/DESIGN.md 2.1, owner spec 2026-12-31). It shows only at rest; on
++  // focus it hides and the address glides into its place.
++  if (orbverse_reload_button_ && orbverse_reload_button_->GetVisible()) {
++    const int reload_size = 26;
++    const int reload_inset = std::max((height() - reload_size) / 2, 0);
++    leading_decorations.AddDecoration(
++        reload_inset, reload_size, /*auto_collapse=*/false,
++        /*max_fraction=*/0, /*intra_item_padding=*/0,
++        /*edge_item_padding=*/reload_inset, orbverse_reload_button_);
++  }
++
+   const bool show_overriding_permission_chip =
+       permission_dashboard_view_->GetVisible() && !ShouldShowKeywordBubble();
+   if (show_overriding_permission_chip) {
+@@ -997,16 +1013,8 @@
+     }
+   };
+ 
+-  // Orbverse: reload/stop is the right-most item inside the bar (26 x 26).
+-  if (orbverse_reload_button_ && orbverse_reload_button_->GetVisible()) {
+-    const int reload_size = 26;
+-    trailing_decorations.AddDecoration(
+-        std::max((height() - reload_size) / 2, 0), reload_size,
+-        /*auto_collapse=*/false, /*max_fraction=*/0,
+-        /*intra_item_padding=*/0, trailing_decorations_edge_padding,
+-        orbverse_reload_button_);
+-  }
+-  // Orbverse: the ad blocker shield sits just left of reload.
++  // Orbverse: the ad blocker shield is the right-most item (reload moved
++  // to the left end, omnibox/0008).
+   if (orbverse_adblock_shield_ && orbverse_adblock_shield_->GetVisible()) {
+     const int shield_height = 26;
+     trailing_decorations.AddDecoration(
+@@ -1628,9 +1636,14 @@
    if (is_caret_visible) {
      // Match the background color to the popup if the Omnibox is visibly
      // focused.
@@ -76,6 +118,35 @@ docs/M1-IMPLEMENTATION.md "First build UI fixes" (bugs 2, 5, 7, 10, 11, 13,
    } else if (input_in_progress && !high_contrast) {
      // Under CR23 guidelines, if the Omnibox is unfocused, but still contains
      // in-progress user input, the background color matches the popup (unless
+@@ -2880,8 +2893,26 @@
+   // Reload sits inside the bar, but hides while the user is editing.
+   const bool user_input =
+       GetOmniboxController()->edit_model()->user_input_in_progress();
+-  orbverse_reload_button_->SetVisible(
+-      !is_popup_mode_ && !omnibox_view_->HasFocus() && !user_input);
++  const bool show_reload =
++      !is_popup_mode_ && !omnibox_view_->HasFocus() && !user_input;
++  if (show_reload && !orbverse_reload_button_->GetVisible() && GetWidget() &&
++      gfx::Animation::ShouldRenderRichAnimation()) {
++    // Orbverse: reload fades back in (120 ms) as the address glides back to
++    // the centre. It hides at once on focus: the address glides over its
++    // place. Reduced motion: an instant swap.
++    if (!orbverse_reload_button_->layer()) {
++      orbverse_reload_button_->SetPaintToLayer();
++      orbverse_reload_button_->layer()->SetFillsBoundsOpaquely(false);
++    }
++    orbverse_reload_button_->layer()->SetOpacity(0.0f);
++    views::AnimationBuilder()
++        .SetPreemptionStrategy(ui::LayerAnimator::IMMEDIATELY_SET_NEW_TARGET)
++        .Once()
++        .SetDuration(base::Milliseconds(120))
++        .SetOpacity(orbverse_reload_button_->layer(), 1.0f,
++                    gfx::Tween::EASE_OUT);
++  }
++  orbverse_reload_button_->SetVisible(show_reload);
+   // Orbverse: the ad blocker shield follows the same rule.
+   if (orbverse_adblock_shield_) {
+     orbverse_adblock_shield_->SetVisible(
 --- a/chrome/browser/ui/views/omnibox/omnibox_placeholder_util.cc
 +++ b/chrome/browser/ui/views/omnibox/omnibox_placeholder_util.cc
 @@ -76,15 +76,12 @@

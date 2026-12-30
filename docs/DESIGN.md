@@ -124,11 +124,11 @@ This follows the user's requirement: the bar works exactly like Safari.
 
 | State | Spec | Picture |
 |---|---|---|
-| At rest | The bar keeps its full width. The left inside slot is a spacer equal to the right slot. The centre holds a 14 px `lock` in `dim`, a 6 px gap, then the domain in `ink` with `www.` stripped. Reload (26 × 26, radius 13, 14 px icon) sits inside the bar on the right. Back and Forward stay outside on the left. Bar padding is `0 5`. | `AddrCentred` |
+| At rest | The bar keeps its full width. The left inside slot is a spacer equal to the right slot. The centre holds a 14 px `lock` in `dim`, a 6 px gap, then the domain in `ink` with `www.` stripped. Reload (26 × 26, radius 13, 14 px icon) sits inside the bar at the **left** end (owner spec 2026-12-31); the domain stays centred on the whole bar. Back and Forward stay outside on the left. Bar padding is `0 5`. | `AddrCentred` |
 | Hover | Bar background is the hover mix. Text cursor. Reload hover uses `sel`. | `AddrHover` |
 | Click or Ctrl L | The domain slides from centre to the left edge while the path fades in, in `dim`, after it. Implementation: left spacer `flex-grow = (1−s)/(1+s)`, right spacer `flex-grow = 1`, path absolutely positioned after the domain with `opacity = s`, s from 0 to 1 over 180 ms. | `AddrSliding` |
-| Focused | The field takes over, left-aligned, with the full address picked (selection = `ink` at 26 %). Background `sel`. Reload and the live icons hide. Esc or a blur slides it back. | `AddrFocused` |
-| Typing | As in the original design (`Typing.png`): the suggestion popup is `pop`, radius 18, at 42 px under the bar top. | `AddrTyping` |
+| Focused | The field takes over, left-aligned, with the full address picked (selection = `ink` at 26 %). Background `sel`. Reload hides at once and the address glides from the centre into its place on the left (180 ms); the live icons hide. Esc or a blur glides it back to the centre and Reload fades back in (120 ms). Reduced motion: no glide, an instant swap. | `AddrFocused` |
+| Typing | The bar and the suggestions are one connected rounded surface (first build fixes, 2026-12-31): the popup (`pop`, radius 18) wraps the bar and the bar takes the popup colour while it is open; the bar's own radius never changes. (Earlier: a separate card 42 px under the bar top, `Typing.png`.) | `AddrTyping` |
 | Loading | Reload inside the bar becomes Stop (`x`). The 2 px line runs under the address row. | `AddrLoading` |
 | Not secure / bad certificate | `triangle-alert` plus "Not secure" in `caution`, in place of the lock | `AddrNotSecure`, `ErrCertDate` |
 | Private | `hat-glasses` in `dim` before the lock | `AddrPrivate` |
