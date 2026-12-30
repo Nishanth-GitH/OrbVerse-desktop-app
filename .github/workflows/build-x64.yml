@@ -963,6 +963,10 @@ jobs:
       - name: UI screenshots
         continue-on-error: true
         run: python scripts/ui_shots.py --artifact-dir dl --out ui-shots
+      - name: Print screenshots into the log (for reviewers without artifact access)
+        if: always()
+        continue-on-error: true
+        run: python scripts/shots_to_log.py ui-shots 1280
       - uses: actions/upload-artifact@v4
         if: always()
         continue-on-error: true
