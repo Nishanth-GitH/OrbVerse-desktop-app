@@ -594,3 +594,12 @@ Known gaps (still Chromium):
 - **Internal page favicons** (blue Settings gear, Extensions puzzle piece and so on) are Chromium's PNG resources. They show in tabs, Tab search and History. Replacing them needs new monochrome assets.
 - **Tab search width** is set by the native bubble (320 px). The design is 360 px.
 - **Pages with their own layout** (Password manager, Print preview, Flags and other internal pages) only get the shared controls from style/0002, not a page-specific layout.
+
+## Rule: no Chromium UI (owner, 2026-12-31)
+
+Every surface a user can see must be Orbverse: name, logo, Lucide icons,
+colours, Geist type, spacing, motion. No screen, bubble, menu, dialog or page
+may keep Chromium's look or wording. New Chromium surfaces met in testing are
+bugs. Exceptions only where Orbverse cannot draw the UI: Windows system dialogs
+(file picker, print system dialog, Windows Settings), and developer tools
+(DevTools), which keep their own look.
