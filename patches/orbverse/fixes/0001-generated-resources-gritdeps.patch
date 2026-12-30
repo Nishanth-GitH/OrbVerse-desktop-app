@@ -3,10 +3,11 @@
 
 --- a/chrome/app/generated_resources.grd.gritdeps
 +++ b/chrome/app/generated_resources.grd.gritdeps
-@@ -14,6 +14,18 @@
+@@ -14,6 +14,19 @@
  chrome/app/media_live_preview_strings.grdp
  chrome/app/media_router_strings.grdp
  chrome/app/nearby_share_strings.grdp
++chrome/app/orbverse_branding_strings.grdp
 +chrome/app/orbverse_capture_strings.grdp
 +chrome/app/orbverse_cmdbar_strings.grdp
 +chrome/app/orbverse_default_browser_strings.grdp
