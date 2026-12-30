@@ -12,7 +12,8 @@
 #include "base/timer/timer.h"
 #include "components/orbverse_adblock/common/adblock.mojom.h"
 #include "content/public/renderer/render_frame_observer.h"
-#include "mojo/public/cpp/bindings/remote.h"
+#include "mojo/public/cpp/bindings/associated_remote.h"
+#include "url/gurl.h"
 
 namespace orbverse_adblock {
 
@@ -45,6 +46,10 @@ class CosmeticFrameObserver : public content::RenderFrameObserver {
   ~CosmeticFrameObserver() override;
 
   mojom::CosmeticResources* GetResources();
+  // The URL whose rules apply to this document: its own for http(s), the
+  // parent's for about:blank / about:srcdoc children of an http(s) page
+  // (ads are often written into such frames); empty otherwise.
+  GURL RulesUrl() const;
   void InsertHideRules(const std::vector<std::string>& selectors);
   // Runs `script` in the ad blocker's isolated world; false if it threw.
   bool RunInIsolatedWorld(const std::string& script);
@@ -56,7 +61,10 @@ class CosmeticFrameObserver : public content::RenderFrameObserver {
   void OnHiddenSelectors(const std::vector<std::string>& selectors);
   void CountAndReport(const std::vector<std::string>& selectors);
 
-  mojo::Remote<mojom::CosmeticResources> resources_;
+  // Frame-associated (ordered with the frame's commit IPC), so the sync
+  // GetForUrl() at document creation never waits on the new document's
+  // BrowserInterfaceBroker.
+  mojo::AssociatedRemote<mojom::CosmeticResources> resources_;
   // Exceptions from the page's payload, passed back for generic lookups.
   std::vector<std::string> exceptions_;
   // Specific hide selectors, counted once at DOMContentLoaded.

@@ -825,3 +825,16 @@ Checked and fine: `resources.signed` on the `dist` branch verifies with the comp
 * `adblock_service.{h,cc}`: new `RecordContentScriptFailure` / `IsContentScriptSuspended`, a second failure map, helpers in a second anonymous namespace (`kMaxCosmeticFailures` from the first).
 * `cosmetic_resources_host.cc`: the reply lambda binds an extra `bool`.
 * `rs/BUILD.gn`: `src/preprocess.rs` added to `sources`.
+
+## Round 5 (2026-12-30): cosmetic resources over a frame-associated interface
+
+Follow-up to the "page side" suspect of round 4. `CosmeticFrameObserver` asked for a document's cosmetic payload (hide rules, procedural rules, scriptlets) with a sync `GetForUrl` over the frame's `BrowserInterfaceBroker` when the document element is created. For a new document the browser binds that broker only in `RenderFrameHostImpl::DidCommitNavigation` (render_frame_host_impl.cc, 159), so the call depended on a pipe the browser had not attached yet.
+
+* **Browser**: `CosmeticResourcesHost::BindAssociated()`, registered as a channel-associated interface of the RenderFrameHost in `ChromeContentBrowserClient::RegisterAssociatedInterfaceBindersForRenderFrameHost` (`chrome_content_browser_client_receiver_bindings.cc`, new patch `adblock/0010`, last adblock patch in `patches/series`). Self-owned associated receiver; it ends with the frame's route. The broker binder (0003) stays registered but is unused.
+* **Renderer**: `mojo::AssociatedRemote` from `RenderFrame::GetRemoteAssociatedInterfaces()`. The sync call travels on the frame's channel, after the commit IPC, so it is answered for every document, before page scripts run; scriptlets still go to the main world with `WebLocalFrame::ExecuteScript()` (not subject to page CSP or Trusted Types; it is not a script element).
+* **about:blank / about:srcdoc children** of an http(s) page (ads are often written into them) now get the parent document's rules (`RulesUrl()`); the browser still only answers for http(s) URLs. A frame whose parent is in another process gets nothing (as before).
+* Fallback unchanged: no answer, a disabled payload or no scriptlets means nothing is injected.
+
+APIs checked at 159.0.8154.112: `ContentBrowserClient::RegisterAssociatedInterfaceBindersForRenderFrameHost(RenderFrameHost&, blink::AssociatedInterfaceRegistry&)`, `AssociatedInterfaceRegistry::AddInterface<T>(RepeatingCallback<void(PendingAssociatedReceiver<T>)>)`, `AssociatedInterfaceProvider::GetInterface(AssociatedRemote<T>*)`, `RenderFrame::GetRemoteAssociatedInterfaces()`, `mojo::MakeSelfOwnedAssociatedReceiver`, `AssociatedRemote::is_connected()`, `WebFrame::Parent()` / `IsWebLocalFrame()` / `ToWebLocalFrame()`, `GURL::IsAboutBlank()` / `IsAboutSrcdoc()`.
+
+Compile risks: the new includes in `chrome_content_browser_client_receiver_bindings.cc` (`// nogncheck`, same target as `chrome_content_browser_client.cc`, which already includes adblock headers); `//third_party/blink/public/common` added to the renderer target's deps; `RulesUrl() const` calls `render_frame()` (const in 159).

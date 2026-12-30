@@ -1,0 +1,32 @@
+Orbverse adblock: frame-associated CosmeticResources binder.
+
+The renderer's CosmeticFrameObserver asks for a document's cosmetic filters
+and scriptlets with a sync call when the document element is created. Over
+the BrowserInterfaceBroker that call depends on the new document's broker,
+which the browser only binds at DidCommitNavigation. As a channel-associated
+interface of the RenderFrameHost it is ordered after the commit IPC on the
+same channel (docs/ADBLOCK-PLAN.md, round 5).
+
+--- a/chrome/browser/chrome_content_browser_client_receiver_bindings.cc
++++ b/chrome/browser/chrome_content_browser_client_receiver_bindings.cc
+@@ -19,6 +19,8 @@
+ #include "chrome/browser/headless/headless_mode_util.h"
+ #include "chrome/browser/net/net_error_tab_helper.h"
+ #include "chrome/browser/net_benchmarking.h"
++#include "chrome/browser/orbverse/adblock/cosmetic_resources_host.h"  // nogncheck
++#include "components/orbverse_adblock/common/adblock.mojom.h"  // nogncheck
+ #include "chrome/browser/password_manager/chrome_password_manager_client.h"
+ #include "chrome/browser/predictors/loading_predictor.h"
+ #include "chrome/browser/predictors/loading_predictor_factory.h"
+@@ -387,6 +389,11 @@
+       base::BindRepeating(
+           &autofill::ContentAutofillDriverFactory::BindAutofillDriver,
+           &render_frame_host));
++  // ORBVERSE: cosmetic filters and scriptlets of the built-in ad blocker.
++  associated_registry.AddInterface<orbverse_adblock::mojom::CosmeticResources>(
++      base::BindRepeating(
++          &orbverse_adblock::CosmeticResourcesHost::BindAssociated,
++          &render_frame_host));
+   if (base::FeatureList::IsEnabled(
+           payments::facilitated::kEnableDesktopQrCodeDetection)) {
+     associated_registry

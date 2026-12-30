@@ -104,6 +104,7 @@ orbverse/security/0020-privacy-settings-ui.patch
 orbverse/adblock/0007-websocket-blocking.patch
 orbverse/adblock/0008-settings-page.patch
 orbverse/adblock/0009-clear-data-stats.patch
+orbverse/adblock/0010-associated-cosmetic-resources.patch
 # orbverse/media (docs/WIDEVINE.md): Widevine CDM component, on by default.
 # Kept last: 0002/0003 share lines with adblock (main parts, local state
 # prefs) and security/0020 (settingsPrivate allowlist, Orbverse strings).
