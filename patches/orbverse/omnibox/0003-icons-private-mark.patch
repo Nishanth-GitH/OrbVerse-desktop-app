@@ -3,7 +3,7 @@ Orbverse address bar: Lucide icons, private-window mark, centring note.
   * Lock (secure) and triangle-alert (not secure) are the Lucide icons from
     ui/0004 (AddrCentred, AddrNotSecure); the in-bar reload/stop button uses
     rotate-cw / x.
-  * Private windows: a 14 px hat-glasses mark in `dim` sits 6 px before the
+  * Private windows: a 16 px hat-glasses mark in `dim` sits 6 px before the
     centred lock (design/pictures-new/AddrPrivate.png). It is part of the
     centred group, hides during the focus/blur glide and comes back at rest.
   * Centring: the group is centred on the whole bar, so trailing live/status
@@ -72,12 +72,12 @@ untouched).
    orbverse_path_label_->SetPaintToLayer();
    orbverse_path_label_->layer()->SetFillsBoundsOpaquely(false);
    orbverse_path_label_->layer()->SetOpacity(0.0f);
-+  // Orbverse: private windows show a 14 px hat-glasses mark in `dim` before
++  // Orbverse: private windows show a 16 px hat-glasses mark in `dim` before
 +  // the centred lock (AddrPrivate.png).
 +  if (!is_popup_mode_ && profile_ && profile_->IsIncognitoProfile()) {
 +    auto private_icon = std::make_unique<views::ImageView>(
 +        ui::ImageModel::FromVectorIcon(vector_icons::kOrbverseHatGlassesIcon,
-+                                       kColorOmniboxTextDimmed, 14));
++                                       kColorOmniboxTextDimmed, 16));
 +    private_icon->SetCanProcessEventsWithinSubtree(false);
 +    private_icon->SetVisible(false);
 +    orbverse_private_icon_ = AddChildView(std::move(private_icon));
@@ -86,14 +86,14 @@ untouched).
  
    // Initialize the location entry. We do this to avoid a black flash which is
 @@ -2756,7 +2767,8 @@
-   // 26 x 26 round button with a 14 px icon (docs/DESIGN.md 2.1).
+   // 26 x 26 round button with a 16 px icon (docs/DESIGN.md 2.1).
    SetImageFromVectorIconWithColor(
        orbverse_reload_button_,
 -      orbverse_loading_ ? kCloseIcon : vector_icons::kRefreshIcon,
 +      orbverse_loading_ ? vector_icons::kOrbverseXIcon
 +                        : vector_icons::kOrbverseRotateCwIcon,
        {kColorToolbarButtonIcon, kColorToolbarButtonIconDisabled},
-       /*icon_size=*/14);
+       /*icon_size=*/16);
    orbverse_reload_button_->SetTooltipText(l10n_util::GetStringUTF16(
 @@ -2873,6 +2885,9 @@
    }
@@ -129,7 +129,7 @@ untouched).
 +  // ad blocker shield or reload take room on the right, the group stays put
 +  // (docs/DESIGN.md 2.1 "the left spacer grows ... so the domain stays
 +  // centred on the whole bar") until it would run into them.
-+  constexpr int kPrivateIconSize = 14;
++  constexpr int kPrivateIconSize = 16;
 +  const int private_width =
 +      orbverse_private_icon_ ? kPrivateIconSize + 6 : 0;
 +  const int group_width = private_width + icon_width + gap + domain_width;

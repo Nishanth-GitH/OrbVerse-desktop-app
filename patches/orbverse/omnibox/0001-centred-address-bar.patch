@@ -21,7 +21,7 @@ Implements docs/DESIGN.md 2.1 and design/pictures-new/AddressBar.png
     places the icon and labels once, at the target state, and the glide
     animates only layer transforms and opacity (views::AnimationBuilder);
     the temporary layers are dropped at the end (subpixel text at rest).
-  * Reload/Stop is a 26 x 26 round button (14 px icon) inside the bar on the
+  * Reload/Stop is a 26 x 26 round button (16 px icon) inside the bar on the
     right; it hides while the user edits. BrowserView::UpdateReloadStopState()
     switches it. The toolbar reload button is hidden (kept for its state
     plumbing and keyboard shortcuts).
@@ -266,12 +266,12 @@ Not done here: the "Always show full address" setting/menu item (DESIGN 2.1).
 +}
 +
 +void LocationBarView::OrbverseRefreshReloadButton() {
-+  // 26 x 26 round button with a 14 px icon (docs/DESIGN.md 2.1).
++  // 26 x 26 round button with a 16 px icon (docs/DESIGN.md 2.1).
 +  SetImageFromVectorIconWithColor(
 +      orbverse_reload_button_,
 +      orbverse_loading_ ? kCloseIcon : vector_icons::kRefreshIcon,
 +      {kColorToolbarButtonIcon, kColorToolbarButtonIconDisabled},
-+      /*icon_size=*/14);
++      /*icon_size=*/16);
 +  orbverse_reload_button_->SetTooltipText(l10n_util::GetStringUTF16(
 +      orbverse_loading_ ? IDS_TOOLTIP_STOP : IDS_TOOLTIP_RELOAD));
 +}

@@ -262,7 +262,7 @@ Applies after omnibox/0008.
 +}
 +
  void LocationBarView::OrbverseRefreshReloadButton() {
-   // 26 x 26 round button with a 14 px icon (docs/DESIGN.md 2.1).
+   // 26 x 26 round button with a 16 px icon (docs/DESIGN.md 2.1).
    SetImageFromVectorIconWithColor(
 --- a/chrome/browser/ui/views/toolbar/toolbar_view.h
 +++ b/chrome/browser/ui/views/toolbar/toolbar_view.h
