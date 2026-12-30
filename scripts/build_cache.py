@@ -125,13 +125,27 @@ def sha256_file(path):
     return h.hexdigest()
 
 
+def key_ignored_path(rel):
+    """True for files under a key directory that are not inputs: .git, and
+    Python bytecode (__pycache__/, *.pyc, *.pyo). Bytecode appears the first
+    time a step imports ungoogled-chromium/utils (build.py, the domain
+    substitution of `restore`), so the same checkout hashed before and after
+    that import gave two keys; .pyc files also embed the source mtime, which
+    differs on every checkout. Ignored by ungoogled-chromium's .gitignore too."""
+    parts = rel.split('/')
+    if parts[0] == '.git' or '__pycache__' in parts:
+        return True
+    return parts[-1].endswith(('.pyc', '.pyo'))
+
+
 def hash_tree(path):
-    """sha256 over (relative path, content) of every file under path, .git excluded."""
+    """sha256 over (relative path, content) of every input file under path
+    (key_ignored_path excluded)."""
     path = Path(path)
     h = hashlib.sha256()
     for f in sorted(p for p in path.rglob('*') if p.is_file()):
         rel = f.relative_to(path).as_posix()
-        if rel == '.git' or rel.startswith('.git/'):
+        if key_ignored_path(rel):
             continue
         h.update(rel.encode('utf-8') + b'\0')
         h.update(sha256_file(f).encode('ascii') + b'\n')
@@ -953,11 +967,18 @@ def main(argv=None):
     cache_dir = args.build / CACHE_DIR
     tree = args.build / 'src'
     if args.cmd == 'name':
+        manifest = None
         try:
             manifest = load_manifest(cache_dir)
             check_compatible(manifest, components)
         except CacheError as exc:
             print('[orbverse-cache] not caching this tree: {}'.format(exc), file=sys.stderr)
+            if manifest is not None:
+                recorded = manifest.get('components', {})
+                for comp in diff_components(recorded, components):
+                    print('[orbverse-cache]   {}: manifest {} / now {}'.format(
+                        comp, json.dumps(recorded.get(comp)), json.dumps(components.get(comp))),
+                        file=sys.stderr)
             return EXIT_NO_CACHE
         print(artifact_name(components))
         return 0

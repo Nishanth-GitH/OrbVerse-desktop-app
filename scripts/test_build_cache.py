@@ -289,6 +289,40 @@ class ManifestTest(unittest.TestCase):
         finally:
             shutil.rmtree(tmp)
 
+    def test_python_bytecode_is_not_part_of_the_key(self):
+        # Run 52807302305: `restore` hashed ungoogled-chromium before its
+        # domain substitution imported ungoogled-chromium/utils, `name` after
+        # (utils/__pycache__ present): "cache key differs in: ungoogled_chromium".
+        tmp = Path(tempfile.mkdtemp())
+        try:
+            repo = make_repo(tmp / 'r', {}, {}, {})
+            write(repo / 'ungoogled-chromium' / 'utils' / 'domain_substitution.py', 'x = 1\n')
+            write(repo / 'ungoogled-chromium' / '.git', 'gitdir: ../.git/modules/uc\n')
+            key = build_cache.cache_key(build_cache.key_components(repo, dict(TOOLCHAIN)))
+            for rel in ('ungoogled-chromium/utils/__pycache__/domain_substitution.cpython-312.pyc',
+                        'ungoogled-chromium/utils/__pycache__/x.cpython-312.opt-1.pyc',
+                        'ungoogled-chromium/utils/stray.pyc',
+                        'ungoogled-chromium-windows/__pycache__/a.pyo',
+                        'ungoogled-chromium-windows/.git/HEAD'):
+                write(repo / rel, b'\x00bytecode with an mtime')
+                self.assertEqual(
+                    build_cache.cache_key(build_cache.key_components(repo, dict(TOOLCHAIN))),
+                    key, rel)
+            # real inputs, also Python sources, still change it
+            write(repo / 'ungoogled-chromium' / 'utils' / 'domain_substitution.py', 'x = 2\n')
+            self.assertNotEqual(
+                build_cache.cache_key(build_cache.key_components(repo, dict(TOOLCHAIN))), key)
+        finally:
+            shutil.rmtree(tmp)
+
+    def test_key_ignored_path(self):
+        for rel in ('.git', '.git/config', 'utils/__pycache__/a.cpython-312.pyc',
+                    '__pycache__/x.txt', 'a.pyc', 'b/c.pyo'):
+            self.assertTrue(build_cache.key_ignored_path(rel), rel)
+        for rel in ('utils/a.py', 'patches/x.patch', 'pycache.txt', 'a.pyc.txt', 'x.gitignore',
+                    '.gitignore', 'a/.git_keep'):
+            self.assertFalse(build_cache.key_ignored_path(rel), rel)
+
     def test_check_compatible(self):
         comps = {'schema': 1, 'chromium_version': '1', 'toolchain': {}}
         manifest = {'key': build_cache.cache_key(comps), 'components': comps}

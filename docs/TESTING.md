@@ -3,7 +3,7 @@
 How Orbverse is checked before a release. Chromium is only built in GitHub Actions (docs/BUILD.md), so testing has three layers:
 
 1. **Cheap checks on every PR** (Linux, no compile, a few minutes).
-2. **Smoke test** of the built Windows executable (job `smoke` in build-x64, Windows runner; section 3).
+2. **Smoke test** of the built Windows executable (job `smoke` in build-x64, Windows runner; section 3), and **UI screenshots** of the real browser window (job `ui-shots`; section 4) for people to review.
 3. **Manual checklist** on a real Windows PC (about 20 minutes per area).
 
 Sections are per milestone area. Each area owns its section; add a new section rather than editing another area's list.
@@ -147,3 +147,51 @@ python scripts\smoke_test.py --exe path\to\chrome.exe --driver chromedriver.exe 
 ```
 
 **Offline checks** (`scripts/test_smoke_test.py`, in the cheap checks): ad blocker verdict logic, the EasyList rule, switches, the local server, unpacking, the whole flow against a fake `chrome.exe`, and that the generated workflow keeps the job non-blocking.
+
+---
+
+## 4. UI screenshots (every finished build, or on demand)
+
+`scripts/ui_shots.py`, run by the `ui-shots` job of `.github/workflows/build-x64.yml` after `complete`, on `windows-2022`. It unzips `orbverse_*_portable_x64.zip` from `orbverse-x64`, sets the screen to 1920x1080 (`Set-DisplayResolution`), hides the taskbar, and for every state and theme starts `chrome.exe` with a fresh temporary profile, `--window-position=0,0 --window-size=1920,1080` and the URLs of that state. It drives the real UI with keyboard and mouse input (`SendInput` through ctypes; pywinauto, if installed, for focus and to find tabs and the "More" menu row through UI Automation) and captures the screen area of the browser window (Pillow `ImageGrab`, else `mss`), so the toolbar, omnibox dropdown, menus, bubbles and the page are all in the picture. Not headless, no chromedriver, no `--enable-automation` infobar. It never passes the switches the smoke test forbids.
+
+**It never blocks a build or a release.** `release` depends on `complete` only, the job and its steps are `continue-on-error`, the script exits 0. Each state has its own profile and browser process: a failure is logged in `results.json`, the contact sheet and the run summary, and the next state runs.
+
+**Themes.** `dark`: Windows app mode dark (registry `AppsUseLightTheme=0`), `--force-dark-mode`, and `browser.theme.color_scheme2 = 2` in the profile's `Preferences`. `light`: app mode light and `color_scheme2 = 1`. `--themes dark` takes only the dark pass.
+
+| # | State | How |
+|---|---|---|
+| 01 | `new-tab` | start without a URL (new tab page) |
+| 02 | `omnibox-focused` | new tab page, Ctrl+L, Delete |
+| 03 | `omnibox-typing` | new tab page, Ctrl+L, type `hello` (dropdown) |
+| 04 | `site-loaded` | `https://example.com` (centred address bar, lock, shield); needs network |
+| 05 | `app-menu` | example.com, Alt+F |
+| 06 | `app-menu-more` | Alt+F, then the "More" row (UIA; else Up, Up, Up, Right: More is above Settings and Exit) |
+| 07 | `find-bar` | local article page, Ctrl+F, type `orbverse` |
+| 08-10 | `settings`, `settings-appearance`, `settings-privacy` | `chrome://settings/`, `/appearance`, `/privacy` |
+| 11 | `welcome-first-run` | fresh profile WITHOUT `--no-first-run`: the first-run tab |
+| 12-16 | `welcome-import` … `welcome-done` | `chrome://welcome/import`, `/look`, `/privacy`, `/default`, `/done` |
+| 17 | `command-bar` | example.com, Ctrl+K, type `split` |
+| 18 | `split-view` | example.com, Alt+Shift+N |
+| 19 | `reading-mode` | local article page, F9 |
+| 20 | `screenshot-bar` | example.com, Ctrl+Shift+S |
+| 21 | `tab-hover` | two tabs, mouse over the first (UIA tab rect; else a tab-strip guess, noted) |
+| 22 | `link-context-menu` | local page that is one big link, right click in the page |
+| 23 | `downloads-bubble` | local page, then a URL served as an attachment (download starts, bubble opens) |
+
+Local pages come from a server the script runs on `127.0.0.1`. Steps that could not be done as planned (title never appeared, UIA not available, window not in the foreground) are listed as notes under the picture.
+
+**Output.** Artifact `orbverse-ui-shots` (14 days): `dark/NN-<state>.png`, `light/NN-<state>.png`, `index.html` (contact sheet), `results.json`, `summary.md`.
+
+**Run only this job** against an existing build: dispatch build-x64 with `ui_shots_from_run=<run id>` (docs/BUILD.md, "How to trigger a build"). The relay does not run; the artifact of that run is used.
+
+**Run it yourself** on Windows (the window must stay in front; do not touch mouse or keyboard while it runs):
+
+```bat
+pip install pywinauto pillow mss
+python scripts\ui_shots.py --artifact-dir path\to\orbverse-x64 --out ui-shots
+python scripts\ui_shots.py --exe path\to\chrome.exe --themes dark --only find-bar,app-menu-more
+```
+
+It changes the Windows app colour mode while it runs and restores it at the end.
+
+**Offline checks** (`scripts/test_ui_shots.py`, in the cheap checks): the state list covers every state above with valid steps and the documented shortcuts, key chords, the command line (dark/light, first run, no forbidden switches), the profile preferences, the local pages and the download, the step runner against a fake desktop (UIA and keyboard fallback for the More row), that a failing state does not stop the others, the contact sheet and summary, and the `ui-shots` job wiring (non-blocking, dispatch-only mode, own concurrency group).
