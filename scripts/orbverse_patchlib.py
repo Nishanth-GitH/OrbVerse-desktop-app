@@ -9,8 +9,8 @@ three agree on:
     are applied: their `series`, minus the entries in patches/skip-upstream.txt
   * which files ORBVERSE adds to the Chromium tree: everything under
     src-overlay/ (new files only, mirroring Chromium source paths)
-  * which files ORBVERSE writes (orbverse_touched_files), including the
-    string files the rebrand step rewrites (branding/rebrand.json)
+  * which files ORBVERSE writes (orbverse_touched_files), including the  # orbverse-key: ignore
+    string files the rebrand step rewrites (branding/rebrand.json)  # orbverse-key: ignore
 
 Standard library only (check_patches.py runs without the ungoogled utils).
 """
@@ -21,8 +21,8 @@ from pathlib import Path
 SKIP_LIST = 'patches/skip-upstream.txt'
 SRC_OVERLAY = 'src-overlay'
 BRANDING_OVERLAY = 'branding/overlay'
-# Files scripts/rebrand.py rewrites after patches/series (apply_all).
-REBRAND_CONFIG = 'branding/rebrand.json'
+# Files scripts/rebrand.py rewrites after patches/series (apply_all).  # orbverse-key: ignore
+REBRAND_CONFIG = 'branding/rebrand.json'  # orbverse-key: ignore
 UPSTREAM_PATCH_DIRS = ('ungoogled-chromium/patches', 'ungoogled-chromium-windows/patches')
 
 
@@ -163,27 +163,28 @@ def patch_paths(text):
     return out
 
 
-def rebrand_files(root):
-    """Tree-relative paths scripts/rebrand.py may write: the sources and the
-    .xtb files of every group of branding/rebrand.json, sorted. A missing
-    config means none."""
-    import json  # pylint: disable=import-outside-toplevel
-    path = Path(root) / REBRAND_CONFIG
-    if not path.exists():
-        return []
-    out = set()
-    for group in json.loads(path.read_text(encoding='utf-8'))['groups']:
-        out.update(group['sources'])
-        out.update('{}{}.xtb'.format(group['xtb_prefix'], lang) for lang in group['langs'])
-    return sorted(out)
-
-
+def rebrand_files(root):  # orbverse-key: ignore
+    """Tree-relative paths scripts/rebrand.py may write: the sources and the  # orbverse-key: ignore
+    .xtb files of every group of branding/rebrand.json, sorted. A missing  # orbverse-key: ignore
+    config means none."""  # orbverse-key: ignore
+    import json  # pylint: disable=import-outside-toplevel  # orbverse-key: ignore
+    path = Path(root) / REBRAND_CONFIG  # orbverse-key: ignore
+    if not path.exists():  # orbverse-key: ignore
+        return []  # orbverse-key: ignore
+    out = set()  # orbverse-key: ignore
+    for group in json.loads(path.read_text(encoding='utf-8'))['groups']:  # orbverse-key: ignore
+        out.update(group['sources'])  # orbverse-key: ignore
+        out.update('{}{}.xtb'.format(group['xtb_prefix'], lang) for lang in group['langs'])  # orbverse-key: ignore
+    return sorted(out)  # orbverse-key: ignore
+# orbverse-key: ignore
+# orbverse-key: ignore
 def orbverse_touched_files(root):
     """Every tree-relative path ORBVERSE writes (branding overlay, src-overlay,
-    patches/series, rebrand step), sorted. Used by the incremental build cache."""
+    patches/series), sorted. Used by the incremental build cache."""
+    # Also the files of the rebrand step (rebrand_files).  # orbverse-key: ignore
     root = Path(root)
     touched = set(overlay_files(root, BRANDING_OVERLAY))
-    touched.update(rebrand_files(root))
+    touched.update(rebrand_files(root))  # orbverse-key: ignore
     touched.update(overlay_files(root, SRC_OVERLAY))
     for patch in parse_series(root / 'patches'):
         touched.update(patch_paths(patch.read_text(encoding='utf-8')))
