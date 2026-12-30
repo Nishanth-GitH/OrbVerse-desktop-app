@@ -73,6 +73,7 @@ import subprocess
 import sys
 import tarfile
 import time
+import tempfile
 import zlib
 from pathlib import Path
 
@@ -442,6 +443,34 @@ def default_substitute(root, tree, rels):
     return count
 
 
+KNOWN_PRISTINE = 'build-seed/pristine'
+
+
+def known_pristine(root, tree, rel, substitute_fn=None):
+    """Pristine (pre-domain-substitution) content of a listed file from the
+    committed copies in build-seed/pristine/, accepted only if domain
+    substitution of that copy reproduces the tree's file byte for byte
+    (LF and CRLF line endings are both tried). None if there is no copy or
+    it does not reproduce the tree."""
+    src = Path(root) / KNOWN_PRISTINE / rel
+    if not src.is_file():
+        return None
+    target = (Path(tree) / rel).read_bytes()
+    base = src.read_bytes().replace(b'\r\n', b'\n')
+    substitute_fn = substitute_fn or default_substitute
+    for candidate in (base, base.replace(b'\n', b'\r\n')):
+        with tempfile.TemporaryDirectory() as tmp:
+            dst = Path(tmp) / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_bytes(candidate)
+            substitute_fn(root, tmp, [rel])
+            if dst.read_bytes() == target:
+                print('[orbverse-cache] pristine of {} from {} (substitution '
+                      'reproduces the tree)'.format(rel, KNOWN_PRISTINE))
+                return candidate
+    return None
+
+
 def restore(tree, cache_dir, components, root=ROOT, patch_bin=None, apply_fn=None,
             substitute_fn=None, log=print, now_ns=None, seed=False, env=None,
             vs_version_fn=None, resume_from=None):
@@ -513,11 +542,24 @@ def restore(tree, cache_dir, components, root=ROOT, patch_bin=None, apply_fn=Non
         # domain substitution cache; unlisted files are still fine.
         listed = set(filter(len, (root / DOMAIN_LIST).read_text().splitlines()))
         need = [rel for rel in present if rel in listed]
-        if need:
+        known = {}
+        unknown = []
+        for rel in need:
+            content = known_pristine(root, tree, rel)
+            if content is None:
+                unknown.append(rel)
+            else:
+                known[rel] = content
+        if unknown:
             raise CacheError('domain substitution cache missing (needed for {})'.format(
-                ', '.join(need[:5])))
+                ', '.join(unknown[:5])))
         present = []
+    else:
+        known = {}
     originals, index = read_domsub_originals(domsub, present) if present else ({}, {})
+    originals.update(known)
+    for rel in known:
+        index[rel] = zlib.crc32((tree / rel).read_bytes())
     states = {rel: v['pristine'] for rel, v in old.items()}
     for rel in fresh:
         if not before[rel][0]:
