@@ -39,6 +39,7 @@ Standard library only.
 import fnmatch
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -247,11 +248,54 @@ def report_text(sel):
     return '\n'.join(out) + '\n'
 
 
-def write_check_ninja(root, out_dir, report_path=None, files_glob='', log=print):
+PRODUCT_TARGETS = ('chrome', 'chromedriver', 'mini_installer')
+
+
+def product_closure(out_dir, ninja=None, log=print):
+    """Escaped tokens of everything the real build targets need (ninja -t
+    inputs, transitive), or None if ninja cannot tell. Edges outside it (test
+    targets, tools ungoogled pruned the inputs of) must not be built: one
+    unbuildable input stops the whole ninja run before compiling."""
+    out_dir = Path(out_dir)
+    if ninja is None:
+        tree = out_dir.resolve().parent.parent
+        exe = tree / 'third_party' / 'ninja' / ('ninja.exe' if os.name == 'nt' else 'ninja')
+        if not exe.is_file():
+            log('[orbverse-check] note: ninja not found, no product filter')
+            return None
+        ninja = [str(exe)]
+    try:
+        res = subprocess.run(ninja + ['-C', str(out_dir), '-t', 'inputs'] + list(PRODUCT_TARGETS),
+                             capture_output=True, text=True, check=True)
+    except (OSError, subprocess.CalledProcessError) as err:
+        log('[orbverse-check] note: ninja -t inputs failed ({}), no product filter'.format(err))
+        return None
+    closure = {escape(line.strip()) for line in res.stdout.splitlines() if line.strip()}
+    closure |= {escape(t) for t in PRODUCT_TARGETS}
+    return closure
+
+
+def filter_to_product(sel, closure, log=print):
+    """Keep only targets inside the product closure (see product_closure)."""
+    if closure is None:
+        return sel
+    before = len(sel['targets'])
+    sel['targets'] = [t for t in sel['targets'] if t in closure]
+    dropped = before - len(sel['targets'])
+    if dropped:
+        sel['notes'].append('{} target(s) outside chrome/chromedriver/mini_installer '
+                            'dropped (tests, pruned tools)'.format(dropped))
+    return sel
+
+
+def write_check_ninja(root, out_dir, report_path=None, files_glob='', log=print,
+                      closure_fn=None):
     """Write out_dir/orbverse_check.ninja; returns the selection. Raises
     RuntimeError if nothing is left to build."""
     out_dir = Path(out_dir)
     sel = select_targets(root, out_dir, files_glob)
+    closure = (closure_fn or product_closure)(out_dir, log=log)
+    sel = filter_to_product(sel, closure, log=log)
     text = report_text(sel)
     if report_path:
         Path(report_path).write_text(text, encoding='utf-8')
