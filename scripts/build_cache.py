@@ -44,6 +44,10 @@ full build. Commands (all print JSON or plain log lines):
   build_cache.py restore --root DIR --build DIR  steps 1-7 above
   build_cache.py name    --root DIR --build DIR  artifact name of a finished
                                                  tree (exit 3: do not cache)
+  build_cache.py restore --resume-from RUN --build DIR
+        steps 1-7 on the relay state a failed run saved after a compile
+        error (docs/BUILD.md "After a compile error"); its manifest (full,
+        incremental or seeded lineage) is checked like a build cache's
 
 Seeding from a failed run (docs/BUILD.md, "Seeding from a failed run"): the
 relay state of a run from before this cache existed has no manifest.
@@ -95,6 +99,9 @@ SEED_JSON = 'seed.json'
 # seed-install: at most this many files may take their pristine copy from the
 # unpacked tree instead of the seed (select_seed_variant).
 SEED_MAX_FROM_TREE = 20
+# Lines of build.py / orbverse_patchlib.py carrying this tag are left out of
+# the cache key (key_components): CI control only, never compiled output.
+KEY_IGNORE = b'# orbverse-key: ignore'
 
 
 class CacheError(Exception):
@@ -130,12 +137,27 @@ def hash_tree(path):
     return h.hexdigest()
 
 
-def hash_files(root, rels):
+def strip_key_ignored(data):
+    """data without the lines tagged KEY_IGNORE (line endings kept as they are).
+    Content without the tag is returned unchanged, so its hash is unchanged."""
+    if KEY_IGNORE not in data:
+        return data
+    return b''.join(line for line in data.splitlines(keepends=True) if KEY_IGNORE not in line)
+
+
+def hash_files(root, rels, key_ignore=False):
+    """key_ignore: hash each file without its KEY_IGNORE lines (build scripts)."""
     h = hashlib.sha256()
     for rel in rels:
         p = Path(root) / rel
         h.update(rel.encode('utf-8') + b'\0')
-        h.update((sha256_file(p) if p.is_file() else 'absent').encode('ascii') + b'\n')
+        if not p.is_file():
+            digest = 'absent'
+        elif key_ignore:
+            digest = sha256_bytes(strip_key_ignored(p.read_bytes()))
+        else:
+            digest = sha256_file(p)
+        h.update(digest.encode('ascii') + b'\n')
     return h.hexdigest()
 
 
@@ -192,8 +214,11 @@ def key_components(root=ROOT, toolchain=None):
         'flags': hash_files(root, ['ungoogled-chromium/flags.gn',
                                    'ungoogled-chromium-windows/flags.windows.gn',
                                    'flags.orbverse.gn']),
-        # Whole files: any doubt means a full build.
-        'build_scripts': hash_files(root, ['build.py', 'scripts/orbverse_patchlib.py']),
+        # Whole files (any doubt means a full build), except lines tagged
+        # KEY_IGNORE (CI control such as ninja -k and exit codes: they cannot
+        # change compiled output).
+        'build_scripts': hash_files(root, ['build.py', 'scripts/orbverse_patchlib.py'],
+                                    key_ignore=True),
         'toolchain': toolchain if toolchain is not None else toolchain_info(),
     }
 
@@ -244,6 +269,34 @@ def decide(env, event):
     if str(env.get('ORBVERSE_BUILD_CACHE', '')).strip().lower() in ('off', 'false', '0'):
         return 'full', 'ORBVERSE_BUILD_CACHE is off'
     return 'try-cache', 'no full-build request'
+
+
+def restore_source(env, event):
+    """Where stage 1 takes its tree from when decide() says try-cache.
+
+    Returns (source, run_id, note): source 'resume' (resume_from_run: the
+    relay state a failed run saved after a compile error, docs/BUILD.md
+    "After a compile error"), 'seed' (seed_from_run) or 'cache' (the build
+    cache of the current key). resume_from_run wins over seed_from_run: a
+    newer failed run that saved its state is further along than the old run
+    the seed describes, and its manifest already carries the seed lineage."""
+    inputs = event.get('inputs') or {}
+
+    def pick(env_name, input_name):
+        value = str(env.get(env_name, '') or inputs.get(input_name, '') or '').strip()
+        return value or None
+
+    resume = pick('ORBVERSE_RESUME_FROM_RUN', 'resume_from_run')
+    seed = pick('ORBVERSE_SEED_FROM_RUN', 'seed_from_run')
+    if resume:
+        note = 'resume_from_run {}'.format(resume)
+        if seed:
+            note += ' (seed_from_run {} ignored: prefer the newer failed run\'s saved state)'.format(
+                seed)
+        return 'resume', resume, note
+    if seed:
+        return 'seed', seed, 'seed_from_run {}'.format(seed)
+    return 'cache', None, 'build cache of the current key'
 
 
 # --------------------------------------------------------------------------
@@ -391,7 +444,7 @@ def default_substitute(root, tree, rels):
 
 def restore(tree, cache_dir, components, root=ROOT, patch_bin=None, apply_fn=None,
             substitute_fn=None, log=print, now_ns=None, seed=False, env=None,
-            vs_version_fn=None):
+            vs_version_fn=None, resume_from=None):
     """Turn a restored cached tree into the tree a full build of the current
     commit would produce (for ORBVERSE-touched files), keeping the mtime of
     every file whose content did not change. Returns stats; raises CacheError
@@ -400,7 +453,13 @@ def restore(tree, cache_dir, components, root=ROOT, patch_bin=None, apply_fn=Non
     seed=True: the manifest comes from seed-install (a failed run from before
     the cache existed): the key check is replaced by check_seed_toolchain and
     a loud log of the differing key components; everything else, including
-    the end-state hash of every tracked file, is checked as usual."""
+    the end-state hash of every tracked file, is checked as usual.
+
+    resume_from (run id): the tree is the relay state a failed run saved
+    (docs/BUILD.md "After a compile error"), restored exactly like a build
+    cache (normal key check). A seeded lineage needs no relaxation here: the
+    seeded restore wrote its manifest under the key of that run, and
+    `seeded_from` travels on."""
     tree, cache_dir, root = Path(tree), Path(cache_dir), Path(root)
     apply_fn = apply_fn or default_apply
     substitute_fn = substitute_fn or default_substitute
@@ -417,6 +476,13 @@ def restore(tree, cache_dir, components, root=ROOT, patch_bin=None, apply_fn=Non
     else:
         if 'seed' in manifest:
             raise CacheError('seed manifest outside seed mode')
+        if resume_from is not None:
+            lineage = manifest.get('seeded_from')
+            log('[orbverse-cache] resuming the saved state of failed run {} (commit {}, '
+                'generation {}{})'.format(
+                    resume_from, manifest.get('orbverse_commit'), manifest.get('generation'),
+                    ', seeded from run {}'.format(lineage.get('run_id'))
+                    if isinstance(lineage, dict) else ''))
         check_compatible(manifest, components)
     if manifest.get('domain_substitution_list') != DOMAIN_LIST:
         raise CacheError('cache used another domain substitution list')
@@ -506,16 +572,22 @@ def restore(tree, cache_dir, components, root=ROOT, patch_bin=None, apply_fn=Non
         elif was:
             removed.append(rel)
     lineage = manifest.get('seed') or manifest.get('seeded_from')
+    extra = {'seeded_from': lineage} if lineage else {}
+    if resume_from is not None:
+        extra['resumed_from'] = {'run_id': str(resume_from),
+                                 'orbverse_commit': manifest.get('orbverse_commit'),
+                                 'generation': manifest.get('generation')}
     new_manifest = write_manifest(
         tree, cache_dir, {rel: states[rel] for rel in union}, components, root=root,
         generation=int(manifest.get('generation', 0)) + 1,
         base=manifest.get('base_full_build'),
-        extra={'seeded_from': lineage} if lineage else None)
+        extra=extra or None)
     stats = {
         'tracked': len(union), 'unchanged': unchanged, 'changed': changed,
         'added': added, 'removed': removed, 'substituted': substituted,
         'generation': new_manifest['generation'],
         'cached_commit': manifest.get('orbverse_commit'),
+        'seeded_from': lineage.get('run_id') if isinstance(lineage, dict) else None,
     }
     log('[orbverse-cache] restored cache of {} (generation {}): {} tracked files, {} unchanged, '
         '{} changed, {} added, {} removed'.format(
@@ -810,6 +882,8 @@ def main(argv=None):
             p.add_argument('--patch-bin', type=Path, default=None)
             p.add_argument('--seed', action='store_true',
                            help='manifest from seed-install: relaxed key check')
+            p.add_argument('--resume-from', default=None, metavar='RUN_ID',
+                           help='tree is the saved state of failed run RUN_ID')
         if name == 'seed-install':
             p.add_argument('--seed', type=Path, required=True, help='seed file (.tar.xz)')
     args = parser.parse_args(argv)
@@ -823,8 +897,11 @@ def main(argv=None):
         return 0
 
     if args.cmd == 'decide':
-        mode, reason = decide(os.environ, _load_event())
-        print(json.dumps({'mode': mode, 'reason': reason}))
+        event = _load_event()
+        mode, reason = decide(os.environ, event)
+        source, run_id, note = restore_source(os.environ, event)
+        print(json.dumps({'mode': mode, 'reason': reason, 'source': source, 'run': run_id,
+                          'note': note}))
         return 0
     components = key_components(args.root)
     if args.cmd == 'key':
@@ -843,8 +920,11 @@ def main(argv=None):
         print(artifact_name(components))
         return 0
     patch_bin = args.patch_bin or (tree / 'third_party' / 'git' / 'usr' / 'bin' / 'patch.exe')
+    if args.seed and args.resume_from:
+        parser.error('--seed and --resume-from exclude each other')
     restore(tree, cache_dir, components, root=args.root,
-            patch_bin=patch_bin if patch_bin.exists() else None, seed=args.seed)
+            patch_bin=patch_bin if patch_bin.exists() else None, seed=args.seed,
+            resume_from=args.resume_from)
     return 0
 
 

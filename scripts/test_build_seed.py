@@ -480,7 +480,11 @@ class SeedWorkflowTest(unittest.TestCase):
     def test_stage_action_calls_seed_commands(self):
         self.assertIn("'scripts/build_cache.py', 'seed-install'", self.js)
         self.assertIn("'restore', '--seed'", self.js)
-        self.assertIn('ORBVERSE_SEED_FROM_RUN', self.js)
+        # build_cache.py decide reads ORBVERSE_SEED_FROM_RUN (restore_source)
+        self.assertIn("dec.source === 'seed'", self.js)
+        self.assertIn('ORBVERSE_SEED_FROM_RUN', (ROOT / 'scripts' / 'build_cache.py').read_text())
+        self.assertEqual(build_cache.restore_source({'ORBVERSE_SEED_FROM_RUN': '52291526052'},
+                                                    {})[:2], ('seed', '52291526052'))
 
 
 if __name__ == '__main__':
