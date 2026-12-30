@@ -81,7 +81,7 @@ FakeLocalFrameHost (Blink tests only) answers false.
        event.PlatformTimeStamp(), std::move(completed_url));
  
 +  if (navigation_policy == kNavigationPolicyDownload && event.isTrusted() &&
-+      completed_url.ProtocolIsInHTTPFamily()) {
++      completed_url.ProtocolIsInHttpFamily()) {
 +    // ORBVERSE: Alt+click (or Alt+Enter) on an http(s) link asks the browser
 +    // for a link preview first; the download only follows if it declines
 +    // (previews turned off in Settings, not a tab of a normal window).
