@@ -1,0 +1,342 @@
+Orbverse address bar: first build fixes.
+
+docs/M1-IMPLEMENTATION.md "First build UI fixes" (bugs 2, 5, 7, 10, 11, 13,
+14). Applies after every other Orbverse patch.
+  * Centred address bar (13): ungoogled-chromium registers
+    omnibox.prevent_url_elisions as true ("always show full URLs",
+    disable-formatting-in-omnibox.patch). omnibox/0004 reads that pref as
+    "Address bar: Full address", so the bar was never centred and showed
+    "https://www." at rest. The pref is registered false again: Centred is
+    the default and the domain is elided at rest; "Full address" still
+    turns it on. Reload/stop moves from the right end to the left end inside
+    the bar (owner spec 2026-12-31): at rest [reload] then the centred lock
+    + domain; on focus reload hides and the address glides into its place;
+    on blur it glides back and reload fades in (120 ms; reduced motion: an
+    instant swap). The ad blocker shield is now the right-most item.
+  * Only the ad blocker shield, the star and reload in the bar (14): the
+    "JavaScript optimisation is off" shield (kActionShowJsOptimizationsIcon,
+    shown on every unfamiliar site because security/0002 blocks the V8
+    optimiser there), the third-party cookies (crossed eye) icon and the PWA
+    "Install" chip no longer show. The protections are unchanged; cookie
+    controls stay in Page info and Settings, installing in More > Install as
+    an app.
+  * No light focus ring around the bar (2): the focused bar shows the `sel`
+    fill and the caret only.
+  * Placeholder "Search or enter address" (5) for any engine
+    (IDS_ORBVERSE_OMNIBOX_PLACEHOLDER).
+  * Load line (7): the 2 px progress line under the bar could stay on
+    screen after a load (a progress update after DidStopLoading() cut the
+    fade short). Late updates are ignored and the line's layer is hidden
+    whenever it is not drawn.
+  * One surface while typing (10): omnibox/0006 (detached card) is dropped,
+    so the popup frame wraps the bar again; the bar takes the popup colour
+    while the popup is open, so the bar keeps its pill radius and bar +
+    suggestions read as one rounded surface (no jump to square corners).
+  * Suggestion rows (11): one-line search rows put their secondary text
+    ("Google Search") in `dim` at the right end of the row; other rows use a
+    gap instead of " – " before it (pictures-new/V1_AddrTyping.png).
+
+--- a/chrome/browser/ui/toolbar/chrome_location_bar_model_delegate.cc
++++ b/chrome/browser/ui/toolbar/chrome_location_bar_model_delegate.cc
+@@ -311,5 +311,9 @@
+ // static
+ void ChromeLocationBarModelDelegate::RegisterProfilePrefs(
+     user_prefs::PrefRegistrySyncable* registry) {
+-  registry->RegisterBooleanPref(omnibox::kPreventUrlElisionsInOmnibox, true);
++  // Orbverse: "Address bar: Centred" is the default (docs/DESIGN.md 2.1).
++  // ungoogled-chromium registers this pref as true ("always show full URLs"),
++  // which LocationBarView reads as "Full address" and never centres the bar
++  // (omnibox/0004). Centred mode shows the elided domain at rest.
++  registry->RegisterBooleanPref(omnibox::kPreventUrlElisionsInOmnibox, false);
+ }
+--- a/chrome/browser/ui/views/location_bar/location_bar_view.cc
++++ b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+@@ -286,6 +286,10 @@
+                  !full_popup_completed_first_paint;
+         }));
+     views::FocusRing::Get(this)->SetOutsetFocusRingDisabled(true);
++    // Orbverse: no light focus ring around the address bar (docs/DESIGN.md
++    // 2.1, AddrFocused.png): a focused bar shows the `sel` fill and the caret
++    // only. Every FocusRing::Get(this) use in this file is null-checked.
++    views::FocusRing::Remove(this);
+     views::InstallPillHighlightPathGenerator(this);
+ 
+ #if BUILDFLAG(OS_LEVEL_GEOLOCATION_PERMISSION_SUPPORTED)
+@@ -959,6 +963,18 @@
+   // label/chip.
+   const double kLeadingDecorationMaxFraction = 0.5;
+ 
++  // Orbverse: reload/stop is the left-most item inside the bar (26 x 26;
++  // docs/DESIGN.md 2.1, owner spec 2026-12-31). It shows only at rest; on
++  // focus it hides and the address glides into its place.
++  if (orbverse_reload_button_ && orbverse_reload_button_->GetVisible()) {
++    const int reload_size = 26;
++    const int reload_inset = std::max((height() - reload_size) / 2, 0);
++    leading_decorations.AddDecoration(
++        reload_inset, reload_size, /*auto_collapse=*/false,
++        /*max_fraction=*/0, /*intra_item_padding=*/0,
++        /*edge_item_padding=*/reload_inset, orbverse_reload_button_);
++  }
++
+   const bool show_overriding_permission_chip =
+       permission_dashboard_view_->GetVisible() && !ShouldShowKeywordBubble();
+   if (show_overriding_permission_chip) {
+@@ -997,16 +1013,8 @@
+     }
+   };
+ 
+-  // Orbverse: reload/stop is the right-most item inside the bar (26 x 26).
+-  if (orbverse_reload_button_ && orbverse_reload_button_->GetVisible()) {
+-    const int reload_size = 26;
+-    trailing_decorations.AddDecoration(
+-        std::max((height() - reload_size) / 2, 0), reload_size,
+-        /*auto_collapse=*/false, /*max_fraction=*/0,
+-        /*intra_item_padding=*/0, trailing_decorations_edge_padding,
+-        orbverse_reload_button_);
+-  }
+-  // Orbverse: the ad blocker shield sits just left of reload.
++  // Orbverse: the ad blocker shield is the right-most item (reload moved
++  // to the left end, omnibox/0008).
+   if (orbverse_adblock_shield_ && orbverse_adblock_shield_->GetVisible()) {
+     const int shield_height = 26;
+     trailing_decorations.AddDecoration(
+@@ -1628,9 +1636,14 @@
+   if (is_caret_visible) {
+     // Match the background color to the popup if the Omnibox is visibly
+     // focused.
+-    // Orbverse: the focused bar uses `sel` (the selected-row colour).
+-    background_color_ =
+-        color_provider->GetColor(kColorOmniboxResultsBackgroundSelected);
++    // Orbverse: the focused bar uses `sel` (the selected-row colour). While
++    // the suggestion popup is open it takes the popup's colour, so the bar
++    // and the suggestions read as one surface (the popup frame wraps the
++    // bar, as in Chromium).
++    background_color_ = color_provider->GetColor(
++        ShouldUsePopupOpenAppearance()
++            ? kColorOmniboxResultsBackground
++            : kColorOmniboxResultsBackgroundSelected);
+   } else if (input_in_progress && !high_contrast) {
+     // Under CR23 guidelines, if the Omnibox is unfocused, but still contains
+     // in-progress user input, the background color matches the popup (unless
+@@ -2880,8 +2893,26 @@
+   // Reload sits inside the bar, but hides while the user is editing.
+   const bool user_input =
+       GetOmniboxController()->edit_model()->user_input_in_progress();
+-  orbverse_reload_button_->SetVisible(
+-      !is_popup_mode_ && !omnibox_view_->HasFocus() && !user_input);
++  const bool show_reload =
++      !is_popup_mode_ && !omnibox_view_->HasFocus() && !user_input;
++  if (show_reload && !orbverse_reload_button_->GetVisible() && GetWidget() &&
++      gfx::Animation::ShouldRenderRichAnimation()) {
++    // Orbverse: reload fades back in (120 ms) as the address glides back to
++    // the centre. It hides at once on focus: the address glides over its
++    // place. Reduced motion: an instant swap.
++    if (!orbverse_reload_button_->layer()) {
++      orbverse_reload_button_->SetPaintToLayer();
++      orbverse_reload_button_->layer()->SetFillsBoundsOpaquely(false);
++    }
++    orbverse_reload_button_->layer()->SetOpacity(0.0f);
++    views::AnimationBuilder()
++        .SetPreemptionStrategy(ui::LayerAnimator::IMMEDIATELY_SET_NEW_TARGET)
++        .Once()
++        .SetDuration(base::Milliseconds(120))
++        .SetOpacity(orbverse_reload_button_->layer(), 1.0f,
++                    gfx::Tween::EASE_OUT);
++  }
++  orbverse_reload_button_->SetVisible(show_reload);
+   // Orbverse: the ad blocker shield follows the same rule.
+   if (orbverse_adblock_shield_) {
+     orbverse_adblock_shield_->SetVisible(
+--- a/chrome/browser/ui/views/omnibox/omnibox_placeholder_util.cc
++++ b/chrome/browser/ui/views/omnibox/omnibox_placeholder_util.cc
+@@ -76,15 +76,12 @@
+   } else if (ShouldInstallContextualTasksPlaceholderText(controller)) {
+     // For Contextual Tasks page, use the page title as placeholder text.
+     out_placeholder_text = client->GetTitle();
+-  } else if (const auto* default_provider =
+-                 client->GetTemplateURLService()->GetDefaultSearchProvider()) {
++  } else if (client->GetTemplateURLService()->GetDefaultSearchProvider()) {
+     // Otherwise, if a DSE is set, use the DSE placeholder text.
+-    out_placeholder_text = l10n_util::GetStringFUTF16(
+-        ShouldUseAskPlaceholderText(client->IsAimPopupEnabled(),
+-                                    client->GetTemplateURLService())
+-            ? IDS_WEBUI_OMNIBOX_PLACEHOLDER_TEXT
+-            : IDS_OMNIBOX_PLACEHOLDER_TEXT,
+-        default_provider->short_name());
++    // Orbverse: "Search or enter address" whatever the engine (docs/DESIGN.md
++    // 2.1, AddrNewTab.png), not "Search Google or type a URL".
++    out_placeholder_text =
++        l10n_util::GetStringUTF16(IDS_ORBVERSE_OMNIBOX_PLACEHOLDER);
+   }
+ }
+ 
+--- a/chrome/browser/ui/views/omnibox/omnibox_match_cell_view.cc
++++ b/chrome/browser/ui/views/omnibox/omnibox_match_cell_view.cc
+@@ -198,8 +198,10 @@
+       AddChildView(std::make_unique<OmniboxTextView>(result_view));
+   separator_view_ =
+       AddChildView(std::make_unique<OmniboxTextView>(result_view));
+-  separator_view_->SetText(
+-      l10n_util::GetStringUTF16(IDS_AUTOCOMPLETE_MATCH_DESCRIPTION_SEPARATOR));
++  // Orbverse: a gap, not " – ", between a row's text and its dim secondary
++  // text (pictures-new/V1_AddrTyping.png: "Search Tidelines
++  // tidelines.example").
++  separator_view_->SetText(u"\u2003");
+   iph_link_view_ = AddChildView(std::make_unique<views::Link>(
+       u"", ChromeTextContext::CONTEXT_OMNIBOX_POPUP, views::style::STYLE_LINK));
+ }
+@@ -496,7 +498,20 @@
+   }
+   content_view_->SetBounds(x, y, content_width, row_height);
+   x += content_view_->width();
+-  if (description_width) {
++  // Orbverse: one-line search rows show their secondary text ("Google
++  // Search") in `dim` at the right end of the row (V1_AddrTyping.png), not
++  // after a dash.
++  const bool orbverse_trailing_description =
++      description_width && layout_style_ == LayoutStyle::SEARCH_SUGGESTION;
++  if (orbverse_trailing_description) {
++    separator_view_->SetSize(gfx::Size());
++    const int description_x =
++        std::max(x + separator_size.width(),
++                 child_area.right() - iph_link_width - description_width);
++    description_view_->SetBounds(description_x, y, description_width,
++                                 row_height);
++    x = description_view_->bounds().right();
++  } else if (description_width) {
+     separator_view_->SetSize(separator_size);
+     separator_view_->SetBounds(x, y, separator_view_->width(), row_height);
+     x += separator_view_->width();
+--- a/chrome/browser/ui/views/js_optimization/js_optimizations_page_action_controller.cc
++++ b/chrome/browser/ui/views/js_optimization/js_optimizations_page_action_controller.cc
+@@ -81,11 +81,12 @@
+ }
+ 
+ void JsOptimizationsPageActionController::UpdateIconVisibility() {
+-  if (site_protection::AreV8OptimizationsDisabled(web_contents()) == true) {
+-    page_action_controller_->Show(kActionShowJsOptimizationsIcon);
+-  } else {
+-    page_action_controller_->Hide(kActionShowJsOptimizationsIcon);
+-  }
++  // Orbverse: no "JavaScript optimisation is off" shield in the address bar.
++  // The bar keeps only the ad blocker shield, the star and reload
++  // (docs/DESIGN.md 2.1); a second shield read as a duplicate of the ad
++  // blocker's. The protection itself is unchanged (Page info and Settings
++  // still show and change it).
++  page_action_controller_->Hide(kActionShowJsOptimizationsIcon);
+ }
+ 
+ void JsOptimizationsPageActionController::ShowBubble(
+--- a/chrome/browser/ui/views/location_bar/cookie_controls/cookie_controls_page_action_controller.cc
++++ b/chrome/browser/ui/views/location_bar/cookie_controls/cookie_controls_page_action_controller.cc
+@@ -244,7 +244,11 @@
+ }
+ 
+ void CookieControlsPageActionController::UpdateIconVisibility() {
+-  if (!ShouldShowIcon()) {
++  // Orbverse: no third-party-cookies (crossed eye) icon in the address bar
++  // (docs/DESIGN.md 2.1: only the ad blocker shield, the star and reload).
++  // Cookie controls stay in Page info and Settings; the icon only shows while
++  // its bubble is open, so the bubble still has its anchor.
++  if (!ShouldShowIcon() || !bubble_delegate_->HasBubble()) {
+     page_action_controller_->Hide(kActionShowCookieControls);
+     return;
+   }
+--- a/chrome/browser/ui/web_applications/pwa_install_page_action.cc
++++ b/chrome/browser/ui/web_applications/pwa_install_page_action.cc
+@@ -174,11 +174,10 @@
+     return;
+   }
+ 
+-  if (manager_->IsProbablyPromotableWebApp()) {
+-    Show(web_contents, manager_->MaybeConsumeInstallAnimation());
+-  } else {
+-    Hide();
+-  }
++  // Orbverse: no "Install" chip or icon in the address bar (docs/DESIGN.md
++  // 2.1: only the ad blocker shield, the star and reload). Installing stays
++  // in the app menu (More > Install as an app).
++  Hide();
+ }
+ 
+ void PwaInstallPageActionController::Show(content::WebContents* web_contents,
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.cc
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+@@ -12,6 +12,7 @@
+ #include "base/containers/fixed_flat_map.h"
+ #include "base/feature_list.h"
+ #include "base/functional/bind.h"
++#include "base/task/sequenced_task_runner.h"
+ #include "base/i18n/number_formatting.h"
+ #include "base/i18n/rtl.h"
+ #include "base/metrics/histogram_functions.h"
+@@ -302,6 +303,7 @@
+     layer()->SetFillsBoundsOpaquely(false);
+     layer()->SetOpacity(0.0f);
+     layer()->SetTransform(ScaleFor(0.0));
++    layer()->SetVisible(false);
+   }
+   OrbverseLoadProgressLine(const OrbverseLoadProgressLine&) = delete;
+   OrbverseLoadProgressLine& operator=(const OrbverseLoadProgressLine&) =
+@@ -324,6 +326,11 @@
+     SetNow(progress_, 1.0f);
+   }
+   void LoadProgressChanged(double progress) override {
++    // A progress update can arrive after DidStopLoading(); it used to cut the
++    // fade-out short and leave the full line on screen.
++    if (!web_contents() || !web_contents()->IsLoading()) {
++      return;
++    }
+     GlideTo(progress, /*fade_out=*/false);
+   }
+   void DidStopLoading() override { GlideTo(1.0, /*fade_out=*/true); }
+@@ -365,6 +372,19 @@
+     layer()->GetAnimator()->StopAnimating();
+     layer()->SetTransform(ScaleFor(progress));
+     layer()->SetOpacity(opacity);
++    // First build: the line could stay on screen after a load (a thin light
++    // line under the address bar). It is now hidden outright whenever it is
++    // not drawn, not only faded to opacity 0 (layer visibility, so no
++    // toolbar layout runs).
++    layer()->SetVisible(opacity > 0.0f);
++  }
++
++  // The fade-out at the end of a load finished (or was cut short): hide the
++  // line unless a new load has started since.
++  void OnFadeEnded() {
++    if (!web_contents() || !web_contents()->IsLoading()) {
++      SetNow(0.0, 0.0f);
++    }
+   }
+ 
+   void GlideTo(double progress, bool fade_out) {
+@@ -375,9 +395,21 @@
+     }
+     // IMMEDIATELY_ANIMATE_TO_NEW_TARGET: a new progress value continues from
+     // wherever the running glide is.
++    layer()->SetVisible(true);
+     views::AnimationBuilder builder;
+     builder.SetPreemptionStrategy(
+         ui::LayerAnimator::IMMEDIATELY_ANIMATE_TO_NEW_TARGET);
++    if (fade_out) {
++      // Posted: the step stops the animator that reports the end. Also when
++      // the fade is cut short.
++      auto hide_after = [](base::WeakPtr<OrbverseLoadProgressLine> line) {
++        base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
++            FROM_HERE,
++            base::BindOnce(&OrbverseLoadProgressLine::OnFadeEnded, line));
++      };
++      builder.OnEnded(base::BindOnce(hide_after, weak_factory_.GetWeakPtr()))
++          .OnAborted(base::BindOnce(hide_after, weak_factory_.GetWeakPtr()));
++    }
+     views::AnimationSequenceBlock& block =
+         builder.Once()
+             .SetDuration(base::Milliseconds(200))
+@@ -392,6 +424,7 @@
+ 
+   // Highest progress seen for the current load (the line never shrinks).
+   double progress_ = 0.0;
++  base::WeakPtrFactory<OrbverseLoadProgressLine> weak_factory_{this};
+ };
+ 
+ BEGIN_METADATA(OrbverseLoadProgressLine)

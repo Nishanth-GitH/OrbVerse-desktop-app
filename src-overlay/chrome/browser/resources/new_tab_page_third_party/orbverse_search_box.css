@@ -154,7 +154,6 @@ html[orbverse-picture] .prompt-plus {
   color: var(--orbverse-text-dim);
 }
 
-.prompt-menu-item:hover,
 .prompt-menu-item:focus {
   background: var(--orbverse-sel);
 }
@@ -262,13 +261,11 @@ html[orbverse-picture] .prompt-chip[aria-checked='true'] {
   color: var(--orbverse-text-dim);
 }
 
-.prompt-row[aria-selected='true'],
-.prompt-row:hover {
+.prompt-row[aria-selected='true'] {
   background: var(--orbverse-sel);
 }
 
-html[orbverse-picture] .prompt-row[aria-selected='true'],
-html[orbverse-picture] .prompt-row:hover {
+html[orbverse-picture] .prompt-row[aria-selected='true'] {
   background: rgba(255, 255, 255, .1);
 }
 

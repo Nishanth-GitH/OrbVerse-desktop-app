@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/webui/new_tab_page_third_party/orbverse_ntp_handler.h"
 
 #include <optional>
+#include <set>
 #include <utility>
 
 #include "base/functional/bind.h"
@@ -282,6 +283,9 @@ void OrbverseNtpHandler::Navigate(const GURL& url) {
 void OrbverseNtpHandler::GetRecentlyClosed(
     GetRecentlyClosedCallback callback) {
   std::vector<new_tab_page_third_party::mojom::OrbverseClosedTabPtr> tabs;
+  // Each address once, the most recently closed (entries are newest first);
+  // the same page closed several times used to fill the list.
+  std::set<GURL> seen_urls;
   sessions::TabRestoreService* service =
       TabRestoreServiceFactory::GetForProfile(profile_);
   if (service) {
@@ -299,6 +303,9 @@ void OrbverseNtpHandler::GetRecentlyClosed(
       const sessions::SerializedNavigationEntry& nav =
           tab.navigations[tab.normalized_navigation_index()];
       if (!nav.virtual_url().SchemeIsHTTPOrHTTPS()) {
+        continue;
+      }
+      if (!seen_urls.insert(nav.virtual_url().GetWithoutRef()).second) {
         continue;
       }
       auto row = new_tab_page_third_party::mojom::OrbverseClosedTab::New();

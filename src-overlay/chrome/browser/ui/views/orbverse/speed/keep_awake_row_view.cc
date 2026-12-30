@@ -60,7 +60,9 @@ KeepAwakeRowView::KeepAwakeRowView(Profile* profile, const GURL& url)
       &KeepAwakeRowView::OnTogglePressed, base::Unretained(this)));
   toggle->SetPreferredSize(gfx::Size(toggle->GetPreferredSize().width(),
                                      row_->GetFirstLineHeight()));
-  toggle->SetProperty(views::kMarginsKey, gfx::Insets::VH(0, spacing));
+  // Same switch, size and place as Chromium's permission rows below it
+  // (PermissionToggleRowView: no margin after the switch).
+  toggle->SetProperty(views::kMarginsKey, gfx::Insets::TLBR(0, spacing, 0, 0));
   toggle->GetViewAccessibility().SetName(
       l10n_util::GetStringUTF16(IDS_ORB_SPEED_PAGE_INFO_KEEP_AWAKE));
   toggle->SetProperty(views::kElementIdentifierKey, kToggleElementId);

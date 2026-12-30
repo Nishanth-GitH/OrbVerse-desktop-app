@@ -560,3 +560,69 @@ button:focus-visible,
     transition: none !important;
   }
 }
+
+/* Frosted glass on a picture (owner decision 2026-12-31): the search box, its
+ * "+" menu, the lists, the shortcut tiles and Customise blur what is behind
+ * them instead of letting the picture show through. A 64-72 % dark fill keeps
+ * white text above WCAG AA on any of the pictures; a 1 px light edge. One
+ * backdrop layer per element, none on scrolling areas. The plain page keeps
+ * solid fills; reduced transparency gets solid fills too. */
+html[orbverse-picture] {
+  --orbverse-glass: blur(24px) saturate(140%);
+  --orbverse-glass-edge: inset 0 0 0 1px rgba(255, 255, 255, .07);
+  --orbverse-field: rgba(20, 22, 26, .66);
+  --orbverse-field-focus: rgba(20, 22, 26, .74);
+  --orbverse-sheet: rgba(20, 22, 26, .66);
+}
+
+html[orbverse-picture] cr-most-visited {
+  /* Read by most_visited.css for the tile squares (ntp/0004). */
+  --orbverse-tile-backdrop: var(--orbverse-glass);
+  --orbverse-tile-edge: var(--orbverse-glass-edge);
+}
+
+html[orbverse-picture] .prompt-box,
+html[orbverse-picture] .prompt-menu,
+html[orbverse-picture] #lists,
+html[orbverse-picture] #customiseButton {
+  backdrop-filter: var(--orbverse-glass);
+  box-shadow: var(--orbverse-glass-edge);
+}
+
+html[orbverse-picture] .prompt-menu {
+  background: rgba(20, 22, 26, .72);
+  box-shadow: var(--orbverse-glass-edge), 0 8px 24px rgba(0, 0, 0, .32);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html[orbverse-picture] {
+    --orbverse-field: rgb(20, 22, 26);
+    --orbverse-field-focus: rgb(32, 34, 38);
+    --orbverse-sheet: rgb(20, 22, 26);
+  }
+
+  html[orbverse-picture] cr-most-visited {
+    --orbverse-fill: rgb(20, 22, 26);
+    --orbverse-tile-grey: rgb(20, 22, 26);
+    --orbverse-tile-blue: rgb(20, 22, 26);
+    --orbverse-tile-red: rgb(20, 22, 26);
+    --orbverse-tile-yellow: rgb(20, 22, 26);
+    --orbverse-tile-green: rgb(20, 22, 26);
+    --orbverse-tile-pink: rgb(20, 22, 26);
+    --orbverse-tile-purple: rgb(20, 22, 26);
+    --orbverse-tile-cyan: rgb(20, 22, 26);
+    --orbverse-tile-orange: rgb(20, 22, 26);
+    --orbverse-tile-backdrop: none;
+  }
+
+  html[orbverse-picture] .prompt-box,
+  html[orbverse-picture] .prompt-menu,
+  html[orbverse-picture] #lists,
+  html[orbverse-picture] #customiseButton {
+    backdrop-filter: none;
+  }
+
+  html[orbverse-picture] .prompt-menu {
+    background: rgb(20, 22, 26);
+  }
+}

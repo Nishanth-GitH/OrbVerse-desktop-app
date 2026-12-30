@@ -123,6 +123,9 @@
   <message name="IDS_ORBVERSE_NTP_FIRST_RUN_IMPORT" desc="Button that opens Import, to bring bookmarks and other data from another browser.">
     Bring them from another browser
   </message>
+  <message name="IDS_ORBVERSE_NTP_ADD_SHORTCUT_LABEL" desc="Label under the new tab page tile that adds a shortcut. Keep it to one short word.">
+    Add
+  </message>
 
   <!-- Private window new tab page (design/pictures/PrivateNewTab.png) -->
   <message name="IDS_ORBVERSE_PRIVATE_NTP_TITLE" desc="Title of the new tab page in a private (incognito) window.">

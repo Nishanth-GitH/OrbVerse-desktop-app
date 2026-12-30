@@ -131,6 +131,11 @@
     Always
   </message>
 
+  <!-- Address bar (docs/DESIGN.md 2.1, pictures-new/AddrNewTab.png) -->
+  <message name="IDS_ORBVERSE_OMNIBOX_PLACEHOLDER" desc="Placeholder text in the empty address bar, whatever the default search engine is.">
+    Search or enter address
+  </message>
+
   <!-- Find bar (design/pictures/Find.png, pictures-new/FindNone.png) -->
   <message name="IDS_ORBVERSE_FIND_PLACEHOLDER" desc="Placeholder text in the empty find-in-page field.">
     Find in page

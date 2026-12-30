@@ -1,0 +1,170 @@
+Orbverse UI: first build fixes (app menu, find bar, tab strip, page info).
+
+docs/M1-IMPLEMENTATION.md "First build UI fixes" (bugs 1, 6, 8, 12, 16, 17).
+Applies after every other Orbverse patch.
+  * App menu (1): anchored to the visible ⋯ button instead of the button's
+    hit area, which runs on to the window edge; right-aligned under the
+    button and at least 8 px inside the window, so its right corners show.
+  * Tab title and icon (6): "New tab" (sentence case, IDS_NEW_TAB_TITLE)
+    and the Orbverse icon for the new tab page instead of the globe
+    (ChromeWebUIControllerFactory favicon for chrome://newtab and
+    chrome://new-tab-page-third-party).
+  * Tab search button (8): tab search and the "everything" menu are no
+    longer pinned to the tab strip by default; Chromium then shows the
+    button only while tab search is open, so Ctrl+Shift+A keeps working.
+  * Find bar (12): the field has no fill, hover highlight or focus ring of
+    its own, so the bar is one pill: field, count, up, down, close.
+  * Bookmarks bar (16): off by default again (ungoogled-chromium turns it
+    on), and no saved tab groups (grid) button at its start.
+  * Page info (17): "Reset permission" is a small text button lined up with
+    the row text (the Orbverse rows' switches now sit where Chromium's
+    permission switches do, src-overlay).
+
+--- a/chrome/browser/ui/views/toolbar/app_menu.cc
++++ b/chrome/browser/ui/views/toolbar/app_menu.cc
+@@ -1069,8 +1069,25 @@
+   UMA_HISTOGRAM_ENUMERATION("WrenchMenu.MenuAction", MENU_ACTION_MENU_OPENED,
+                             LIMIT_MENU_ACTION);
+ 
+-  menu_runner_->RunMenuAt(host->button()->GetWidget(), host,
+-                          host->button()->GetAnchorBoundsInScreen(),
++  // Orbverse: anchor the menu to the visible ⋯ button, not to the button's
++  // whole hit area, which runs on to the window edge (Fitts' law). Anchored
++  // there, the menu ran off the right edge of the window and lost its right
++  // corners. The menu is right-aligned under the button and stays at least
++  // 8 px inside the window (design/pictures/Menu.png).
++  views::Button* const button = host->button();
++  gfx::Rect anchor_bounds = button->GetAnchorBoundsInScreen();
++  gfx::Rect visible_bounds = button->GetContentsBounds();
++  views::View::ConvertRectToScreen(button, &visible_bounds);
++  if (!visible_bounds.IsEmpty()) {
++    anchor_bounds = visible_bounds;
++  }
++  if (const views::Widget* const widget = button->GetWidget()) {
++    const int max_right = widget->GetClientAreaBoundsInScreen().right() - 8;
++    if (anchor_bounds.right() > max_right) {
++      anchor_bounds.Offset(max_right - anchor_bounds.right(), 0);
++    }
++  }
++  menu_runner_->RunMenuAt(button->GetWidget(), host, anchor_bounds,
+                           views::MenuAnchorPosition::kTopRight, source_type,
+                           /*native_view_for_gestures=*/gfx::NativeView(),
+                           /*corners=*/std::nullopt,
+--- a/components/new_or_sad_tab_strings.grdp
++++ b/components/new_or_sad_tab_strings.grdp
+@@ -113,7 +113,7 @@
+       <!-- New Tab -->
+       <message name="IDS_NEW_TAB_TITLE"
+                desc="Title of the new tab page, not to be confused with the action of opening a new tab.">
+-        New Tab
++        New tab
+       </message>
+       <message name="IDS_NEW_INCOGNITO_TAB_TITLE"
+                desc="Title of the new incognito tab page, not to be confused with the action of opening a new incognito tab.">
+--- a/chrome/browser/ui/webui/chrome_web_ui_controller_factory.cc
++++ b/chrome/browser/ui/webui/chrome_web_ui_controller_factory.cc
+@@ -441,8 +441,16 @@
+     return IwaDevUI::GetFaviconResourceBytes(scale_factor);
+   }
+ 
+-  if (page_url.host() == chrome::kChromeUINewTabPageHost ||
++  // Orbverse: the new tab page (chrome://newtab is the Orbverse page,
++  // chrome://new-tab-page-third-party) shows the Orbverse icon in its tab,
++  // not the generic globe (pictures-new/V1_NewTab.png).
++  if (page_url.host() == chrome::kChromeUINewTabPageThirdPartyHost ||
+       page_url.host() == chrome::kChromeUINewTabHost) {
++    return ui::ResourceBundle::GetSharedInstance()
++        .LoadDataResourceBytesForScale(IDR_PRODUCT_LOGO_16, scale_factor);
++  }
++
++  if (page_url.host() == chrome::kChromeUINewTabPageHost) {
+     return NewTabPageUI::GetFaviconResourceBytes(scale_factor);
+   }
+ 
+--- a/chrome/browser/ui/tabs/tab_strip_prefs.cc
++++ b/chrome/browser/ui/tabs/tab_strip_prefs.cc
+@@ -21,9 +21,13 @@
+ namespace tabs {
+ 
+ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
+-  registry->RegisterBooleanPref(prefs::kTabSearchPinnedToTabstrip, true);
++  // Orbverse: no tab search (or "everything") button at the start of the tab
++  // strip (pictures-new/V1_Main.png); the command bar (Ctrl+K) covers it.
++  // Unpinned, Chromium shows the button only while tab search is open, so
++  // Ctrl+Shift+A still works and has its anchor.
++  registry->RegisterBooleanPref(prefs::kTabSearchPinnedToTabstrip, false);
+   registry->RegisterBooleanPref(prefs::kOrganizerPanelPinnedToTabstrip, true);
+-  registry->RegisterBooleanPref(prefs::kEverythingMenuPinnedToTabstrip, true);
++  registry->RegisterBooleanPref(prefs::kEverythingMenuPinnedToTabstrip, false);
+   registry->RegisterBooleanPref(prefs::kTabScrollButtonsPinnedToTabstrip, true);
+   registry->RegisterBooleanPref(prefs::kVerticalTabsEnabled, false);
+   registry->RegisterBooleanPref(prefs::kVerticalTabsExpandOnHoverEnabled, true);
+--- a/chrome/browser/ui/views/find_bar_view.cc
++++ b/chrome/browser/ui/views/find_bar_view.cc
+@@ -54,6 +54,7 @@
+ #include "ui/views/bubble/bubble_border.h"
+ #include "ui/views/controls/button/image_button_factory.h"
+ #include "ui/views/controls/button/md_text_button.h"
++#include "ui/views/controls/focus_ring.h"
+ #include "ui/views/controls/highlight_path_generator.h"
+ #include "ui/views/controls/label.h"
+ #include "ui/views/controls/separator.h"
+@@ -372,6 +373,13 @@
+ 
+   // Orbverse: regular 13 px text; Lucide chevrons and x (Find.png).
+   find_text_->SetFontList(views::Textfield::GetDefaultFontList());
++  // Orbverse: one clean pill (design/pictures/Find.png): the field has no
++  // box of its own inside the bar, neither a fill nor a hover highlight, and
++  // no focus ring; it is drawn on the bar's colour (opaque, so text keeps
++  // subpixel antialiasing).
++  find_text_->SetBackgroundColor(kColorFindBarBackground);
++  find_text_->RemoveHoverEffect();
++  views::FocusRing::Remove(find_text_);
+   SetCommonButtonAttributes(find_previous_button_,
+                             vector_icons::kOrbverseChevronUpIcon);
+   SetCommonButtonAttributes(find_next_button_,
+--- a/components/bookmarks/browser/bookmark_utils.cc
++++ b/components/bookmarks/browser/bookmark_utils.cc
+@@ -448,8 +448,11 @@
+ }
+ 
+ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
++  // Orbverse: no bookmarks bar by default (pictures-new/V1_NewTab.png,
++  // V1_Main.png); ungoogled-chromium turns it on. Settings > Appearance and
++  // Ctrl+Shift+B still show it.
+   registry->RegisterBooleanPref(
+-      prefs::kShowBookmarkBar, true,
++      prefs::kShowBookmarkBar, false,
+       user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);
+   // `BookmarkBarVisibilityState::kOnlyShowOnNtp` is equivalent to
+   // `kShowBookmarkBar` set to false.
+@@ -461,8 +464,10 @@
+   registry->RegisterBooleanPref(
+       prefs::kShowAppsShortcutInBookmarkBar, false,
+       user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);
++  // Orbverse: no saved tab groups button (grid icon) at the start of the
++  // bookmarks bar; the new tab page lists tab groups (V1_NewTab.png).
+   registry->RegisterBooleanPref(
+-      prefs::kShowTabGroupsInBookmarkBar, true,
++      prefs::kShowTabGroupsInBookmarkBar, false,
+       user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);
+   registry->RegisterBooleanPref(
+       prefs::kShowManagedBookmarksInBookmarkBar, true,
+--- a/chrome/browser/ui/views/page_info/page_info_main_view.cc
++++ b/chrome/browser/ui/views/page_info/page_info_main_view.cc
+@@ -452,9 +452,14 @@
+                           GetLayoutConstant(LayoutConstant::kPageInfoIconSize) +
+                           layout_provider->GetDistanceMetric(
+                               views::DISTANCE_RELATED_LABEL_HORIZONTAL);
++  // Orbverse: "Reset permission" is a small text button whose text lines up
++  // with the row text above (no tonal pill floating under the row; docs/
++  // DESIGN.md site info, pictures-new/V1_SiteInfo.png).
++  reset_button_->SetStyle(ui::ButtonStyle::kText);
++  reset_button_->SetCustomPadding(gfx::Insets::VH(4, 0));
+   reset_button_->SetProperty(
+       views::kMarginsKey,
+-      gfx::Insets::TLBR(controls_spacing, side_offset, controls_spacing, 0));
++      gfx::Insets::TLBR(0, side_offset, controls_spacing, 0));
+   reset_button_->SetID(
+       PageInfoViewFactory::VIEW_ID_PAGE_INFO_RESET_PERMISSIONS_BUTTON);
+   reset_button_->SetProperty(views::kElementIdentifierKey,

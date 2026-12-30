@@ -25,6 +25,11 @@ latest design (logo, shortcuts, Recently closed, Tab groups, Customise).
 - AI Mode = Google's AI Mode page (`udm=50`); Search = normal Google results.
   Both are Google's pages (₹0; no Orbverse AI).
 
+- Focus (owner decision 2026-12-31): a new tab (Ctrl+T, the + button, a new
+  window) starts with the cursor in the **address bar**, Chromium's default.
+  The box takes the cursor when clicked, or with `/` while the page has focus.
+  (ntp/0003, which gave the page the cursor on a new tab, was removed.)
+
 ## Possible improvements (decide later)
 1. Keyboard: Tab toggles AI/Search, Shift+Enter new line, `/` focuses the box.
 2. Smart first row: when the text is clearly an address (has a dot, no spaces,

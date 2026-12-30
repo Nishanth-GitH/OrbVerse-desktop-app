@@ -314,6 +314,13 @@ export class OrbverseSearchBox {
         item.tabIndex = -1;
         item.setAttribute('role', 'menuitem');
         item.append(makeIcon(icon, 16), makeText('label', this.strings_[tool]));
+        // One highlighted item: the pointer moves focus, as the arrow keys
+        // do, and only the focused item is highlighted.
+        item.addEventListener('pointermove', () => {
+          if (document.activeElement !== item) {
+            item.focus();
+          }
+        });
         item.addEventListener('click', () => {
           this.closeMenu_(true);
           this.delegate_.openTool(tool, this.field_.value.trim());
@@ -521,7 +528,22 @@ export class OrbverseSearchBox {
     }
     row.addEventListener('mousedown', e => e.preventDefault());
     row.addEventListener('click', () => this.runRow_(index));
+    // One highlighted row: the pointer moves the selection, as the arrow keys
+    // do (no separate hover highlight).
+    row.addEventListener('pointermove', () => {
+      if (this.selected_ !== index) {
+        this.selected_ = index;
+        this.updateSelection_();
+      }
+    });
     return row;
+  }
+
+  private updateSelection_() {
+    this.list_.querySelectorAll<HTMLElement>('.prompt-row')
+        .forEach((row, i) => {
+          row.setAttribute('aria-selected', String(i === this.selected_));
+        });
   }
 
   private close_() {
