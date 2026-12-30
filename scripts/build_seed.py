@@ -175,12 +175,19 @@ def make_pristine(start, sections, union, work, patch_mode, patch_bin='patch'):
 
 def apply_orbverse_emulated(tree, old_root, patch_mode, patch_bin='patch'):
     """apply_orbverse.apply_all of the OLD commit (overlay copy, src-overlay copy,
-    patches/series in order), with the patch line ending mode emulated."""
+    patches/series in order, rebrand step if that commit has one), with the
+    patch line ending mode emulated."""
     import apply_orbverse  # pylint: disable=import-outside-toplevel
+    import rebrand  # pylint: disable=import-outside-toplevel
     apply_orbverse.copy_overlay(tree, root=old_root)
     apply_orbverse.copy_src_overlay(tree, root=old_root)
     for patch in lib.parse_series(old_root / 'patches'):
         apply_patch_text(tree, patch.read_text(encoding='utf-8'), patch_mode, patch_bin)
+    if (Path(old_root) / lib.REBRAND_CONFIG).exists():
+        try:
+            rebrand.rebrand_tree(tree, root=old_root, log=lambda *_: None)
+        except rebrand.RebrandError as exc:
+            raise SeedError('rebrand: {}'.format(exc))
 
 
 def final_hashes(pristine, old_root, union, work, patch_mode, patch_bin='patch'):
@@ -384,7 +391,8 @@ def old_touched_files(commit):
     """lib.orbverse_touched_files of this repository at commit (git only)."""
     with tempfile.TemporaryDirectory(prefix='orbverse-old-touched-') as tmp:
         names = subprocess.run(['git', '-C', str(ROOT), 'ls-tree', '-r', '--name-only', commit,
-                                '--', 'patches', lib.BRANDING_OVERLAY, lib.SRC_OVERLAY],
+                                '--', 'patches', lib.BRANDING_OVERLAY, lib.SRC_OVERLAY,
+                                lib.REBRAND_CONFIG],
                                check=True, capture_output=True, text=True).stdout.splitlines()
         for name in names:
             data = subprocess.run(['git', '-C', str(ROOT), 'show', '{}:{}'.format(commit, name)],

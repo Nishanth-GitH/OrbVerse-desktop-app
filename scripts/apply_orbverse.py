@@ -15,6 +15,8 @@ before domain substitution. Steps:
   3. apply patches/series with the same patch invocation ungoogled uses
      (patches may wire in or edit the src-overlay files, or create files
      with `--- /dev/null`)
+  4. rename the product in user-visible strings and their translations
+     (scripts/rebrand.py, files listed in branding/rebrand.json)
 
 Upstream patches listed in patches/skip-upstream.txt are filtered out by
 build.py, not here.
@@ -34,6 +36,7 @@ import patches  # pylint: disable=wrong-import-position
 sys.path.pop(0)
 sys.path.insert(0, str(ROOT / 'scripts'))
 import orbverse_patchlib  # pylint: disable=wrong-import-position
+import rebrand  # pylint: disable=wrong-import-position
 sys.path.pop(0)
 if str(ROOT / 'scripts') not in sys.path:
     sys.path.append(str(ROOT / 'scripts'))  # build_cache (lazy import)
@@ -77,13 +80,21 @@ def copy_src_overlay(tree, root=ROOT):
 
 
 def apply_all(tree, patch_bin=None, root=ROOT):
-    """Steps 1-3 plus the marker. Shared by the full build (main) and the
+    """Steps 1-4 plus the marker. Shared by the full build (main) and the
     incremental build cache (scripts/build_cache.py), so both apply ORBVERSE
     with exactly the same code."""
     copy_overlay(tree, root=root)
     copy_src_overlay(tree, root=root)
     series = patches.generate_patches_from_series(root / 'patches', resolve=True)
     patches.apply_patches(series, tree, patch_bin_path=patch_bin)
+    if (root / orbverse_patchlib.REBRAND_CONFIG).exists():
+        try:
+            totals = rebrand.rebrand_tree(tree, root=root)
+        except rebrand.RebrandError as exc:
+            raise SystemExit('[orbverse] rebrand: {}'.format(exc))
+        print('[orbverse] rebrand: {} messages ({} replacements), {} translations in {} '
+              'xtb files'.format(totals['messages'], totals['replacements'],
+                                 totals['translations'], totals['xtb_files']), flush=True)
     (tree / MARKER).write_text((root / 'orbverse_version.txt').read_text())
     print('[orbverse] patch series applied', flush=True)
 

@@ -1,0 +1,26 @@
+Orbverse WebUI controls: monochrome buttons, plain rows, drop-downs.
+
+design/pictures-new/V1_SettingsStartup.png ("Make default"),
+V1_SettingsPrivacy.png (rows), docs/DESIGN.md 1.3:
+  * cr-button: a `fill` pill with `ink` text, 32 high, 13 px, no blue
+    outline; .action-button is `ink` with `base` text;
+  * cr-link-row in Settings: no leading icon, so Chromium's rows (Delete
+    browsing data, Security, ...) line up with the Orbverse rows (Ad
+    blocker, Protections) that have none;
+  * md-select (Fingerprinting protection, Secure DNS, ...): a `fill` pill,
+    32 high, no outline; the focus ring only for keyboard focus.
+
+--- a/ui/webui/resources/cr_elements/cr_link_row/cr_link_row.css
++++ b/ui/webui/resources/cr_elements/cr_link_row/cr_link_row.css
+@@ -60,3 +60,11 @@
+   display: block;
+   position: fixed;
+ }
++
++/* stylelint-disable no-duplicate-selectors -- Orbverse overrides below
++ * restate upstream selectors on purpose (Stylelint runs in the build). */
++/* Orbverse: Settings rows have no leading icon (design/pictures-new/
++ * V1_SettingsPrivacy.png), so every row's label starts at the same place. */
++:host-context(settings-ui) #startIcon {
++  display: none;
++}

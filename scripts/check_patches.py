@@ -26,7 +26,12 @@ ORBVERSE series touches:
      depend on a skipped one
   6. copy src-overlay/** into the tree (as apply_orbverse.py does)
   7. apply patches/series one patch at a time (`patch --dry-run`, then real)
-  8. check every branding/overlay file has an existing upstream target that is
+  8. run the rebrand step (scripts/rebrand.py, branding/rebrand.json) on the
+     patched tree: its .grd/.grdp sources plus the .xtb files of a few sample
+     languages (REBRAND_SAMPLE_LANGS) are fetched like patched files; fails
+     if a listed file is missing, a .grd's languages changed, or no
+     rebranded message of a group matches a translation (id mismatch)
+  9. check every branding/overlay file has an existing upstream target that is
      not pruned
 
 Exit code 0 = everything applies. Needs: python3, GNU patch, network.
@@ -50,9 +55,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import orbverse_patchlib as lib  # pylint: disable=wrong-import-position
+import rebrand  # pylint: disable=wrong-import-position
 sys.path.pop(0)
 
 ROOT = Path(__file__).resolve().parent.parent
+# .xtb files of these languages are fetched and rebranded (the others are
+# the same code on more data; fetching all would download ~140 MB).
+REBRAND_SAMPLE_LANGS = ('de', 'ja', 'iw', 'en-GB', 'zh-CN')
 RAW = 'https://raw.githubusercontent.com/chromium/chromium/{version}/{path}'
 # Files of DEPS repositories (not in the github mirror): gitiles, base64 text.
 GITILES = 'https://chromium.googlesource.com{repo}/+/{rev}/{path}?format=TEXT'
@@ -254,6 +263,15 @@ def check(root, work, fetcher, log=print):
 
     # --- fetch -----------------------------------------------------------
     files = touched_files(orb_patches)
+    rebrand_groups = []
+    if (root / lib.REBRAND_CONFIG).exists():
+        rebrand_groups = rebrand.load_config(root)['groups']
+    for group in rebrand_groups:
+        for rel in [group['grd']] + group['sources'] + [
+                '{}{}.xtb'.format(group['xtb_prefix'], lang) for lang in group['langs']
+                if lang in REBRAND_SAMPLE_LANGS]:
+            if rel not in files:
+                files.append(rel)
     to_fetch = [f for f in files if f not in new_files]
     log('ORBVERSE series: {} patches touching {} files ({} new)'.format(
         len(orb_patches), len(files), len(files) - len(to_fetch)))
@@ -319,6 +337,25 @@ def check(root, work, fetcher, log=print):
             failures += 1
             break
         log('apply ok {}'.format(name))
+
+    # --- rebrand step ------------------------------------------------------
+    if rebrand_groups and not failures:
+        try:
+            totals = rebrand.rebrand_tree(tree, root=root, only_langs=REBRAND_SAMPLE_LANGS,
+                                          log=lambda line: log('  ' + line.strip()))
+        except rebrand.RebrandError as exc:
+            log('FAIL rebrand: {}'.format(exc))
+            failures += 1
+        else:
+            for name, group in totals['groups'].items():
+                if group['ids'] and group['untranslated'] == group['ids']:
+                    log('FAIL rebrand {}: none of {} rebranded messages has a translation in '
+                        'the sample languages (grit id computation out of date?)'.format(
+                            name, group['ids']))
+                    failures += 1
+            log('rebrand ok: {} messages, {} replacements; {} translations renamed in {} '
+                'sample xtb files'.format(totals['messages'], totals['replacements'],
+                                          totals['translations'], totals['xtb_files']))
 
     # Domain substitution touches files listed in its list; warn so the
     # author checks ORBVERSE edits there contain no domains to be rewritten.

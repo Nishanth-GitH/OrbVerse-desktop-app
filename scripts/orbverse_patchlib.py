@@ -9,6 +9,8 @@ three agree on:
     are applied: their `series`, minus the entries in patches/skip-upstream.txt
   * which files ORBVERSE adds to the Chromium tree: everything under
     src-overlay/ (new files only, mirroring Chromium source paths)
+  * which files ORBVERSE writes (orbverse_touched_files), including the
+    string files the rebrand step rewrites (branding/rebrand.json)
 
 Standard library only (check_patches.py runs without the ungoogled utils).
 """
@@ -19,6 +21,8 @@ from pathlib import Path
 SKIP_LIST = 'patches/skip-upstream.txt'
 SRC_OVERLAY = 'src-overlay'
 BRANDING_OVERLAY = 'branding/overlay'
+# Files scripts/rebrand.py rewrites after patches/series (apply_all).
+REBRAND_CONFIG = 'branding/rebrand.json'
 UPSTREAM_PATCH_DIRS = ('ungoogled-chromium/patches', 'ungoogled-chromium-windows/patches')
 
 
@@ -159,11 +163,27 @@ def patch_paths(text):
     return out
 
 
+def rebrand_files(root):
+    """Tree-relative paths scripts/rebrand.py may write: the sources and the
+    .xtb files of every group of branding/rebrand.json, sorted. A missing
+    config means none."""
+    import json  # pylint: disable=import-outside-toplevel
+    path = Path(root) / REBRAND_CONFIG
+    if not path.exists():
+        return []
+    out = set()
+    for group in json.loads(path.read_text(encoding='utf-8'))['groups']:
+        out.update(group['sources'])
+        out.update('{}{}.xtb'.format(group['xtb_prefix'], lang) for lang in group['langs'])
+    return sorted(out)
+
+
 def orbverse_touched_files(root):
     """Every tree-relative path ORBVERSE writes (branding overlay, src-overlay,
-    patches/series), sorted. Used by the incremental build cache."""
+    patches/series, rebrand step), sorted. Used by the incremental build cache."""
     root = Path(root)
     touched = set(overlay_files(root, BRANDING_OVERLAY))
+    touched.update(rebrand_files(root))
     touched.update(overlay_files(root, SRC_OVERLAY))
     for patch in parse_series(root / 'patches'):
         touched.update(patch_paths(patch.read_text(encoding='utf-8')))

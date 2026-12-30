@@ -253,3 +253,12 @@ orbverse/style/0002-webui-shared-controls.patch
 orbverse/style/0003-tab-search.patch
 orbverse/style/0004-media-controls-live-caption.patch
 orbverse/style/0005-version-page.patch
+# orbverse/branding sweep + Settings design pass (docs/M1-IMPLEMENTATION.md
+# "Branding sweep" and "Settings design pass"). The rebrand of strings is
+# not a patch: scripts/rebrand.py runs after this series (apply_orbverse.py,
+# branding/rebrand.json). Kept last: 0021 edits route.ts after webui/0013
+# and 0018, 0022 edits lines of webui/0019 (settings_ui) and the
+# settings_ui.css block of webui/0006.
+orbverse/webui/0021-settings-sections-import-export.patch
+orbverse/webui/0022-settings-single-search-field.patch
+orbverse/webui/0023-controls-monochrome.patch
