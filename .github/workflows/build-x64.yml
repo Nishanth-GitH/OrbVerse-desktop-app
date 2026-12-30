@@ -962,7 +962,7 @@ jobs:
         run: python -m pip install --disable-pip-version-check pywinauto pillow mss
       - name: UI screenshots
         continue-on-error: true
-        run: python scripts/ui_shots.py --artifact-dir dl --out ui-shots
+        run: python scripts/ui_shots.py --artifact-dir dl --out ui-shots --budget-min 23
       - name: Print screenshots into the log (for reviewers without artifact access)
         if: always()
         continue-on-error: true

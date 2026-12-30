@@ -290,3 +290,12 @@ orbverse/icons/0009-lucide-webui-icons.patch
 # the "+" items switch the box into Image / File / Create image / Canvas.
 # Kept last: edits lines ntp/0001 and ntp/0004 added.
 orbverse/ntp/0005-prompt-box-modes.patch
+# orbverse/branding2: no Chromium branding where a user can see it
+# (docs/BRANDING.md): copyright and company are The ORBVERSE Project, About
+# links to the open-source licences (chrome://credits) instead of a credit
+# line, and that page is Orbverse style. Kept last: 0002 edits
+# generated_resources.grd after every other ORBVERSE <part> and
+# settings_localized_strings_provider.cc after webui/0018 and others.
+orbverse/branding2/0001-copyright-and-company.patch
+orbverse/branding2/0002-about-open-source-licences.patch
+orbverse/branding2/0003-credits-orbverse-style.patch

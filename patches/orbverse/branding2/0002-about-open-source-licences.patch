@@ -1,0 +1,98 @@
+Orbverse branding: About links to the open-source licences, no credit line.
+
+Settings > About no longer shows "Orbverse is made possible by the
+Chromium open source project and other open source software" (the
+aboutProductLicense line, IDS_VERSION_UI_LICENSE). A row "Open-source
+licences" (cr-link-row, external) under the version opens chrome://credits
+in a new tab; that page keeps every copyright notice and licence in full
+(Chromium's BSD licence asks for them in the documentation, not on About).
+The product name and "© <year> The ORBVERSE Project" stay below.
+
+* settings_localized_strings_provider.cc: aboutOpenSourceLicences instead
+  of aboutProductLicense.
+* about_page.html.ts / .ts: the row and its click handler
+  (OpenWindowProxyImpl, now imported in every build, not only
+  _google_chrome; ungoogled-chromium already removed the help row above).
+* src-overlay/chrome/app/orbverse_branding_strings.grdp, wired into
+  generated_resources.grd: IDS_ORB_ABOUT_OPEN_SOURCE_LICENCES.
+
+See docs/BRANDING.md.
+
+--- a/chrome/app/generated_resources.grd
++++ b/chrome/app/generated_resources.grd
+@@ -406,6 +406,9 @@
+            and leftovers (src-overlay, docs/FEATURES-EXTRAS-PLAN.md 4-6) -->
+       <part file="orbverse_capture_strings.grdp" />
+ 
++      <!-- ORBVERSE: branding strings (src-overlay, docs/BRANDING.md) -->
++      <part file="orbverse_branding_strings.grdp" />
++
+       <!-- Strings that are only used when VR devices are supported -->
+       <if expr="enable_vr">
+         <part file="vr_strings.grdp" />
+--- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
++++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+@@ -371,11 +371,10 @@
+           l10n_util::GetStringUTF16(IDS_ABOUT_VERSION_COPYRIGHT),
+           base::Time::Now()));
+ 
+-  std::u16string license = l10n_util::GetStringFUTF16(
+-      IDS_VERSION_UI_LICENSE, chrome::kChromiumProjectURL,
+-      chrome::kChromeUICreditsURL16,
+-      l10n_util::GetStringUTF16(IDS_SETTINGS_OPENS_IN_NEW_TAB));
+-  html_source->AddString("aboutProductLicense", license);
++  // Orbverse: no "made possible by" credit line on About; a row opens the
++  // open-source licences (chrome://credits) instead (docs/BRANDING.md).
++  html_source->AddLocalizedString("aboutOpenSourceLicences",
++                                  IDS_ORB_ABOUT_OPEN_SOURCE_LICENCES);
+ 
+   html_source->AddBoolean("aboutObsoleteNowOrSoon",
+                           ObsoleteSystem::IsObsoleteNowOrSoon());
+--- a/chrome/browser/resources/settings/about_page/about_page.html.ts
++++ b/chrome/browser/resources/settings/about_page/about_page.html.ts
+@@ -84,6 +84,10 @@
+     </div>
+   ` : ''}
+ </if>
++  <cr-link-row class="hr" id="openSourceLicences"
++      @click="${this.onOpenSourceLicencesClick_}"
++      label="$i18n{aboutOpenSourceLicences}" external>
++  </cr-link-row>
+ <if expr="_google_chrome">
+   <cr-link-row class="hr" id="reportIssue" @click="${this.onReportIssueClick_}"
+       ?hidden="${!this.feedbackAllowedPref_?.value}"
+@@ -107,10 +111,6 @@
+       <div class="secondary">$i18n{aboutProductTitle}</div>
+       <div class="secondary">$i18n{aboutProductCopyright}</div>
+     </div>
+-
+-    <div class="info-section">
+-      <div class="secondary">$i18nRaw{aboutProductLicense}</div>
+-    </div>
+ <if expr="_google_chrome or _is_chrome_for_testing_branded">
+     <div class="secondary">
+       <a id="tos" href="$i18n{aboutTermsURL}">$i18n{aboutProductTos}</a>
+--- a/chrome/browser/resources/settings/about_page/about_page.ts
++++ b/chrome/browser/resources/settings/about_page/about_page.ts
+@@ -21,9 +21,7 @@
+ import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
+ import {WebUiListenerMixinLit} from 'chrome://resources/cr_elements/web_ui_listener_mixin_lit.js';
+ import {assert} from 'chrome://resources/js/assert.js';
+-// <if expr="_google_chrome">
+ import {OpenWindowProxyImpl} from 'chrome://resources/js/open_window_proxy.js';
+-// </if>
+ import {sanitizeInnerHtml} from 'chrome://resources/js/parse_html_subset.js';
+ import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+ import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+@@ -228,6 +226,11 @@
+     this.aboutBrowserProxy_.openHelpPage();
+   }
+ 
++  // Orbverse: the open-source licences, in a new tab (docs/BRANDING.md).
++  protected onOpenSourceLicencesClick_() {
++    OpenWindowProxyImpl.getInstance().openUrl('chrome://credits/');
++  }
++
+   protected onRelaunchClick_() {
+     this.performRestart(RestartType.RELAUNCH);
+   }

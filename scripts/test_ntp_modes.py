@@ -14,7 +14,7 @@
     Gemini's q= (as Chromium's own @gemini shortcut), File mode is AI Mode;
   * every mode string the page reads is registered by the patches and exists
     in orbverse_webui_strings.grdp, with the approved words;
-  * ntp/0005 is last in patches/series and declares SearchImageWithLens.
+  * ntp/0005 is in patches/series and declares SearchImageWithLens.
 Usage: python3 -m unittest discover -s scripts -p 'test_*.py' -v
 """
 
@@ -157,7 +157,7 @@ class NtpModesTest(unittest.TestCase):
     def test_patch_last_and_declares_lens_method(self):
         series = [l.strip() for l in SERIES.read_text().splitlines()
                   if l.strip() and not l.startswith('#')]
-        self.assertEqual(series[-1], 'orbverse/ntp/0005-prompt-box-modes.patch')
+        self.assertIn('orbverse/ntp/0005-prompt-box-modes.patch', series)
         added = '\n'.join(added_lines(PATCH_0005.read_text(encoding='utf-8')))
         self.assertIn('SearchImageWithLens(array<uint8> image', added)
         self.assertIn('=> (bool sent);', added)

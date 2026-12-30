@@ -24,6 +24,17 @@ What is kept (KEEP_AFTER): the Chromium project and its legal attribution
 Projects"), ChromiumOS / "Chromium OS" and "Chromium.org" style host names.
 Lower-case "chromium" (URLs, file names) is never touched.
 
+"Chrome" (and "Google Chrome") -> "Orbverse" only in the messages a group
+lists under "chrome" (a source path -> message names, or "*" for every
+message of that file): Chromium's own strings say "Chrome" in places such
+as the task manager, infobars, Settings and the address bar's action
+suggestions. Names of Google services and products stay ("Chrome Web
+Store", "Chrome Apps", "Chrome Root Store", "Chrome Enterprise",
+"ChromeOS"...), see CHROME_KEEP. Every listed name must exist in its file.
+
+In the English text of a changed message, "a Orbverse" becomes "an
+Orbverse" (translations keep their own grammar).
+
 The replacement is deterministic and the step is idempotent: on an already
 rebranded tree it changes nothing.
 
@@ -57,6 +68,13 @@ KEEP_AFTER = re.compile(
 # product name; a hyphenated compound ("Chromium-Menü") is.
 # ASCII word characters only: CJK text has no spaces ("安装Chromium").
 WORD = re.compile(r'(?<![\w.\-/])Chromium(?![\w/])', re.ASCII)
+
+# "Chrome" as the product in the listed messages: not glued to a word, path
+# or host, and not the start of a Google product or service name.
+CHROME_KEEP = (r'Web\s?Store|Webstore|Enterprise|Browser Cloud|for Testing|Root|Apps?\b|'
+               r'[Ee]xtension|OS\b|Remote Desktop|Sync\b|Labs\b')
+CHROME_WORD = re.compile(r'(?<![\w.\-/])(?:Google\s+)?Chrome(?![\w/])(?!\s*(?:' + CHROME_KEEP +
+                         r'))', re.ASCII)
 
 # <message ...>body</message>; attribute values may contain '>'.
 _ATTRS = r'((?:[^>"\']|"[^"]*"|\'[^\']*\')*)'
@@ -175,35 +193,81 @@ def rebrand_text(body):
     return ''.join(out), len(hits)
 
 
-def rebrand_source(text):
+def rebrand_chrome_text(body):
+    """Replace "Chrome"/"Google Chrome" (CHROME_WORD) outside placeholders
+    and comments. Returns (text, count)."""
+    out, count, pos = [], 0, 0
+
+    def plain(text):
+        nonlocal count
+        new, n = CHROME_WORD.subn(NEW, text)
+        count += n
+        return new
+    for m in PH.finditer(body):
+        out.append(plain(body[pos:m.start()]))
+        out.append(m.group(0))
+        pos = m.end()
+    out.append(plain(body[pos:]))
+    return ''.join(out), count
+
+
+ARTICLE = re.compile(r'(?<!\w)([Aa]) (?=Orbverse\b)')
+
+
+def fix_articles(body):
+    """English only (the .grd text, never a translation): "a Orbverse" ->
+    "an Orbverse", outside placeholders and comments."""
+    out, pos = [], 0
+    for m in PH.finditer(body):
+        out.append(ARTICLE.sub(r'\1n ', body[pos:m.start()]))
+        out.append(m.group(0))
+        pos = m.end()
+    out.append(ARTICLE.sub(r'\1n ', body[pos:]))
+    return ''.join(out)
+
+
+def rebrand_source(text, chrome=None, chrome_ids=None):
     """Rebrand every <message> of a .grd/.grdp. Returns (new_text, id_map,
     stats). id_map: old translation id -> new id, for translateable messages
-    whose text changed."""
+    whose text changed. chrome: message names (a set, or "*" for all) where
+    "Chrome" is replaced too; the old ids of those messages are added to
+    chrome_ids (a set) so their translations get the same treatment.
+    stats['chrome_names']: the listed names found in the file."""
     id_map = {}
-    stats = {'messages': 0, 'replacements': 0}
+    stats = {'messages': 0, 'replacements': 0, 'chrome_names': set()}
+    chrome = chrome or ()
 
     def repl(m):
         head, body = m.group(1), m.group(2)
+        a = attrs(head)
         new_body, count = rebrand_text(body)
+        in_chrome = chrome == '*' or a.get('name') in chrome
+        if in_chrome:
+            stats['chrome_names'].add(a.get('name'))
+            new_body, extra = rebrand_chrome_text(new_body)
+            count += extra
         if not count:
             return m.group(0)
+        new_body = fix_articles(new_body)
         stats['messages'] += 1
         stats['replacements'] += count
-        a = attrs(head)
         if a.get('translateable', 'true') != 'false':
             meaning = a.get('meaning', '')
             old_id = message_id(presentable_content(body), meaning)
             new_id = message_id(presentable_content(new_body), meaning)
             id_map[old_id] = new_id
+            if in_chrome and chrome_ids is not None:
+                chrome_ids.add(old_id)
         return '<message' + head + '>' + new_body + '</message>'
 
     return MESSAGE.sub(repl, text), id_map, stats
 
 
-def rebrand_xtb(text, id_map):
-    """Rename the ids of the translations in id_map and rebrand their text.
-    A translation whose new id is already in the file is dropped (that
-    English text is already translated). Returns (new_text, stats)."""
+def rebrand_xtb(text, id_map, chrome_ids=()):
+    """Rename the ids of the translations in id_map and rebrand their text
+    ("Chrome" too for the ids in chrome_ids). A translation whose new id is
+    already in the file is dropped (that English text is already
+    translated). Returns (new_text, stats)."""
     present = {attrs(m.group(1)).get('id') for m in TRANSLATION.finditer(text)}
     stats = {'renamed': 0, 'replacements': 0, 'dropped': 0}
 
@@ -217,6 +281,9 @@ def rebrand_xtb(text, id_map):
             stats['dropped'] += 1
             return ''
         new_body, count = rebrand_text(body)
+        if old_id in chrome_ids:
+            new_body, extra = rebrand_chrome_text(new_body)
+            count += extra
         stats['renamed'] += 1
         stats['replacements'] += count
         head = head.replace('"{}"'.format(old_id), '"{}"'.format(new_id), 1)
@@ -306,11 +373,23 @@ def rebrand_tree(tree, root=ROOT, write=True, log=print, only_langs=None):
                 '{}: translations changed upstream (added {}, removed {}); update {}'.format(
                     group['grd'], sorted(set(langs) - set(group['langs'])),
                     sorted(set(group['langs']) - set(langs)), CONFIG))
-        id_map = {}
+        chrome = group.get('chrome', {})
+        stray = sorted(set(chrome) - set(group['sources']))
+        if stray:
+            raise RebrandError('{}: "chrome" lists files that are not sources: {}'.format(
+                group['name'], stray))
+        id_map, chrome_ids = {}, set()
         msgs = 0
         for rel in group['sources']:
             old = _read(tree / rel)
-            new, ids, stats = rebrand_source(old)
+            names = chrome.get(rel)
+            new, ids, stats = rebrand_source(
+                old, names if names == '*' else set(names or ()), chrome_ids)
+            if names and names != '*':
+                missing_names = sorted(set(names) - stats['chrome_names'])
+                if missing_names:
+                    raise RebrandError('{}: no message {} (renamed upstream? update {})'.format(
+                        rel, missing_names[:5], CONFIG))
             id_map.update(ids)
             msgs += stats['messages']
             totals['replacements'] += stats['replacements']
@@ -322,7 +401,7 @@ def rebrand_tree(tree, root=ROOT, write=True, log=print, only_langs=None):
         seen = set()
         for rel in xtbs:
             old = _read(tree / rel)
-            new, stats = rebrand_xtb(old, id_map)
+            new, stats = rebrand_xtb(old, id_map, chrome_ids)
             seen.update(attrs(m.group(1)).get('id') for m in TRANSLATION.finditer(old))
             totals['xtb_files'] += 1
             totals['translations'] += stats['renamed']

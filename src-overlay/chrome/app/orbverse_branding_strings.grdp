@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+     Proprietary and confidential. Use, copying or distribution requires
+     written permission. See the LICENSE file. -->
+<!-- Orbverse branding strings (docs/BRANDING.md): the About page links to
+     the open-source licences (chrome://credits) instead of showing a
+     "made possible by" credit line. Included from generated_resources.grd
+     by patch branding2/0002. British spelling, short plain sentences
+     (docs/DESIGN.md 1.2). -->
+<grit-part>
+  <message name="IDS_ORB_ABOUT_OPEN_SOURCE_LICENCES" desc="Row on the About page of Settings (Settings > About Orbverse). Opens, in a new tab, the page with the copyright notices and licences of the open-source software that Orbverse uses.">
+    Open-source licences
+  </message>
+</grit-part>

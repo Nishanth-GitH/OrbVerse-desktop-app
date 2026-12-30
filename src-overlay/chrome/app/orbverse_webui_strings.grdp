@@ -232,7 +232,7 @@
     Theme from a folder
   </message>
   <message name="IDS_ORBVERSE_SETTINGS_THEME_FOLDER_SUB" desc="Second line of the theme from a folder row.">
-    A theme made for Chromium
+    A theme package (.crx)
   </message>
   <message name="IDS_ORBVERSE_SETTINGS_THEME_CHOOSE" desc="Button that opens the Extensions page, where a theme folder can be loaded.">
     Choose

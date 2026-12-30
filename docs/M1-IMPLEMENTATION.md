@@ -1466,7 +1466,12 @@ takes from `chromium_strings.grd`).
 
 ### What still says Chromium, and why
 
-* Legal attribution, kept on purpose: "Orbverse is made possible by the
+(Superseded by docs/BRANDING.md: since `branding2/0001-0003` About and
+chrome://version say "© <year> The ORBVERSE Project", About links to the
+open-source licences instead of the credit line, and messages that say
+"Chrome" are rebranded through the `"chrome"` lists of `rebrand.json`.)
+
+* Legal attribution, kept on purpose at the time: "Orbverse is made possible by the
   Chromium open source project" (About, chrome://version), "Copyright …
   The Chromium Authors" and the company name "The Chromium Authors"
   (`IDS_ABOUT_VERSION_COPYRIGHT`/`_COMPANY_NAME`, About and

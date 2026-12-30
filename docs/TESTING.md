@@ -150,37 +150,28 @@ python scripts\smoke_test.py --exe path\to\chrome.exe --driver chromedriver.exe 
 
 ---
 
-## 4. UI screenshots (every finished build, or on demand)
+## 4. UI screenshots and the Chromium leftover scan (every finished build, or on demand)
 
-`scripts/ui_shots.py`, run by the `ui-shots` job of `.github/workflows/build-x64.yml` after `complete`, on `windows-2022`. It unzips `orbverse_*_portable_x64.zip` from `orbverse-x64`, sets the screen to 1920x1080 (`Set-DisplayResolution`), hides the taskbar, and for every state and theme starts `chrome.exe` with a fresh temporary profile, `--window-position=0,0 --window-size=1920,1080` and the URLs of that state. It drives the real UI with keyboard and mouse input (`SendInput` through ctypes; pywinauto, if installed, for focus and to find tabs and the "More" menu row through UI Automation) and captures the screen area of the browser window (Pillow `ImageGrab`, else `mss`), so the toolbar, omnibox dropdown, menus, bubbles and the page are all in the picture. Not headless, no chromedriver, no `--enable-automation` infobar. It never passes the switches the smoke test forbids.
+`scripts/ui_shots.py`, run by the `ui-shots` job of `.github/workflows/build-x64.yml` after `complete`, on `windows-2022`. It unzips `orbverse_*_portable_x64.zip` from `orbverse-x64`, sets the screen to 1920x1080 (`Set-DisplayResolution`), hides the taskbar and starts `chrome.exe` with fresh temporary profiles, `--window-position=0,0 --window-size=1920,1080` and `--remote-debugging-port=0`. It drives the real UI with keyboard and mouse input (`SendInput` through ctypes; pywinauto, if installed, for focus and to find tabs, toolbar buttons and menu rows through UI Automation), uses the DevTools protocol (a small stdlib WebSocket client; port from the profile's `DevToolsActivePort`) to navigate pages, run the "+" menu of the new tab page and read page text, and captures the screen area of the browser window (Pillow `ImageGrab`, else `mss`), so the toolbar, omnibox dropdown, menus, bubbles and the page are all in the picture. Not headless, no chromedriver, no `--enable-automation` infobar. It never passes the switches the smoke test forbids.
 
-**It never blocks a build or a release.** `release` depends on `complete` only, the job and its steps are `continue-on-error`, the script exits 0. Each state has its own profile and browser process: a failure is logged in `results.json`, the contact sheet and the run summary, and the next state runs.
+**It never blocks a build or a release.** `release` depends on `complete` only, the job and its steps are `continue-on-error`, the script exits 0. A failure is logged in `results.json`, the contact sheet and the run summary, and the next item runs. A time budget (`--budget-min`, 23 in the job) skips what is left once the run gets long; skipped items are counted in the summary.
 
-**Themes.** `dark`: Windows app mode dark (registry `AppsUseLightTheme=0`), `--force-dark-mode`, and `browser.theme.color_scheme2 = 2` in the profile's `Preferences`. `light`: app mode light and `color_scheme2 = 1`. `--themes dark` takes only the dark pass.
+**Two kinds of item.**
 
-| # | State | How |
-|---|---|---|
-| 01 | `new-tab` | start without a URL (new tab page) |
-| 02 | `omnibox-focused` | new tab page, Ctrl+L, Delete |
-| 03 | `omnibox-typing` | new tab page, Ctrl+L, type `hello` (dropdown) |
-| 04 | `site-loaded` | `https://example.com` (centred address bar, lock, shield); needs network |
-| 05 | `app-menu` | example.com, Alt+F |
-| 06 | `app-menu-more` | Alt+F, then the "More" row (UIA; else Up, Up, Up, Right: More is above Settings and Exit) |
-| 07 | `find-bar` | local article page, Ctrl+F, type `orbverse` |
-| 08-10 | `settings`, `settings-appearance`, `settings-privacy` | `chrome://settings/`, `/appearance`, `/privacy` |
-| 11 | `welcome-first-run` | fresh profile WITHOUT `--no-first-run`: the first-run tab |
-| 12-16 | `welcome-import` … `welcome-done` | `chrome://welcome/import`, `/look`, `/privacy`, `/default`, `/done` |
-| 17 | `command-bar` | example.com, Ctrl+K, type `split` |
-| 18 | `split-view` | example.com, Alt+Shift+N |
-| 19 | `reading-mode` | local article page, F9 |
-| 20 | `screenshot-bar` | example.com, Ctrl+Shift+S |
-| 21 | `tab-hover` | two tabs, mouse over the first (UIA tab rect; else a tab-strip guess, noted) |
-| 22 | `link-context-menu` | local page that is one big link, right click in the page |
-| 23 | `downloads-bubble` | local page, then a URL served as an attachment (download starts, bubble opens) |
+* **States** (native surfaces and interactive states; own profile and browser each): the new tab page (plain, with the Winter picture background through `orbverse.ntp.background`, the "+" menu open and each of its four modes), the omnibox (focused, typing, typing `chrome://set`, an action suggestion), example.com, the app menu and its More, Bookmarks, History and Workspaces submenus, page, link, image and tab context menus, the tab group editor, tab hover card, find bar, bookmark star bubble (Ctrl+D), zoom bubble (Ctrl+=), page info, downloads bubble, profile and extensions menus, the media panel (a local tone playing), permission prompts (location, notifications, camera with a fake device), a blocked pop-up, the password save prompt (a local sign-in form), command bar, split view, tabs on the side (More > Tabs on the side), reading mode, screenshot bar, tab search, the reading list side panel, print preview, task manager (whole screen) and the first-run welcome.
+* **Pages** (in batches of up to 30 per browser, navigated one after the other): every chrome:// page a user can reach on Windows: Settings and its sections (`SETTINGS_SECTIONS`, Settings search `?search=password`, About), the open-source licences (`chrome://credits`), version, history, downloads, bookmarks, extensions, password manager, flags, management, sandbox, apps, the welcome pages, the Orbverse pages (adblock, adblock rules, adblock-internals, workspaces, profiles, speed-report, pages), chrome-urls, dino, error pages (an `.invalid` host and a refused `127.0.0.1` port), interstitials (`chrome://interstitials/ssl`, clock, captive portal, HTTPS-First, insecure form, dangerous site), the PDF viewer (a local PDF), and then the rest of the chrome://chrome-urls list of 159 (`INTERNAL_HOSTS`; `internal_only_uis_enabled` is set in the profile's Local State so they render). The test lists the hosts not shot as a page and why (top-chrome bubbles are states, `print` is print preview...).
 
-Local pages come from a server the script runs on `127.0.0.1`. Steps that could not be done as planned (title never appeared, UIA not available, window not in the foreground) are listed as notes under the picture.
+Run order: user pages (dark, light), states (dark, then the light pass of the WebUI states), internal pages (dark, light), so the budget cuts the least important ones.
 
-**Output.** Artifact `orbverse-ui-shots` (14 days): `dark/NN-<state>.png`, `light/NN-<state>.png`, `index.html` (contact sheet), `results.json`, `summary.md`.
+**Themes.** WebUI pages and WebUI states (new tab page, tab search, print preview, reading list, welcome) dark and light; native surfaces dark only. `dark`: Windows app mode dark (registry `AppsUseLightTheme=0`), `--force-dark-mode`, and `browser.theme.color_scheme2 = 2` in the profile's `Preferences`. `light`: app mode light and `color_scheme2 = 1`. `--themes dark` takes only the dark pass.
+
+**Chromium leftovers.** After each screenshot the page's text is read through DevTools: every text node, through open shadow roots, plus `aria-label`, `aria-description`, `title`, `placeholder` and `alt` (for states, the WebUI targets in `scan_targets`, e.g. `chrome://print`), the document and window titles and, for states, the UI Automation names of the browser's windows (menus, bubbles, toolbar). It is searched, ignoring case, for `chromium` and `google chrome`; the body of `chrome://credits` is exempt from `chromium` (the licence notices must keep it). Hits go into `summary.md` ("Chromium leftovers": page, where, term, count, themes, example), `leftovers.json`, the contact sheet and the log (`[ui-shots] LEFTOVER ...`, and `ORBSHOT-TEXT leftover ...` lines from `shots_to_log.py`). The full text of each page is kept in `text/<theme>/<name>.txt`.
+
+**Styling flags.** The same pass records the computed `font-family` and colours of up to 2500 elements per page: pages whose font is not Geist, or that use a Google blue (`#1a73e8`, `#8ab4f8`, `#0b57d0`, `#a8c7fa` and the other Material blues, within a small distance), are listed under "Styling flags" with their main accent colour (most used saturated colour).
+
+Local pages come from a server the script runs on `127.0.0.1` (article, link, image, permission and pop-up pages, sign-in form, tone, PDF, a download). Steps that could not be done as planned (title never appeared, UIA element not found, DevTools not reachable so the address bar was used) are listed as notes under the picture.
+
+**Output.** Artifact `orbverse-ui-shots` (14 days): `dark/NNN-<name>.png`, `light/NNN-<name>.png`, `text/<theme>/<name>.txt`, `index.html` (contact sheet), `results.json`, `leftovers.json`, `summary.md`.
 
 **Run only this job** against an existing build: dispatch build-x64 with `ui_shots_from_run=<run id>` (docs/BUILD.md, "How to trigger a build"). The relay does not run; the artifact of that run is used.
 
@@ -189,9 +180,9 @@ Local pages come from a server the script runs on `127.0.0.1`. Steps that could 
 ```bat
 pip install pywinauto pillow mss
 python scripts\ui_shots.py --artifact-dir path\to\orbverse-x64 --out ui-shots
-python scripts\ui_shots.py --exe path\to\chrome.exe --themes dark --only find-bar,app-menu-more
+python scripts\ui_shots.py --exe path\to\chrome.exe --themes dark --only find-bar,app-menu-more,version
 ```
 
 It changes the Windows app colour mode while it runs and restores it at the end.
 
-**Offline checks** (`scripts/test_ui_shots.py`, in the cheap checks): the state list covers every state above with valid steps and the documented shortcuts, key chords, the command line (dark/light, first run, no forbidden switches), the profile preferences, the local pages and the download, the step runner against a fake desktop (UIA and keyboard fallback for the More row), that a failing state does not stop the others, the contact sheet and summary, and the `ui-shots` job wiring (non-blocking, dispatch-only mode, own concurrency group).
+**Offline checks** (`scripts/test_ui_shots.py`, in the cheap checks): every required state and page is there once with valid steps and the documented shortcuts; every chrome://chrome-urls host of 159 is a page or listed with a reason; the run order and themes; key chords, the command line (dark/light, first run, DevTools port, no forbidden switches), the profile preferences and Local State; the local pages, generated PNG, WAV and PDF (valid xref); the WebSocket framing and the DevTools client against a local server (ping, events, fragments); target choice; the leftover scan (terms, case, the credits exemption, snippets), colour parsing, Google-blue and font checks; the step runner and page batches against a fake desktop and DevTools (UIA and keyboard fallbacks, address-bar fallback, relaunch after a dead browser, giving up after repeated launch failures); that a failing item does not stop the others; the time budget; the contact sheet, summary, `leftovers.json` and the `ORBSHOT-TEXT leftover` lines; and the `ui-shots` job wiring (non-blocking, dispatch-only mode, own concurrency group).
