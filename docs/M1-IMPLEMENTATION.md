@@ -1571,10 +1571,10 @@ of `patches/series` (`fixes/0004`, `omnibox/0008`, `ui/0028`, `ntp/0004`),
 
 ### Still not done
 
-- Vertical tab strip (item 23): metrics and group headers are Orbverse;
-  the close button and the "New tab" row keep Chromium 159's own behaviour
-  (`tabs/common/tab_view*`, `tabs/shared/new_tab_button.cc`), and the strip
-  background follows the colour mixer, not a separate `base` override.
+- Vertical tab strip (item 23): done in `ui/0029` and `ui/0030` ("New
+  tab" row with label, 2 px rounded group line). The close button (active
+  or hovered tab only) and the `base` strip background were already so in
+  159 with the Orbverse colour mixer. Not checked on a build.
 - Page icons: an icon whose bubble opens by itself (not after a click)
   becomes visible at the next bar update, not necessarily at once.
 - Command bar list hover vs keyboard highlight (Views, item 21) was not
