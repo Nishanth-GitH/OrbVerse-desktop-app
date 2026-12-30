@@ -315,6 +315,137 @@ GROUPS = [
 ]
 
 
+# WebUI iconsets (cr-iconset <g id="...">): id -> Lucide name, per file. The
+# <g> gets Lucide's content, viewBox 0 0 24 24 (cr-iconset copies a <g>'s
+# viewBox to the <svg>) and stroke attributes, in both the rounded and the
+# old branch of each file.
+WEBUI_CR = {
+    'add': 'plus', 'arrow-back': 'arrow-left', 'arrow-drop-up': 'chevron-up',
+    'arrow-drop-down': 'chevron-down', 'arrow-forward': 'arrow-right',
+    'arrow-right': 'chevron-right', 'cancel': 'circle-x',
+    'cancel-filled': 'circle-x', 'check': 'check',
+    'check-circle': 'circle-check', 'chevron-left': 'chevron-left',
+    'chevron-right': 'chevron-right', 'chrome-product': 'circle-dot',
+    'close': 'x', 'cloud-off': 'cloud-off', 'computer': 'monitor',
+    'delete': 'trash-2', 'devices': 'monitor-smartphone',
+    'domain': 'building-2', 'download': 'download', 'edit': 'pencil',
+    'edit-filled': 'pencil', 'error': 'circle-alert',
+    'error-filled': 'circle-alert', 'expand-less': 'chevron-up',
+    'expand-more': 'chevron-down', 'extension': 'puzzle',
+    'chrome-extension-filled': 'puzzle', 'file-download': 'download',
+    'fullscreen': 'maximize', 'group': 'users', 'group-filled': 'users',
+    'help': 'circle-help', 'history': 'history', 'info': 'info',
+    'info-filled': 'info', 'info-outline': 'info',
+    'keyboard-arrow-down': 'chevron-down', 'keyboard-arrow-up': 'chevron-up',
+    'location-on': 'map-pin', 'location-on-filled': 'map-pin',
+    'menu': 'menu', 'mic': 'mic', 'mic-filled': 'mic',
+    'more-vert': 'ellipsis-vertical', 'open-in-new': 'external-link',
+    'password-manager': 'key-round', 'person': 'user-round',
+    'person-filled': 'user-round', 'print': 'printer',
+    'print-filled': 'printer', 'schedule': 'clock', 'search': 'search',
+    'security': 'shield', 'settings': 'settings',
+    'settings-filled': 'settings', 'star': 'star', 'star-filled': 'star',
+    'sync': 'refresh-cw', 'thumb-down': 'thumbs-down',
+    'thumb-down-filled': 'thumbs-down', 'thumb-up': 'thumbs-up',
+    'thumb-up-filled': 'thumbs-up', 'videocam': 'video',
+    'warning': 'triangle-alert', 'warning-filled': 'triangle-alert',
+    'draft-filled': 'file',
+}
+WEBUI_SETTINGS = {
+    'accessibility': 'accessibility', 'account-box': 'circle-user-round',
+    'account-circle': 'circle-user-round',
+    'account-circle-filled': 'circle-user-round', 'apps': 'layout-grid',
+    'archive': 'archive', 'bar-chart': 'chart-column', 'block': 'ban',
+    'bluetooth': 'bluetooth', 'bluetooth-disabled': 'bluetooth-off',
+    'bluetooth-searching': 'bluetooth-searching', 'broken-image': 'image-off',
+    'build': 'wrench', 'checklist': 'list-checks',
+    'chrome-extension': 'puzzle', 'chrome-product': 'circle-dot',
+    'cloud-filled': 'cloud', 'credit-card': 'credit-card',
+    'dashboard': 'layout-dashboard', 'delete': 'trash-2',
+    'desktop-windows': 'monitor', 'devices': 'monitor-smartphone',
+    'directions-car': 'car', 'dns': 'server', 'download': 'download',
+    'edit-square': 'square-pen', 'fact-check': 'list-checks',
+    'feedback': 'message-square-warning', 'filter-list': 'list-filter',
+    'front-hand': 'hand', 'gavel': 'gavel', 'globe': 'globe',
+    'gshield': 'shield-check', 'history': 'history', 'home': 'house',
+    'hourglass': 'hourglass', 'iban-custom': 'landmark', 'id-card': 'id-card',
+    'incognito': 'hat-glasses', 'install-desktop': 'monitor-down',
+    'install-desktop-off-custom': 'monitor-x', 'interests': 'shapes',
+    'keyboard-lock': 'keyboard', 'language': 'languages',
+    'lightbulb': 'lightbulb', 'lightbulb-2': 'lightbulb',
+    'lightbulb-tips': 'lightbulb', 'link': 'link', 'local-shipping': 'truck',
+    'location-on': 'map-pin', 'mail-filled': 'mail',
+    'notification-add': 'bell-plus', 'palette': 'palette',
+    'passkey': 'fingerprint', 'passport': 'book',
+    'password-manager': 'key-round', 'person': 'user-round',
+    'picture-in-picture': 'picture-in-picture-2',
+    'power-settings-new': 'power', 'print': 'printer', 'refresh': 'rotate-cw',
+    'restart-alt': 'rotate-ccw', 'router': 'router', 'search': 'search',
+    'security': 'shield', 'shield': 'shield', 'shopping-bag': 'shopping-bag',
+    'smartphone': 'smartphone', 'speed': 'gauge', 'summarize': 'file-text',
+    'sync-disabled': 'refresh-cw-off', 'tablet': 'tablet',
+    'text-select-cursor': 'text-cursor', 'timer': 'timer',
+    'touchpad-mouse': 'mouse', 'translate': 'languages', 'travel': 'plane',
+    'undo': 'undo-2', 'wallet': 'wallet', 'warning': 'triangle-alert',
+    'web': 'globe', 'web-asset': 'app-window', 'work': 'briefcase',
+}
+WEBUI_FILES = [
+    ('ui/webui/resources/cr_elements/icons.html.ts', WEBUI_CR),
+    ('chrome/browser/resources/settings/icons.html.ts', WEBUI_SETTINGS),
+]
+WEBUI_PATCH = '0009-lucide-webui-icons'
+
+_G = re.compile(r'<g id="([a-z0-9-]+)"[^>]*>.*?</g>', re.S)
+
+
+def lucide_inner(svg_text):
+    """Lucide SVG children as markup (no xmlns, attributes as in the file)."""
+    body = re.sub(r'<!--.*?-->', '', svg_text, flags=re.S)
+    body = re.search(r'<svg[^>]*>(.*)</svg>', body, re.S).group(1)
+    return ''.join(line.strip() for line in body.splitlines())
+
+
+def webui_replace(text, mapping, lucide_dir, used):
+    def sub(m):
+        name = mapping.get(m.group(1))
+        if not name:
+            return m.group(0)
+        used.add(name)
+        return ('<g id="%s" viewBox="0 0 24 24" fill="none" '
+                'stroke="currentColor" stroke-width="1.5" '
+                'stroke-linecap="round" stroke-linejoin="round">%s</g>' % (
+                    m.group(1),
+                    lucide_inner((lucide_dir / (name + '.svg')).read_text())))
+    return _G.sub(sub, text)
+
+
+def build_webui(lucide_dir, cache, out_dir, version):
+    chunks = []
+    used = set()
+    for path, mapping in WEBUI_FILES:
+        old = upstream(path, cache, version)
+        new = webui_replace(old, mapping, lucide_dir, used)
+        chunks.append(''.join(difflib.unified_diff(
+            old.splitlines(True), new.splitlines(True),
+            'a/' + path, 'b/' + path)))
+    header = (
+        'Orbverse icons: Lucide in the WebUI iconsets (cr:, cr20:, settings:,\n'
+        'settings20:).\n\n'
+        'Owner rule (docs/DESIGN.md "Icons"): only Lucide icons. Each mapped\n'
+        '<g id> of ui/webui/resources/cr_elements/icons.html.ts and\n'
+        'chrome/browser/resources/settings/icons.html.ts (both the rounded and\n'
+        'the old branch) now holds the Lucide drawing (lucide-static %s, ISC)\n'
+        'with viewBox 0 0 24 24 (cr-iconset copies it to the <svg>), no fill\n'
+        'and a 1.5 currentColor stroke with round caps and joins, so every\n'
+        '<cr-icon icon="cr:..."> on Orbverse pages (Settings side list and\n'
+        'rows, toolbars, common buttons) draws Lucide. Ids not mapped keep\n'
+        "Chromium's drawing. Generated by scripts/lucide_icons.py; do not\n"
+        'edit by hand. Lucide icons used: %s.\n\n' % (
+            LUCIDE_VERSION, ', '.join(sorted(used))))
+    (out_dir / (WEBUI_PATCH + '.patch')).write_text(header + ''.join(chunks))
+    print('wrote', WEBUI_PATCH)
+
+
 def num(v):
     v = round(float(v), 3)
     if v == int(v):
@@ -593,6 +724,7 @@ def main():
                         default=ROOT / 'patches' / 'orbverse' / 'icons')
     args = parser.parse_args()
     build(args.lucide, args.cache, args.out, chromium_version())
+    build_webui(args.lucide, args.cache, args.out, chromium_version())
 
 
 if __name__ == '__main__':
