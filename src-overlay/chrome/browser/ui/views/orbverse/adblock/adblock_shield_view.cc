@@ -83,7 +83,6 @@ void AdblockShieldView::Refresh(bool animate) {
   content::WebContents* contents = web_contents_getter_.Run();
   if (!should_show_ || !contents) {
     SetText(std::u16string());
-    shown_count_ = 0;
     shown_site_on_ = true;
     return;
   }
@@ -126,7 +125,6 @@ void AdblockShieldView::Refresh(bool animate) {
       FadeIn(image_container_view(), 0.0f, kSiteToggleFade);
     }
   }
-  shown_count_ = count;
   shown_site_on_ = site_on;
 }
 

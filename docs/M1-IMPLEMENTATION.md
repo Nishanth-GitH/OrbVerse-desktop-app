@@ -1567,15 +1567,14 @@ of `patches/series` (`fixes/0004`, `omnibox/0008`, `ui/0028`, `ntp/0004`),
 | 21 | Two highlighted rows in the "+" menu / suggestions | `:hover` and the keyboard selection both highlighted | Pointer moves focus/selection; only the active row is highlighted |
 
 | 22 | Page icons always shown, shield count, buttons outside the pill jump | Chromium layout | `omnibox/0009`: page icons revealed on hover (attention icons stay), no shield count (src-overlay), bar width glides when a toolbar button comes or goes |
-| 23 | Tab groups drawn with Chromium's underline | Chromium style | `ui/0029`: one tinted container (group colour at 12 %, radius 10) behind the group's chip and tabs (horizontal strip) |
+| 23 | Tab groups and the vertical strip looked like Chromium | Chromium style | `ui/0029`: one tinted container (group colour at 12 %, radius 10) behind the group's chip and tabs; group name in the group colour on a tint (horizontal and vertical headers; unnamed groups a dot); vertical rows 36 high, radius 10, 32 px header buttons, 16 px icons; saved-groups button unpinned (ui/0028) |
 
 ### Still not done
 
-- Vertical tab strip (item 23): not restyled. In 159 its tab rows come from
-  the shared tab strip view set into `VerticalTabStripRegionView`, and the
-  vertical group header/rows were not reworked here; only the bookmarks bar
-  default (off) and the group container apply wherever `TabGroupUnderline`
-  is used. The group chip keeps Chromium's filled style.
+- Vertical tab strip (item 23): metrics and group headers are Orbverse;
+  the close button and the "New tab" row keep Chromium 159's own behaviour
+  (`tabs/common/tab_view*`, `tabs/shared/new_tab_button.cc`), and the strip
+  background follows the colour mixer, not a separate `base` override.
 - Page icons: an icon whose bubble opens by itself (not after a click)
   becomes visible at the next bar update, not necessarily at once.
 - Command bar list hover vs keyboard highlight (Views, item 21) was not
