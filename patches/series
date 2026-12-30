@@ -253,3 +253,11 @@ orbverse/style/0002-webui-shared-controls.patch
 orbverse/style/0003-tab-search.patch
 orbverse/style/0004-media-controls-live-caption.patch
 orbverse/style/0005-version-page.patch
+# orbverse/icons: Lucide everywhere (docs/DESIGN.md "Icons"). Kept at the end:
+# 0001-0004 replace upstream .icon files (scripts/lucide_icons.py); later
+# patches edit files after ui/0019 (zoom bubble), ui/0001 (layout sizes) and
+# style/0004 (media panel).
+orbverse/icons/0001-lucide-components-vector-icons.patch
+orbverse/icons/0002-lucide-chrome-vector-icons.patch
+orbverse/icons/0003-lucide-omnibox-vector-icons.patch
+orbverse/icons/0004-lucide-views-media-vector-icons.patch
