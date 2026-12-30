@@ -17,3 +17,26 @@
 @@||hcaptcha.com^$script,subdocument
 @@||www.google.com/recaptcha/$script,subdocument
 @@||www.gstatic.com/recaptcha/$script
+!
+! YouTube (docs/ADBLOCK-PLAN.md 3.5): a small safety net under the uBlock
+! filters lists, which stay the main source (they change several times a
+! week). Video ads are removed by taking the ad slots out of the player data
+! before the player reads it; scriptlets come from the signed resources.
+youtube.com,youtube-nocookie.com##+js(set-constant, ytInitialPlayerResponse.adPlacements, undefined)
+youtube.com,youtube-nocookie.com##+js(set-constant, ytInitialPlayerResponse.adSlots, undefined)
+youtube.com,youtube-nocookie.com##+js(set-constant, ytInitialPlayerResponse.playerAds, undefined)
+youtube.com,youtube-nocookie.com##+js(set-constant, playerResponse.adPlacements, undefined)
+www.youtube.com,m.youtube.com,www.youtube-nocookie.com##+js(json-prune-fetch-response, adPlacements adSlots playerAds playerResponse.adPlacements playerResponse.adSlots playerResponse.playerAds [].playerResponse.adPlacements [].playerResponse.adSlots, , propsToMatch, /\/(player|get_watch)(\?|$)/)
+www.youtube.com,m.youtube.com,www.youtube-nocookie.com##+js(json-prune-xhr-response, adPlacements adSlots playerAds playerResponse.adPlacements playerResponse.adSlots playerResponse.playerAds [].playerResponse.adPlacements [].playerResponse.adSlots, , propsToMatch, /\/(player|get_watch)(\?|$)/)
+! Ad requests and ad statistics.
+||youtube.com/api/stats/ads^
+||youtube.com/pagead/
+||youtube.com/get_midroll_
+! Sponsored cards in the feed, beside the video and on the home page.
+youtube.com##ytd-ad-slot-renderer
+youtube.com##ytd-in-feed-ad-layout-renderer
+youtube.com##ytd-rich-item-renderer:has(> #content > ytd-ad-slot-renderer)
+youtube.com##ytd-player-legacy-desktop-watch-ads-renderer
+youtube.com##ytd-banner-promo-renderer
+youtube.com###masthead-ad
+youtube.com##ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-ads"]

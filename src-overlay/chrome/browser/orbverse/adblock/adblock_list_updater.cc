@@ -67,6 +67,12 @@ constexpr char kResourcesFile[] = "resources.json";
 constexpr char kCustomPrefix[] = "custom:";
 constexpr size_t kMaxParallel = 3;
 constexpr base::TimeDelta kFirstCheckDelay = base::Seconds(60);
+// When an enabled list or the scriptlet resources were never downloaded
+// (first run, a newly added catalog list), the first check runs almost at
+// once: until then only the bundled EasyList / EasyPrivacy apply, without
+// uBlock filters and without scriptlets, so YouTube video ads and most
+// anti-adblock fixes would not be handled for the first minute or more.
+constexpr base::TimeDelta kFirstRunCheckDelay = base::Seconds(3);
 constexpr base::TimeDelta kCheckInterval = base::Minutes(30);
 constexpr base::TimeDelta kDownloadTimeout = base::Seconds(60);
 
@@ -217,9 +223,28 @@ bool AdblockListUpdater::AutoUpdateEnabled() const {
   return local_state_->GetBoolean(prefs::kListsAutoUpdate);
 }
 
+bool AdblockListUpdater::HasNeverFetched() const {
+  const base::DictValue& state = local_state_->GetDict(prefs::kListsState);
+  auto fetched = [&](std::string_view key) {
+    const base::DictValue* s = state.FindDict(key);
+    return s && s->Find("fetched");
+  };
+  if (IsResourcesDownloadConfigured() && !fetched(kResourcesStateKey)) {
+    return true;
+  }
+  for (const std::string& id : service_->EnabledListIds()) {
+    const CatalogEntry* entry = FindCatalogEntry(id);
+    if (entry && !std::string_view(entry->url).empty() && !fetched(id)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 void AdblockListUpdater::Start() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  first_check_.Start(FROM_HERE, kFirstCheckDelay,
+  first_check_.Start(FROM_HERE,
+                     HasNeverFetched() ? kFirstRunCheckDelay : kFirstCheckDelay,
                      base::BindOnce(&AdblockListUpdater::OnTimer,
                                     base::Unretained(this)));
   timer_.Start(FROM_HERE, kCheckInterval,

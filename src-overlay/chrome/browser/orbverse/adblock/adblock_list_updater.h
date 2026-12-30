@@ -82,6 +82,8 @@ class AdblockListUpdater {
   void MarkFailure(const std::string& state_key, const std::string& error);
   void MarkNotModified(const std::string& state_key);
   bool AutoUpdateEnabled() const;
+  // True if an enabled catalog list or the resources were never downloaded.
+  bool HasNeverFetched() const;
 
   SEQUENCE_CHECKER(sequence_checker_);
 

@@ -8,6 +8,7 @@
 //! with the `cxx` feature, i.e. inside Chromium) exposes it to C++.
 
 pub mod core;
+pub mod preprocess;
 pub mod procedural;
 pub mod resolver;
 

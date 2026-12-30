@@ -151,11 +151,17 @@ class AdblockService {
   std::string AddCustomList(const std::string& url);
   void RemoveCustomList(const std::string& url);
 
-  // Crash-loop guard (docs/ADBLOCK-PLAN.md 3.6): after a few failures of
-  // the cosmetic scripts on a site (script errors, renderer crashes),
-  // cosmetic filtering is skipped there until the next list update.
+  // Crash-loop guard (docs/ADBLOCK-PLAN.md 3.6): after a few renderer
+  // crashes on a site, cosmetic filtering (scriptlets included) is skipped
+  // there until the next list update.
   void RecordCosmeticFailure(const GURL& top_url);
   bool IsCosmeticSuspended(const GURL& top_url) const;
+  // Errors of the isolated-world content scripts (procedural filters,
+  // generic-hiding collector) only switch those scripts off on the site:
+  // one bad procedural rule must not also stop the scriptlets (on YouTube
+  // the scriptlets are what removes video ads).
+  void RecordContentScriptFailure(const GURL& top_url);
+  bool IsContentScriptSuspended(const GURL& top_url) const;
 
   void GetInternals(base::OnceCallback<void(Internals)> callback);
 
@@ -207,6 +213,8 @@ class AdblockService {
 
   // Site -> number of cosmetic failures since the last list update.
   std::map<std::string, int> cosmetic_failures_;
+  // Site -> number of content-script errors since the last list update.
+  std::map<std::string, int> content_script_failures_;
 
   base::ObserverList<Observer> observers_;
   base::WeakPtrFactory<AdblockService> weak_factory_{this};
