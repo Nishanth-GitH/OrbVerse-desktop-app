@@ -273,3 +273,16 @@ orbverse/ntp/0004-first-build-ntp-fixes.patch
 orbverse/omnibox/0009-page-icons-on-hover.patch
 orbverse/ui/0029-tab-group-container.patch
 orbverse/ui/0030-vertical-strip-new-tab-row.patch
+# orbverse/icons: Lucide everywhere (docs/DESIGN.md "Icons"). Kept at the end:
+# 0001-0004 replace upstream .icon files (scripts/lucide_icons.py); later
+# patches edit files after ui/0019 (zoom bubble), ui/0001 (layout sizes) and
+# style/0004 (media panel).
+orbverse/icons/0001-lucide-components-vector-icons.patch
+orbverse/icons/0002-lucide-chrome-vector-icons.patch
+orbverse/icons/0003-lucide-omnibox-vector-icons.patch
+orbverse/icons/0004-lucide-views-media-vector-icons.patch
+orbverse/icons/0005-zoom-bubble-icons-and-icon-sizes.patch
+orbverse/icons/0006-context-menu-icons.patch
+orbverse/icons/0007-bookmark-bubble-and-media-panel.patch
+orbverse/icons/0008-tab-group-editor-bubble.patch
+orbverse/icons/0009-lucide-webui-icons.patch

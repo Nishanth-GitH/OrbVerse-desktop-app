@@ -1,0 +1,128 @@
+Orbverse icons: Orbverse bookmark bubble and media panel.
+
+Bookmark (star) bubble: a header row with the Lucide star (filled, 20 px)
+before the title instead of Chromium's large page picture (no fetch from
+Google's image service), 18 px corners (padding from the dialog insets), Done as the main
+pill and Remove as the secondary pill (colours from the global style
+layer).
+
+Media panel (after style/0004): 16 px padding, 18 px Lucide transport
+icons in 32 px buttons. The transport icons themselves are Lucide through
+icons/0001.
+
+--- a/chrome/browser/ui/views/bookmarks/bookmark_bubble_view.cc
++++ b/chrome/browser/ui/views/bookmarks/bookmark_bubble_view.cc
+@@ -62,6 +62,7 @@
+ #include "components/strings/grit/components_strings.h"
+ #include "components/sync/service/local_data_description.h"
+ #include "components/tabs/public/tab_interface.h"
++#include "components/vector_icons/vector_icons.h"
+ #include "content/public/browser/web_contents.h"
+ #include "content/public/common/url_constants.h"
+ #include "ui/base/interaction/element_identifier.h"
+@@ -70,6 +71,7 @@
+ #include "ui/base/models/dialog_model_host.h"
+ #include "ui/base/models/image_model.h"
+ #include "ui/base/ui_base_features.h"
++#include "ui/color/color_id.h"
+ #include "ui/gfx/color_utils.h"
+ #include "ui/gfx/image/image.h"
+ #include "ui/gfx/image/image_skia.h"
+@@ -99,7 +101,8 @@
+ 
+ namespace {
+ 
+-void FetchImageForUrl(const GURL& url, Profile* profile) {
++// ORBVERSE (icons/0007): not used; the bubble shows a Lucide star.
++[[maybe_unused]] void FetchImageForUrl(const GURL& url, Profile* profile) {
+   page_image_service::ImageService* image_service =
+       page_image_service::ImageServiceFactory::GetForBrowserContext(profile);
+   if (!image_service) {
+@@ -113,7 +116,8 @@
+       base::BindOnce(&BookmarkBubbleView::HandleImageUrlResponse, profile));
+ }
+ 
+-gfx::ImageSkia GetFaviconForWebContents(content::WebContents* web_contents) {
++[[maybe_unused]] gfx::ImageSkia GetFaviconForWebContents(
++    content::WebContents* web_contents) {
+   const auto& color_provider = web_contents->GetColorProvider();
+   const gfx::Image url_favicon =
+       favicon::GetTabFaviconMaybeDesaturatedOnError(web_contents);
+@@ -486,18 +490,11 @@
+     product_info = shopping_service->GetAvailableProductInfoForUrl(url);
+   }
+ 
+-  if (product_info.has_value() && !product_info->image_url.is_empty()) {
+-    HandleImageUrlResponse(profile, product_info->image_url);
+-  } else {
+-    // Fetch image from ImageService asynchronously
+-    FetchImageForUrl(url, profile);
+-  }
+-
+-  // Display favicon while awaiting one of the above options to load.
+-  const auto centered_favicon = GetFaviconForWebContents(web_contents);
+-  gfx::ImageSkia main_image = centered_favicon;
+-
+-  dialog_model_builder.SetMainImage(ui::ImageModel::FromImageSkia(main_image));
++  // ORBVERSE (icons/0007): an Orbverse card (docs/DESIGN.md "Icons"): a
++  // header row with the Lucide star (filled once saved) before the title, no
++  // large page picture (Chromium fetched it from Google's image service).
++  dialog_model_builder.SetIcon(ui::ImageModel::FromVectorIcon(
++      vector_icons::kStarFilledIcon, ui::kColorIcon, 20));
+ 
+   ui::ElementIdentifier initially_focused_field = kBookmarkNameFieldId;
+   std::u16string secondary_button_label =
+@@ -526,7 +523,9 @@
+                               base::Unretained(bubble_delegate)),
+           ui::DialogModel::Button::Params()
+               .SetLabel(secondary_button_label)
+-              .SetStyle(ui::ButtonStyle::kTonal)
++              // ORBVERSE (icons/0007): secondary `sel` pill; Done is the
++              // main `ink` pill (global style layer colours).
++              .SetStyle(ui::ButtonStyle::kDefault)
+               .AddAccelerator(ui::Accelerator(ui::VKEY_R, ui::EF_ALT_DOWN))
+               .SetId(kBookmarkSecondaryButtonId))
+       .AddTextfield(
+@@ -575,6 +574,9 @@
+       views::BubbleBorder::TOP_RIGHT);
+   bookmark_bubble_ = bubble.get();
+   bubble->SetHighlightedElement(kBookmarkStarViewElementId);
++  // ORBVERSE (icons/0007): 18 px corners like the other Orbverse cards (the
++  // padding comes from BubbleDialogModelHost's dialog insets, ui/0001).
++  bubble->set_corner_radius(18);
+ 
+   if (ShouldShowShoppingCollectionFootnote(profile, bookmark_model,
+                                            bookmark_node)) {
+--- a/components/global_media_controls/public/views/media_item_ui_updated_view.cc
++++ b/components/global_media_controls/public/views/media_item_ui_updated_view.cc
+@@ -36,7 +36,8 @@
+ 
+ constexpr int kFixedWidth = 400;
+ 
+-constexpr gfx::Insets kBackgroundInsets = gfx::Insets::VH(16, 12);
++// ORBVERSE (icons/0007): 16 px padding like the other Orbverse cards.
++constexpr gfx::Insets kBackgroundInsets = gfx::Insets(16);
+ constexpr gfx::Insets kArtworkRowInsets = gfx::Insets::TLBR(0, 4, 0, 0);
+ constexpr gfx::Insets kMetadataRowInsets = gfx::Insets::TLBR(0, 0, 0, 4);
+ 
+@@ -55,15 +56,17 @@
+ constexpr int kMetadataRowSeparator = 16;
+ constexpr int kMetadataColumnSeparator = 4;
+ 
+-constexpr int kPlayPauseButtonIconSize = 16;
+-constexpr int kMediaActionButtonIconSize = 16;
++// ORBVERSE (icons/0007): 18 px Lucide icons (docs/DESIGN.md "Icons") in
++// 32 px buttons, the toolbar's hit size.
++constexpr int kPlayPauseButtonIconSize = 18;
++constexpr int kMediaActionButtonIconSize = 18;
+ 
+ constexpr float kFocusRingHaloInset = -3.0f;
+ 
+ constexpr gfx::Size kArtworkSize = gfx::Size(64, 64);
+ constexpr gfx::Size kFaviconSize = gfx::Size(14, 14);
+ constexpr gfx::Size kPlayPauseButtonSize = gfx::Size(32, 32);
+-constexpr gfx::Size kMediaActionButtonSize = gfx::Size(28, 28);
++constexpr gfx::Size kMediaActionButtonSize = gfx::Size(32, 32);
+ 
+ // Buttons with the following media actions are in the progress row, on the two
+ // sides of the progress view.

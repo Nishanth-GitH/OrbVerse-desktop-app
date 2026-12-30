@@ -1,0 +1,76 @@
+Orbverse icons: Orbverse tab group editor bubble.
+
+chrome/browser/ui/views/tabs/groups/tab_group_editor_bubble_view.cc:
+  * name field: a filled round pill (17 px corners, 8 / 14 padding, no
+    outline), placeholder "Name this group" (Chromium's string), focus
+    ring in the secondary text colour (`dim`) instead of white;
+  * rows like the app menu's: 32 high, hover highlight 8 px in from the
+    card edge with 10 px corners; their icons are Lucide through icons/0002
+    (square-plus, app-window, square-x, ungroup, trash-2, focus);
+  * no "Your tab groups now automatically save. Learn more about tabs"
+    footer or its separator.
+
+--- a/chrome/browser/ui/views/tabs/groups/tab_group_editor_bubble_view.cc
++++ b/chrome/browser/ui/views/tabs/groups/tab_group_editor_bubble_view.cc
+@@ -91,6 +91,7 @@
+ #include "ui/base/page_transition_types.h"
+ #include "ui/base/pointer/touch_ui_controller.h"
+ #include "ui/base/ui_base_features.h"
++#include "ui/color/color_id.h"
+ #include "ui/events/types/event_type.h"
+ #include "ui/gfx/geometry/insets.h"
+ #include "ui/gfx/geometry/size.h"
+@@ -106,6 +107,8 @@
+ #include "ui/views/controls/button/button.h"
+ #include "ui/views/controls/button/label_button.h"
+ #include "ui/views/controls/button/md_text_button.h"
++#include "ui/views/controls/focus_ring.h"
++#include "ui/views/controls/highlight_path_generator.h"
+ #include "ui/views/controls/image_view.h"
+ #include "ui/views/controls/label.h"
+ #include "ui/views/controls/separator.h"
+@@ -178,6 +181,10 @@
+   button->SetBorder(views::CreateEmptyBorder(menu_item_insets));
+   button->SetLabelStyle(views::style::STYLE_BODY_3);
+   button->SetMinSize(gfx::Size(0, 32));
++  // ORBVERSE (icons/0008): rows like the app menu's (docs/DESIGN.md 2.3):
++  // 32 high, the hover highlight 8 px in from the card edge, 10 px corners.
++  views::InstallRoundRectHighlightPathGenerator(
++      button.get(), gfx::Insets::VH(0, 8), 10);
+ 
+   return button;
+ }
+@@ -529,9 +536,14 @@
+     return false;
+   }
+   PrefService* pref_service = browser_->GetProfile()->GetPrefs();
+-  return (CanSaveGroups() && pref_service &&
+-          saved_tab_group_prefs::GetLearnMoreFooterShownCount(pref_service) <
+-              kFooterDisplayLimit);
++  const bool chromium_shows_footer =
++      (CanSaveGroups() && pref_service &&
++       saved_tab_group_prefs::GetLearnMoreFooterShownCount(pref_service) <
++           kFooterDisplayLimit);
++  // ORBVERSE (icons/0008): no "Your tab groups now automatically save" footer
++  // (or its separator); its "Learn more" opens a Google help page.
++  static_cast<void>(chromium_shows_footer);
++  return false;
+ }
+ 
+ bool TabGroupEditorBubbleView::OwnsGroup() const {
+@@ -1397,6 +1409,15 @@
+       IDS_TAB_GROUP_HEADER_CXMENU_TAB_GROUP_TITLE_ACCESSIBLE_NAME));
+   title_field->SetPlaceholderText(
+       l10n_util::GetStringUTF16(IDS_TAB_GROUP_HEADER_BUBBLE_TITLE_PLACEHOLDER));
++  // ORBVERSE (icons/0008): a filled round pill ("Name this group"), no
++  // outline; the focus ring is `dim` (secondary text colour), not white.
++  title_field->SetBorder(views::CreateEmptyBorder(gfx::Insets::VH(8, 14)));
++  title_field->SetCornerRadius(17);
++  views::InstallRoundRectHighlightPathGenerator(title_field.get(),
++                                                gfx::Insets(), 17);
++  views::FocusRing::Install(title_field.get());
++  views::FocusRing::Get(title_field.get())
++      ->SetColorId(ui::kColorLabelForegroundSecondary);
+   title_field->set_controller(&title_field_controller_);
+   title_field->SetProperty(views::kElementIdentifierKey,
+                            kTabGroupEditorBubbleId);
