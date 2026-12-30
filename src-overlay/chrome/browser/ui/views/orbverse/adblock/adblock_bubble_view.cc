@@ -69,9 +69,14 @@ std::unique_ptr<views::View> Column(const std::u16string& number,
   auto column = std::make_unique<views::View>();
   column->SetLayoutManager(std::make_unique<views::BoxLayout>(
       views::BoxLayout::Orientation::kVertical, gfx::Insets(), 2));
+  // CONTEXT_DIALOG_TITLE with STYLE_PRIMARY: Chrome's typography provider
+  // CHECKs (fatal, also in release) that STYLE_EMPHASIZED is only used with
+  // CONTEXT_LABEL / CONTEXT_DIALOG_BODY_TEXT(_SMALL)
+  // (ChromeTypographyProvider::StyleAllowedForContext). The title context is
+  // already larger, so the number still stands out.
   auto* value = column->AddChildView(std::make_unique<views::Label>(
       number, views::style::CONTEXT_DIALOG_TITLE,
-      views::style::STYLE_EMPHASIZED));
+      views::style::STYLE_PRIMARY));
   value->SetHorizontalAlignment(gfx::ALIGN_LEFT);
   auto* caption = column->AddChildView(std::make_unique<views::Label>(
       label, views::style::CONTEXT_LABEL, views::style::STYLE_SECONDARY));
