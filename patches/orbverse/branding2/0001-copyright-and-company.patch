@@ -1,0 +1,50 @@
+Orbverse branding: the copyright and company are The ORBVERSE Project.
+
+Chromium's BSD licence asks that its copyright notice and licence text be
+kept in the documentation that ships with the binary; Orbverse keeps them
+in full in the open-source licences (chrome://credits) and in the licence
+files. They are not repeated where the product names itself:
+
+* IDS_ABOUT_VERSION_COMPANY_NAME ("The Chromium Authors"): chrome://version
+  and the installer's Publisher in Windows "Apps" (installer string
+  IDS_ABOUT_VERSION_COMPANY_NAME_BASE, create_installer_string_rc.py) now
+  say "The ORBVERSE Project".
+* IDS_ABOUT_VERSION_COPYRIGHT: Settings > About and chrome://version say
+  "© <year> The ORBVERSE Project" (the year is filled in at run time, as
+  before).
+* BRANDING COPYRIGHT: LegalCopyright of chrome.exe, chrome.dll, setup.exe,
+  mini_installer and the other version resources (process_version_rc_
+  template) is "Copyright <year> The ORBVERSE Project. All rights
+  reserved." ASCII only: the .rc files are compiled with the system code
+  page.
+
+Only the Chromium-branded (else) branch of chromium_strings.grd changes;
+the new English texts have no translations yet (English is shown). See
+docs/BRANDING.md.
+
+--- a/chrome/app/theme/chromium/BRANDING
++++ b/chrome/app/theme/chromium/BRANDING
+@@ -4,7 +4,7 @@
+ PRODUCT_SHORTNAME=Orbverse
+ PRODUCT_INSTALLER_FULLNAME=Orbverse Installer
+ PRODUCT_INSTALLER_SHORTNAME=Orbverse Installer
+-COPYRIGHT=Copyright @LASTCHANGE_YEAR@ The Orbverse Project and The Chromium Authors. All rights reserved.
++COPYRIGHT=Copyright @LASTCHANGE_YEAR@ The ORBVERSE Project. All rights reserved.
+ MAC_BUNDLE_ID=org.orbverse.Orbverse
+ MAC_CREATOR_CODE=Cr24
+ MAC_TEAM_ID=
+--- a/chrome/app/chromium_strings.grd
++++ b/chrome/app/chromium_strings.grd
+@@ -527,10 +527,10 @@
+         </then>
+         <else>
+           <message name="IDS_ABOUT_VERSION_COMPANY_NAME" desc="Company name on the about pages">
+-            The Chromium Authors
++            The ORBVERSE Project
+           </message>
+           <message name="IDS_ABOUT_VERSION_COPYRIGHT" desc="Copyright information on the about pages">
+-            Copyright <ph name="YEAR">{0,date,y}<ex>2016</ex></ph> The Chromium Authors. All rights reserved.
++            © <ph name="YEAR">{0,date,y}<ex>2026</ex></ph> The ORBVERSE Project
+           </message>
+         </else>
+       </if>

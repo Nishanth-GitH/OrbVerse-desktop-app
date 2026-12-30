@@ -91,6 +91,131 @@ class RebrandTextTest(unittest.TestCase):
         self.check('<!-- Chromium --> Chromium', '<!-- Chromium --> Orbverse', 1)
 
 
+class ChromeTextTest(unittest.TestCase):
+
+    def check(self, before, after, count):
+        self.assertEqual(rebrand.rebrand_chrome_text(before), (after, count))
+
+    def test_product(self):
+        self.check('Chrome File Utilities', 'Orbverse File Utilities', 1)
+        self.check("You have Chrome's strongest security", "You have Orbverse's strongest security", 1)
+        self.check('Go to Google Chrome help', 'Go to Orbverse help', 1)
+        self.check('Chrome-Einstellungen', 'Orbverse-Einstellungen', 1)
+        self.check('Chrome will keep running while Chrome Apps are open.',
+                   'Orbverse will keep running while Chrome Apps are open.', 1)
+        self.check('Chrome の設定', 'Orbverse の設定', 1)
+
+    def test_google_products_kept(self):
+        for text in ('Chrome Web Store', 'the Chrome Webstore', 'Chrome Apps', 'a Chrome App',
+                     'Chrome Root Store', 'Chrome Enterprise Core', 'ChromeOS', 'Chrome OS',
+                     'Chromebook', 'chrome://settings', 'Chrome Extension docs',
+                     'Chrome Browser Cloud Management', 'Chrome for Testing', 'Chromium',
+                     'Chrome Remote Desktop', 'Chrome Sync', 'Chrome Labs'):
+            self.check(text, text, 0)
+
+    def test_placeholders_and_comments_untouched(self):
+        self.check('<ph name="P">$1<ex>Chrome</ex></ph> in Chrome <!-- Chrome -->',
+                   '<ph name="P">$1<ex>Chrome</ex></ph> in Orbverse <!-- Chrome -->', 1)
+
+
+CHROME_GRD = '''\
+<?xml version="1.0" encoding="UTF-8"?>
+<grit latest_public_release="0" current_release="1">
+  <translations>
+    <file path="resources/x_strings_de.xtb" lang="de" />
+  </translations>
+  <release seq="1">
+    <messages fallback_to_english="true">
+      <message name="IDS_LISTED" desc="d">
+        Chrome removed it
+      </message>
+      <message name="IDS_NOT_LISTED" desc="d">
+        Open Chrome Web Store or Chrome
+      </message>
+    </messages>
+  </release>
+</grit>
+'''
+
+
+class ArticleTest(unittest.TestCase):
+
+    def test_english_article(self):
+        self.assertEqual(rebrand.fix_articles('is sharing a Orbverse tab. A Orbverse update'),
+                         'is sharing an Orbverse tab. An Orbverse update')
+        for text in ('a Orbversed', 'Visa Orbverse', '<ph name="A">a</ph> Orbverse'):
+            self.assertEqual(rebrand.fix_articles(text), text)
+
+    def test_source_fixes_articles_translations_untouched(self):
+        grd = ('<message name="IDS_X" desc="d">is sharing a Chrome tab</message>'
+               '<message name="IDS_Y" desc="d">A Chromium update</message>')
+        new, ids, _ = rebrand.rebrand_source(grd, {'IDS_X'})
+        self.assertIn('is sharing an Orbverse tab', new)
+        self.assertIn('An Orbverse update', new)
+        self.assertEqual(ids[rebrand.message_id('A Chromium update')],
+                         rebrand.message_id('An Orbverse update'))
+        xtb = '<translation id="{}">Volver a Chrome</translation>'.format(
+            rebrand.message_id('is sharing a Chrome tab'))
+        out, _ = rebrand.rebrand_xtb(xtb, ids, {rebrand.message_id('is sharing a Chrome tab')})
+        self.assertIn('Volver a Orbverse', out)
+
+
+class ChromeTreeTest(unittest.TestCase):
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix='orbverse-rebrand-chrome-'))
+        self.root, self.tree = self.tmp / 'repo', self.tmp / 'src'
+        (self.root / 'branding').mkdir(parents=True)
+        (self.tree / 'app' / 'resources').mkdir(parents=True)
+        (self.tree / 'app' / 'x_strings.grd').write_text(CHROME_GRD, encoding='utf-8')
+        xtb = ('<?xml version="1.0" ?>\n<translationbundle lang="de">\n'
+               '<translation id="{}">Chrome hat es entfernt</translation>\n'
+               '<translation id="{}">Chrome öffnen</translation>\n'
+               '</translationbundle>\n').format(rebrand.message_id('Chrome removed it'),
+                                                 rebrand.message_id(
+                                                     'Open Chrome Web Store or Chrome'))
+        (self.tree / 'app' / 'resources' / 'x_strings_de.xtb').write_text(xtb, encoding='utf-8')
+
+    def tearDown(self):
+        import shutil
+        shutil.rmtree(self.tmp)
+
+    def run_with(self, chrome):
+        cfg = {'groups': [{'name': 'x', 'grd': 'app/x_strings.grd',
+                           'sources': ['app/x_strings.grd'], 'chrome': chrome,
+                           'xtb_prefix': 'app/resources/x_strings_', 'langs': ['de']}]}
+        (self.root / lib.REBRAND_CONFIG).write_text(json.dumps(cfg))
+        return rebrand.rebrand_tree(self.tree, root=self.root, log=lambda *_: None)
+
+    def read(self, rel):
+        return (self.tree / rel).read_text(encoding='utf-8')
+
+    def test_listed_message_and_its_translation(self):
+        totals = self.run_with({'app/x_strings.grd': ['IDS_LISTED']})
+        self.assertEqual(totals['messages'], 1)
+        grd = self.read('app/x_strings.grd')
+        self.assertIn('Orbverse removed it', grd)
+        self.assertIn('Open Chrome Web Store or Chrome', grd)  # not listed
+        xtb = self.read('app/resources/x_strings_de.xtb')
+        self.assertIn('<translation id="{}">Orbverse hat es entfernt</translation>'.format(
+            rebrand.message_id('Orbverse removed it')), xtb)
+        self.assertIn('Chrome öffnen', xtb)
+        self.assertEqual(self.run_with({'app/x_strings.grd': ['IDS_LISTED']})['files_changed'],
+                         0)  # idempotent
+
+    def test_whole_file(self):
+        self.run_with({'app/x_strings.grd': '*'})
+        grd = self.read('app/x_strings.grd')
+        self.assertIn('Open Chrome Web Store or Orbverse', grd)
+        self.assertIn('Orbverse öffnen', self.read('app/resources/x_strings_de.xtb'))
+
+    def test_unknown_name_or_file_fails(self):
+        with self.assertRaisesRegex(rebrand.RebrandError, 'IDS_GONE'):
+            self.run_with({'app/x_strings.grd': ['IDS_LISTED', 'IDS_GONE']})
+        with self.assertRaisesRegex(rebrand.RebrandError, 'not sources'):
+            self.run_with({'app/other.grdp': '*'})
+
+
 GRD = '''\
 <?xml version="1.0" encoding="UTF-8"?>
 <grit latest_public_release="0" current_release="1">
@@ -221,6 +346,9 @@ class RepoConfigTest(unittest.TestCase):
             self.assertEqual(len(group['langs']), len(set(group['langs'])), group['name'])
             for rel in group['sources'] + [group['grd']]:
                 self.assertRegex(rel, r'\.grdp?$')
+            for rel, names in group.get('chrome', {}).items():
+                self.assertIn(rel, group['sources'], group['name'])
+                self.assertTrue(names == '*' or (names and len(names) == len(set(names))), rel)
         touched = set(lib.orbverse_touched_files(ROOT))
         self.assertTrue(set(lib.rebrand_files(ROOT)) <= touched)
         self.assertIn('chrome/app/resources/chromium_strings_de.xtb', touched)

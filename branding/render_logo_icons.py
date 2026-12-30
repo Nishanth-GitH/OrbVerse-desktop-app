@@ -52,6 +52,11 @@ ICO = 'chromium/win/chromium.ico'
 # and the "search from anywhere" shortcut icon (chrome_exe.rc).
 EXTRA_ICOS = ['chromium/win/app_list.ico', 'chromium/win/chromium_doc.ico',
               'chromium/win/chromium_pdf.ico', 'chromium/win/omnibox_everywhere.ico']
+# The installer's icons (mini_installer.exe, the file users run, and
+# setup.exe): a generic box upstream, the Orbverse mark here. Paths from the
+# tree root.
+INSTALLER_ICOS = ['chrome/installer/mini_installer/mini_installer.ico',
+                  'chrome/installer/setup/setup.ico']
 # Vector logo used by WebUI (chrome://theme/current-channel-logo etc.).
 SVGS = ['chromium/product_logo.svg', 'chromium/product_logo_animation.svg']
 # Wordmark images: (path, canvas size, variant). "dark" = light text for dark
@@ -178,6 +183,10 @@ def main():
     ico.write_bytes((SRC / 'orbverse.ico').read_bytes())
     for rel in EXTRA_ICOS:
         (OVERLAY / rel).write_bytes((SRC / 'orbverse.ico').read_bytes())
+    for rel in INSTALLER_ICOS:
+        out = HERE / 'overlay' / rel
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes((SRC / 'orbverse.ico').read_bytes())
     for rel in SVGS:
         (OVERLAY / rel).write_text((SRC / 'orbverse-icon.svg').read_text())
     for root, rel, canvas, variant in WORDMARKS:
@@ -189,8 +198,8 @@ def main():
         out = HERE / 'overlay' / rel
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(vector_icon(canvas))
-    print('wrote', len(PNGS) + len(TILES) + 2 + len(EXTRA_ICOS) + len(SVGS) +
-          len(WORDMARKS) + len(VECTOR_ICONS), 'overlay files')
+    print('wrote', len(PNGS) + len(TILES) + 2 + len(EXTRA_ICOS) + len(INSTALLER_ICOS) +
+          len(SVGS) + len(WORDMARKS) + len(VECTOR_ICONS), 'overlay files')
 
 
 if __name__ == '__main__':

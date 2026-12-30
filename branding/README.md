@@ -22,11 +22,20 @@
   `product_chrome_refresh_old.icon` and `ui/message_center/.../
   product_old.icon`): the address bar's internal-page chip, infobars,
   prompts and notifications show the Orbverse mark instead of Chromium's.
+  Since the second branding pass (docs/BRANDING.md) the installer's own
+  icons too: `chrome/installer/mini_installer/mini_installer.ico` (the
+  file users run) and `chrome/installer/setup/setup.ico` (a generic box
+  upstream) are the app ICO.
 * `rebrand.json` - the string files `scripts/rebrand.py` rewrites after the
   patch series: "Chromium" becomes "Orbverse" in user-visible message text
   (Chromium project credits, "The Chromium Authors" and ChromiumOS are
   kept) and the matching translations in every `.xtb` get the new grit ids.
+  The `"chrome"` lists name the messages where Chromium's own text says
+  "Chrome" (task manager, infobars, Settings, address bar suggestions):
+  "Chrome" becomes "Orbverse" there too; Google product names stay.
 
 Text branding (product name "Orbverse", install directory, ProgIDs) is in
-`patches/orbverse/branding/`; every other user-visible "Chromium" is
-handled by `rebrand.json`.
+`patches/orbverse/branding/`; copyright, company and the About page's link
+to the open-source licences in `patches/orbverse/branding2/`; every other
+user-visible "Chromium" is handled by `rebrand.json`. The full list of what
+is rebranded and what keeps "Chromium" on purpose: docs/BRANDING.md.

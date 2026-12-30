@@ -2,7 +2,8 @@
  "_comment": [
   "Files scripts/rebrand.py rewrites (\"Chromium\" -> \"Orbverse\" in user-visible message text, with the matching .xtb translations renamed to the new ids).",
   "A group = one .grd with its translations: sources are the .grd/.grdp files holding the messages; langs are the .xtb file suffixes (\"iw\" for Hebrew) of the .grd's <translations>, checked at apply time (update when upstream adds or removes a language).",
-  "Every listed file is tracked by the build cache (orbverse_patchlib.orbverse_touched_files)."
+  "Every listed file is tracked by the build cache (orbverse_patchlib.orbverse_touched_files).",
+  "\"chrome\" (optional): source path -> message names (or \"*\" for the whole file) where \"Chrome\"/\"Google Chrome\" also becomes \"Orbverse\" (Google product and service names such as Chrome Web Store, Chrome Apps, Chrome Root Store are kept; scripts/rebrand.py CHROME_KEEP). Every listed name must exist in its file. docs/BRANDING.md lists them."
  ],
  "groups": [
   {
@@ -37,8 +38,16 @@
     "components/reset_password_strings.grdp",
     "components/search_engine_choice_strings.grdp",
     "components/security_interstitials_strings.grdp",
-    "components/ssl_errors_strings.grdp"
+    "components/ssl_errors_strings.grdp",
+    "components/heavy_ad_intervention_strings.grdp",
+    "components/omnibox_pedal_ui_strings.grdp"
    ],
+   "chrome": {
+    "components/heavy_ad_intervention_strings.grdp": [
+     "IDS_HEAVY_AD_INTERVENTION_SUMMARY"
+    ],
+    "components/omnibox_pedal_ui_strings.grdp": "*"
+   },
    "xtb_prefix": "components/strings/components_strings_",
    "langs": ["af", "am", "ar", "as", "az", "be", "bg", "bn", "bs", "ca", "cs", "cy", "da", "de", "el", "en-GB", "es", "es-419", "et", "eu", "fa", "fi", "fil", "fr", "fr-CA", "gl", "gu", "hi", "hr", "hu", "hy", "id", "is", "it", "iw", "ja", "ka", "kk", "km", "kn", "ko", "ky", "lo", "lt", "lv", "mk", "ml", "mn", "mr", "ms", "my", "ne", "nl", "no", "or", "pa", "pl", "pt-BR", "pt-PT", "ro", "ru", "si", "sk", "sl", "sq", "sr", "sr-Latn", "sv", "sw", "ta", "te", "th", "tr", "uk", "ur", "uz", "vi", "zh-CN", "zh-HK", "zh-TW", "zu"]
   },
@@ -55,8 +64,86 @@
    "name": "generated_resources",
    "grd": "chrome/app/generated_resources.grd",
    "sources": [
-    "chrome/app/password_manager_ui_strings.grdp"
+    "chrome/app/password_manager_ui_strings.grdp",
+    "chrome/app/generated_resources.grd",
+    "chrome/app/settings_strings.grdp",
+    "chrome/app/shared_settings_strings.grdp",
+    "chrome/app/extensions_strings.grdp"
    ],
+   "chrome": {
+    "chrome/app/generated_resources.grd": [
+     "IDS_APP_HOME_REMOVE_APP",
+     "IDS_APP_MENU_BUTTON_UPDATE_ALT3",
+     "IDS_BAD_FLAGS_FROM_FILE_WARNING_MESSAGE",
+     "IDS_CHROME_NO_LONGER_SHOW_WARNINGS_NOTIFICATION_BODY",
+     "IDS_CHROME_TIP",
+     "IDS_CLEAR_BROWSING_DATA_HISTORY_NOTICE_TITLE",
+     "IDS_CONTROLLED_BY_AUTOMATION",
+     "IDS_DEV_TOOLS_CONNECTION_DIALOG_MESSAGE_PART_1",
+     "IDS_DOWNLOAD_LOCAL_DECRYPTION_PROMPT_ALERT",
+     "IDS_EXTENSIONS_BLOCKLISTED_POTENTIALLY_UNWANTED",
+     "IDS_EXTENSIONS_ZERO_STATE_PROMO_CUSTOM_ACTION_IPH_DESCRIPTION",
+     "IDS_EXTENSION_EXTERNAL_INSTALL_ALERT_BUBBLE_HEADING_APP",
+     "IDS_EXTENSION_EXTERNAL_INSTALL_ALERT_BUBBLE_HEADING_EXTENSION",
+     "IDS_EXTENSION_EXTERNAL_INSTALL_ALERT_BUBBLE_HEADING_THEME",
+     "IDS_GEOLOCATION_QUIET_PERMISSION_BUBBLE_PREDICTION_SERVICE_DESCRIPTION",
+     "IDS_INTENT_PICKER_BUBBLE_VIEW_STAY_IN_CHROME",
+     "IDS_IWA_INSTALLER_VERIFICATION_ERROR_TITLE",
+     "IDS_IWA_INSTALLER_VERIFICATION_TITLE",
+     "IDS_KILLED_TAB_BY_OOM_MESSAGE",
+     "IDS_MEDIA_TAB_CAPTURE_NOTIFICATION_TEXT",
+     "IDS_MEDIA_TAB_CAPTURE_WITH_AUDIO_NOTIFICATION_TEXT",
+     "IDS_NEAR_OOM_REDUCTION_MESSAGE_DESCRIPTION",
+     "IDS_NON_MILESTONE_UPDATE_TOAST_BODY",
+     "IDS_NOTIFICATIONS_QUIET_PERMISSION_BUBBLE_PREDICTION_SERVICE_DESCRIPTION",
+     "IDS_NTP_CUSTOMIZE_CHROME_RESET_TO_CLASSIC_CHROME_COMPLETE",
+     "IDS_NTP_CUSTOMIZE_NO_BACKGROUND_LABEL",
+     "IDS_PDF_SEARCHIFY_IPH_TITLE",
+     "IDS_QUIT_WITH_APPS_EXPLANATION",
+     "IDS_SERVICE_PROCESS_DOCUMENT_ANALYSIS_NAME",
+     "IDS_SETTINGS_SAFETY_HUB_REVOKED_PERMISSIONS_MENU_NOTIFICATION",
+     "IDS_SHOW_CUSTOMIZE_CHROME_SIDE_PANEL",
+     "IDS_TIPS_NOTIFICATIONS_HELPFUL_BUTTON_TEXT",
+     "IDS_TIPS_NOTIFICATIONS_RECENT_TABS_SUBTITLE",
+     "IDS_TRIGGERED_RESET_PROFILE_SETTINGS_EXPLANATION",
+     "IDS_TUTORIAL_CUSTOMIZE_CHROME_OPEN_SIDE_PANEL",
+     "IDS_TUTORIAL_CUSTOMIZE_CHROME_START_TUTORIAL_IPH",
+     "IDS_TUTORIAL_CUSTOMIZE_CHROME_SUCCESS_BODY",
+     "IDS_UTILITY_PROCESS_FILE_UTILITY_NAME",
+     "IDS_WEBAUTHN_BLUETOOTH_PERMISSION",
+     "IDS_WEBAUTHN_SOURCE_CHROME_PROFILE",
+     "IDS_WEBAUTHN_YOUR_CHROME_PROFILE",
+     "IDS_ZOOMLEVELS_CHROME_ERROR_PAGES_LABEL"
+    ],
+    "chrome/app/settings_strings.grdp": [
+     "IDS_SETTINGS_ANTI_ABUSE_WHEN_ON_SECTION_ONE",
+     "IDS_SETTINGS_ANTI_ABUSE_WHEN_ON_SECTION_TWO",
+     "IDS_SETTINGS_CHROME_COLORS",
+     "IDS_SETTINGS_HOME_ADDRESS_REMOVE_CONFIRMATION_DIALOG_TITLE",
+     "IDS_SETTINGS_HOME_AND_WORK_ADDRESS_REMOVE",
+     "IDS_SETTINGS_NAME_EMAIL_ADDRESS_REMOVE_CONFIRMATION_DIALOG_TITLE",
+     "IDS_SETTINGS_RESET_AUTOMATED_DIALOG_V2_BODY",
+     "IDS_SETTINGS_RESET_AUTOMATED_DIALOG_V2_TITLE",
+     "IDS_SETTINGS_SEARCH_ENGINES_EXTENSION_ENGINES_EXPLANATION",
+     "IDS_SETTINGS_SEARCH_ENGINES_SITE_SEARCH_EXPLANATION",
+     "IDS_SETTINGS_SEARCH_NO_RESULTS_HELP",
+     "IDS_SETTINGS_SIDE_PANEL_ALIGNMENT_CHROME_PANELS",
+     "IDS_SETTINGS_SITE_SETTINGS_BLOCK_AUTOPLAY",
+     "IDS_SETTINGS_SITE_SETTINGS_PDF_DOWNLOAD_PDFS",
+     "IDS_SETTINGS_SITE_SETTINGS_PROTECTED_CONTENT_IDENTIFIERS_ALLOWED_SUB_LABEL",
+     "IDS_SETTINGS_SYSTEM_FEATURE_NOTIFICATIONS_LABEL",
+     "IDS_SETTINGS_WORK_ADDRESS_REMOVE_CONFIRMATION_DIALOG_TITLE"
+    ],
+    "chrome/app/shared_settings_strings.grdp": [
+     "IDS_SETTINGS_CAPTIONS_MANAGE_LANGUAGES_SUBTITLE",
+     "IDS_SETTINGS_CAPTIONS_MANAGE_LANGUAGES_SUBTITLE_LIVE_CAPTION_ONLY"
+    ],
+    "chrome/app/extensions_strings.grdp": [
+     "IDS_EXTENSIONS_ZERO_STATE_CHIPS_IPH_DESCRIPTION",
+     "IDS_EXTENSIONS_ZERO_STATE_CHIPS_WITH_LINK_IPH_DESCRIPTION",
+     "IDS_EXTENSIONS_ZERO_STATE_PLAIN_LINK_IPH_DESCRIPTION"
+    ]
+   },
    "xtb_prefix": "chrome/app/resources/generated_resources_",
    "langs": ["af", "am", "ar", "as", "az", "be", "bg", "bn", "bs", "ca", "cs", "cy", "da", "de", "el", "en-GB", "es", "es-419", "et", "eu", "fa", "fi", "fil", "fr", "fr-CA", "gl", "gu", "hi", "hr", "hu", "hy", "id", "is", "it", "iw", "ja", "ka", "kk", "km", "kn", "ko", "ky", "lo", "lt", "lv", "mk", "ml", "mn", "mr", "ms", "my", "ne", "nl", "no", "or", "pa", "pl", "pt-BR", "pt-PT", "ro", "ru", "si", "sk", "sl", "sq", "sr", "sr-Latn", "sv", "sw", "ta", "te", "th", "tr", "uk", "ur", "uz", "vi", "zh-CN", "zh-HK", "zh-TW", "zu"]
   },
