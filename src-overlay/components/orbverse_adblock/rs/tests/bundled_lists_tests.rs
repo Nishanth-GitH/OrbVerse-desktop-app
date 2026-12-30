@@ -131,3 +131,97 @@ fn bundled_cookie_list_parses_and_hides_banners() {
     let mut back = OrbEngine::new_empty();
     assert!(back.deserialize(&d.serialize()));
 }
+
+#[test]
+fn orbverse_list_youtube_safety_net() {
+    // The Orbverse list's YouTube rules (docs/ADBLOCK-PLAN.md 3.5) parse with
+    // adblock-rust 0.14 and resolve to scriptlets, hide rules and blocks.
+    INIT.call_once(|| {
+        install(Box::new(SimpleResolver));
+    });
+    let mut set = OrbFilterSet::new();
+    set.add_list(UNBREAK, PERMISSION_TRUSTED);
+    let mut d = OrbEngine::from_filter_set(set);
+    assert_eq!(d.use_resources_json(r#"[{"name": "set-constant.js", "aliases": [], "kind": {"mime": "application/javascript"}, "content": "ZnVuY3Rpb24gc2V0Q29uc3RhbnQoYSA9ICcnLCBiID0gJycpIHsgd2luZG93Ll9fc2V0ID0gYTsgfQ=="}, {"name": "json-prune-fetch-response.js", "aliases": [], "kind": {"mime": "application/javascript"}, "content": "ZnVuY3Rpb24ganNvblBydW5lRmV0Y2hSZXNwb25zZShhID0gJycpIHsgd2luZG93Ll9fZiA9IGE7IH0="}, {"name": "json-prune-xhr-response.js", "aliases": [], "kind": {"mime": "application/javascript"}, "content": "ZnVuY3Rpb24ganNvblBydW5lWGhyUmVzcG9uc2UoYSA9ICcnKSB7IHdpbmRvdy5fX3ggPSBhOyB9"}]"#), 3);
+    let c = OrbEngine::new_empty();
+    let cos = orbverse_adblock::core::cosmetic_engines(
+        &d, &c, "https://www.youtube.com/watch?v=abc", true);
+    let s = &cos.injected_script;
+    assert!(s.contains("setConstant(\"ytInitialPlayerResponse.adPlacements\", \"undefined\")"), "{s}");
+    assert!(s.contains("jsonPruneFetchResponse("), "{s}");
+    assert!(s.contains("jsonPruneXhrResponse("), "{s}");
+    for sel in ["ytd-ad-slot-renderer", "ytd-player-legacy-desktop-watch-ads-renderer", "#masthead-ad"] {
+        assert!(cos.hide_selectors.contains(&sel.to_string()), "{sel}: {:?}", cos.hide_selectors);
+    }
+    let q = RequestQuery {
+        url: "https://www.youtube.com/api/stats/ads?ver=2",
+        host: "www.youtube.com",
+        source_host: "www.youtube.com",
+        request_type: "xmlhttprequest",
+        third_party: false,
+        method: "get",
+    };
+    // youtube.com is always Aggressive, so first-party rules apply.
+    assert!(check_engines(&d, &c, &q, true).block);
+    let other = orbverse_adblock::core::cosmetic_engines(&d, &c, "https://example.com/", true);
+    assert!(other.injected_script.is_empty());
+}
+
+#[test]
+fn youtube_core_requests_allowed_ads_blocked_in_both_modes() {
+    // Bundled EasyList + EasyPrivacy + Orbverse list, page www.youtube.com.
+    // youtube.com is always checked as Aggressive by the browser
+    // (UseAggressive); the Standard column guards against a regression if
+    // that ever changes.
+    let d = engine();
+    let c = OrbEngine::new_empty();
+    let core = [
+        ("https://www.youtube.com/s/desktop/1a2b/jsbin/desktop_polymer.vflset/desktop_polymer.js", "script"),
+        ("https://www.youtube.com/s/player/1a2b3c4d/player_ias.vflset/en_US/base.js", "script"),
+        ("https://www.youtube.com/youtubei/v1/player?prettyPrint=false", "xmlhttprequest"),
+        ("https://www.youtube.com/youtubei/v1/next?prettyPrint=false", "xmlhttprequest"),
+        ("https://www.youtube.com/youtubei/v1/browse?prettyPrint=false", "xmlhttprequest"),
+        ("https://www.youtube.com/watch?v=ZvhrHDqsVek", "xmlhttprequest"),
+        ("https://www.youtube.com/sw.js", "script"),
+        ("https://www.youtube.com/iframe_api", "script"),
+        ("https://rr3---sn-abc.googlevideo.com/videoplayback?expire=1767225600&itag=243", "xmlhttprequest"),
+        ("https://i.ytimg.com/vi/ZvhrHDqsVek/hqdefault.jpg", "image"),
+        ("https://yt3.ggpht.com/abc=s88-c-k", "image"),
+        ("https://fonts.gstatic.com/s/roboto/v30/x.woff2", "font"),
+        ("https://accounts.google.com/ServiceLogin", "sub_frame"),
+    ];
+    let ads = [
+        ("https://www.youtube.com/api/stats/ads?ver=2", "xmlhttprequest"),
+        ("https://www.youtube.com/pagead/adview?ai=x", "xmlhttprequest"),
+        ("https://www.youtube.com/get_midroll_info?ei=x", "xmlhttprequest"),
+    ];
+    for aggressive in [false, true] {
+        for (url, ty) in core {
+            let h = host(url);
+            let q = RequestQuery {
+                url,
+                host: h,
+                source_host: "www.youtube.com",
+                request_type: ty,
+                third_party: !h.ends_with("youtube.com"),
+                method: "get",
+            };
+            let r = check_engines(&d, &c, &q, aggressive);
+            assert!(!r.block && r.redirect.is_empty() && r.rewritten_url.is_empty(),
+                    "core YouTube request must load (aggressive={aggressive}): {url} {r:?}");
+        }
+        for (url, ty) in ads {
+            let q = RequestQuery {
+                url,
+                host: host(url),
+                source_host: "www.youtube.com",
+                request_type: ty,
+                third_party: false,
+                method: "get",
+            };
+            // First-party: only blocked in Aggressive (which youtube.com
+            // always gets).
+            assert_eq!(check_engines(&d, &c, &q, aggressive).block, aggressive, "{url}");
+        }
+    }
+}

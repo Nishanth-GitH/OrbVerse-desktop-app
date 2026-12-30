@@ -412,27 +412,48 @@ void AdblockService::RemoveCustomList(const std::string& url) {
   ReloadCustomEngine();
 }
 
-void AdblockService::RecordCosmeticFailure(const GURL& top_url) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+namespace {
+
+void CountFailure(std::map<std::string, int>& failures, const GURL& top_url) {
   if (!top_url.SchemeIsHTTPOrHTTPS()) {
     return;
   }
   // Keyed by host: a failure on one subdomain says little about others.
   const std::string host(top_url.host());
   constexpr size_t kMaxTrackedSites = 1000;
-  if (cosmetic_failures_.size() >= kMaxTrackedSites &&
-      !cosmetic_failures_.contains(host)) {
+  if (failures.size() >= kMaxTrackedSites && !failures.contains(host)) {
     return;
   }
-  ++cosmetic_failures_[host];
+  ++failures[host];
 }
 
-bool AdblockService::IsCosmeticSuspended(const GURL& top_url) const {
+bool TooManyFailures(const std::map<std::string, int>& failures,
+                     const GURL& top_url) {
   if (!top_url.SchemeIsHTTPOrHTTPS()) {
     return false;
   }
-  auto it = cosmetic_failures_.find(std::string(top_url.host()));
-  return it != cosmetic_failures_.end() && it->second >= kMaxCosmeticFailures;
+  auto it = failures.find(std::string(top_url.host()));
+  return it != failures.end() && it->second >= kMaxCosmeticFailures;
+}
+
+}  // namespace
+
+void AdblockService::RecordCosmeticFailure(const GURL& top_url) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CountFailure(cosmetic_failures_, top_url);
+}
+
+bool AdblockService::IsCosmeticSuspended(const GURL& top_url) const {
+  return TooManyFailures(cosmetic_failures_, top_url);
+}
+
+void AdblockService::RecordContentScriptFailure(const GURL& top_url) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CountFailure(content_script_failures_, top_url);
+}
+
+bool AdblockService::IsContentScriptSuspended(const GURL& top_url) const {
+  return TooManyFailures(content_script_failures_, top_url);
 }
 
 void AdblockService::GetInternals(
@@ -472,6 +493,7 @@ void AdblockService::RemoveObserver(Observer* observer) {
 void AdblockService::OnListsChanged(bool custom_only) {
   // New lists may fix what made the cosmetic scripts fail.
   cosmetic_failures_.clear();
+  content_script_failures_.clear();
   if (custom_only) {
     ReloadCustomEngine();
   } else {
@@ -486,6 +508,7 @@ void AdblockService::OnListsChanged(bool custom_only) {
 
 void AdblockService::OnResourcesChanged() {
   cosmetic_failures_.clear();
+  content_script_failures_.clear();
   ReloadResources();
 }
 

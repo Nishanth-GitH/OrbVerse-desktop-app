@@ -87,7 +87,12 @@ impl OrbFilterSet {
     /// Adds one list. Invalid UTF-8 is replaced, invalid rules are skipped by
     /// the parser.
     pub fn add_list(&mut self, text: &[u8], permission_bits: u8) -> ListInfo {
-        let text = String::from_utf8_lossy(text).into_owned();
+        let mut text = String::from_utf8_lossy(text).into_owned();
+        // uBO `!#if` blocks: keep only the branches meant for Orbverse
+        // (adblock-rust would otherwise load every branch).
+        if crate::preprocess::has_directives(&text) {
+            text = crate::preprocess::preprocess(&text);
+        }
         let rule_lines = count_rule_lines(&text);
         let record = self.inner.add_filter_list(
             text,
@@ -407,15 +412,23 @@ fn normalize_actions(actions: Vec<String>) -> Vec<String> {
         .collect()
 }
 
+/// Defines `scriptletGlobals`, which uBlock Origin's scriptlets read
+/// (`safeSelf()` reads `scriptletGlobals.bcSecret`, `prevent-xhr` reads
+/// `.warOrigin`) and which uBO itself declares around injected scriptlets.
+/// adblock-rust leaves it to the embedder; without it the first scriptlet
+/// that runs on a page throws a ReferenceError and is lost. The fields stay
+/// unset: no logger (`bcSecret`) and no web-accessible resources
+/// (`warOrigin`), which the scriptlets handle.
+pub const SCRIPTLET_PRELUDE: &str = "const scriptletGlobals = {};\n";
+
 /// Merged cosmetic resources from both engines.
 ///
 /// * Procedural rules (`:has-text`, `:upward`, ... and the `:remove()` /
 ///   `:style()` actions) apply in both modes: uBlock Origin only accepts them
 ///   with a hostname, so they are always site-specific fixes (many defuse
 ///   anti-adblock walls).
-/// * In Standard mode, plain `:has()` hide selectors from the default lists
-///   are dropped (they can be generic and are the most likely to hide real
-///   content); Aggressive keeps them. The user's own rules always apply.
+/// * Plain hide selectors, `:has()` included, apply in both modes (as in
+///   uBO and Brave); the mode only affects network blocking.
 pub fn cosmetic_engines(
     default: &OrbEngine,
     custom: &OrbEngine,
@@ -424,9 +437,12 @@ pub fn cosmetic_engines(
 ) -> CosmeticOutcome {
     let mut d = default.cosmetic(url);
     let mut d_procedural = split_procedural(&mut d.hide_selectors);
-    if !aggressive {
-        d.hide_selectors.retain(|s| !s.contains(":has("));
-    }
+    // Standard mode used to drop every `:has()` hide rule here. EasyList and
+    // uBO write most "Sponsored" card rules with `:has()` (YouTube's feed,
+    // search and sidebar cards among them), and uBO and Brave apply them in
+    // their default modes, so they now apply in both modes; Standard vs
+    // Aggressive only changes first-party network blocking.
+    let _ = aggressive;
     d_procedural.extend(normalize_actions(std::mem::take(&mut d.procedural_actions)));
     let mut c = custom.cosmetic(url);
     let mut c_procedural = split_procedural(&mut c.hide_selectors);
@@ -449,6 +465,9 @@ pub fn cosmetic_engines(
             script.push('\n');
         }
         script.push_str(&c.injected_script);
+    }
+    if !script.is_empty() {
+        script.insert_str(0, SCRIPTLET_PRELUDE);
     }
     CosmeticOutcome {
         hide_selectors: hide,

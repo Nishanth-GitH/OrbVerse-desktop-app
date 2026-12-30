@@ -9,7 +9,7 @@ use std::sync::Once;
 
 use orbverse_adblock::core::{
     check_engines, cosmetic_engines, count_rule_lines, hidden_selectors_engines, read_list_info,
-    MatchOutcome, OrbEngine, OrbFilterSet, RequestQuery, PERMISSION_TRUSTED,
+    MatchOutcome, OrbEngine, OrbFilterSet, RequestQuery, PERMISSION_TRUSTED, SCRIPTLET_PRELUDE,
 };
 use orbverse_adblock::resolver::{install, SimpleResolver};
 
@@ -222,7 +222,8 @@ fn cosmetic_standard_vs_aggressive() {
     let (d, c) = engines();
     let std = cosmetic_engines(&d, &c, "https://example.com/", false);
     assert!(std.hide_selectors.contains(&".site-ad".to_string()));
-    assert!(!std.hide_selectors.iter().any(|s| s.contains(":has(")), "{std:?}");
+    // `:has()` card rules apply in Standard too (uBO / Brave behaviour).
+    assert!(std.hide_selectors.contains(&"div:has(> .sponsored)".to_string()), "{std:?}");
     assert!(std.exceptions.contains(&".not-an-ad".to_string()));
     let aggr = cosmetic_engines(&d, &c, "https://example.com/", true);
     assert!(aggr.hide_selectors.contains(&"div:has(> .sponsored)".to_string()), "{aggr:?}");
@@ -361,4 +362,39 @@ fn procedural_actions_are_normalized() {
     assert_eq!(v["selector"][1]["type"], "has-text");
     assert_eq!(v["selector"][2]["type"], "upward");
     assert!(out.procedural_actions.iter().any(|p| p.contains("color: red")), "{out:?}");
+}
+
+#[test]
+fn scriptlets_define_scriptlet_globals() {
+    // uBO's function-style scriptlets read `scriptletGlobals` (safeSelf());
+    // the bridge must declare it before the scriptlets (core.rs).
+    init();
+    let resources = r#"[{"name": "safe-self.fn", "aliases": [], "kind": {"mime": "fn/javascript"}, "content": "ZnVuY3Rpb24gc2FmZVNlbGYoKSB7CiAgICBpZiAoIHNhZmVTZWxmLnNhZmUgKSB7IHJldHVybiBzYWZlU2VsZi5zYWZlOyB9CiAgICBjb25zdCBzYWZlID0ge307CiAgICBzYWZlU2VsZi5zYWZlID0gc2FmZTsKICAgIGlmICggc2NyaXB0bGV0R2xvYmFscy5iY1NlY3JldCA9PT0gdW5kZWZpbmVkICkgeyByZXR1cm4gc2FmZTsgfQogICAgcmV0dXJuIHNhZmU7Cn0K"}, {"name": "json-prune.js", "aliases": [], "kind": {"mime": "application/javascript"}, "content": "ZnVuY3Rpb24ganNvblBydW5lKHBhdGhzID0gJycpIHsKICAgIGNvbnN0IHNhZmUgPSBzYWZlU2VsZigpOwogICAgd2luZG93Ll9fcHJ1bmVkID0gcGF0aHM7Cn0K", "dependencies": ["safe-self.fn"]}]"#;
+    let rules = "youtube.com##+js(json-prune, playerResponse.adPlacements adPlacements)\n";
+    let mut d = OrbEngine::from_rules(rules, 0);
+    assert_eq!(d.use_resources_json(resources), 2);
+    let c = OrbEngine::new_empty();
+    let cos = cosmetic_engines(&d, &c, "https://www.youtube.com/watch?v=x", true);
+    assert!(cos.injected_script.starts_with(SCRIPTLET_PRELUDE), "{}", cos.injected_script);
+    assert!(cos.injected_script.contains("function safeSelf"));
+    assert!(cos.injected_script.contains("jsonPrune(\"playerResponse.adPlacements adPlacements\")"));
+    // No scriptlets, no prelude.
+    let none = cosmetic_engines(&d, &c, "https://example.com/", true);
+    assert!(none.injected_script.is_empty());
+}
+
+#[test]
+fn ubo_if_directives_keep_only_orbverse_branches() {
+    init();
+    let list = "!#if cap_html_filtering\nexample.com##^script:has-text(ads)\n||html-branch.example^\n!#else\n||scriptlet-branch.example^\n!#endif\n!#if ext_ubol\n||ubol-only.example^\n!#endif\n!#if env_chromium\n||chromium-only.example^\n!#endif\n";
+    let d = OrbEngine::from_rules(list, PERMISSION_TRUSTED);
+    let c = OrbEngine::new_empty();
+    let blocked = |host: &str| {
+        let url = format!("https://{host}/a.js");
+        check(&d, &c, &url, "https://news.test/", "script", true).block
+    };
+    assert!(blocked("scriptlet-branch.example"));
+    assert!(blocked("chromium-only.example"));
+    assert!(!blocked("html-branch.example"));
+    assert!(!blocked("ubol-only.example"));
 }

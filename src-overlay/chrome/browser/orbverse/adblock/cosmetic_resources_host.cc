@@ -80,13 +80,22 @@ void CosmeticResourcesHost::GetForUrl(const GURL& url,
   }
   const bool aggressive =
       UseAggressive(frame->GetBrowserContext(), top_url, service->GlobalMode());
+  // After repeated content-script errors on the site, the isolated-world
+  // scripts (generic hiding collector, procedural filters) stay off there;
+  // scriptlets and the specific hide rules still apply.
+  const bool content_scripts_off = service->IsContentScriptSuspended(top_url);
   service->GetCosmetic(
       url.spec(), aggressive,
       base::BindOnce(
-          [](GetForUrlCallback cb, CosmeticPayload payload) {
+          [](GetForUrlCallback cb, bool content_scripts_off,
+             CosmeticPayload payload) {
+            if (content_scripts_off) {
+              payload.procedural_actions.clear();
+              payload.generichide = true;
+            }
             std::move(cb).Run(ToMojo(std::move(payload)));
           },
-          std::move(callback)));
+          std::move(callback), content_scripts_off));
 }
 
 void CosmeticResourcesHost::HiddenSelectors(
@@ -140,7 +149,7 @@ void CosmeticResourcesHost::ReportContentScriptError() {
   if (!service || !frame) {
     return;
   }
-  service->RecordCosmeticFailure(
+  service->RecordContentScriptFailure(
       frame->GetOutermostMainFrame()->GetLastCommittedURL());
 }
 
