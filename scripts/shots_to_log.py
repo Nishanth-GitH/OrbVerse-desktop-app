@@ -24,9 +24,9 @@ def main(argv):
     try:
         from PIL import Image  # pylint: disable=import-outside-toplevel
     except ImportError:
-        print('shots_to_log: Pillow missing, nothing printed')
-        return 0
-    for png in sorted(root.rglob('*.png')):
+        Image = None
+        print('shots_to_log: Pillow missing, pictures not printed')
+    for png in (sorted(root.rglob('*.png')) if Image is not None else []):
         try:
             img = Image.open(png).convert('RGB')
             if img.width > width:
