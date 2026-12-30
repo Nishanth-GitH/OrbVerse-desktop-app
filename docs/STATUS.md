@@ -37,6 +37,7 @@
   (55620-55639), Geist bundled for WebUI pages, Reading mode without Google
   hosts (Geist default font, F9, no address-bar chip) and restyled
   (patches/orbverse/extras/0020-0024, docs/FEATURES-EXTRAS-PLAN.md 2.6/3.7).
+- Widevine licence / VMP signing and business registration (Udyam): deferred by the owner (~1 year). Until then protected video uses the component-updater CDM without VMP: strict services (e.g. Netflix) may refuse or play at low quality.
 - Owner steps pending:
   Microsoft Partner Center identity values (docs/PACKAGING.md), lawyer
   review of licences before sale.
