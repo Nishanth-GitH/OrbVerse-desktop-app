@@ -1,7 +1,7 @@
-Orbverse address bar: 14 px search icon before the empty-bar hint.
+Orbverse address bar: 16 px search icon before the empty-bar hint.
 
 design/pictures-new/AddrNewTab.png, docs/DESIGN.md 2.1 ("Empty (new tab,
-unfocused)"): a 14 px Lucide `search` in `dim`, then "Search or enter
+unfocused)"): a 16 px Lucide `search` in `dim`, then "Search or enter
 address", centred. omnibox/0001 already centres the location icon with the
 hint; Chromium shows the default search engine's favicon there. While the
 bar is empty, unfocused and nothing is being typed, LocationBarView::
@@ -15,7 +15,7 @@ location icon).
      return GetOmniboxController()->edit_model()->GetAddContextIcon(dip_size);
    }
  
-+  // Orbverse: the empty bar (new tab, not focused) shows a 14 px Lucide
++  // Orbverse: the empty bar (new tab, not focused) shows a 16 px Lucide
 +  // `search` in `dim` before the centred "Search or enter address" hint
 +  // (pictures-new/AddrNewTab.png, docs/DESIGN.md 2.1 "Empty") instead of the
 +  // default search engine's favicon. Typing brings the normal icons back.
