@@ -415,7 +415,7 @@ no other new files.
 | `ui/0013-sad-tab-error-layout.patch` | Sad tab / out of memory in the error-page layout and words | `sad_tab_view.cc`, `views/BUILD.gn` | Stopped, ErrMemory |
 | `ui/0014-bookmark-row-label.patch` | More: "Bookmark this tab" / "Remove bookmark" (and it removes) | `app_menu_model.cc` | More |
 | `ui/0015-private-wording-components.patch` | "Private" in `ui_strings.grd` and six components strings parts | `ui/strings/ui_strings.grd`, `components/{error_page,history_clusters,new_or_sad_tab,page_info,payments,security_interstitials}_strings.grdp` | Private |
-| `omnibox/0006-popup-detached-card.patch` | Suggestion popup as a separate card 42 px under the bar top | `omnibox/rounded_omnibox_results_frame.cc`, `omnibox/full_webui_omnibox_frame.cc` | Typing, AddrTyping |
+| ~~`omnibox/0006-popup-detached-card.patch`~~ (removed, first build fixes) | Suggestion popup as a separate card 42 px under the bar top | `omnibox/rounded_omnibox_results_frame.cc`, `omnibox/full_webui_omnibox_frame.cc` | Typing, AddrTyping |
 | `omnibox/0007-empty-hint-search-icon.patch` | 14 px Lucide `search` before the empty-bar hint | `location_bar_view.cc` | AddrNewTab |
 | `webui/0005-shared-controls.patch` | Switches 36 x 22 (16 px knob), 24/32 page titles, no toolbar logo, `fill` search pills | `cr_toggle.css`, `cr_toolbar.css`, `cr_shared_vars.css` | Settings, History, Extensions |
 | `webui/0006-settings-layout.patch` | 960 layout: 170 px section list next to the page, plain section list, 24/32 section titles, 28 between sets | `settings_ui.css`, `settings_menu.css`, `settings_section.css` | Settings, SettingsPrivacy, SettingsLight |
@@ -787,7 +787,7 @@ screens are deferred to "Orbverse Search" v2), no accounts, the prompt box
 |---|---|---|---|
 | `ntp/0001-orbverse-new-tab-page.patch` | The new tab page: wordmark, prompt box, shortcuts (own / most visited), Recently closed + Tab groups, Customise (switches, backgrounds, own picture), narrow and light variants, first use | `new_tab_page_third_party.mojom`, `_ui.{h,cc}`, `BUILD.gn`, resources `BUILD.gn` / `.html` / `.ts`, `most_visited.css`, `generated_resources.grd`; src-overlay `orbverse_ntp_handler.{h,cc}`, `orbverse_ntp.{ts,css}`, `orbverse_search_box.{ts,css}`, `images/*` (official wordmarks, three backgrounds) | NewTab, NewTabFirst, NewTabCustomise, NewTabLight, NewTabNarrow, NewTabPicture, NewTabWinter, NewTabPines, NewTabOwn, ShortcutAdd, ShortcutMenu, NtpPrompt_* |
 | `ntp/0002-private-new-tab-page.patch` | Private window page: wordmark, honest words, the prompt box (no list), cookies row, "who can still see" line | `incognito_tab.{html,css,js}`, `ntp_resource_cache.cc`, `ntp/BUILD.gn`; src-overlay wordmark | PrivateNewTab |
-| `ntp/0003-focus-page-search-bar.patch` | A new tab starts with the cursor in the page's box, not the address bar | `browser_web_contents_delegate.cc` | NewTab |
+| ~~`ntp/0003-focus-page-search-bar.patch`~~ (removed 2026-12-31, owner decision) | A new tab starts with the cursor in the page's box, not the address bar | `browser_web_contents_delegate.cc` | NewTab |
 | `webui/0013-settings-segmented-picks-colour-page.patch` | Mode / Tabs / Address bar / Font size / Page zoom as segmented picks; Colour row and page (nine hues drive the window tint) | `appearance_page.{html.ts,ts,css}`, `appearance_browser_proxy.ts`, `appearance_page_index.{html.ts,ts}`, `route.ts`, `router.ts`, `lazy_load.ts`, settings `BUILD.gn`, `appearance_handler.{h,cc}`, `settings_localized_strings_provider.cc`; src-overlay `orbverse_colour_page.{ts,html.ts,css}` | Settings, SettingsColour |
 | `webui/0014-history-open-remove-rows.patch` | Two-line rows (title over site), "Open" and a cross | `history_item.{html.ts,ts,css}`, `history_list.ts`, `history_util.cc` | History |
 | `webui/0015-extensions-details-link.patch` | One-line rows with a "Details" link and the switch | `extensions/item.css` | Extensions |
@@ -1392,3 +1392,61 @@ Owner request: "good-looking scroll bars everywhere". Design: docs/DESIGN.md sec
 * `overlay_scroll_bar.cc`: `gfx::InsetsF::VH()`, `gfx::Canvas::DrawRoundRect(const gfx::RectF&, SkScalar, const cc::PaintFlags&)`; `kThumbStroke` and `kThumbStrokeVisualSize` are unused on Windows and marked `[[maybe_unused]]` (-Wunused-const-variable). `OverlayScrollBar` was already compiled on Windows (`ui/views/BUILD.gn` lists it for all platforms) but not used there before.
 * `chrome_color_mixers.cc`: only `ui::` colour ids that exist in 159 `ui/color/color_id.h` and `chrome_color_id.h`; `color_utils::AlphaBlend` already included by theme/0001.
 * Behaviour: enabling `kOverlayScrollbar` on Windows matches the Finch-tested Fluent overlay path, but web tests or pixel tests that assume classic scrollbars on Windows would differ (not run in this repo).
+
+## First build UI fixes
+
+Bugs the owner found in the first real build (ungoogled-chromium
+159.0.8154.112, Windows; screenshots of 31 Dec 2026). Four patches at the end
+of `patches/series` (`fixes/0004`, `omnibox/0008`, `ui/0028`, `ntp/0004`),
+`omnibox/0006` and `ntp/0003` removed, and src-overlay edits.
+
+| # | Bug | Cause | Fix |
+|---|---|---|---|
+| 1 | App menu ran off the right edge of the window | Anchored to the ⋯ button's whole hit area, which runs on to the window edge | `ui/0028`, `app_menu.cc`: anchored to the visible button, right-aligned, at least 8 px inside the window |
+| 2 | Thick light outline around the address bar | Chromium's location bar focus ring | `omnibox/0008`: ring removed; the focused bar shows `sel` and the caret |
+| 3 | Workspaces row greyed out (and every Orbverse command dead) | 159 runs commands through `CommandActionUpdater` (kUseActionsForBrowserCommands on by default), which ignores commands without an ActionItem: all `IDC_ORB_*` | `fixes/0004`: `OrbverseCommandUpdater` sends commands without an action to a `CommandUpdaterImpl` (pre-159 path) |
+| 4 | "rbverse" nearly invisible on the plain dark page | `theme.isDark` follows the NTP text colour and said "light" | `ntp/0004`: the colour the page is drawn on picks the wordmark |
+| 5 | "Search Google or type a URL" | Chromium placeholder | `omnibox/0008`: `IDS_ORBVERSE_OMNIBOX_PLACEHOLDER` "Search or enter address" |
+| 6 | "New Tab", globe icon | Chromium title; no favicon for chrome://new-tab-page-third-party | `ui/0028`: `IDS_NEW_TAB_TITLE` "New tab"; product logo as the NTP favicon |
+| 7 | Thin light line under the toolbar (also the white line over Page info) | The load line stayed on screen: a progress update after `DidStopLoading()` cut its fade short | `omnibox/0008`: late updates ignored; the line's layer is hidden whenever it is not drawn |
+| 8 | Tab search ⌄ at the start of the tab strip | Pinned by default | `ui/0028`: tab search and "everything" not pinned by default (shown only while open; Ctrl+Shift+A works) |
+| 9 | "Add shortcut" tile label | Chromium string | `ntp/0004`: "Add" on the tile (dialog keeps "Add shortcut") |
+| 10 | Popup floated as a separate card; bar went square while typing | `omnibox/0006` detached the popup | `omnibox/0006` removed: the popup frame wraps the bar again; the bar takes the popup colour while it is open (one rounded surface, bar radius unchanged) |
+| 11 | Chromium-style suggestion rows | Chromium layout | `omnibox/0008`: one-line search rows put "Google Search" dim at the right; a gap instead of " – " elsewhere |
+| 12 | Find bar: a pill inside a box | The textfield's own fill, hover highlight and focus ring | `ui/0028`: field drawn on the bar colour without them |
+| 13 | Address bar never centred, "https://www." shown | ungoogled registers `omnibox.prevent_url_elisions` true, which omnibox/0004 reads as "Full address" | `omnibox/0008`: pref registered false (Centred default, elided domain at rest) |
+| 14 | Install chip, second shield, crossed eye in the bar | PWA install page action; JS-optimisation shield (V8 optimiser blocked on unfamiliar sites); cookie controls icon | `omnibox/0008`: those page actions stay hidden (features unchanged; Install in the menu) |
+| 15 | "Web Store" tile led to a blocked page | TopSites prepopulated page (address domain-substituted) | `ntp/0004`: not added |
+| 16 | Bookmarks bar with a grid button on the NTP | ungoogled turns the bar on; saved tab groups button on | `ui/0028`: both off by default |
+| 17 | Page info rows inconsistent | Orbverse switches had a trailing margin Chromium's do not; tonal "Reset permission" pill | src-overlay rows aligned with `PermissionToggleRowView`; `ui/0028`: text-style reset button lined up with the row text |
+| 18 | New tab focused the page box | `ntp/0003` (owner reversed the decision) | `ntp/0003` removed; the page no longer focuses its box on load; `/` focuses it |
+| 19 | "Recently closed" repeated a page | No de-duplication | `orbverse_ntp_handler.cc`: each address (without #ref) once, most recent |
+| 20 | Translucent panels on picture backgrounds | Semi-transparent fills only | `orbverse_ntp.css` + `ntp/0004` (tiles): `backdrop-filter: blur(24px) saturate(140%)`, 66-72 % fill, 1 px edge; solid under reduced transparency |
+| 21 | Two highlighted rows in the "+" menu / suggestions | `:hover` and the keyboard selection both highlighted | Pointer moves focus/selection; only the active row is highlighted |
+
+### Still not done
+
+- Command bar list hover vs keyboard highlight (Views, item 21) was not
+  changed.
+- Page info: the whole bubble is not rebuilt to V1_SiteInfo.png
+  (Ask | Allow | Block rows); only the switches and the reset button were
+  aligned.
+- Suggestion rows keep Chromium's icons (history clock for history
+  searches) and its bold/regular split.
+- The NTP "Add shortcut" dialog has no NTP-local cr-dialog/cr-input
+  overrides; its look comes from the shared style layer.
+
+### Compile-risk hotspots
+
+- `fixes/0004`: `OrbverseCommandUpdater` (anonymous namespace in
+  `browser_command_controller.cc`) overrides every `CommandUpdater` method
+  of 159 and calls the public `ExecuteCommandWithDisposition()` of the inner
+  updaters; `CommandActionUpdater::GetActionId()` is public static.
+- `omnibox/0008`: `views::FocusRing::Remove()`, `AnimationBuilder::
+  OnAborted()`, `base::WeakPtrFactory` in `OrbverseLoadProgressLine`;
+  `omnibox_placeholder_util.cc` uses `IDS_ORBVERSE_OMNIBOX_PLACEHOLDER`
+  (generated_resources via orbverse_ui_strings.grdp).
+- `ui/0028`: `MdTextButton::SetStyle(ui::ButtonStyle::kText)` and
+  `SetCustomPadding()`; `Textfield::SetBackgroundColor(ColorId)`,
+  `RemoveHoverEffect()`; `LoadDataResourceBytesForScale(IDR_PRODUCT_LOGO_16)`.
+

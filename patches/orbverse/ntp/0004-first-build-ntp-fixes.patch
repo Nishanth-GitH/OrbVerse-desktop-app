@@ -1,0 +1,110 @@
+Orbverse new tab page: first build fixes.
+
+docs/M1-IMPLEMENTATION.md "First build UI fixes" (bugs 4, 9, 15).
+  * Wordmark (4): the page picked the dark-text wordmark on the plain dark
+    page ("rbverse" nearly invisible) because `theme.isDark` follows the NTP
+    text colour of the colour provider. The colour the page is drawn on now
+    decides (the browser colour scheme is the fallback).
+  * "Add" (9) under the add-shortcut tile (orbverseAddLabel, read by
+    <cr-most-visited> only when the page provides it; the dialog keeps "Add
+    shortcut").
+  * No default "Web Store" shortcut (15): TopSites no longer adds the Web
+    Store prepopulated page, whose address ungoogled-chromium rewrites to a
+    blocked domain. The shortcuts start with only "Add".
+  * Frosted glass on picture backgrounds (20): most_visited.css blurs what
+    is behind the tile squares when the page sets
+    --orbverse-tile-backdrop (orbverse_ntp.css, src-overlay, only on a
+    picture and not under prefers-reduced-transparency).
+
+--- a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.ts
+@@ -23,13 +23,32 @@
+     orbverseRouter.$.bindNewPipeAndPassRemote(),
+     orbverseHandler.$.bindNewPipeAndPassReceiver());
+ 
++// Orbverse: whether the page is drawn on a dark colour. `theme.isDark` comes
++// from the NTP text colour of the colour provider and can say "light" on the
++// default dark Orbverse theme, which picked the dark-text wordmark on a dark
++// page (nearly invisible "rbverse"). The colour the page is really drawn on
++// decides; the browser's colour scheme is the fallback.
++function isDrawnOnDark(fallback: boolean): boolean {
++  const match = getComputedStyle(document.documentElement)
++                    .backgroundColor.match(/rgba?\(([^)]+)\)/);
++  if (match) {
++    const [r, g, b, a] = match[1]!.split(',').map(part => parseFloat(part));
++    if (r !== undefined && g !== undefined && b !== undefined &&
++        (a === undefined || a > 0.5)) {
++      return 0.2126 * r + 0.7152 * g + 0.0722 * b < 128;
++    }
++  }
++  return fallback ||
++      window.matchMedia('(prefers-color-scheme: dark)').matches;
++}
++
+ callbackRouter.setTheme.addListener(theme => {
+   const html = document.documentElement;
+   html.toggleAttribute('has-custom-background', theme.hasCustomBackground);
+   // Orbverse: the page draws its own background (base, or a picture from
+   // Customise); theme images from extensions are not used.
+-  html.toggleAttribute('dark', theme.isDark);
+   html.style.backgroundColor = theme.colorBackground;
++  html.toggleAttribute('dark', isDrawnOnDark(theme.isDark));
+   html.style.setProperty(
+       '--ntp-theme-text-color', skColorToRgba(theme.textColor));
+   // Reload the Orbverse colours (dark, light, window tint).
+--- a/ui/webui/resources/cr_components/most_visited/most_visited.html.ts
++++ b/ui/webui/resources/cr_components/most_visited/most_visited.html.ts
+@@ -77,7 +77,10 @@
+       <div id="addShortcutIcon" draggable="false"></div>
+     </div>
+     <div class="tile-title" ?hidden="${this.hideTitle}">
+-      <span>${this.i18n('addLinkTitle')}</span>
++      <!-- Orbverse: the new tab page labels this tile "Add" (NewTab.png);
++           the dialog keeps "Add shortcut". -->
++      <span>${this.i18nExists('orbverseAddLabel') ?
++          this.i18n('orbverseAddLabel') : this.i18n('addLinkTitle')}</span>
+     </div>
+   </cr-button>
+   <div>
+--- a/ui/webui/resources/cr_components/most_visited/most_visited.css
++++ b/ui/webui/resources/cr_components/most_visited/most_visited.css
+@@ -495,6 +495,13 @@
+   transition: background-color 120ms ease-out;
+ }
+ 
++/* ORBVERSE ntp/0004: frosted glass on a picture background; the page sets
++ * these only then (one backdrop layer per tile). */
++:host([orbverse]) .tile-icon {
++  backdrop-filter: var(--orbverse-tile-backdrop, none);
++  box-shadow: var(--orbverse-tile-edge, none);
++}
++
+ /* ORBVERSE extras/0046: the tint follows the site (data-hue from a hash of
+  * its registrable domain, most_visited_handler.cc), not the position. */
+ :host([orbverse]) .tile[data-hue='1'] .tile-icon {
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_ui.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_ui.cc
+@@ -134,6 +134,8 @@
+       {"orbverseBackgroundOwn", IDS_ORBVERSE_NTP_BACKGROUND_OWN},
+       {"orbverseFirstRunText", IDS_ORBVERSE_NTP_FIRST_RUN_TEXT},
+       {"orbverseFirstRunImport", IDS_ORBVERSE_NTP_FIRST_RUN_IMPORT},
++      // The "Add" shortcut tile (<cr-most-visited> reads it if present).
++      {"orbverseAddLabel", IDS_ORBVERSE_NTP_ADD_SHORTCUT_LABEL},
+   };
+   source->AddLocalizedStrings(kOrbverseStrings);
+ 
+--- a/chrome/browser/history/top_sites_factory.cc
++++ b/chrome/browser/history/top_sites_factory.cc
+@@ -109,6 +109,12 @@
+     const RawPrepopulatedPage& page = kRawPrepopulatedPages[i];
+     if (hide_web_store_icon && page.url_id == IDS_WEBSTORE_URL)
+       continue;
++    // Orbverse: no default "Web Store" shortcut on the new tab page; the
++    // shortcuts start with only "Add". (ungoogled-chromium rewrites its
++    // address to a blocked domain, so the tile only led to an error page.)
++    if (page.url_id == IDS_WEBSTORE_URL) {
++      continue;
++    }
+ 
+     prepopulated_pages->push_back(history::PrepopulatedPage(
+         GURL(l10n_util::GetStringUTF8(page.url_id)),

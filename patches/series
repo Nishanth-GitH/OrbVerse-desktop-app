@@ -28,7 +28,6 @@ orbverse/omnibox/0002-lock-icon.patch
 orbverse/omnibox/0003-icons-private-mark.patch
 orbverse/omnibox/0004-full-address-setting.patch
 orbverse/omnibox/0005-popup-radius.patch
-orbverse/omnibox/0006-popup-detached-card.patch
 orbverse/omnibox/0007-empty-hint-search-icon.patch
 orbverse/webui/0001-shared-styles.patch
 orbverse/webui/0002-empty-new-tab-page.patch
@@ -160,7 +159,6 @@ orbverse/linkpreview/0005-settings-toggle.patch
 # generated_resources.grd.
 orbverse/ntp/0001-orbverse-new-tab-page.patch
 orbverse/ntp/0002-private-new-tab-page.patch
-orbverse/ntp/0003-focus-page-search-bar.patch
 # orbverse/webui round 4 (docs/M1-IMPLEMENTATION.md "Round 4 (WebUI)"):
 # Settings segmented picks and Colour page, History and Extensions rows.
 # After ntp/0001 (strings) and the other Settings patches.
@@ -245,3 +243,10 @@ orbverse/extras/0047-speed-startup-history.patch
 orbverse/fixes/0001-generated-resources-gritdeps.patch
 orbverse/fixes/0002-aho-corasick-allow-unsafe.patch
 orbverse/fixes/0003-ntp-third-party-resource-ids.patch
+# orbverse first-build UI fixes (docs/M1-IMPLEMENTATION.md "First build UI
+# fixes"): Orbverse commands under 159's Actions updater, address bar, UI and
+# new tab page fixes found in the first real build. Kept last.
+orbverse/fixes/0004-orbverse-commands-without-actions.patch
+orbverse/omnibox/0008-first-build-address-bar-fixes.patch
+orbverse/ui/0028-first-build-ui-fixes.patch
+orbverse/ntp/0004-first-build-ntp-fixes.patch

@@ -173,9 +173,23 @@ export class OrbverseNtp {
     this.applySwitches_();
     this.applyBackground_();
     this.refreshLists_();
-    if (this.settings_.searchBox) {
+    // A new tab starts with the cursor in the address bar (Chromium's
+    // default; owner decision 2026-12-31, docs/NTP-PROMPT-BOX.md). The box
+    // takes it when clicked, or with "/" while the page has focus.
+    document.addEventListener('keydown', (event: KeyboardEvent) => {
+      if (event.key !== '/' || event.ctrlKey || event.metaKey ||
+          event.altKey || !this.settings_.searchBox) {
+        return;
+      }
+      const target = event.composedPath()[0];
+      if (target instanceof HTMLElement &&
+          (target.isContentEditable || target.tagName === 'INPUT' ||
+           target.tagName === 'TEXTAREA')) {
+        return;
+      }
+      event.preventDefault();
       this.searchBox_.focus();
-    }
+    });
   }
 
   // Switches an older version kept in the page's storage become the prefs,

@@ -1,0 +1,118 @@
+Orbverse commands work again under Chromium 159's Actions-based commands.
+
+First build (docs/M1-IMPLEMENTATION.md "First build UI fixes", bug 3): the
+Workspaces row of the app menu was greyed out and could not open. Cause:
+Chromium 159 enables features::kUseActionsForBrowserCommands by default, so
+BrowserCommandController::CreateCommandUpdater() returns a
+CommandActionUpdater. That updater only knows browser commands that have an
+ActionItem (GetCommandIdToActionIdMap()); for every IDC_ORB_* command
+UpdateCommandEnabled() did nothing, IsCommandEnabled() said false and
+ExecuteCommand*() never ran (workspaces, profiles, split view, screenshot,
+command bar, site protections shortcut).
+
+OrbverseCommandUpdater (browser_command_controller.cc) keeps the action
+updater for every command that has an action and handles every other
+command with a CommandUpdaterImpl whose delegate is the controller, as
+before 159 (HandleCommandWithDisposition(), where the Orbverse commands are
+dispatched). With the feature off, the plain CommandUpdaterImpl is used as
+before.
+
+--- a/chrome/browser/ui/browser_command_controller.cc
++++ b/chrome/browser/ui/browser_command_controller.cc
+@@ -3197,11 +3197,94 @@
+   return false;
+ }
+ 
++namespace {
++
++// Orbverse: Chromium 159 runs browser commands through the Actions framework
++// (features::kUseActionsForBrowserCommands, on by default). That updater only
++// knows commands that have an ActionItem (GetCommandIdToActionIdMap()), and
++// Orbverse's own commands (IDC_ORB_*) have none: it ignored their
++// UpdateCommandEnabled() calls, reported them disabled and never ran them
++// (greyed-out Workspaces row, dead Orbverse shortcuts). This updater keeps the
++// action updater for every command that has an action and handles every other
++// command with a CommandUpdaterImpl whose delegate is the controller, as
++// before 159 (HandleCommandWithDisposition()).
++class OrbverseCommandUpdater : public CommandUpdater {
++ public:
++  OrbverseCommandUpdater(std::unique_ptr<CommandUpdater> action_updater,
++                         CommandUpdaterDelegate* delegate)
++      : action_updater_(std::move(action_updater)), legacy_updater_(delegate) {}
++  OrbverseCommandUpdater(const OrbverseCommandUpdater&) = delete;
++  OrbverseCommandUpdater& operator=(const OrbverseCommandUpdater&) = delete;
++  ~OrbverseCommandUpdater() override = default;
++
++  // CommandUpdater:
++  bool SupportsCommand(int id) const override {
++    return For(id)->SupportsCommand(id);
++  }
++  bool IsCommandEnabled(int id) const override {
++    return For(id)->IsCommandEnabled(id);
++  }
++  void AddCommandObserver(int id, CommandObserver* observer) override {
++    For(id)->AddCommandObserver(id, observer);
++  }
++  void RemoveCommandObserver(int id, CommandObserver* observer) override {
++    For(id)->RemoveCommandObserver(id, observer);
++  }
++  void RemoveCommandObserver(CommandObserver* observer) override {
++    action_updater_->RemoveCommandObserver(observer);
++    legacy_updater_.RemoveCommandObserver(observer);
++  }
++  bool UpdateCommandEnabled(int id, bool state) override {
++    return For(id)->UpdateCommandEnabled(id, state);
++  }
++  void DisableAllCommands() override {
++    action_updater_->DisableAllCommands();
++    legacy_updater_.DisableAllCommands();
++  }
++  std::vector<int> GetAllIds() const override {
++    std::vector<int> ids = action_updater_->GetAllIds();
++    std::vector<int> legacy_ids = legacy_updater_.GetAllIds();
++    ids.insert(ids.end(), legacy_ids.begin(), legacy_ids.end());
++    return ids;
++  }
++
++ protected:
++  bool ExecuteCommandWithDispositionAndContext(
++      int id,
++      ui::mojom::WindowOpenDisposition disposition,
++      std::optional<actions::ActionInvocationContext> context,
++      base::TimeTicks time_stamp) override {
++    return For(id)->ExecuteCommandWithDisposition(id, disposition,
++                                                  std::move(context),
++                                                  time_stamp);
++  }
++
++ private:
++  CommandUpdater* For(int id) {
++    return CommandActionUpdater::GetActionId(id).has_value()
++               ? action_updater_.get()
++               : static_cast<CommandUpdater*>(&legacy_updater_);
++  }
++  const CommandUpdater* For(int id) const {
++    return CommandActionUpdater::GetActionId(id).has_value()
++               ? action_updater_.get()
++               : static_cast<const CommandUpdater*>(&legacy_updater_);
++  }
++
++  std::unique_ptr<CommandUpdater> action_updater_;
++  CommandUpdaterImpl legacy_updater_;
++};
++
++}  // namespace
++
+ std::unique_ptr<CommandUpdater>
+ BrowserCommandController::CreateCommandUpdater() {
+   if (features::ShouldUseActionsForBrowserCommands()) {
+-    return std::make_unique<CommandActionUpdater>(
+-        BrowserActions::From(browser_)->root_action_item());
++    // Orbverse: commands without an ActionItem keep working (see above).
++    return std::make_unique<OrbverseCommandUpdater>(
++        std::make_unique<CommandActionUpdater>(
++            BrowserActions::From(browser_)->root_action_item()),
++        this);
+   }
+   return std::make_unique<CommandUpdaterImpl>(this);
+ }
