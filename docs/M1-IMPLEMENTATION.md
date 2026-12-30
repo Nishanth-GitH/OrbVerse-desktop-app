@@ -25,7 +25,7 @@ Design sources: `design/pictures/*.png`, `design/pictures-new/*.png`,
 | `omnibox/0002-lock-icon.patch` | Lock icon on secure pages (user decision) instead of "tune" | `components/omnibox/browser/location_bar_model_util.cc` | AddrCentred, SiteSecure |
 | `webui/0001-shared-styles.patch` | Shared WebUI styles: no cards, no lines, 44 px rows, 704 px pages, Geist font stack, hover/press fades | `ui/webui/resources/cr_elements/cr_shared_vars.css`, `ui/webui/resources/css/text_defaults_md.css` | Settings, History, Downloads, Bookmarks, Extensions |
 
-Non-patch branding: `branding/overlay/` (23 files) rendered by
+Non-patch branding (see also "Branding sweep" at the end): `branding/overlay/` (23 files, 32 since the sweep) rendered by
 `branding/render_logo_icons.py` from `branding/icons/source/` (the real
 logo; the placeholder is gone). Overlay targets: product logos 16-256 at
 100 %/200 %, `win/chromium.ico`, `win/app_list.ico`, Windows Start tiles
@@ -1392,3 +1392,146 @@ Owner request: "good-looking scroll bars everywhere". Design: docs/DESIGN.md sec
 * `overlay_scroll_bar.cc`: `gfx::InsetsF::VH()`, `gfx::Canvas::DrawRoundRect(const gfx::RectF&, SkScalar, const cc::PaintFlags&)`; `kThumbStroke` and `kThumbStrokeVisualSize` are unused on Windows and marked `[[maybe_unused]]` (-Wunused-const-variable). `OverlayScrollBar` was already compiled on Windows (`ui/views/BUILD.gn` lists it for all platforms) but not used there before.
 * `chrome_color_mixers.cc`: only `ui::` colour ids that exist in 159 `ui/color/color_id.h` and `chrome_color_id.h`; `color_utils::AlphaBlend` already included by theme/0001.
 * Behaviour: enabling `kOverlayScrollbar` on Windows matches the Finch-tested Fluent overlay path, but web tests or pixel tests that assume classic scrollbars on Windows would differ (not run in this repo).
+
+## Branding sweep
+
+The first real build (30 Dec 2026) still said "Chromium" in most of the UI:
+`branding/0002` only renamed `IDS_PRODUCT_NAME`, while Chromium writes its
+name literally into hundreds of messages ("About Chromium", "Your
+Chromium", "This page has been blocked by Chromium", menus, dialogs,
+notifications, the installer strings that `create_installer_string_rc.py`
+takes from `chromium_strings.grd`).
+
+### How it works
+
+* `scripts/rebrand.py`, run by `apply_orbverse.apply_all` after
+  `patches/series` and before domain substitution (so the build cache's
+  reset-and-reapply, `build_seed.py`'s emulation and `check_patches.py` all
+  run it with the same code). It rewrites exactly the files listed in
+  `branding/rebrand.json`; `orbverse_patchlib.orbverse_touched_files`
+  includes them, so the build cache snapshots and restores them like
+  patched files. Deterministic and idempotent.
+* In `<message>` text of the listed `.grd`/`.grdp` files, whole-word
+  "Chromium" becomes "Orbverse" (also in compounds such as German
+  "Chromium-Menü" and CJK text without spaces). Untouched: placeholders
+  (`<ph>` and their `<ex>` examples), attributes (`desc`), comments,
+  lower-case `chromium` (URLs, paths), "ChromiumOS"/"Chromium OS", and the
+  project and its legal attribution: "The Chromium Authors", "the Chromium
+  open source project", "The Chromium Projects", "Chromium.org" and the
+  linked "Chromium" after a `BEGIN_LINK_CHROMIUM` placeholder in every
+  language ("Orbverse is made possible by the Chromium open source
+  project").
+* Translations: grit finds a translation by a fingerprint of the English
+  text (`tclib.GenerateMessageId`: MD5-based, with `<ph>` names in place of
+  placeholders, entities decoded, outer whitespace and `'''` stripped, plus
+  `meaning`). Changing the English text would silently drop every
+  translation, so the step computes each changed message's old and new id
+  and, in every `.xtb` of the group, renames the translation and replaces
+  "Chromium" in it. The implementation matches grit on all 945 + 23 + 5396
+  + 137 translatable messages of the 159 German files checked (11160 of
+  11169 in `generated_resources`; the 9 left are untranslated upstream).
+* Groups (81 `.xtb` files each, 486 in all, ~140 MB): `chromium_strings`
+  (with `settings_chromium_strings.grdp`), `components_chromium_strings`
+  (error pages: "blocked by Chromium"), `components_strings` (10 grdps:
+  page info, SSL and interstitials, password manager, autofill, search
+  engine choice, new/sad tab, management), `privacy_sandbox_strings`,
+  `generated_resources` (`password_manager_ui_strings.grdp`) and
+  `extensions_strings` (`extensions_chromium_strings.grdp`). On 159:
+  768 messages, 850 replacements; with the patch series applied, 763
+  messages (844 replacements), 12 of them already reworded by
+  `ui/0006` (Private wording) and so untranslated anyway.
+* `rebrand.py` fails the build if a listed file is missing or a `.grd`'s
+  `<translations>` list no longer matches the config (update `langs`;
+  they are file suffixes, `iw` for Hebrew). `check_patches.py` runs the
+  step on the patched files with the `.xtb` files of de, ja, iw, en-GB and
+  zh-CN and fails if no rebranded message of a group has a translation
+  (id computation broken). Unit tests: `scripts/test_rebrand.py`.
+* Newly touched substituted files got their upstream copies in
+  `build-seed/pristine/` (`password_manager_ui_strings.grdp`,
+  `autofill_payments_strings.grdp`, `autofill_strings.grdp`,
+  `management_strings.grdp`, `password_manager_strings.grdp`; the others
+  were already touched by patches).
+* Logos: the product vector icons are the Orbverse mark
+  (`branding/render_logo_icons.py` writes them into `branding/overlay/`):
+  `components/vector_icons/chromium/product{,_refresh}.icon`
+  (`vector_icons::kProductIcon`/`kProductRefreshIcon`: infobars,
+  default-browser and permission prompts, WebAuthn), the omnibox
+  `chrome_product.icon` and `product_chrome_refresh_old.icon` (the
+  internal-page chip "Orbverse" in the address bar), `product_old.icon`
+  and `ui/message_center/vector_icons/product_old.icon` (notifications).
+  The ring of the logo ends where the SVG's mask would cut it (`.icon` has
+  no masks); single colour, tinted by the caller. The HTML/PDF document
+  icons and the "search from anywhere" shortcut icon now use the app ICO.
+  The PNG logos, app ICO and tiles were already covered.
+
+### What still says Chromium, and why
+
+* Legal attribution, kept on purpose: "Orbverse is made possible by the
+  Chromium open source project" (About, chrome://version), "Copyright …
+  The Chromium Authors" and the company name "The Chromium Authors"
+  (`IDS_ABOUT_VERSION_COPYRIGHT`/`_COMPANY_NAME`, About and
+  chrome://version; the exe version info says "The Orbverse Project and
+  The Chromium Authors" from BRANDING).
+* ChromiumOS strings (never shown on Windows).
+* Developer and internal pages with hard-coded English
+  (`chrome://field-trial-internals` restart notice, net-export help text),
+  the Orbverse string "A theme made for Chromium"
+  (`IDS_ORBVERSE_SETTINGS_THEME_FOLDER_SUB`, its meaning is a Chromium theme
+  package), placeholder examples (`<ex>`, never shown), and message
+  descriptions.
+* Policy templates (`policy_templates.grd`: admin documentation, not UI),
+  `google_chrome_strings.grd` (not built).
+* Profile data path: unchanged since `branding/0003`
+  (`%LOCALAPPDATA%\Orbverse\User Data`); this sweep moves no profile.
+
+### Compile risks
+
+* Grit: the renamed `.xtb` ids must be unique per file; a translation whose
+  new id already exists is dropped instead (tested). A wrong id only loses
+  a translation (English shows); it does not break the build.
+* `.icon` files: `aggregate_vector_icons.py` needs one `CANVAS_DIMENSIONS`
+  number per file and comma-separated commands; the generated files follow
+  the format of the existing Orbverse icons (`STROKE`, `ARC_TO`,
+  `CIRCLE`, `NEW_PATH`).
+* The extra tracked files (486 `.xtb`) make the build-cache pristine copy
+  ~140 MB larger and add grit steps to the compile check.
+
+## Settings design pass
+
+Owner report (30 Dec 2026): "You and Google" with "Your Chromium", two
+"Search settings" fields, a stale grey pill on Appearance, a white outline
+on the clicked section, a blue outlined "Make default", yellow search
+bubbles over rows, rows with and without icons. Checked against
+`design/pictures-new/V1_SettingsStartup.png`, `V1_SettingsAppearance.png`,
+`V1_SettingsPrivacy.png` (the design draws the section list as plain text,
+the current one `ink`, no pill, no icons; rows without cards, icons or
+lines; buttons as `fill` pills).
+
+| Patch | What | Files |
+|---|---|---|
+| `webui/0021-settings-sections-import-export.patch` | Section list in the design's order, no "You and Google"; "Import and export" (the people section with only "Import bookmarks and settings") after Reset settings; `/` opens Appearance with its item selected; no hover/selected fill or ripple; focus ring only on `:focus-visible` | `settings_menu/settings_menu.{html.ts,ts,css}`, `route.ts`, `people_page/people_page.html.ts`, `chrome/app/settings_strings.grdp` (`IDS_SETTINGS_PEOPLE` "Import and export") |
+| `webui/0022-settings-single-search-field.patch` | One search field: the toolbar field is hidden until a search runs (then the fields under the titles hide, webui/0019); no "N results" bubbles; matched words tinted, not yellow | `settings_ui/settings_ui.{css,ts}`, `search_highlight_style_lit.css`, `settings_vars.css` |
+| `webui/0023-controls-monochrome.patch` | `cr-button` as a `fill` pill (`.action-button` `ink`), Settings `cr-link-row` without leading icons, `md-select` as a `fill` pill | `cr_button.css`, `cr_link_row.css`, `md_select_lit.css` |
+
+"About Chromium" in the list and the tab title comes from the rebrand
+(`IDS_SETTINGS_ABOUT_PROGRAM`).
+
+### Still not done
+
+* The design puts "Default browser" inside On startup and has no "Reset
+  settings" or "Extensions" items; they stay as Chromium's sections.
+  Section names stay Chromium's ("Search engine", "Autofill and
+  passwords", "Privacy and security").
+* The search field jumps from under the title to the top on the first
+  key (Chromium's search machinery lives in the toolbar field); Ctrl+F
+  does not focus the hidden toolbar field.
+* No visual check on a real build yet (no Windows build in this pass).
+
+### Compile risks
+
+* `settings_menu.ts` imports `getTopLevelRoute, routes` from `route.js`
+  (already used by `settings_main.ts`). The people page keeps every
+  element (now `hidden`), so no TypeScript member becomes unused.
+* Stylelint: every override block carries the same
+  `no-duplicate-selectors` disable as the earlier Orbverse CSS; checked
+  with the 159 Stylelint config.

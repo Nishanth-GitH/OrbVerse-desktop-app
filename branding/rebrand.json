@@ -1,0 +1,73 @@
+{
+ "_comment": [
+  "Files scripts/rebrand.py rewrites (\"Chromium\" -> \"Orbverse\" in user-visible message text, with the matching .xtb translations renamed to the new ids).",
+  "A group = one .grd with its translations: sources are the .grd/.grdp files holding the messages; langs are the .xtb file suffixes (\"iw\" for Hebrew) of the .grd's <translations>, checked at apply time (update when upstream adds or removes a language).",
+  "Every listed file is tracked by the build cache (orbverse_patchlib.orbverse_touched_files)."
+ ],
+ "groups": [
+  {
+   "name": "chromium_strings",
+   "grd": "chrome/app/chromium_strings.grd",
+   "sources": [
+    "chrome/app/chromium_strings.grd",
+    "chrome/app/settings_chromium_strings.grdp"
+   ],
+   "xtb_prefix": "chrome/app/resources/chromium_strings_",
+   "langs": ["af", "am", "ar", "as", "az", "be", "bg", "bn", "bs", "ca", "cs", "cy", "da", "de", "el", "en-GB", "es", "es-419", "et", "eu", "fa", "fi", "fil", "fr", "fr-CA", "gl", "gu", "hi", "hr", "hu", "hy", "id", "is", "it", "iw", "ja", "ka", "kk", "km", "kn", "ko", "ky", "lo", "lt", "lv", "mk", "ml", "mn", "mr", "ms", "my", "ne", "nl", "no", "or", "pa", "pl", "pt-BR", "pt-PT", "ro", "ru", "si", "sk", "sl", "sq", "sr", "sr-Latn", "sv", "sw", "ta", "te", "th", "tr", "uk", "ur", "uz", "vi", "zh-CN", "zh-HK", "zh-TW", "zu"]
+  },
+  {
+   "name": "components_chromium_strings",
+   "grd": "components/components_chromium_strings.grd",
+   "sources": [
+    "components/components_chromium_strings.grd"
+   ],
+   "xtb_prefix": "components/strings/components_chromium_strings_",
+   "langs": ["af", "am", "ar", "as", "az", "be", "bg", "bn", "bs", "ca", "cs", "cy", "da", "de", "el", "en-GB", "es", "es-419", "et", "eu", "fa", "fi", "fil", "fr", "fr-CA", "gl", "gu", "hi", "hr", "hu", "hy", "id", "is", "it", "iw", "ja", "ka", "kk", "km", "kn", "ko", "ky", "lo", "lt", "lv", "mk", "ml", "mn", "mr", "ms", "my", "ne", "nl", "no", "or", "pa", "pl", "pt-BR", "pt-PT", "ro", "ru", "si", "sk", "sl", "sq", "sr", "sr-Latn", "sv", "sw", "ta", "te", "th", "tr", "uk", "ur", "uz", "vi", "zh-CN", "zh-HK", "zh-TW", "zu"]
+  },
+  {
+   "name": "components_strings",
+   "grd": "components/components_strings.grd",
+   "sources": [
+    "components/autofill_payments_strings.grdp",
+    "components/autofill_strings.grdp",
+    "components/management_strings.grdp",
+    "components/new_or_sad_tab_strings.grdp",
+    "components/page_info_strings.grdp",
+    "components/password_manager_strings.grdp",
+    "components/reset_password_strings.grdp",
+    "components/search_engine_choice_strings.grdp",
+    "components/security_interstitials_strings.grdp",
+    "components/ssl_errors_strings.grdp"
+   ],
+   "xtb_prefix": "components/strings/components_strings_",
+   "langs": ["af", "am", "ar", "as", "az", "be", "bg", "bn", "bs", "ca", "cs", "cy", "da", "de", "el", "en-GB", "es", "es-419", "et", "eu", "fa", "fi", "fil", "fr", "fr-CA", "gl", "gu", "hi", "hr", "hu", "hy", "id", "is", "it", "iw", "ja", "ka", "kk", "km", "kn", "ko", "ky", "lo", "lt", "lv", "mk", "ml", "mn", "mr", "ms", "my", "ne", "nl", "no", "or", "pa", "pl", "pt-BR", "pt-PT", "ro", "ru", "si", "sk", "sl", "sq", "sr", "sr-Latn", "sv", "sw", "ta", "te", "th", "tr", "uk", "ur", "uz", "vi", "zh-CN", "zh-HK", "zh-TW", "zu"]
+  },
+  {
+   "name": "privacy_sandbox_strings",
+   "grd": "components/privacy_sandbox_strings.grd",
+   "sources": [
+    "components/privacy_sandbox_strings.grd"
+   ],
+   "xtb_prefix": "components/strings/privacy_sandbox_strings_",
+   "langs": ["af", "am", "ar", "as", "az", "be", "bg", "bn", "bs", "ca", "cs", "cy", "da", "de", "el", "en-GB", "es", "es-419", "et", "eu", "fa", "fi", "fil", "fr", "fr-CA", "gl", "gu", "hi", "hr", "hu", "hy", "id", "is", "it", "iw", "ja", "ka", "kk", "km", "kn", "ko", "ky", "lo", "lt", "lv", "mk", "ml", "mn", "mr", "ms", "my", "ne", "nl", "no", "or", "pa", "pl", "pt-BR", "pt-PT", "ro", "ru", "si", "sk", "sl", "sq", "sr", "sr-Latn", "sv", "sw", "ta", "te", "th", "tr", "uk", "ur", "uz", "vi", "zh-CN", "zh-HK", "zh-TW", "zu"]
+  },
+  {
+   "name": "generated_resources",
+   "grd": "chrome/app/generated_resources.grd",
+   "sources": [
+    "chrome/app/password_manager_ui_strings.grdp"
+   ],
+   "xtb_prefix": "chrome/app/resources/generated_resources_",
+   "langs": ["af", "am", "ar", "as", "az", "be", "bg", "bn", "bs", "ca", "cs", "cy", "da", "de", "el", "en-GB", "es", "es-419", "et", "eu", "fa", "fi", "fil", "fr", "fr-CA", "gl", "gu", "hi", "hr", "hu", "hy", "id", "is", "it", "iw", "ja", "ka", "kk", "km", "kn", "ko", "ky", "lo", "lt", "lv", "mk", "ml", "mn", "mr", "ms", "my", "ne", "nl", "no", "or", "pa", "pl", "pt-BR", "pt-PT", "ro", "ru", "si", "sk", "sl", "sq", "sr", "sr-Latn", "sv", "sw", "ta", "te", "th", "tr", "uk", "ur", "uz", "vi", "zh-CN", "zh-HK", "zh-TW", "zu"]
+  },
+  {
+   "name": "extensions_strings",
+   "grd": "extensions/strings/extensions_strings.grd",
+   "sources": [
+    "extensions/strings/extensions_chromium_strings.grdp"
+   ],
+   "xtb_prefix": "extensions/strings/extensions_strings_",
+   "langs": ["af", "am", "ar", "as", "az", "be", "bg", "bn", "bs", "ca", "cs", "cy", "da", "de", "el", "en-GB", "es", "es-419", "et", "eu", "fa", "fi", "fil", "fr", "fr-CA", "gl", "gu", "hi", "hr", "hu", "hy", "id", "is", "it", "iw", "ja", "ka", "kk", "km", "kn", "ko", "ky", "lo", "lt", "lv", "mk", "ml", "mn", "mr", "ms", "my", "ne", "nl", "no", "or", "pa", "pl", "pt-BR", "pt-PT", "ro", "ru", "si", "sk", "sl", "sq", "sr", "sr-Latn", "sv", "sw", "ta", "te", "th", "tr", "uk", "ur", "uz", "vi", "zh-CN", "zh-HK", "zh-TW", "zu"]
+  }
+ ]
+}

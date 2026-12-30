@@ -1,0 +1,67 @@
+Orbverse Settings: one search field; quiet search highlights.
+
+  * Only one "Search settings" field shows (owner report, 30 Dec 2026: two
+    fields, design/pictures-new/V1_Settings*.png show one under the page
+    title). The field under the title (webui/0019) is it; Chromium's
+    toolbar field, which runs the search, is hidden until a search runs
+    and then replaces the fields under the titles (they hide while
+    searching, webui/0019). settings-ui shows it before moving the cursor
+    there.
+  * Search results: no yellow "N results" bubbles over the rows; matched
+    words get a light `hover` tint in 500 instead of yellow.
+
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.css
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.css
+@@ -151,3 +151,11 @@
+ #right {
+   flex: 0 0 0;
+ }
++
++/* Orbverse: one "Search settings" field. The field under the page title
++ * (settings-orbverse-search-field) is the only one shown; the toolbar's
++ * field (which runs the search) appears only while a search runs, when the
++ * fields under the titles hide. */
++:host(:not([orbverse-searching])) #toolbar::part(search-field) {
++  visibility: hidden;
++}
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.ts
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.ts
+@@ -248,6 +248,9 @@
+    */
+   protected onOrbverseSettingsSearch_(e: CustomEvent<string>) {
+     const searchField = this.$.toolbar.getSearchField();
++    // The toolbar field is hidden until a search runs (settings_ui.css):
++    // show it before it takes the focus.
++    this.toggleAttribute('orbverse-searching', true);
+     searchField.showAndFocus();
+     searchField.setValue(searchField.getValue() + e.detail);
+   }
+--- a/ui/webui/resources/cr_elements/search_highlight_style_lit.css
++++ b/ui/webui/resources/cr_elements/search_highlight_style_lit.css
+@@ -48,3 +48,11 @@
+   top: auto;
+   transform: rotate(-135deg);
+ }
++
++/* stylelint-disable no-duplicate-selectors -- Orbverse override below
++ * restates an upstream selector on purpose (Stylelint runs in the build). */
++/* Orbverse: no "N results" bubbles over the rows (the matched words are
++ * highlighted, and the subpage arrow leads to them). */
++.search-bubble {
++  display: none;
++}
+--- a/chrome/browser/resources/settings/settings_vars.css
++++ b/chrome/browser/resources/settings/settings_vars.css
+@@ -22,6 +22,12 @@
+   --iron-icon-width: var(--cr-icon-size);
+ 
+   --cr-radio-group-item-padding: 0;
++
++  /* Orbverse: matched words in Settings search are tinted, not yellow. */
++  --search-highlight-hit-background-color:
++      var(--color-sys-state-hover, rgba(255, 255, 255, .16));
++  --search-highlight-hit-color: inherit;
++  --search-highlight-hit-font-weight: 500;
+ }
+ 
+ @media (prefers-color-scheme: dark) {

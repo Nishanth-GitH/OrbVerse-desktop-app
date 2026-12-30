@@ -1,0 +1,295 @@
+Orbverse Settings: section list as designed, no "You and Google".
+
+design/pictures-new/V1_SettingsStartup.png, V1_SettingsAppearance.png;
+accounts are not part of v1 (no sign-in, no sync):
+  * settings_menu: the sections in the design's order (Appearance, Search
+    engine, Autofill and passwords, Privacy and security, Performance,
+    Default browser, On startup, Downloads, Languages, Accessibility,
+    System, Reset settings), then "Import and export"; no "You and Google".
+    No hover or selected fill and no ripple: the current section is `ink`.
+    The focus ring is for keyboard focus only (:focus-visible), so a click
+    no longer leaves a white outline on the item;
+  * "/" (chrome://settings) opens Appearance, and its menu item is the
+    selected one (before, "/" showed You and Google with no item selected);
+  * the people section becomes "Import and export" (IDS_SETTINGS_PEOPLE):
+    only its "Import bookmarks and settings" row shows; the profile, sync,
+    Google services and Google Account rows are hidden. Its routes
+    (/people, /importData, ...) keep working.
+The menu labels other than "Import and export" are Chromium's strings
+(product name rebranded by scripts/rebrand.py).
+
+--- a/chrome/browser/resources/settings/settings_menu/settings_menu.html.ts
++++ b/chrome/browser/resources/settings/settings_menu/settings_menu.html.ts
+@@ -12,6 +12,10 @@
+   <cr-menu-selector id="menu" selectable="a:not(#extensionsLink)"
+       attr-for-selected="href" @iron-activate="${this.onIronActivate_}"
+       @click="${this.onLinkClick_}" selected-attribute="selected">
++    <!-- Orbverse (design/pictures-new/V1_SettingsStartup.png): no "You and
++         Google" (no accounts in v1); Appearance first; the sections in the
++         design's order; "Import and export" (the people section, which now
++         only holds Import bookmarks and settings) after Reset settings. -->
+     ${this.settingsRefresh2026Enabled_ ? html`
+       <a role="menuitem" id="home" href="/"
+           ?hidden="${this.shouldHideMenuItem_(this.pageVisibility_?.home)}"
+@@ -21,20 +25,21 @@
+         <span class="menu-label">Home</span>
+         <cr-ripple></cr-ripple>
+       </a>
+-    ` : html`
+-      <a role="menuitem" id="people" href="/people"
+-          ?hidden="${this.shouldHideMenuItem_(this.pageVisibility_?.people)}"
+-          class="cr-nav-menu-item">
+-<if expr="not _google_chrome">
+-        <cr-icon icon="settings:person"></cr-icon>
+-</if>
+-<if expr="_google_chrome">
+-        <cr-icon icon="settings-internal:google-g"></cr-icon>
+-</if>
+-        <span class="menu-label">$i18n{peoplePageTitle}</span>
++    ` : ''}
++    <a role="menuitem" id="appearance" href="/appearance"
++        ?hidden="${this.shouldHideMenuItem_(this.pageVisibility_?.appearance)}"
++        class="cr-nav-menu-item">
++      <cr-icon icon="settings:palette"></cr-icon>
++      <span class="menu-label">$i18n{appearancePageTitle}</span>
++      <cr-ripple></cr-ripple>
++    </a>
++    ${!this.settingsRefresh2026Enabled_ ? html`
++      <a role="menuitem" id="search" href="/search" class="cr-nav-menu-item">
++        <cr-icon icon="settings:search"></cr-icon>
++        <span class="menu-label">$i18n{searchPageTitle}</span>
+         <cr-ripple></cr-ripple>
+       </a>
+-    `}
++    ` : ''}
+     <a role="menuitem" id="autofill" href="/autofill"
+         @click="${this.onAutofillClick_}" class="cr-nav-menu-item" ?hidden="${
+             this.shouldHideMenuItem_(this.pageVisibility_?.yourSavedInfo)}">
+@@ -62,19 +67,7 @@
+       <span class="menu-label">$i18n{aiPageTitle}</span>
+       <cr-ripple></cr-ripple>
+     </a>
+-    <a role="menuitem" id="appearance" href="/appearance"
+-        ?hidden="${this.shouldHideMenuItem_(this.pageVisibility_?.appearance)}"
+-        class="cr-nav-menu-item">
+-      <cr-icon icon="settings:palette"></cr-icon>
+-      <span class="menu-label">$i18n{appearancePageTitle}</span>
+-      <cr-ripple></cr-ripple>
+-    </a>
+     ${!this.settingsRefresh2026Enabled_ ? html`
+-      <a role="menuitem" id="search" href="/search" class="cr-nav-menu-item">
+-        <cr-icon icon="settings:search"></cr-icon>
+-        <span class="menu-label">$i18n{searchPageTitle}</span>
+-        <cr-ripple></cr-ripple>
+-      </a>
+ <if expr="not is_chromeos">
+       <a role="menuitem" id="defaultBrowser" class="cr-nav-menu-item"
+           href="/defaultBrowser" ?hidden="${
+@@ -91,15 +84,6 @@
+         <span class="menu-label">$i18n{onStartup}</span>
+         <cr-ripple></cr-ripple>
+       </a>
+-      <div class="menu-separator"></div>
+-    ` : ''}
+-    <a role="menuitem" id="languages" href="/languages" class="cr-nav-menu-item"
+-        ?hidden="${this.shouldHideMenuItem_(this.pageVisibility_?.languages)}">
+-      <cr-icon icon="settings:translate"></cr-icon>
+-      <span class="menu-label">$i18n{languagesPageTitle}</span>
+-      <cr-ripple></cr-ripple>
+-    </a>
+-    ${!this.settingsRefresh2026Enabled_ ? html`
+       <a role="menuitem" id="downloads" href="/downloads"
+           class="cr-nav-menu-item" ?hidden="${
+               this.shouldHideMenuItem_(this.pageVisibility_?.downloads)}">
+@@ -108,6 +92,12 @@
+         <cr-ripple></cr-ripple>
+       </a>
+     ` : ''}
++    <a role="menuitem" id="languages" href="/languages" class="cr-nav-menu-item"
++        ?hidden="${this.shouldHideMenuItem_(this.pageVisibility_?.languages)}">
++      <cr-icon icon="settings:translate"></cr-icon>
++      <span class="menu-label">$i18n{languagesPageTitle}</span>
++      <cr-ripple></cr-ripple>
++    </a>
+     <a role="menuitem" id="accessibility" href="/accessibility"
+         class="cr-nav-menu-item"
+         ?hidden="${this.shouldHideMenuItem_(this.pageVisibility_?.a11y)}">
+@@ -144,6 +134,15 @@
+         <cr-ripple></cr-ripple>
+       </a>
+     `}
++    ${!this.settingsRefresh2026Enabled_ ? html`
++      <a role="menuitem" id="people" href="/people"
++          ?hidden="${this.shouldHideMenuItem_(this.pageVisibility_?.people)}"
++          class="cr-nav-menu-item">
++        <cr-icon icon="settings:person"></cr-icon>
++        <span class="menu-label">$i18n{peoplePageTitle}</span>
++        <cr-ripple></cr-ripple>
++      </a>
++    ` : ''}
+     <div ?hidden="${this.hideBottomMenuSeparator_()}" class="menu-separator">
+     </div>
+     <a role="menuitem" id="extensionsLink" class="cr-nav-menu-item"
+--- a/chrome/browser/resources/settings/settings_menu/settings_menu.ts
++++ b/chrome/browser/resources/settings/settings_menu/settings_menu.ts
+@@ -25,6 +25,7 @@
+ import {AutofillSettingsReferrer, MetricsBrowserProxyImpl} from '../metrics_browser_proxy.js';
+ import {pageVisibility} from '../page_visibility.js';
+ import type {PageVisibility} from '../page_visibility.js';
++import {getTopLevelRoute, routes} from '../route.js';
+ import type {Route} from '../router.js';
+ import {RouteObserverMixinLit, Router} from '../router.js';
+ 
+@@ -117,13 +118,19 @@
+   }
+ 
+   override currentRouteChanged(newRoute: Route) {
++    // Orbverse: "/" shows the top-level section (Appearance, see
++    // getTopLevelRoute() in route.ts), so its item is the selected one
++    // instead of none.
++    const isRoot =
++        newRoute === routes.BASIC && !this.settingsRefresh2026Enabled_;
++    const route = isRoot ? getTopLevelRoute() : newRoute;
+     // Focus the initially selected path.
+     const anchors = this.shadowRoot.querySelectorAll('a');
+     for (let i = 0; i < anchors.length; ++i) {
+       // Purposefully grabbing the 'href' attribute and not the property.
+       const pathname = anchors[i].getAttribute('href')!;
+       const anchorRoute = Router.getInstance().getRouteForPath(pathname);
+-      if (anchorRoute && anchorRoute.contains(newRoute)) {
++      if (anchorRoute && anchorRoute.contains(route)) {
+         this.setSelectedPath_(pathname);
+         return;
+       }
+--- a/chrome/browser/resources/settings/settings_menu/settings_menu.css
++++ b/chrome/browser/resources/settings/settings_menu/settings_menu.css
+@@ -131,3 +131,32 @@
+ .menu-separator {
+   border-bottom: none;
+ }
++
++/* Orbverse (V1_SettingsStartup.png): no hover or selected fill and no
++ * ripple; the current section is `ink`, a hovered one brightens to `ink`.
++ * The focus ring is for keyboard focus only (:focus-visible), never after a
++ * click. */
++.cr-nav-menu-item:hover,
++.cr-nav-menu-item[selected] {
++  background: transparent;
++}
++
++.cr-nav-menu-item:hover {
++  color: var(--cr-nav-menu-item-color-selected);
++}
++
++.cr-nav-menu-item cr-ripple {
++  display: none;
++}
++
++.cr-nav-menu-item:focus:not(:focus-visible),
++:host-context([webui-refresh-2026]) .cr-nav-menu-item:focus:not(:focus-visible) {
++  outline: none;
++}
++
++.cr-nav-menu-item:focus-visible,
++:host-context([webui-refresh-2026]) .cr-nav-menu-item:focus-visible {
++  border-radius: 8px;
++  outline: 2px solid var(--cr-focus-outline-color);
++  outline-offset: 0;
++}
+--- a/chrome/browser/resources/settings/route.ts
++++ b/chrome/browser/resources/settings/route.ts
+@@ -392,8 +392,11 @@
+ // Returns the "effective" route when at chrome://settings/.
+ export function getTopLevelRoute(): Route {
+   if (!loadTimeData.getBoolean('isGuest')) {
+-    return loadTimeData.getString('settingsRefresh2026') !== '' ? routes.BASIC :
+-                                                                  routes.PEOPLE;
++    // Orbverse: the landing page is Appearance, the first section of the
++    // design (V1_SettingsAppearance.png), not "You and Google".
++    return loadTimeData.getString('settingsRefresh2026') !== '' ?
++        routes.BASIC :
++        routes.APPEARANCE;
+   }
+ 
+   let guestTopLevelRoute = routes.SEARCH;
+--- a/chrome/browser/resources/settings/people_page/people_page.html.ts
++++ b/chrome/browser/resources/settings/people_page/people_page.html.ts
+@@ -10,6 +10,9 @@
+ export function getHtml(this: SettingsPeoplePageElement) {
+   return html`<!--_html_template_start_-->
+ <settings-section page-title="$i18n{peoplePageTitle}">
++  <!-- Orbverse: "Import and export" (peoplePageTitle). No accounts in v1, so
++       only the import row shows; the profile, sync, Google services and
++       Google Account rows stay hidden (design V1_SettingsStartup.png). -->
+   <div>
+ 
+ <if expr="not is_chromeos">
+@@ -24,7 +27,7 @@
+     ` : ''}
+ 
+     ${this.shouldLinkToProfileRow_() ? html`
+-      <div id="profile-row" class="cr-row first two-line"
++      <div id="profile-row" class="cr-row first two-line" hidden
+           ?actionable="${this.isProfileActionable_}"
+           @click="${this.onProfileClick_}">
+         ${this.syncStatus ? html`
+@@ -75,8 +78,7 @@
+         @click="${this.onAccountClick_}" .label="${this.primaryAccountName_}"
+         .subLabel="${this.getAccountRowSubtitle_()}"
+         role-description="$i18n{subpageArrowRoleDescription}"
+-        button-aria-description="$i18n{accountPageTitle}"
+-        ?hidden="${!this.shouldLinkToAccountSettingsPage_()}">
++        button-aria-description="$i18n{accountPageTitle}" hidden>
+       <div id="profile-icon"
+           style="background-image: ${
+               this.getIconImageSet_(this.primaryAccountIconUrl_)}">
+@@ -86,30 +88,27 @@
+     <cr-link-row id="sync-setup" label="$i18n{syncAndNonPersonalizedServices}"
+         .subLabel="${this.getSyncAndNonPersonalizedServicesSubtext_()}"
+         @click="${this.onSyncClick_}"
+-        role-description="$i18n{subpageArrowRoleDescription}"
+-        ?hidden="${this.shouldHideSyncSetupLinkRow_()}">
++        role-description="$i18n{subpageArrowRoleDescription}" hidden>
+     </cr-link-row>
+ 
+     <cr-link-row id="google-services" label="$i18n{googleServicesPageTitle}"
+         @click="${this.onGoogleServicesClick_}"
+-        role-description="$i18n{subpageArrowRoleDescription}"
+-        ?hidden="${!this.shouldHideSyncSetupLinkRow_()}">
++        role-description="$i18n{subpageArrowRoleDescription}" hidden>
+     </cr-link-row>
+ 
+ <if expr="not is_chromeos">
+     ${this.signinAllowed_ ? html`
+       <cr-link-row id="manage-google-account" label="$i18n{manageGoogleAccount}"
+-          ?hidden="${!this.shouldShowGoogleAccount_}"
+-          @click="${this.onGoogleAccountClick_}" external>
++          hidden @click="${this.onGoogleAccountClick_}" external>
+       </cr-link-row>
+ 
+       <cr-link-row id="edit-profile" label="$i18n{profileNameAndPicture}"
+-          @click="${this.onProfileClick_}">
++          hidden @click="${this.onProfileClick_}">
+       </cr-link-row>
+     ` : ''}
+ 
+-    <cr-link-row id="importDataDialogTrigger" label="$i18n{importTitle}"
+-        @click="${this.onImportDataClick_}">
++    <cr-link-row id="importDataDialogTrigger" class="first"
++        label="$i18n{importTitle}" @click="${this.onImportDataClick_}">
+     </cr-link-row>
+ 
+     ${this.isDasherlessProfile_ ? html`
+--- a/chrome/app/settings_strings.grdp
++++ b/chrome/app/settings_strings.grdp
+@@ -3540,8 +3540,8 @@
+     </message>
+ 
+     <!-- Sync / People Page -->
+-    <message name="IDS_SETTINGS_PEOPLE" desc="Name of the settings page which manages the user's relationship to Google.">
+-      You and Google
++    <message name="IDS_SETTINGS_PEOPLE" desc="Name of the settings page which manages the user's relationship to Google. In Orbverse (no accounts), the page that imports bookmarks and settings from other browsers.">
++      Import and export
+     </message>
+     <message name="IDS_SETTINGS_CHANGE_PICTURE_PROFILE_PHOTO" desc="The text on the Google profile photo of the user.">
+       Google Profile photo

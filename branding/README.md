@@ -14,5 +14,19 @@
   Start tiles, the WebUI SVG logo, the 22 px mono mark, and the wordmark
   images.
 
+  Since the branding sweep (docs/M1-IMPLEMENTATION.md "Branding sweep") it
+  also writes the HTML/PDF document and "search from anywhere" icons
+  (`chromium_doc.ico`, `chromium_pdf.ico`, `omnibox_everywhere.ico`) and
+  the product logo vector icons (`components/vector_icons/chromium/
+  product*.icon`, the omnibox `chrome_product.icon`, `product_old.icon`,
+  `product_chrome_refresh_old.icon` and `ui/message_center/.../
+  product_old.icon`): the address bar's internal-page chip, infobars,
+  prompts and notifications show the Orbverse mark instead of Chromium's.
+* `rebrand.json` - the string files `scripts/rebrand.py` rewrites after the
+  patch series: "Chromium" becomes "Orbverse" in user-visible message text
+  (Chromium project credits, "The Chromium Authors" and ChromiumOS are
+  kept) and the matching translations in every `.xtb` get the new grit ids.
+
 Text branding (product name "Orbverse", install directory, ProgIDs) is in
-`patches/orbverse/branding/`.
+`patches/orbverse/branding/`; every other user-visible "Chromium" is
+handled by `rebrand.json`.
