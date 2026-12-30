@@ -10,8 +10,23 @@
  * `fill`; the list opens inside the same box under a 1 px `sel` line. */
 
 #searchBox {
+  /* The mode chip's accent (docs/NTP-PROMPT-BOX.md "Modes",
+   * NtpPrompt_mode_*_dark.png): the logo blue #0E7AFF at 13 % behind a light
+   * blue label in dark, a deeper blue in light. */
+  --orbverse-mode-fill: rgba(14, 122, 255, .13);
+  --orbverse-mode-ink: rgb(156, 200, 255);
   position: relative;
   width: 100%;
+}
+
+html:not([dark]):not([orbverse-picture]) #searchBox {
+  --orbverse-mode-fill: rgba(14, 122, 255, .12);
+  --orbverse-mode-ink: rgb(10, 88, 202);
+}
+
+html[orbverse-picture] #searchBox {
+  --orbverse-mode-fill: rgba(14, 122, 255, .3);
+  --orbverse-mode-ink: rgb(196, 222, 255);
 }
 
 .prompt-box {
@@ -22,6 +37,17 @@
   display: flex;
   flex-direction: column;
   padding: 18px 18px 12px;
+}
+
+/* Parts a mode shows or hides; display rules below would override the
+ * attribute otherwise. */
+.prompt-box [hidden] {
+  display: none;
+}
+
+/* A picture or file dragged over the box. */
+.prompt-box[drop-target] {
+  box-shadow: inset 0 0 0 2px var(--orbverse-mode-ink);
 }
 
 .prompt-icon {
@@ -50,6 +76,99 @@
   padding: 0;
   resize: none;
   width: 100%;
+}
+
+/* Image / File mode: the picture (64 px, 12 px corners) or the file card
+ * above the text, with a round x on the corner. */
+.prompt-attachments {
+  display: flex;
+  gap: 10px;
+  margin: 2px 0 12px;
+}
+
+.prompt-thumb {
+  border-radius: 12px;
+  flex: none;
+  height: 64px;
+  position: relative;
+  width: 64px;
+}
+
+.prompt-thumb img {
+  border-radius: inherit;
+  display: block;
+  height: 100%;
+  object-fit: cover;
+  width: 100%;
+}
+
+.prompt-file {
+  align-items: center;
+  background: var(--orbverse-sel);
+  border-radius: 12px;
+  box-sizing: border-box;
+  display: flex;
+  gap: 10px;
+  height: 48px;
+  max-width: 100%;
+  padding: 0 14px;
+  position: relative;
+}
+
+html[orbverse-picture] .prompt-file {
+  background: rgba(255, 255, 255, .14);
+}
+
+.prompt-file .words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.prompt-file .name {
+  font-size: 13px;
+  line-height: 20px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.prompt-file .meta {
+  color: var(--orbverse-text-dim);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.prompt-remove {
+  align-items: center;
+  background: rgba(0, 0, 0, .8);
+  border: 0;
+  border-radius: 50%;
+  color: rgb(255, 255, 255);
+  cursor: pointer;
+  display: flex;
+  height: 20px;
+  inset-inline-end: -6px;
+  justify-content: center;
+  padding: 0;
+  position: absolute;
+  top: -6px;
+  width: 20px;
+}
+
+.prompt-remove .prompt-icon {
+  stroke-width: 2.5;
+}
+
+/* The file card's x shows on hover or keyboard focus only (the mock-up
+ * shows the card without it). */
+.prompt-file .prompt-remove {
+  opacity: 0;
+}
+
+.prompt-file:hover .prompt-remove,
+.prompt-file .prompt-remove:focus-visible {
+  opacity: 1;
 }
 
 .prompt-field::placeholder {
@@ -156,6 +275,51 @@ html[orbverse-picture] .prompt-plus {
 
 .prompt-menu-item:focus {
   background: var(--orbverse-sel);
+}
+
+/* A mode's chip in place of AI Mode | Search: 34 high, accent-tinted, the
+ * mode's Lucide icon, its name and an x that leaves the mode. */
+.prompt-tool {
+  align-items: center;
+  background: var(--orbverse-mode-fill);
+  border-radius: 17px;
+  color: var(--orbverse-mode-ink);
+  display: flex;
+  font-weight: 500;
+  gap: 8px;
+  height: 34px;
+  padding: 0 6px 0 10px;
+}
+
+.prompt-tool-icon {
+  display: flex;
+}
+
+.prompt-tool-close {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  height: 24px;
+  justify-content: center;
+  opacity: .7;
+  padding: 0;
+  width: 24px;
+}
+
+.prompt-tool-close:hover {
+  opacity: 1;
+}
+
+/* The line under the box in a mode: what Enter will do. */
+.prompt-hint {
+  color: var(--orbverse-text-dim);
+  font-size: 12px;
+  line-height: 20px;
+  margin: 10px 4px 0;
 }
 
 /* AI Mode | Search: a darker pill holding two chips; the picked one on
@@ -313,12 +477,40 @@ html[orbverse-picture] .prompt-row[aria-selected='true'] {
   .prompt-plus {
     transition: color 120ms ease-out;
   }
+
+  /* A mode's chip, the picture or file card and the hint come in with a
+   * short fade and lift. */
+  .prompt-tool,
+  .prompt-thumb,
+  .prompt-file,
+  .prompt-hint {
+    animation: prompt-mode-in 160ms ease-out;
+  }
+
+  .prompt-file .prompt-remove,
+  .prompt-tool-close {
+    transition: opacity 120ms ease-out;
+  }
+}
+
+@keyframes prompt-mode-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 /* Keyboard focus ring only for keyboard use. */
 .prompt-chip:focus-visible,
 .prompt-plus:focus-visible,
-.prompt-send:focus-visible {
+.prompt-send:focus-visible,
+.prompt-tool-close:focus-visible,
+.prompt-remove:focus-visible {
   outline: 2px solid var(--orbverse-ink);
   outline-offset: 2px;
 }

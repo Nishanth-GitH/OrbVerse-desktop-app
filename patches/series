@@ -268,3 +268,7 @@ orbverse/fixes/0004-orbverse-commands-without-actions.patch
 orbverse/omnibox/0008-first-build-address-bar-fixes.patch
 orbverse/ui/0028-first-build-ui-fixes.patch
 orbverse/ntp/0004-first-build-ntp-fixes.patch
+# orbverse new tab page prompt box modes (docs/NTP-PROMPT-BOX.md "Modes"):
+# the "+" items switch the box into Image / File / Create image / Canvas.
+# Kept last: edits lines ntp/0001 and ntp/0004 added.
+orbverse/ntp/0005-prompt-box-modes.patch
