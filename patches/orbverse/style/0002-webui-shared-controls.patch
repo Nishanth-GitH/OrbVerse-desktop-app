@@ -1,0 +1,428 @@
+Orbverse global style: shared WebUI controls (every chrome:// page and
+WebUI bubble).
+
+The shared cr_elements decide most of what Chromium's WebUI looks like.
+webui/0001 and webui/0005 set the page layout, font, switches, the toolbar
+title and search fields; colours follow the colour mixer through
+--color-sys-*. This patch gives the rest of the shared controls the
+Orbverse shapes (docs/DESIGN.md 1.2-1.4, 2.2, 2.3; design/source/src
+style.css and main.html), so pages nobody restyled by hand still match:
+  * cr_shared_vars.css: --orbverse-* token variables (base, fill, pop, sel,
+    ink, dim, edge) over --color-sys-*, with light and dark fallbacks for
+    pages without colors.css; 32 px buttons; menus, cr-dialog and tooltips
+    as `pop` cards with 18 px corners (tooltips 10) and the one `edge`
+    shadow; prompt paddings 18 / 14.
+  * cr-button: `sel` pills with `ink` text, 6 14 padding, no outline (the
+    main button stays `ink` on `base`); 16 px icons; the keyboard focus ring
+    is `dim`, 1 px out.
+  * cr-input: fully round `fill` fields, no underline, no hover layer, 13 px.
+  * cr-dialog: `edge` shadow, the page-modal scrim (black 45 %), 13/20
+    medium title, no footer line, no dark-mode white wash.
+  * cr-action-menu: rows 32 high, 10 px corners, 0 12 padding; `sel` for the
+    pointed row; 8 px gaps instead of separator lines.
+  * cr-nav-menu-item (Settings, History, Downloads, Extensions side lists):
+    `dim` rows 34 high with 10 px corners, the picked row `ink` on `sel`, no
+    Google blue; focus ring only on :focus-visible, in `dim`.
+  * md-select: `fill` pills, 34 high, no outline.
+  * cr-toast: a 40 high `pop` pill with `ink` text (was an inverted, white
+    in dark mode, bar), 200 ms ease-out.
+  * cr-tooltip and the shared style: 12 px regular tooltip text, 13 px
+    titles, `dim` second lines.
+CSS only. Animations keep the 100-220 ms range; text_defaults_md.css
+(webui/0001) already stops them under prefers-reduced-motion.
+
+--- a/ui/webui/resources/cr_elements/cr_shared_vars.css
++++ b/ui/webui/resources/cr_elements/cr_shared_vars.css
+@@ -399,3 +399,60 @@
+   --cr-toolbar-search-field-background:
+       var(--color-sys-base-container, #272727);
+ }
++
++/* stylelint-disable no-duplicate-selectors -- the Orbverse block above uses
++ * the same selector list on purpose (Stylelint runs in the build). */
++/* Orbverse global style layer (docs/DESIGN.md "Global style layer"): the
++ * design tokens as variables for the shared cr_elements, then the shared
++ * shapes. Menus, prompts (cr-dialog) and tooltips are `pop` cards with 18 px
++ * corners and the design's one shadow (`edge`); buttons are 32 high pills.
++ * Pages that set these variables on their own elements still win. The
++ * fallbacks are only for pages without chrome://theme/colors.css. */
++html,
++html[webui-refresh-2026] {
++  --orbverse-base: var(--color-sys-base, #f7f7f7);
++  --orbverse-fill: var(--color-sys-base-container, #e9e9e9);
++  --orbverse-pop: var(--color-sys-base-container-elevated, #fff);
++  --orbverse-sel: var(--color-sys-surface-container-highest, #efefef);
++  --orbverse-ink: var(--color-sys-on-surface, #171717);
++  --orbverse-dim: var(--color-sys-on-surface-subtle, #5e5e5e);
++  --orbverse-edge: 0 12px 48px rgba(0, 0, 0, .16);
++
++  --cr-button-height: 32px;
++  --cr-focused-item-color: var(--orbverse-sel);
++  --cr-menu-background-color: var(--orbverse-pop);
++  --cr-menu-background-focus-color: var(--orbverse-sel);
++  --cr-menu-border-radius: 18px;
++  --cr-menu-shadow: var(--orbverse-edge);
++  --cr-action-menu-padding: 8px;
++  --cr-dialog-background-color: var(--orbverse-pop);
++  --cr-dialog-border-radius: 18px;
++  --cr-dialog-title-font-size: 13px;
++  --cr-dialog-title-slot-padding-top: 18px;
++  --cr-dialog-title-slot-padding-start: 18px;
++  --cr-dialog-title-slot-padding-end: 18px;
++  --cr-dialog-title-slot-padding-bottom: 6px;
++  --cr-dialog-body-padding-horizontal: 18px;
++  --cr-dialog-button-container-padding-top: 14px;
++  --cr-dialog-button-container-padding-bottom: 18px;
++  --cr-dialog-button-container-padding-horizontal: 18px;
++  --paper-tooltip-background: var(--orbverse-pop);
++  --paper-tooltip-text-color: var(--orbverse-ink);
++  --paper-tooltip-opacity: 1;
++  --paper-tooltip-border-radius: 10px;
++  --paper-tooltip-min-width: 0;
++  --paper-tooltip-padding: 6px 10px;
++}
++
++@media (prefers-color-scheme: dark) {
++  html,
++  html[webui-refresh-2026] {
++    --orbverse-base: var(--color-sys-base, #191919);
++    --orbverse-fill: var(--color-sys-base-container, #272727);
++    --orbverse-pop: var(--color-sys-base-container-elevated, #242424);
++    --orbverse-sel: var(--color-sys-surface-container-highest, #323232);
++    --orbverse-ink: var(--color-sys-on-surface, #f2f2f2);
++    --orbverse-dim: var(--color-sys-on-surface-subtle, #a0a0a0);
++    --orbverse-edge: 0 12px 48px rgba(0, 0, 0, .55);
++  }
++}
+--- a/ui/webui/resources/cr_elements/cr_button/cr_button.css
++++ b/ui/webui/resources/cr_elements/cr_button/cr_button.css
+@@ -188,3 +188,36 @@
+ 
+ #content,
+ ::slotted(*) { z-index: 2; }
++
++/* stylelint-disable no-duplicate-selectors -- Orbverse overrides below
++ * restate upstream selectors on purpose (Stylelint runs in the build). */
++/* Orbverse buttons (docs/DESIGN.md 1.3, 2.2; Dialogs.png): 32 high pills
++ * with 14 px padding and no outline. Plain buttons are soft `sel` fills with
++ * `ink` text; the main button (.action-button) stays `ink` with `base`
++ * text (colour mixer). The focus ring is for keyboard focus only (the
++ * focus-outline-visible class) and sits 1 px out, in `dim`. */
++:host {
++  --cr-button-background-color: var(--orbverse-sel);
++  --cr-button-border-color: transparent;
++  --cr-button-text-color: var(--orbverse-ink);
++  --cr-button-disabled-border-color: transparent;
++  padding: 6px 14px;
++}
++
++:host(.action-button),
++:host(.tonal-button) {
++  --cr-button-border: none;
++}
++
++:host([has-prefix-icon_]),
++:host([has-suffix-icon_]) {
++  --iron-icon-height: 16px;
++  --iron-icon-width: 16px;
++  padding-block-end: 6px;
++  padding-block-start: 6px;
++}
++
++:host-context(.focus-outline-visible):host(:focus) {
++  outline-color: var(--orbverse-dim);
++  outline-offset: 1px;
++}
+--- a/ui/webui/resources/cr_elements/cr_input/cr_input_style_lit.css
++++ b/ui/webui/resources/cr_elements/cr_input/cr_input_style_lit.css
+@@ -220,3 +220,41 @@
+ :host(.stroked[focused_][invalid]) {
+   --cr-input-border: 2px solid var(--cr-input-error-color);
+ }
++
++/* stylelint-disable no-duplicate-selectors -- Orbverse overrides below
++ * restate upstream selectors on purpose (Stylelint runs in the build). */
++/* Orbverse fields (docs/DESIGN.md 1.3): 34 high, fully round, a `fill`
++ * pill on pages with no underline and no outline; the caret is `ink`.
++ * Invalid fields keep the error colour on the label and error text. */
++:host {
++  --cr-input-background-color: var(--orbverse-fill);
++  --cr-input-border-bottom: none;
++  --cr-input-border-radius: 17px;
++  --cr-input-focus-color: var(--orbverse-ink);
++  --cr-input-hover-background-color: transparent;
++  --cr-input-label-color: var(--orbverse-dim);
++  --cr-input-padding-bottom: 9px;
++  --cr-input-padding-end: 14px;
++  --cr-input-padding-start: 14px;
++  --cr-input-padding-top: 9px;
++  --cr-input-placeholder-color: var(--orbverse-dim);
++  --cr-input-underline-display: none;
++}
++
++:host([readonly]) {
++  --cr-input-border-radius: 17px;
++}
++
++#input {
++  font-size: var(--cr-input-font-size, 13px);
++}
++
++:host(.stroked) {
++  --cr-input-background-color: var(--orbverse-fill);
++  --cr-input-border: none;
++  --cr-input-border-radius: 17px;
++}
++
++:host(.stroked[focused_]) {
++  --cr-input-border: none;
++}
+--- a/ui/webui/resources/cr_elements/cr_dialog/cr_dialog.css
++++ b/ui/webui/resources/cr_elements/cr_dialog/cr_dialog.css
+@@ -166,3 +166,38 @@
+     border-top: var(--cr-dialog-body-border-top);
+   }
+ }
++
++/* stylelint-disable no-duplicate-selectors -- Orbverse overrides below
++ * restate upstream selectors on purpose (Stylelint runs in the build). */
++/* Orbverse prompt card (docs/DESIGN.md 2.2, Dialogs.png): `pop`, 18 px
++ * corners and padding, the one `edge` shadow, a 13/20 medium title, no
++ * footer line; the page behind dims like the page-modal scrim. */
++dialog {
++  box-shadow: var(--orbverse-edge);
++}
++
++@media (prefers-color-scheme: dark) {
++  dialog {
++    background-image: none;
++  }
++}
++
++dialog::backdrop {
++  background-color: rgba(0, 0, 0, .45);
++}
++
++:host ::slotted([slot=title]) {
++  font-weight: 500;
++  line-height: 20px;
++}
++
++:host ::slotted([slot=footer]) {
++  border-top: none;
++  padding: 14px 18px;
++}
++
++@media (prefers-color-scheme: dark) {
++  :host ::slotted([slot=footer]) {
++    border-top-color: transparent;
++  }
++}
+--- a/ui/webui/resources/cr_elements/cr_action_menu/cr_action_menu.css
++++ b/ui/webui/resources/cr_elements/cr_action_menu/cr_action_menu.css
+@@ -114,3 +114,35 @@
+   outline: none;
+   padding: var(--cr-action-menu-padding, 8px 0);
+ }
++
++/* stylelint-disable no-duplicate-selectors -- Orbverse overrides below
++ * restate upstream selectors on purpose (Stylelint runs in the build). */
++/* Orbverse menu panel (docs/DESIGN.md 1.3, 2.3; Menus.png): a `pop` card,
++ * 18 px corners, 8 px padding, the `edge` shadow; rows 32 high with 10 px
++ * corners and 0 12 padding; the pointed row is `sel`; no lines (sets are
++ * split by space). Keyboard focus adds the `dim` ring. */
++:host {
++  --cr-hairline: 8px solid transparent;
++  --cr-menu-background-color: var(--orbverse-pop);
++  --cr-menu-background-focus-color: var(--orbverse-sel);
++  --cr-menu-shadow: var(--orbverse-edge);
++}
++
++:host dialog {
++  min-width: 200px;
++}
++
++:host ::slotted(.dropdown-item) {
++  border-radius: 10px;
++  line-height: 20px;
++  min-height: 32px;
++  padding: 6px 12px;
++}
++
++:host ::slotted(.dropdown-item:hover) {
++  background-color: var(--cr-menu-background-focus-color);
++}
++
++:host ::slotted(.dropdown-item:focus-visible) {
++  outline-color: var(--orbverse-dim);
++}
+--- a/ui/webui/resources/cr_elements/cr_nav_menu_item_style_lit.css
++++ b/ui/webui/resources/cr_elements/cr_nav_menu_item_style_lit.css
+@@ -129,3 +129,57 @@
+     forced-color-adjust: none;
+   }
+ }
++
++/* stylelint-disable no-duplicate-selectors -- Orbverse overrides below
++ * restate upstream selectors on purpose (Stylelint runs in the build). */
++/* Orbverse section lists (docs/DESIGN.md 1.3, Settings.png, History.png):
++ * rows 34 high with 10 px corners, `dim` text and the picked row in `ink`
++ * on `sel`; the pointed row is `sel` too. No Google blue. The focus ring
++ * is only for keyboard focus, in `dim` (a click left a thick white ring on
++ * the picked Settings section). */
++.cr-nav-menu-item {
++  --cr-nav-menu-item-color: var(--orbverse-dim);
++  --cr-nav-menu-item-color-selected: var(--orbverse-ink);
++  --cr-nav-menu-item-background-color-hover: var(--orbverse-sel);
++  --cr-nav-menu-item-background-color-selected: var(--orbverse-sel);
++  --cr-nav-menu-item-icon-color: var(--orbverse-dim);
++  --cr-nav-menu-item-icon-color-hover: var(--orbverse-ink);
++  --cr-nav-menu-item-icon-color-selected: var(--orbverse-ink);
++  --iron-icon-height: 16px;
++  --iron-icon-width: 16px;
++  border-radius: 10px;
++  font-size: 13px;
++  font-weight: 400;
++  line-height: 20px;
++  min-height: 34px;
++  padding-block: 7px;
++  padding-inline: 12px;
++}
++
++@media (prefers-color-scheme: dark) {
++  .cr-nav-menu-item {
++    --cr-nav-menu-item-color: var(--orbverse-dim);
++    --cr-nav-menu-item-color-selected: var(--orbverse-ink);
++    --cr-nav-menu-item-background-color-hover: var(--orbverse-sel);
++    --cr-nav-menu-item-background-color-selected: var(--orbverse-sel);
++    --cr-nav-menu-item-icon-color: var(--orbverse-dim);
++    --cr-nav-menu-item-icon-color-hover: var(--orbverse-ink);
++    --cr-nav-menu-item-icon-color-selected: var(--orbverse-ink);
++  }
++}
++
++.cr-nav-menu-item cr-icon,
++.cr-nav-menu-item iron-icon {
++  margin-inline-end: 12px;
++}
++
++.cr-nav-menu-item:focus,
++:host-context([webui-refresh-2026]) .cr-nav-menu-item:focus {
++  outline: none;
++}
++
++.cr-nav-menu-item:focus-visible,
++:host-context([webui-refresh-2026]) .cr-nav-menu-item:focus-visible {
++  outline: 2px solid var(--orbverse-dim);
++  outline-offset: -2px;
++}
+--- a/ui/webui/resources/cr_elements/md_select_lit.css
++++ b/ui/webui/resources/cr_elements/md_select_lit.css
+@@ -76,3 +76,36 @@
+ :host-context([dir=rtl]) .md-select {
+   background-position-x: var(--md-select-side-padding);
+ }
++
++/* stylelint-disable no-duplicate-selectors -- Orbverse overrides below
++ * restate upstream selectors on purpose (Stylelint runs in the build). */
++/* Orbverse drop-downs (docs/DESIGN.md 1.3): fully round `fill` pills, 34
++ * high, 13 px text, no outline; the focus ring only for keyboard focus. */
++.md-select {
++  --md-select-bg-color: var(--orbverse-fill);
++  --md-select-option-bg-color: var(--orbverse-pop);
++  --md-select-side-padding: 14px;
++  border: none;
++  border-radius: 17px;
++  font-size: 13px;
++  height: 34px;
++}
++
++@media (prefers-color-scheme: dark) {
++  .md-select {
++    --md-select-option-bg-color: var(--orbverse-pop);
++  }
++}
++
++.md-select:hover {
++  background-color: var(--orbverse-sel);
++}
++
++.md-select:focus {
++  outline: none;
++}
++
++.md-select:focus-visible {
++  outline: 2px solid var(--orbverse-dim);
++  outline-offset: 1px;
++}
+--- a/ui/webui/resources/cr_elements/cr_toast/cr_toast.css
++++ b/ui/webui/resources/cr_elements/cr_toast/cr_toast.css
+@@ -78,3 +78,20 @@
+ ::slotted(cr-button:last-of-type) {
+   margin-inline-end: -8px;
+ }
++
++/* stylelint-disable no-duplicate-selectors -- Orbverse overrides below
++ * restate upstream selectors on purpose (Stylelint runs in the build). */
++/* Orbverse toast (design/source main.html toast, V1_ProtectionsToast.png):
++ * a 40 high `pop` pill with `ink` text and the `edge` shadow, not an
++ * inverted (white in dark mode) bar. Slides in over 200 ms. */
++:host {
++  --cr-toast-background: var(--orbverse-pop);
++  --cr-toast-button-color: var(--orbverse-ink);
++  --cr-toast-text-color: var(--orbverse-ink);
++  --cr-focus-outline-color: var(--orbverse-dim);
++  border-radius: 20px;
++  box-shadow: var(--orbverse-edge);
++  min-height: 40px;
++  padding: 0 6px 0 18px;
++  transition: opacity 200ms ease-out, transform 200ms ease-out;
++}
+--- a/ui/webui/resources/cr_elements/cr_tooltip/cr_tooltip.css
++++ b/ui/webui/resources/cr_elements/cr_tooltip/cr_tooltip.css
+@@ -21,12 +21,15 @@
+ #tooltip {
+   display: block;
+   outline: none;
+-  font-size: 10px;
+-  line-height: 1;
++  /* Orbverse (docs/DESIGN.md 1.2, 1.3): a `pop` card (cr_shared_vars.css)
++   * with 10 px corners, 12/16 text and the `edge` shadow. */
++  font-size: 12px;
++  line-height: 16px;
+   background-color: var(--paper-tooltip-background, #616161);
+   color: var(--paper-tooltip-text-color, white);
+-  padding: 8px;
+-  border-radius: 2px;
++  padding: var(--paper-tooltip-padding, 6px 10px);
++  border-radius: var(--paper-tooltip-border-radius, 10px);
++  box-shadow: var(--orbverse-edge, none);
+ }
+ 
+ @keyframes keyFrameFadeInOpacity {
+--- a/ui/webui/resources/cr_elements/cr_shared_style_lit.css
++++ b/ui/webui/resources/cr_elements/cr_shared_style_lit.css
+@@ -154,3 +154,23 @@
+ .iph-anchor-highlight {
+   background-color: var(--cr-iph-anchor-highlight-color);
+ }
++
++/* stylelint-disable no-duplicate-selectors -- Orbverse overrides below
++ * restate upstream selectors on purpose (Stylelint runs in the build). */
++/* Orbverse type (docs/DESIGN.md 1.2): one 13/20 size for rows and their
++ * titles (medium), `dim` for the second line; tooltips 12 px regular. */
++paper-tooltip::part(tooltip),
++cr-tooltip::part(tooltip) {
++  font-size: 12px;
++  font-weight: 400;
++}
++
++.cr-title-text {
++  color: var(--cr-primary-text-color);
++  font-size: 13px;
++  line-height: 20px;
++}
++
++.cr-secondary-text {
++  color: var(--orbverse-dim, var(--cr-secondary-text-color));
++}

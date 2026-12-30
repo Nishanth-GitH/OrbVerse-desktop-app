@@ -1,0 +1,197 @@
+Orbverse global style: Tab search in the Orbverse style.
+
+Tab search (Ctrl+Shift+A and the tab strip's down arrow) is Chromium's
+WebUI bubble chrome://tab-search.top-chrome. It kept Chromium's layout: 40
+px icon tiles, two-line rows with "chrome://newtab - 2 secs ago", 60 px
+search row, divider lines. Now as design/pictures/SearchTabs.png and
+design/source/src/main.html ("Search tabs"):
+  * app.css: rows 34 high, 13 px regular text, section labels 34 high,
+    `sel` for the pointed and keyboard-picked row, `pop` panel
+    (style/0001 sets kColorTabSearchBackground), no separator colour. The
+    row height feeds the list's size maths (--mwb-item-height).
+  * tab_search_page.css: the search field is a 36 high `sel` pill 8 px in
+    from the panel edge, a 16 px search icon 10 px before the text; no
+    divider; section labels with 10 12 4 padding; rows 8 px in, 10 px
+    corners.
+  * tab_search_item.css / tab_search_group_item.css: a 16 px favicon with
+    no tile behind it, 12 px before the text; title then host on one line,
+    host in `dim`; no "2 secs ago" or dots. The large and compact sizes
+    (split view picker) keep their layout.
+  * tab_search_item.ts: internal pages read "orbverse://newtab", matching
+    the address bar's display alias (webui/0016); only the text changes.
+
+--- a/chrome/browser/resources/tab_search/app.css
++++ b/chrome/browser/resources/tab_search/app.css
+@@ -36,3 +36,25 @@
+ 
+   user-select: none;
+ }
++
++/* stylelint-disable no-duplicate-selectors -- Orbverse overrides below
++ * restate upstream selectors on purpose (Stylelint runs in the build). */
++/* Orbverse tab search (design/pictures/SearchTabs.png; design/source/src
++ * main.html "Search tabs"): a `pop` panel with 8 px padding, one-line rows
++ * 34 high with 10 px corners, 13 px text (title in `ink`, host in `dim`),
++ * `sel` for the pointed and picked row, section labels in `dim`, no lines.
++ * The row height feeds the list's size maths (tab_search_page.ts). */
++:host {
++  --cr-separator-color: transparent;
++  --mwb-background-color:
++      var(--orbverse-pop, var(--color-tab-search-background));
++  --mwb-item-height: 34px;
++  --mwb-list-item-horizontal-margin: 12px;
++  --mwb-list-item-hover-background-color: var(--orbverse-sel);
++  --mwb-list-item-selected-background-color: var(--orbverse-sel);
++  --mwb-list-section-title-height: 34px;
++  --mwb-primary-text-font-size: 13px;
++  --mwb-primary-text-font-weight: 400;
++  --mwb-secondary-text-font-size: 13px;
++  --mwb-secondary-text-font-weight: 400;
++}
+--- a/chrome/browser/resources/tab_search/tab_search_page.css
++++ b/chrome/browser/resources/tab_search/tab_search_page.css
+@@ -157,3 +157,48 @@
+ tab-search-item:focus-within {
+   content-visibility: visible !important;
+ }
++
++/* stylelint-disable no-duplicate-selectors -- Orbverse overrides below
++ * restate upstream selectors on purpose (Stylelint runs in the build). */
++/* Orbverse (SearchTabs.png): the search field is a 36 high `sel` pill
++ * inside the panel's 8 px padding, 16 px search icon in `dim` 10 px before
++ * the text; no divider; section labels 13 px regular in `dim`, 10 12 4
++ * padding; rows sit 8 px in from the panel edge with 10 px corners. */
++#tabSearchPage {
++  padding-bottom: 8px;
++}
++
++#searchField {
++  background-color: var(--orbverse-sel);
++  border-radius: 18px;
++  height: 36px;
++  margin: 8px;
++  padding: 0 12px;
++}
++
++#searchIcon,
++:host-context([webui-rounded-icons]) #searchIcon {
++  height: var(--mwb-icon-size);
++  padding-inline-end: 10px;
++  width: var(--mwb-icon-size);
++}
++
++#divider {
++  display: none;
++}
++
++.list-section-title {
++  box-sizing: border-box;
++  margin: 0 8px;
++  padding-block: 10px 4px;
++  padding-inline-end: 4px;
++}
++
++.mwb-list-item {
++  border-radius: 10px;
++  margin: 0 8px;
++}
++
++#no-results {
++  color: var(--cr-secondary-text-color);
++}
+--- a/chrome/browser/resources/tab_search/tab_search_item.css
++++ b/chrome/browser/resources/tab_search/tab_search_item.css
+@@ -208,3 +208,38 @@
+     -webkit-mask-image: url(alert_indicators/tab_audio_rounded.svg);
+   }
+ }
++
++/* stylelint-disable no-duplicate-selectors -- Orbverse overrides below
++ * restate upstream selectors on purpose (Stylelint runs in the build). */
++/* Orbverse rows (SearchTabs.png): a 16 px icon with no tile behind it, 12
++ * px before the text; the title and then the host on one line, the host in
++ * `dim`; no time or dots (the large and compact sizes keep their layout). */
++:host(:not([size=large])) #iconContainer {
++  background: none;
++  border-radius: 0;
++  height: var(--mwb-icon-size);
++  margin-inline-end: 12px;
++  width: var(--mwb-icon-size);
++}
++
++:host(:not([size=large])) .text-container {
++  align-items: center;
++  display: flex;
++  gap: 8px;
++}
++
++:host(:not([size=large])) #primaryContainer {
++  flex: 0 1 auto;
++  min-width: 0;
++}
++
++:host(:not([size=large])) #secondaryContainer {
++  flex: 1 1 0;
++  gap: 6px;
++  min-width: 0;
++}
++
++:host(:not([size=large])) #secondaryContainer .separator,
++:host(:not([size=large])) #secondaryTimestamp {
++  display: none;
++}
+--- a/chrome/browser/resources/tab_search/tab_search_group_item.css
++++ b/chrome/browser/resources/tab_search/tab_search_group_item.css
+@@ -82,3 +82,37 @@
+   margin-inline-end: 16px;
+   width: 40px;
+ }
++
++/* stylelint-disable no-duplicate-selectors -- Orbverse overrides below
++ * restate upstream selectors on purpose (Stylelint runs in the build). */
++/* Orbverse rows (SearchTabs.png): a 16 px icon with no tile behind it and
++ * the group name and tab count on one line, no time. */
++#iconContainer {
++  background: none;
++  border-radius: 0;
++  height: var(--mwb-icon-size);
++  margin-inline-end: 12px;
++  width: var(--mwb-icon-size);
++}
++
++.text-container {
++  align-items: center;
++  display: flex;
++  gap: 8px;
++}
++
++#primaryText {
++  flex: 0 1 auto;
++  margin-bottom: 0;
++  min-width: 0;
++}
++
++#secondaryTextContainer {
++  flex: 1 1 0;
++  min-width: 0;
++}
++
++#secondaryTextContainer .separator,
++#timestamp {
++  display: none;
++}
+--- a/chrome/browser/resources/tab_search/tab_search_item.ts
++++ b/chrome/browser/resources/tab_search/tab_search_item.ts
+@@ -215,9 +215,11 @@
+         });
+ 
+     // Show chrome:// if it's a chrome internal url
++    // ORBVERSE: internal pages read orbverse:// here, as in the address bar
++    // (webui/0016 display alias); the page itself stays chrome://.
+     const protocol = new URL(normalizeURL(data.tab.url)).protocol;
+     if (protocol === 'chrome:') {
+-      this.$.secondaryTextInner.prepend(document.createTextNode('chrome://'));
++      this.$.secondaryTextInner.prepend(document.createTextNode('orbverse://'));
+     }
+   }
+ 

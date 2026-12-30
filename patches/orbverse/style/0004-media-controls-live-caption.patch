@@ -1,0 +1,87 @@
+Orbverse global style: media controls panel; Live Caption off.
+
+The toolbar's media button opens Chromium's Global Media Controls panel
+(owner report: Chromium style, a "Live Caption" switch and "Caption
+settings").
+  * media_item_ui_updated_view.cc: closer to design/pictures/Playing.png
+    and docs/DESIGN.md 1.2/1.3: 12 px corners on the card and artwork,
+    64 px artwork, a 32 px round play button (`ink` with a `base` icon via
+    the colour mixer) with a 16 px icon, 16 px transport icons, 13/20 text
+    with a medium title (was 15 bold).
+  * caption_util.cc: IsLiveCaptionFeatureSupported() returns false on
+    every platform. Live Caption needs Google's on-device speech model
+    (SODA), which this build never downloads, so the switch could only
+    fail. Chromium's own "not supported" path then hides it everywhere:
+    the media panel's Live Caption and Caption settings rows, Settings >
+    Accessibility's Live Caption rows and the page menu entry. Windows
+    caption preferences (Settings > Accessibility > Caption preferences)
+    stay.
+
+--- a/components/global_media_controls/public/views/media_item_ui_updated_view.cc
++++ b/components/global_media_controls/public/views/media_item_ui_updated_view.cc
+@@ -40,8 +40,12 @@
+ constexpr gfx::Insets kArtworkRowInsets = gfx::Insets::TLBR(0, 4, 0, 0);
+ constexpr gfx::Insets kMetadataRowInsets = gfx::Insets::TLBR(0, 0, 0, 4);
+ 
+-constexpr int kBackgroundCornerRadius = 8;
+-constexpr int kArtworkCornerRadius = 8;
++// ORBVERSE (design/pictures/Playing.png, docs/DESIGN.md 1.2, 1.3): 12 px
++// corners on the card and the artwork, a 32 px round play button in `ink`
++// (the colour mixer) with a 16 px icon, 16 px transport icons, 13 px text
++// with a medium title. Smaller artwork, as in the design's compact panel.
++constexpr int kBackgroundCornerRadius = 12;
++constexpr int kArtworkCornerRadius = 12;
+ constexpr int kFaviconCornerRadius = 2;
+ 
+ constexpr int kBackgroundSeparator = 12;
+@@ -51,14 +55,14 @@
+ constexpr int kMetadataRowSeparator = 16;
+ constexpr int kMetadataColumnSeparator = 4;
+ 
+-constexpr int kPlayPauseButtonIconSize = 24;
+-constexpr int kMediaActionButtonIconSize = 20;
++constexpr int kPlayPauseButtonIconSize = 16;
++constexpr int kMediaActionButtonIconSize = 16;
+ 
+ constexpr float kFocusRingHaloInset = -3.0f;
+ 
+-constexpr gfx::Size kArtworkSize = gfx::Size(80, 80);
++constexpr gfx::Size kArtworkSize = gfx::Size(64, 64);
+ constexpr gfx::Size kFaviconSize = gfx::Size(14, 14);
+-constexpr gfx::Size kPlayPauseButtonSize = gfx::Size(48, 48);
++constexpr gfx::Size kPlayPauseButtonSize = gfx::Size(32, 32);
+ constexpr gfx::Size kMediaActionButtonSize = gfx::Size(28, 28);
+ 
+ // Buttons with the following media actions are in the progress row, on the two
+@@ -203,14 +207,14 @@
+   // media artist label.
+   title_label_ = metadata_column->AddChildView(std::make_unique<views::Label>(
+       std::u16string(), views::style::CONTEXT_LABEL,
+-      views::style::STYLE_BODY_2_BOLD));
++      views::style::STYLE_BODY_3_MEDIUM));
+   title_label_->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+   title_label_->SetVerticalAlignment(gfx::ALIGN_MIDDLE);
+   title_label_->SetEnabledColor(media_color_theme_.primary_foreground_color_id);
+ 
+   artist_label_ = metadata_column->AddChildView(std::make_unique<views::Label>(
+       std::u16string(), views::style::CONTEXT_LABEL,
+-      views::style::STYLE_BODY_2));
++      views::style::STYLE_BODY_3));
+   artist_label_->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+   artist_label_->SetVerticalAlignment(gfx::ALIGN_MIDDLE);
+   artist_label_->SetEnabledColor(
+--- a/components/live_caption/caption_util.cc
++++ b/components/live_caption/caption_util.cc
+@@ -126,7 +126,11 @@
+ 
+ bool IsLiveCaptionFeatureSupported() {
+ #if !BUILDFLAG(IS_FUCHSIA) && !BUILDFLAG(IS_ANDROID)
+-  return speech::IsOnDeviceSpeechRecognitionSupported();
++  // ORBVERSE: Live Caption needs Google's on-device speech model (SODA),
++  // which this build never downloads, so its switches could only fail. Off
++  // everywhere: the media controls panel, Settings > Accessibility and the
++  // page menu, as on platforms without it.
++  return false;
+ #else
+   return false;
+ #endif  // !BUILDFLAG(IS_FUCHSIA) && !BUILDFLAG(IS_ANDROID)

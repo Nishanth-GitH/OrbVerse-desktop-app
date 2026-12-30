@@ -245,3 +245,11 @@ orbverse/extras/0047-speed-startup-history.patch
 orbverse/fixes/0001-generated-resources-gritdeps.patch
 orbverse/fixes/0002-aho-corasick-allow-unsafe.patch
 orbverse/fixes/0003-ntp-third-party-resource-ids.patch
+# orbverse/style global: the global base-style layer (docs/DESIGN.md "Global
+# style layer"). Kept at the end: 0001 adds a mixer after theme/0001 (and the
+# ui/* edits of AddOrbverseColorMixer) in chrome_color_mixers.cc.
+orbverse/style/0001-focus-rings-and-control-outlines.patch
+orbverse/style/0002-webui-shared-controls.patch
+orbverse/style/0003-tab-search.patch
+orbverse/style/0004-media-controls-live-caption.patch
+orbverse/style/0005-version-page.patch
