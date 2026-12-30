@@ -272,3 +272,4 @@ orbverse/ntp/0004-first-build-ntp-fixes.patch
 # group container (docs/M1-IMPLEMENTATION.md "First build UI fixes").
 orbverse/omnibox/0009-page-icons-on-hover.patch
 orbverse/ui/0029-tab-group-container.patch
+orbverse/ui/0030-vertical-strip-new-tab-row.patch

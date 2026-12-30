@@ -1,0 +1,91 @@
+Orbverse vertical tab strip: "New tab" row and group line.
+
+Item 23 (owner: nothing Chromium-looking in the vertical strip):
+  * The new tab button at the bottom of the uncollapsed strip is a
+    full-width row: the plus at its start and "New tab" (Orbverse string)
+    after it, like a tab row; collapsed, the plus alone, centred. The plus
+    artwork comes from the icon lane (patches/orbverse/icons).
+  * A group's tabs are marked by a thin 2 px, fully rounded line at their
+    start (was a 4 px slab with square ends).
+Already as the spec in Chromium 159, so unchanged here: the close button of
+a vertical tab shows only on the active or hovered tab
+(tab_view_vertical_layout.cc), and the strip background is the frame
+colour, which the Orbverse colour mixer sets to `base`.
+
+--- a/chrome/browser/ui/views/tabs/vertical/vertical_tab_strip_bottom_container.cc
++++ b/chrome/browser/ui/views/tabs/vertical/vertical_tab_strip_bottom_container.cc
+@@ -11,8 +11,11 @@
+ #include "chrome/browser/ui/views/frame/browser_view.h"
+ #include "chrome/browser/ui/views/tabs/shared/new_tab_button.h"
+ #include "chrome/browser/ui/views/tabs/shared/tab_strip_flat_edge_button.h"
++#include "chrome/grit/generated_resources.h"
+ #include "ui/actions/actions.h"
++#include "ui/base/l10n/l10n_util.h"
+ #include "ui/base/metadata/metadata_impl_macros.h"
++#include "ui/gfx/text_constants.h"
+ #include "ui/views/view_class_properties.h"
+ 
+ VerticalTabStripBottomContainer::VerticalTabStripBottomContainer(
+@@ -105,6 +108,14 @@
+   new_tab_button_->SetInsets(GetLayoutInsets(
+       collapsed ? LayoutInset::VERTICAL_TAB_STRIP_BOTTOM_BUTTON_COLLAPSED
+                 : LayoutInset::VERTICAL_TAB_STRIP_BOTTOM_BUTTON_UNCOLLAPSED));
++
++  // Orbverse (item 23): uncollapsed, the button is a full-width "New tab" row
++  // with the plus at its start, like a tab row; collapsed, the plus alone.
++  new_tab_button_->SetLabelText(
++      l10n_util::GetStringUTF16(IDS_ORBVERSE_MENU_NEW_TAB));
++  new_tab_button_->SetShouldShowLabel(!collapsed);
++  new_tab_button_->SetHorizontalAlignment(collapsed ? gfx::ALIGN_CENTER
++                                                    : gfx::ALIGN_LEFT);
+ }
+ 
+ BEGIN_METADATA(VerticalTabStripBottomContainer)
+--- a/chrome/browser/ui/views/tabs/common/tab_group_line_view.cc
++++ b/chrome/browser/ui/views/tabs/common/tab_group_line_view.cc
+@@ -4,6 +4,7 @@
+ 
+ #include "chrome/browser/ui/views/tabs/common/tab_group_line_view.h"
+ 
++#include <algorithm>
+ #include <optional>
+ 
+ #include "base/check.h"
+@@ -33,9 +34,6 @@
+ #include "ui/views/view_utils.h"
+ #include "ui/views/widget/widget.h"
+ 
+-namespace {
+-constexpr int kGroupLineCornerRadius = 4;
+-}  // namespace
+ 
+ TabGroupLineView::TabGroupLineView(TabGroupView& tab_group_view)
+     : tab_group_view_(tab_group_view) {
+@@ -84,15 +82,19 @@
+   flags.setColor(color);
+   flags.setStyle(cc::PaintFlags::kFill_Style);
+ 
++  // Orbverse (item 23): a thin 2 px line, fully rounded, at the start of
++  // the group's tabs (no 4 px slab with square ends).
+   SkRRect rrect;
+-  SkVector radii[4] = {
+-      SkVector(0, 0), SkVector(kGroupLineCornerRadius, kGroupLineCornerRadius),
+-      SkVector(kGroupLineCornerRadius, kGroupLineCornerRadius), SkVector(0, 0)};
+-  gfx::Rect local_bounds = GetLocalBounds();
+-  rrect.setRectRadii(
+-      SkRect::MakeXYWH(local_bounds.x(), local_bounds.y(), local_bounds.width(),
+-                       local_bounds.height()),
+-      radii);
++  constexpr float kOrbverseLineWidth = 2.0f;
++  const gfx::Rect local_bounds = GetLocalBounds();
++  const float line_width =
++      std::min(kOrbverseLineWidth, static_cast<float>(local_bounds.width()));
++  const float line_x = GetMirrored()
++                           ? local_bounds.right() - line_width
++                           : static_cast<float>(local_bounds.x());
++  rrect.setRectXY(SkRect::MakeXYWH(line_x, local_bounds.y(), line_width,
++                                   local_bounds.height()),
++                  line_width / 2, line_width / 2);
+   SkPathBuilder path_builder;
+   path_builder.addRRect(rrect);
+   canvas->DrawPath(path_builder.detach(), flags);
