@@ -44,8 +44,8 @@ split; they are enabled in normal browser windows, like IDC_NEW_SPLIT_TAB.
  
 +// ORBVERSE: split view actions (IDC_ORB_SPLIT_*, 55620-55639). They act on
 +// the active tab's split and do nothing when the active tab is not split.
-+void ExecuteOrbverseSplitCommand(Browser* browser, int id) {
-+  TabStripModel* const model = browser->tab_strip_model();
++void ExecuteOrbverseSplitCommand(BrowserWindowInterface* browser, int id) {
++  TabStripModel* const model = browser->GetTabStripModel();
 +  tabs::TabInterface* const active = model->GetActiveTab();
 +  if (!active || !active->IsSplit()) {
 +    return;

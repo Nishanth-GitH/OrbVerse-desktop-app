@@ -99,12 +99,13 @@ diff --git a/chrome/browser/profiles/renderer_updater.h b/chrome/browser/profile
 diff --git a/chrome/browser/profiles/renderer_updater.cc b/chrome/browser/profiles/renderer_updater.cc
 --- a/chrome/browser/profiles/renderer_updater.cc
 +++ b/chrome/browser/profiles/renderer_updater.cc
-@@ -14,6 +14,8 @@
+@@ -14,6 +14,9 @@
  #include "chrome/browser/content_settings/content_settings_manager_delegate.h"
  #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
  #include "chrome/browser/global_features.h"
 +#include "chrome/browser/orbverse/protections/orbverse_protections.h"
 +#include "chrome/browser/orbverse/security/orbverse_security_prefs.h"
++#include "components/prefs/pref_service.h"
  #include "chrome/browser/profiles/profile.h"
  #include "chrome/common/pref_names.h"
  #include "chrome/common/renderer_configuration.mojom.h"

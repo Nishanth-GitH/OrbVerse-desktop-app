@@ -110,7 +110,7 @@ CaptureBarView::CaptureBarView(views::View* anchor,
   }
 
   auto close_button = views::CreateVectorImageButtonWithNativeTheme(
-      base::BindRepeating(&CaptureBarView::Cancel, base::Unretained(this)),
+      base::BindRepeating(&CaptureBarView::CancelCapture, base::Unretained(this)),
       vector_icons::kOrbverseXIcon, kIconSize);
   const std::u16string close_text =
       l10n_util::GetStringUTF16(IDS_ORBVERSE_SCREENSHOT_CANCEL);
@@ -179,7 +179,7 @@ void CaptureBarView::Pick(Mode mode) {
   }
 }
 
-void CaptureBarView::Cancel() {
+void CaptureBarView::CancelCapture() {
   if (GetWidget()) {
     GetWidget()->CloseWithReason(
         views::Widget::ClosedReason::kCancelButtonClicked);

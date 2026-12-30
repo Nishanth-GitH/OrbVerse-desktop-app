@@ -61,7 +61,7 @@ class CaptureBarView : public LocationBarBubbleDelegateView {
 
  private:
   void Pick(Mode mode);
-  void Cancel();
+  void CancelCapture();
   void NotifyClosed();
 
   base::WeakPtr<ScreenshotController> controller_;

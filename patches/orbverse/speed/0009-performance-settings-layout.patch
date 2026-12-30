@@ -292,7 +292,7 @@ index a86ae1b..2c46f4d 100644
 +    const next = (this.orbPickedAggressiveness_() + step + count) % count;
 +    this.setOrbAggressiveness_(next);
 +    this.updateComplete.then(() => {
-+      const pill = this.shadowRoot!.querySelector<HTMLElement>(
++      const pill = this.shadowRoot.querySelector<HTMLElement>(
 +          `.orb-pill[data-value="${next}"]`);
 +      pill?.focus();
 +    });

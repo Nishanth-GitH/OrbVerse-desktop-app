@@ -153,7 +153,7 @@ void ShowSingletonPage(BrowserWindowInterface* browser, const GURL& url) {
       return;
     }
   }
-  browser->OpenGURL(url, WindowOpenDisposition::NEW_FOREGROUND_TAB);
+  browser->OpenGURL(url, WindowOpenDisposition::kNewForegroundTab);
 }
 
 }  // namespace orbverse::workspaces

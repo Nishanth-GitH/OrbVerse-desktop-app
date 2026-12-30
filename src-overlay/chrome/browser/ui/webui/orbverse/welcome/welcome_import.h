@@ -92,7 +92,7 @@ class ImportSourceDetector {
 // The Welcome handler owns the job. If the page goes away while the job runs
 // (Continue and then Start browsing, or the tab is closed), Detach() hands it
 // over to itself: it finishes in the background and deletes itself.
-class ImportJob : public importer::ImporterProgressObserver,
+class ImportJob : public ::importer::ImporterProgressObserver,
                   public ProfileObserver {
  public:
   using ProgressCallback =
@@ -121,7 +121,7 @@ class ImportJob : public importer::ImporterProgressObserver,
     size_t count = 0;
   };
 
-  // importer::ImporterProgressObserver (Firefox):
+  // ::importer::ImporterProgressObserver (Firefox):
   void ImportStarted() override;
   void ImportItemStarted(user_data_importer::ImportItem item) override;
   void ImportItemEnded(user_data_importer::ImportItem item) override;

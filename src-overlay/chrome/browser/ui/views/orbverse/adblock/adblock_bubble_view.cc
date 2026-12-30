@@ -329,7 +329,7 @@ void AdblockBubbleView::OpenSettings() {
     contents->OpenURL(
         content::OpenURLParams(GURL(chrome::kChromeUIOrbverseAdblockURL),
                                content::Referrer(),
-                               WindowOpenDisposition::NEW_FOREGROUND_TAB,
+                               WindowOpenDisposition::kNewForegroundTab,
                                ui::PAGE_TRANSITION_AUTO_TOPLEVEL,
                                /*is_renderer_initiated=*/false),
         /*navigation_handle_callback=*/{});

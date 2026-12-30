@@ -613,7 +613,7 @@ Not done here: the "Always show full address" setting/menu item (DESIGN 2.1).
  #include "ui/views/background.h"
  #include "ui/views/cascading_property.h"
  #include "ui/views/controls/button/label_button.h"
-@@ -270,6 +277,119 @@
+@@ -270,6 +277,124 @@
  
  }  // namespace
  
@@ -630,6 +630,8 @@ Not done here: the "Always show full address" setting/menu item (DESIGN 2.1).
 +// the toolbar.
 +class OrbverseLoadProgressLine : public views::View,
 +                                 public content::WebContentsObserver {
++  METADATA_HEADER(OrbverseLoadProgressLine, views::View)
++
 + public:
 +  OrbverseLoadProgressLine() {
 +    SetCanProcessEventsWithinSubtree(false);
@@ -729,6 +731,9 @@ Not done here: the "Always show full address" setting/menu item (DESIGN 2.1).
 +  // Highest progress seen for the current load (the line never shrinks).
 +  double progress_ = 0.0;
 +};
++
++BEGIN_METADATA(OrbverseLoadProgressLine)
++END_METADATA
 +
  ////////////////////////////////////////////////////////////////////////////////
  // ToolbarView, public:

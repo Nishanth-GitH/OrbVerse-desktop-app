@@ -602,7 +602,7 @@ void WorkspaceWindowController::OnNewWindowCreated(
   }
   if (window->GetTabStripModel()->count() == 0) {
     window->OpenGURL(GURL(chrome::kChromeUINewTabURL),
-                     WindowOpenDisposition::NEW_FOREGROUND_TAB);
+                     WindowOpenDisposition::kNewForegroundTab);
   }
   window->GetWindow()->Show();
 }
@@ -767,7 +767,7 @@ void WorkspaceWindowController::DoSwap() {
     // A new workspace starts with a new tab (plan 6.4).
     TabStripModel* model = browser_->GetTabStripModel();
     browser_->OpenGURL(GURL(chrome::kChromeUINewTabURL),
-                       WindowOpenDisposition::NEW_FOREGROUND_TAB);
+                       WindowOpenDisposition::kNewForegroundTab);
     if (model->active_index() != TabStripModel::kNoTab) {
       switch_->new_tabs.push_back(
           model->GetTabAtIndex(model->active_index())->GetHandle());
