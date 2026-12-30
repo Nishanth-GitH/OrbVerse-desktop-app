@@ -1,0 +1,135 @@
+Orbverse global style: focus rings and control outlines (native and WebUI).
+
+docs/DESIGN.md 1.3: "Focus: 2 px ring in `dim`, offset 1. Keyboard focus
+only (`:focus-visible`)" and "no outlines on tabs, fields or prompts. Use
+soft fills instead". theme/0001 maps the focus colours to `ink`, so every
+focused drop-down, field and Settings section got a thick white ring (owner
+report: bookmark bubble Folder drop-down, Settings sidebar).
+
+  * chrome_color_mixers.cc: AddOrbverseStyleColorMixer(), run right after
+    AddOrbverseColorMixer() (same skip rules: themes, high contrast, forced
+    colours). It only refers to colour ids, so the window tint follows:
+    focus ring `dim` (kColorSysStateFocusRing -> Views focus rings, tab and
+    new-tab-button rings and WebUI --cr-focus-outline-color);
+    textfield/combobox/button outlines transparent; drop-downs filled like
+    fields (`sel`); slider track `sel`.
+  * views::Combobox and views::Textfield: the focus ring is drawn only when
+    focus came from keyboard traversal (FocusManager::focus_change_reason()
+    == kFocusTraversal), not on a click. Invalid fields keep their red
+    border (drawn by the border, not the ring).
+  * Tab search (Ctrl+Shift+A) background `pop` (kColorTabSearchBackground),
+    like the menus (design/pictures/SearchTabs.png).
+
+--- a/chrome/browser/ui/color/chrome_color_mixers.cc
++++ b/chrome/browser/ui/color/chrome_color_mixers.cc
+@@ -84,6 +84,49 @@
+     SkColorSetRGB(0x8A, 0x8A, 0x8A), SkColorSetRGB(0x9A, 0x4D, 0x00),
+     SkColorSetRGB(0xC8, 0x28, 0x1E)};
+ 
++// Orbverse global style layer (docs/DESIGN.md "Global style layer"): focus
++// rings and control outlines for every native control and WebUI page. Runs
++// after AddOrbverseColorMixer() and only refers to the colour ids it set, so
++// the window tint follows. Design: "Focus: 2 px ring in `dim`, keyboard focus
++// only"; "no outlines on tabs, fields or prompts, use soft fills instead".
++// The `ink` (white in dark mode) focus colour drew thick white rings round
++// focused drop-downs, fields and the selected Settings section.
++void AddOrbverseStyleColorMixer(ui::ColorProvider* provider,
++                                const ui::ColorProviderKey& key) {
++  if (key.custom_theme ||
++      key.contrast_mode == ui::ColorProviderKey::ContrastMode::kHigh ||
++      key.forced_colors != ui::ColorProviderKey::ForcedColors::kNone) {
++    return;
++  }
++  ui::ColorMixer& mixer = provider->AddMixer();
++
++  // Focus rings: `dim`, not `ink`. Views focus rings
++  // (views::FocusRing, via kColorFocusableBorderFocused), the tab and
++  // new-tab-button rings (derived from kColorSysStateFocusRing) and WebUI
++  // outlines (--color-sys-state-focus-ring, --cr-focus-outline-color).
++  mixer[ui::kColorSysStateFocusRing] = {ui::kColorSysOnSurfaceSubtle};
++  mixer[ui::kColorFocusableBorderFocused] = {ui::kColorSysStateFocusRing};
++
++  // No outlines round controls: fields, drop-downs and buttons are soft
++  // fills (`sel` in prompts). Invalid fields keep the alert colour.
++  mixer[ui::kColorFocusableBorderUnfocused] = {SK_ColorTRANSPARENT};
++  mixer[ui::kColorTextfieldOutline] = {SK_ColorTRANSPARENT};
++  mixer[ui::kColorTextfieldOutlineDisabled] = {SK_ColorTRANSPARENT};
++  mixer[ui::kColorComboboxContainerOutline] = {SK_ColorTRANSPARENT};
++  mixer[ui::kColorComboboxBackground] = {ui::kColorTextfieldBackground};
++  mixer[ui::kColorButtonBorder] = {SK_ColorTRANSPARENT};
++  mixer[ui::kColorButtonBorderDisabled] = {SK_ColorTRANSPARENT};
++
++  // Sliders: the unfilled track is `sel` (Material maps it to the colour on
++  // the primary, which is `base` here and vanishes on `pop` cards).
++  mixer[ui::kColorSliderTrack] = {ui::kColorSysSurfaceContainerHighest};
++  mixer[ui::kColorSliderTrackMinimal] = {ui::kColorSysSurfaceContainerHighest};
++
++  // Tab search (Ctrl+Shift+A) is a `pop` panel like the menus
++  // (design/pictures/SearchTabs.png), not a `base` page.
++  mixer[kColorTabSearchBackground] = {ui::kColorSysBaseContainerElevated};
++}
++
+ void AddOrbverseColorMixer(ui::ColorProvider* provider,
+                            const ui::ColorProviderKey& key) {
+   // Leave installed themes, high contrast and forced colours alone.
+@@ -535,6 +578,8 @@
+ 
+   // Orbverse tokens win over Chrome's defaults, but not over themes or apps.
+   AddOrbverseColorMixer(provider, key);
++  // Orbverse global style layer: focus rings and control outlines.
++  AddOrbverseStyleColorMixer(provider, key);
+ 
+   if (key.custom_theme) {
+     key.custom_theme->AddColorMixers(provider, key);
+--- a/ui/views/controls/combobox/combobox.cc
++++ b/ui/views/controls/combobox/combobox.cc
+@@ -45,6 +45,7 @@
+ #include "ui/views/controls/menu/menu_config.h"
+ #include "ui/views/controls/menu/menu_runner.h"
+ #include "ui/views/controls/prefix_selector.h"
++#include "ui/views/focus/focus_manager.h"
+ #include "ui/views/layout/layout_provider.h"
+ #include "ui/views/mouse_constants.h"
+ #include "ui/views/property_effects.h"
+@@ -147,6 +148,15 @@
+ 
+   FocusRing::Install(this);
+   views::FocusRing::Get(this)->SetOutsetFocusRingDisabled(true);
++  // ORBVERSE: the ring shows for keyboard focus only (Tab / Shift+Tab), not
++  // when the control is clicked (docs/DESIGN.md 1.3 "Focus").
++  FocusRing::Get(this)->SetHasFocusPredicate(
++      base::BindRepeating([](const View* view) {
++        const FocusManager* focus_manager = view->GetFocusManager();
++        return view->HasFocus() && focus_manager &&
++               focus_manager->focus_change_reason() ==
++                   FocusManager::FocusChangeReason::kFocusTraversal;
++      }));
+ 
+   arrow_button_ =
+       AddChildView(std::make_unique<TransparentButton>(base::BindRepeating(
+--- a/ui/views/controls/textfield/textfield.cc
++++ b/ui/views/controls/textfield/textfield.cc
+@@ -74,6 +74,7 @@
+ #include "ui/views/controls/textfield/textfield_controller.h"
+ #include "ui/views/controls/views_text_services_context_menu.h"
+ #include "ui/views/drag_utils.h"
++#include "ui/views/focus/focus_manager.h"
+ #include "ui/views/layout/layout_provider.h"
+ #include "ui/views/painter.h"
+ #include "ui/views/property_effects.h"
+@@ -239,6 +240,15 @@
+                                                 GetCornerRadius());
+   FocusRing::Install(this);
+   FocusRing::Get(this)->SetOutsetFocusRingDisabled(true);
++  // ORBVERSE: the ring shows for keyboard focus only (Tab / Shift+Tab), not
++  // when the control is clicked (docs/DESIGN.md 1.3 "Focus").
++  FocusRing::Get(this)->SetHasFocusPredicate(
++      base::BindRepeating([](const View* view) {
++        const FocusManager* focus_manager = view->GetFocusManager();
++        return view->HasFocus() && focus_manager &&
++               focus_manager->focus_change_reason() ==
++                   FocusManager::FocusChangeReason::kFocusTraversal;
++      }));
+   InkDropHost* ink_drop_host =
+       InkDrop::Install(this, std::make_unique<views::InkDropHost>(this));
+   ink_drop_host->SetMode(InkDropHost::InkDropMode::ON);
