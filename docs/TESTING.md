@@ -186,3 +186,9 @@ python scripts\ui_shots.py --exe path\to\chrome.exe --themes dark --only find-ba
 It changes the Windows app colour mode while it runs and restores it at the end.
 
 **Offline checks** (`scripts/test_ui_shots.py`, in the cheap checks): every required state and page is there once with valid steps and the documented shortcuts; every chrome://chrome-urls host of 159 is a page or listed with a reason; the run order and themes; key chords, the command line (dark/light, first run, DevTools port, no forbidden switches), the profile preferences and Local State; the local pages, generated PNG, WAV and PDF (valid xref); the WebSocket framing and the DevTools client against a local server (ping, events, fragments); target choice; the leftover scan (terms, case, the credits exemption, snippets), colour parsing, Google-blue and font checks; the step runner and page batches against a fake desktop and DevTools (UIA and keyboard fallbacks, address-bar fallback, relaunch after a dead browser, giving up after repeated launch failures); that a failing item does not stop the others; the time budget; the contact sheet, summary, `leftovers.json` and the `ORBSHOT-TEXT leftover` lines; and the `ui-shots` job wiring (non-blocking, dispatch-only mode, own concurrency group).
+
+---
+
+## 5. Tab archive
+
+Spec: `docs/TAB-ARCHIVE.md`. Cheap check: `scripts/test_tab_archive.py` (series order, hunk context from earlier patches, command id, strings and approved words, prefs agree between C++ and Settings, build files). C++ unit tests (not built in CI): `//chrome/browser/orbverse/tab_archive:unit_tests` (rules, file format, day buckets, search). Manual checklist: "Manual test" in `docs/TAB-ARCHIVE.md`.

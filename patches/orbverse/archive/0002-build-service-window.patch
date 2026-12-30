@@ -1,0 +1,140 @@
+Orbverse tab archive 2/5 (docs/TAB-ARCHIVE.md): link the src-overlay
+targets, build the keyed service and give every window its controller.
+
+- //chrome/browser links //chrome/browser/orbverse/tab_archive (model,
+  rules, store, service, window controller) and
+  //chrome/browser/ui/views/orbverse/tab_archive (button, panel, teaching
+  card).
+- TabArchiveServiceFactory is built with the other keyed-service factories
+  (it registers the orbverse.tab_archive.* profile prefs itself and depends
+  on the history service, whose deletions clear the archive).
+- BrowserWindowFeatures owns a TabArchiveWindowController for normal
+  windows of regular profiles (none for private windows or Guest), created
+  after and destroyed before the workspace controller, whose binding it
+  reads.
+- unit_tests gets //chrome/browser/orbverse/tab_archive:unit_tests.
+
+diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
+--- a/chrome/browser/BUILD.gn
++++ b/chrome/browser/BUILD.gn
+@@ -2621,6 +2621,8 @@
+     "//chrome/browser/orbverse/security:build_age_guard",  # ORBVERSE
+     "//chrome/browser/orbverse/workspaces",  # ORBVERSE: workspaces
+     "//chrome/browser/ui/views/orbverse/workspaces",  # ORBVERSE: workspaces
++    "//chrome/browser/orbverse/tab_archive",  # ORBVERSE: tab archive
++    "//chrome/browser/ui/views/orbverse/tab_archive",  # ORBVERSE: tab archive
+     "//chrome/browser/ui/views/orbverse/link_preview",  # ORBVERSE: link preview
+     "//chrome/browser/ui/views/orbverse/command_bar",  # ORBVERSE: command bar
+     "//chrome/browser/ui/file_system_access",
+diff --git a/chrome/browser/profiles/BUILD.gn b/chrome/browser/profiles/BUILD.gn
+--- a/chrome/browser/profiles/BUILD.gn
++++ b/chrome/browser/profiles/BUILD.gn
+@@ -745,6 +745,7 @@
+ 
+   deps = [
+     "//chrome/browser/orbverse/workspaces:core",  # ORBVERSE
++    "//chrome/browser/orbverse/tab_archive:core",  # ORBVERSE: tab archive
+     ":misc",
+     ":profile_manager",
+     ":profile_util",
+diff --git a/chrome/browser/profiles/chrome_browser_main_extra_parts_profiles.cc b/chrome/browser/profiles/chrome_browser_main_extra_parts_profiles.cc
+--- a/chrome/browser/profiles/chrome_browser_main_extra_parts_profiles.cc
++++ b/chrome/browser/profiles/chrome_browser_main_extra_parts_profiles.cc
+@@ -415,6 +415,7 @@
+ #include "chrome/browser/ui/views/omnibox/omnibox_popup_webui_pool_factory.h"
+ #include "chrome/browser/ui/views/profiles/avatar_toolbar_button_state_manager.h"
+ #include "chrome/browser/orbverse/workspaces/workspace_service_factory.h"  // ORBVERSE
++#include "chrome/browser/orbverse/tab_archive/tab_archive_service_factory.h"  // ORBVERSE
+ #include "chrome/browser/ui/waap/initial_webui_profile_service_factory.h"
+ #include "chrome/browser/ui/waap/waap_ui_metrics_service_factory.h"
+ #include "chrome/browser/ui/webui/theme_colors_source_manager_factory.h"
+@@ -1557,6 +1558,8 @@
+   WaapUIMetricsServiceFactory::GetInstance();
+   // ORBVERSE: workspaces (docs/WORKSPACES-PROFILES-PLAN.md 4.1).
+   orbverse::workspaces::WorkspaceServiceFactory::GetInstance();
++  // ORBVERSE: tab archive (docs/TAB-ARCHIVE.md).
++  orbverse::tab_archive::TabArchiveServiceFactory::GetInstance();
+ #endif
+ #if BUILDFLAG(ENABLE_EXTENSIONS)
+   web_app::IsolatedWebAppReaderRegistryFactory::GetInstance();
+diff --git a/chrome/browser/ui/browser_window/public/browser_window_features.h b/chrome/browser/ui/browser_window/public/browser_window_features.h
+--- a/chrome/browser/ui/browser_window/public/browser_window_features.h
++++ b/chrome/browser/ui/browser_window/public/browser_window_features.h
+@@ -217,6 +217,11 @@
+ class WorkspaceWindowController;
+ }  // namespace orbverse::workspaces
+ 
++// ORBVERSE: tab archive (docs/TAB-ARCHIVE.md).
++namespace orbverse::tab_archive {
++class TabArchiveWindowController;
++}  // namespace orbverse::tab_archive
++
+ #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+ namespace pdf::infobar {
+ class PdfInfoBarController;
+@@ -482,6 +487,11 @@
+   std::unique_ptr<orbverse::workspaces::WorkspaceWindowController>
+       orbverse_workspace_window_controller_;
+ 
++  // ORBVERSE: archives idle tabs of this window (TYPE_NORMAL windows of
++  // regular profiles only).
++  std::unique_ptr<orbverse::tab_archive::TabArchiveWindowController>
++      orbverse_tab_archive_window_controller_;
++
+   // Must come before zoom_bubble_coordinator_.
+   std::unique_ptr<ZoomBubbleManager> zoom_bubble_manager_;
+   std::unique_ptr<ZoomBubbleCoordinator> zoom_bubble_coordinator_;
+diff --git a/chrome/browser/ui/browser_window/internal/browser_window_features.cc b/chrome/browser/ui/browser_window/internal/browser_window_features.cc
+--- a/chrome/browser/ui/browser_window/internal/browser_window_features.cc
++++ b/chrome/browser/ui/browser_window/internal/browser_window_features.cc
+@@ -115,6 +115,7 @@
+ #include "chrome/browser/ui/tabs/vertical_tab_iph_controller.h"
+ #include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller_impl.h"
+ #include "chrome/browser/orbverse/workspaces/workspace_window_controller.h"  // ORBVERSE
++#include "chrome/browser/orbverse/tab_archive/tab_archive_window_controller.h"  // ORBVERSE
+ #include "chrome/browser/ui/toasts/toast_features.h"
+ #include "chrome/browser/ui/toasts/toast_service.h"
+ #include "chrome/browser/ui/toolbar/avatar_toolbar_iph_controller.h"
+@@ -650,6 +651,11 @@
+     // ORBVERSE: workspaces (null for Private/Guest profiles).
+     orbverse_workspace_window_controller_ =
+         orbverse::workspaces::WorkspaceWindowController::MaybeCreate(browser);
++    // ORBVERSE: tab archive (null for Private/Guest profiles). Reads the
++    // workspace binding, so it comes after the workspace controller.
++    orbverse_tab_archive_window_controller_ =
++        orbverse::tab_archive::TabArchiveWindowController::MaybeCreate(
++            browser);
+   }
+ 
+   // Constructed last, out of alphabetical order:
+@@ -1178,6 +1184,8 @@
+   // InitPostWindowConstruction (reverse).
+ 
+   // TYPE_NORMAL members.
++  // ORBVERSE: tab archive first (it reads the workspace binding).
++  orbverse_tab_archive_window_controller_.reset();
+   // ORBVERSE: saves the window's last snapshot while the strip still exists.
+   orbverse_workspace_window_controller_.reset();
+   tab_group_focus_iph_controller_.reset();
+diff --git a/chrome/browser/ui/browser_window/internal/BUILD.gn b/chrome/browser/ui/browser_window/internal/BUILD.gn
+--- a/chrome/browser/ui/browser_window/internal/BUILD.gn
++++ b/chrome/browser/ui/browser_window/internal/BUILD.gn
+@@ -79,6 +79,7 @@
+       "//chrome/browser/devtools",
+       "//chrome/browser/glic",
+       "//chrome/browser/orbverse/workspaces",  # ORBVERSE
++      "//chrome/browser/orbverse/tab_archive",  # ORBVERSE: tab archive
+       "//chrome/browser/glic/browser_ui",
+       "//chrome/browser/glic/browser_ui/activity_list_bubble:controller",
+       "//chrome/browser/lens/region_search",
+diff --git a/chrome/test/BUILD.gn b/chrome/test/BUILD.gn
+--- a/chrome/test/BUILD.gn
++++ b/chrome/test/BUILD.gn
+@@ -3178,6 +3178,7 @@
+       "//chrome/browser/ui/webui/discards:unit_tests",
+       "//chrome/browser/ui/webui/downloads:unit_tests",
+       "//chrome/browser/orbverse/workspaces:unit_tests",  # ORBVERSE
++      "//chrome/browser/orbverse/tab_archive:unit_tests",  # ORBVERSE
+       "//chrome/browser/orbverse/command_bar:unit_tests",  # ORBVERSE
+       "//chrome/browser/ui/webui/drive_picker_host:unit_tests",
+       "//chrome/browser/ui/webui/omnibox_popup:unit_tests",

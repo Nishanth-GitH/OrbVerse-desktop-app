@@ -1,0 +1,285 @@
+Orbverse tab archive 4/5 (docs/TAB-ARCHIVE.md "Button"): the archive button
+at the start of the horizontal tab strip and in the vertical tab strip
+header.
+
+- HorizontalTabStripRegionViewOld/New: first FlexLayout child (before the
+  combo button and the strip; New's AddTabStripView() counts it). It is
+  hidden while the window's archive is empty, so FlexLayout gives it no
+  space; painted first in GetChildrenInZOrder(); never window caption.
+- VerticalTabStripTopContainer: right of the collapse button when the strip
+  is expanded, under it (same column) when collapsed. The layout never
+  changes the button's own visibility; it only gives it no size while the
+  strip is too narrow during the collapse animation.
+- Both include only the dependency-free header
+  //chrome/browser/ui/views/orbverse/tab_archive:hooks
+  (CreateTabArchiveButton()), so there is no GN cycle.
+
+diff --git a/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.h b/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.h
+--- a/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.h
++++ b/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.h
+@@ -130,6 +130,8 @@
+   raw_ptr<TabStripScrollContainer> tab_strip_scroll_container_ = nullptr;
+   raw_ptr<TabStripComboButton> combo_button_ = nullptr;
+   raw_ptr<views::Button> new_tab_button_ = nullptr;
++  // ORBVERSE: tab archive button, first child (docs/TAB-ARCHIVE.md).
++  raw_ptr<views::View> orbverse_archive_button_ = nullptr;
+ 
+   std::unique_ptr<views::ActionViewController> action_view_controller_;
+ 
+@@ -182,6 +184,8 @@
+   raw_ptr<views::View> reserved_grab_handle_space_ = nullptr;
+   raw_ptr<TabStripComboButton> combo_button_ = nullptr;
+   raw_ptr<views::Button> new_tab_button_ = nullptr;
++  // ORBVERSE: tab archive button, first child (docs/TAB-ARCHIVE.md).
++  raw_ptr<views::View> orbverse_archive_button_ = nullptr;
+ 
+   std::unique_ptr<views::ActionViewController> action_view_controller_;
+ 
+diff --git a/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc b/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc
+--- a/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc
++++ b/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc
+@@ -27,6 +27,7 @@
+ #include "chrome/browser/ui/ui_features.h"
+ #include "chrome/browser/ui/views/frame/browser_view.h"
+ #include "chrome/browser/ui/views/frame/safe_invoke/safe_invoke.h"
++#include "chrome/browser/ui/views/orbverse/tab_archive/tab_archive_view_hooks.h"
+ #include "chrome/browser/ui/views/tab_search_bubble_host.h"
+ #include "chrome/browser/ui/views/tabs/browser_tab_strip_controller.h"
+ #include "chrome/browser/ui/views/tabs/common/root_tab_collection_node.h"
+@@ -183,6 +184,16 @@
+ 
+   BrowserWindowInterface* const browser = browser_view->browser();
+ 
++  // ORBVERSE: tab archive button at the start of the strip
++  // (docs/TAB-ARCHIVE.md). Hidden while the archive is empty, so FlexLayout
++  // gives it no space then.
++  if (std::unique_ptr<views::View> archive_button =
++          orbverse::tab_archive::CreateTabArchiveButton(
++              browser, orbverse::tab_archive::ArchiveButtonPlacement::
++                           kHorizontalStrip)) {
++    orbverse_archive_button_ = AddChildView(std::move(archive_button));
++  }
++
+   if (browser &&
+       (browser->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL)) {
+     combo_button_ = AddChildView(std::make_unique<TabStripComboButton>(
+@@ -317,6 +328,11 @@
+ views::View::Views HorizontalTabStripRegionViewOld::GetChildrenInZOrder() {
+   views::View::Views children;
+ 
++  // ORBVERSE: the tab archive button (archive/0004).
++  if (orbverse_archive_button_) {
++    children.emplace_back(orbverse_archive_button_.get());
++  }
++
+   if (tab_strip_) {
+     children.emplace_back(tab_strip_.get());
+   }
+@@ -732,6 +748,15 @@
+ 
+   BrowserWindowInterface* const browser = browser_view->browser();
+ 
++  // ORBVERSE: tab archive button at the start of the strip
++  // (docs/TAB-ARCHIVE.md); AddTabStripView() inserts the strip after it.
++  if (std::unique_ptr<views::View> archive_button =
++          orbverse::tab_archive::CreateTabArchiveButton(
++              browser, orbverse::tab_archive::ArchiveButtonPlacement::
++                           kHorizontalStrip)) {
++    orbverse_archive_button_ = AddChildView(std::move(archive_button));
++  }
++
+   std::unique_ptr<TabStripActionContainer> tab_strip_action_container;
+   if (browser &&
+       (browser->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL)) {
+@@ -801,6 +826,11 @@
+   if (new_tab_button_ && IsHitInView(new_tab_button_, point)) {
+     return false;
+   }
++  // ORBVERSE: the tab archive button is not window caption.
++  if (orbverse_archive_button_ && orbverse_archive_button_->GetVisible() &&
++      IsHitInView(orbverse_archive_button_, point)) {
++    return false;
++  }
+   if (combo_button_ && IsHitInView(combo_button_, point)) {
+     return false;
+   }
+@@ -822,6 +852,10 @@
+ 
+ views::View::Views HorizontalTabStripRegionViewNew::GetChildrenInZOrder() {
+   views::View::Views children;
++  // ORBVERSE: the tab archive button (archive/0004).
++  if (orbverse_archive_button_) {
++    children.emplace_back(orbverse_archive_button_.get());
++  }
+   if (tab_strip_view()) {
+     children.emplace_back(tab_strip_view());
+   }
+@@ -1026,7 +1060,9 @@
+       views::kFlexBehaviorKey,
+       views::FlexSpecification(views::MinimumFlexSizeRule::kScaleToZero,
+                                views::MaximumFlexSizeRule::kPreferred));
+-  const size_t index = combo_button_ ? 1 : 0;
++  // ORBVERSE: after the tab archive button too (archive/0004).
++  const size_t index =
++      (combo_button_ ? 1 : 0) + (orbverse_archive_button_ ? 1 : 0);
+   AddChildViewAt(std::move(view), index);
+   UpdateTabStripMargin();
+ }
+diff --git a/chrome/browser/ui/views/frame/BUILD.gn b/chrome/browser/ui/views/frame/BUILD.gn
+--- a/chrome/browser/ui/views/frame/BUILD.gn
++++ b/chrome/browser/ui/views/frame/BUILD.gn
+@@ -505,6 +505,7 @@
+     "//chrome/browser/ui/tabs:features",
+     "//chrome/browser/ui/tabs:tab_strip",
+     "//chrome/browser/ui/views:tab_search_bubble_host",
++    "//chrome/browser/ui/views/orbverse/tab_archive:hooks",  # ORBVERSE
+     "//chrome/browser/ui/views/tabs:base",
+     "//chrome/browser/ui/views/tabs:new_tab_button",
+     "//chrome/browser/ui/views/tabs:tab_strip_button",
+diff --git a/chrome/browser/ui/views/tabs/vertical/vertical_tab_strip_top_container.h b/chrome/browser/ui/views/tabs/vertical/vertical_tab_strip_top_container.h
+--- a/chrome/browser/ui/views/tabs/vertical/vertical_tab_strip_top_container.h
++++ b/chrome/browser/ui/views/tabs/vertical/vertical_tab_strip_top_container.h
+@@ -107,6 +107,9 @@
+   raw_ptr<BrowserWindowInterface> browser_ = nullptr;
+   raw_ptr<TabStripComboButton> combo_button_ = nullptr;
+   raw_ptr<views::LabelButton> collapse_button_ = nullptr;
++  // ORBVERSE: tab archive button next to the collapse button
++  // (docs/TAB-ARCHIVE.md); hidden while the archive is empty.
++  raw_ptr<views::View> orbverse_archive_button_ = nullptr;
+ 
+   base::CallbackListSubscription expand_on_hover_subscription_;
+ 
+diff --git a/chrome/browser/ui/views/tabs/vertical/vertical_tab_strip_top_container.cc b/chrome/browser/ui/views/tabs/vertical/vertical_tab_strip_top_container.cc
+--- a/chrome/browser/ui/views/tabs/vertical/vertical_tab_strip_top_container.cc
++++ b/chrome/browser/ui/views/tabs/vertical/vertical_tab_strip_top_container.cc
+@@ -16,6 +16,7 @@
+ #include "chrome/browser/ui/ui_features.h"
+ #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
+ #include "chrome/browser/ui/views/frame/browser_view.h"
++#include "chrome/browser/ui/views/orbverse/tab_archive/tab_archive_view_hooks.h"
+ #include "chrome/browser/ui/views/tabs/shared/tab_strip_combo_button.h"
+ #include "chrome/browser/ui/views/tabs/shared/tab_strip_flat_edge_button.h"
+ #include "chrome/browser/ui/views/tabs/vertical/top_container_button.h"
+@@ -55,6 +56,15 @@
+   collapse_button_->SetProperty(views::kElementIdentifierKey,
+                                 kVerticalTabStripCollapseButtonElementId);
+ 
++  // ORBVERSE: tab archive button (docs/TAB-ARCHIVE.md): right of the
++  // collapse button when expanded, under it when collapsed.
++  if (std::unique_ptr<views::View> archive_button =
++          orbverse::tab_archive::CreateTabArchiveButton(
++              browser_, orbverse::tab_archive::ArchiveButtonPlacement::
++                            kVerticalHeader)) {
++    orbverse_archive_button_ = AddChildView(std::move(archive_button));
++  }
++
+   combo_button_ = AddChildView(std::make_unique<TabStripComboButton>(
+       browser_, TabStripComboButton::Context::kVerticalTabStrip));
+   combo_button_->SetPaintToLayer();
+@@ -170,6 +180,32 @@
+       current_y += pref_size.height();
+     }
+ 
++    // ORBVERSE: the tab archive button under the collapse button, centred
++    // on the same column.
++    if (orbverse_archive_button_) {
++      const bool archive_visible = orbverse_archive_button_->GetVisible();
++      gfx::Rect archive_bounds;
++      if (archive_visible) {
++        const gfx::Size archive_size =
++            orbverse_archive_button_->GetPreferredSize();
++        const int column_width =
++            collapse_button_ ? collapse_button_->GetPreferredSize().width()
++                             : host_size.width();
++        const int column_x =
++            is_collapsed || !collapse_button_
++                ? 0
++                : std::max(0, (host_size.width() - column_width) / 2);
++        archive_bounds =
++            gfx::Rect(column_x + std::max(0, (column_width -
++                                              archive_size.width()) / 2),
++                      current_y, archive_size.width(), archive_size.height());
++        host_size.SetToMax(gfx::Size(archive_bounds.right(), 0));
++        current_y += archive_size.height();
++      }
++      layout.child_layouts.emplace_back(orbverse_archive_button_.get(),
++                                        archive_visible, archive_bounds);
++    }
++
+     if (combo_button_) {
+       // In the case that neither of the combo button components are visible, we
+       // do not want to add any extra padding to the top container.
+@@ -259,6 +295,9 @@
+     }
+ 
+     int current_y = 0;
++    // ORBVERSE: where the tab archive button goes (after the collapse
++    // button).
++    int archive_x = left_alignment;
+     if (collapse_button_) {
+       const gfx::Size pref_size = collapse_button_->GetPreferredSize();
+       gfx::Rect bounds(left_alignment,
+@@ -270,6 +309,26 @@
+           bounds.bottom() +
+           GetLayoutConstant(
+               LayoutConstant::kVerticalTabStripCollapsedVerticalPadding);
++      archive_x =
++          bounds.right() +
++          GetLayoutConstant(LayoutConstant::kVerticalTabStripTopButtonPadding);
++    }
++    if (orbverse_archive_button_) {
++      const gfx::Size archive_size =
++          orbverse_archive_button_->GetPreferredSize();
++      // Visibility is the button's own (empty archive = hidden); the
++      // layout never changes it. While the strip is too narrow for it
++      // (collapsing) it gets no size instead.
++      const bool archive_visible = orbverse_archive_button_->GetVisible();
++      gfx::Rect archive_bounds;
++      if (archive_visible &&
++          archive_x + archive_size.width() <= available_width) {
++        archive_bounds = gfx::Rect(
++            archive_x, std::max(0, y_baseline - archive_size.height() / 2),
++            archive_size.width(), archive_size.height());
++      }
++      layout.child_layouts.emplace_back(orbverse_archive_button_.get(),
++                                        archive_visible, archive_bounds);
+     }
+ 
+     const int horizontal_padding =
+@@ -347,6 +406,12 @@
+     return false;
+   }
+ 
++  // ORBVERSE: the tab archive button is not window caption.
++  if (orbverse_archive_button_ && orbverse_archive_button_->GetVisible() &&
++      IsHitInView(orbverse_archive_button_, point)) {
++    return false;
++  }
++
+   return true;
+ }
+ 
+@@ -472,6 +537,12 @@
+         collapse_button_->GetPreferredSize().width() +
+         GetLayoutConstant(LayoutConstant::kVerticalTabStripTopButtonPadding);
+   }
++  // ORBVERSE: the tab archive button sits next to the collapse button.
++  if (orbverse_archive_button_ && orbverse_archive_button_->GetVisible()) {
++    total_width +=
++        orbverse_archive_button_->GetPreferredSize().width() +
++        GetLayoutConstant(LayoutConstant::kVerticalTabStripTopButtonPadding);
++  }
+   return total_width;
+ }
+ 
+diff --git a/chrome/browser/ui/views/tabs/vertical/BUILD.gn b/chrome/browser/ui/views/tabs/vertical/BUILD.gn
+--- a/chrome/browser/ui/views/tabs/vertical/BUILD.gn
++++ b/chrome/browser/ui/views/tabs/vertical/BUILD.gn
+@@ -69,6 +69,7 @@
+     "//chrome/browser/ui/views/frame",
+     "//chrome/browser/ui/views/frame:browser_view_header",
+     "//chrome/browser/ui/views/frame:vertical_tab_strip_region_view",
++    "//chrome/browser/ui/views/orbverse/tab_archive:hooks",  # ORBVERSE
+     "//chrome/browser/ui/views/tabs/common",
+     "//chrome/browser/ui/views/tabs/common:impl",
+     "//chrome/browser/ui/views/tabs/dragging:tab_drag_target",

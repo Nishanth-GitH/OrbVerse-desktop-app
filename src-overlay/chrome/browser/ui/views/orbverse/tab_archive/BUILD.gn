@@ -1,0 +1,57 @@
+# Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+# Proprietary and confidential. Use, copying or distribution requires
+# written permission. See the LICENSE file.
+
+# Views UI of the Orbverse tab archive (docs/TAB-ARCHIVE.md): the archive
+# button in the tab strip / vertical strip header, the panel and the
+# one-time teaching card.
+
+# CreateTabArchiveButton(), for the upstream tab strip views (patch
+# archive/0004). Header only, no dependencies: defined in :tab_archive.
+source_set("hooks") {
+  sources = [ "tab_archive_view_hooks.h" ]
+}
+
+# Defines CreateTabArchiveButton() and ShowTabArchivePanel() /
+# ShowTabArchiveTeachingBubble() (declared in
+# //chrome/browser/orbverse/tab_archive/tab_archive_commands.h). Linked into
+# //chrome/browser by patch archive/0002.
+source_set("tab_archive") {
+  sources = [
+    "tab_archive_bubbles.cc",
+    "tab_archive_button.cc",
+    "tab_archive_button.h",
+    "tab_archive_panel_view.cc",
+    "tab_archive_panel_view.h",
+    "tab_archive_row_view.cc",
+    "tab_archive_row_view.h",
+    "tab_archive_style.h",
+  ]
+  public_deps = [ ":hooks" ]
+  deps = [
+    "//base",
+    "//base:i18n",
+    "//cc/paint",
+    "//chrome/app:generated_resources",
+    "//chrome/browser/orbverse/tab_archive",
+    "//chrome/browser/orbverse/workspaces",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/ui:layout_constants",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/views/frame",
+    "//chrome/browser/ui/views/frame:browser_view_header",
+    "//chrome/browser/ui/views/frame:toolbar_button_provider",
+    "//components/vector_icons",
+    "//skia",
+    "//ui/accessibility",
+    "//ui/base",
+    "//ui/base/metadata",
+    "//ui/color",
+    "//ui/events",
+    "//ui/events:events_base",
+    "//ui/gfx",
+    "//ui/gfx/animation",
+    "//ui/gfx/geometry",
+    "//ui/views",
+  ]
+}

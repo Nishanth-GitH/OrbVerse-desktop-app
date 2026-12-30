@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+     Proprietary and confidential. Use, copying or distribution requires
+     written permission. See the LICENSE file. -->
+<!-- Orbverse tab archive strings (included from generated_resources.grd,
+     docs/TAB-ARCHIVE.md). British spelling, short plain sentences
+     (docs/DESIGN.md 1.2). -->
+<grit-part>
+  <!-- Commands -->
+  <message name="IDS_ORB_TAB_ARCHIVE_MENU" desc="App menu item under History that opens the tab archive: a list of tabs that were closed automatically because they were not used for a while.">
+    Tab archive
+  </message>
+  <message name="IDS_ORB_TAB_ARCHIVE_CMDBAR" desc="Command bar action that opens the tab archive panel.">
+    Open tab archive
+  </message>
+
+  <!-- Button in the tab strip -->
+  <message name="IDS_ORB_TAB_ARCHIVE_BUTTON_TOOLTIP" desc="Tooltip of the archive button at the start of the tab strip. The button opens the list of tabs that were archived because they were not used for a while.">
+    Archived tabs
+  </message>
+  <message name="IDS_ORB_TAB_ARCHIVE_BUTTON_ACCNAME" desc="Accessible name of the archive button at the start of the tab strip, read by screen readers.">
+    Tab archive
+  </message>
+  <message name="IDS_ORB_TAB_ARCHIVE_BUTTON_ACCNAME_NEW" desc="Accessible name of the archive button while it shows a dot because tabs were archived since the archive was last opened.">
+    Tab archive, new tabs archived
+  </message>
+
+  <!-- Teaching card -->
+  <message name="IDS_ORB_TAB_ARCHIVE_TEACHING_TITLE" desc="Title of the one-time card under the archive button, shown the first time tabs are archived automatically.">
+    Idle tabs are archived
+  </message>
+  <message name="IDS_ORB_TAB_ARCHIVE_TEACHING_BODY" desc="Body of the one-time card under the archive button, shown the first time tabs are archived automatically.">
+    Tabs you haven't used for a while move here. Reopen them anytime.
+  </message>
+  <message name="IDS_ORB_TAB_ARCHIVE_CLOSE" desc="Tooltip and accessible name of the x button that closes the 'Idle tabs are archived' card.">
+    Close
+  </message>
+
+  <!-- Panel -->
+  <message name="IDS_ORB_TAB_ARCHIVE_TITLE" desc="Accessible title of the tab archive panel and of its list.">
+    Tab archive
+  </message>
+  <message name="IDS_ORB_TAB_ARCHIVE_SEARCH_PLACEHOLDER" desc="Placeholder and accessible name of the search field at the top of the tab archive panel.">
+    Search archived tabs
+  </message>
+  <message name="IDS_ORB_TAB_ARCHIVE_SECTION_TODAY" desc="Section heading in the tab archive panel: tabs archived today.">
+    Today
+  </message>
+  <message name="IDS_ORB_TAB_ARCHIVE_SECTION_YESTERDAY" desc="Section heading in the tab archive panel: tabs archived yesterday.">
+    Yesterday
+  </message>
+  <message name="IDS_ORB_TAB_ARCHIVE_SECTION_EARLIER" desc="Section heading in the tab archive panel: tabs archived before yesterday.">
+    Earlier
+  </message>
+  <message name="IDS_ORB_TAB_ARCHIVE_ROW_ACCNAME" desc="Accessible name of one row of the tab archive panel, read by screen readers. Example: 'Quarterly report, example.com, archived 3:42 PM'.">
+    <ph name="TITLE">$1<ex>Quarterly report</ex></ph>, <ph name="SITE">$2<ex>example.com</ex></ph>, archived <ph name="TIME">$3<ex>3:42 PM</ex></ph>
+  </message>
+  <message name="IDS_ORB_TAB_ARCHIVE_REMOVE_TOOLTIP" desc="Tooltip of the x button on a row of the tab archive panel. It removes the tab from the archive without opening it.">
+    Remove from archive
+  </message>
+  <message name="IDS_ORB_TAB_ARCHIVE_REMOVE_ACCNAME" desc="Accessible name of the x button on a row of the tab archive panel.">
+    Remove <ph name="TITLE">$1<ex>Quarterly report</ex></ph> from archive
+  </message>
+  <message name="IDS_ORB_TAB_ARCHIVE_REMOVED" desc="Screen reader announcement after a tab was removed from the archive.">
+    Removed from archive
+  </message>
+  <message name="IDS_ORB_TAB_ARCHIVE_EMPTY" desc="Shown in the tab archive panel when nothing is archived.">
+    No archived tabs. Tabs you haven't used for a while move here.
+  </message>
+  <message name="IDS_ORB_TAB_ARCHIVE_NO_MATCHES" desc="Shown in the tab archive panel when no archived tab matches the search.">
+    No matches
+  </message>
+  <message name="IDS_ORB_TAB_ARCHIVE_RESULT_COUNT" desc="Screen reader announcement after typing in the tab archive search field: how many archived tabs match.">
+    {COUNT, plural, =0 {No matches} =1 {1 match} other {# matches}}
+  </message>
+  <message name="IDS_ORB_TAB_ARCHIVE_COUNT" desc="Footer of the tab archive panel: how many tabs are archived.">
+    {COUNT, plural, =1 {1 tab} other {# tabs}}
+  </message>
+  <message name="IDS_ORB_TAB_ARCHIVE_REOPEN_ALL" desc="Footer button of the tab archive panel that opens every archived tab again.">
+    Reopen all
+  </message>
+  <message name="IDS_ORB_TAB_ARCHIVE_CLEAR" desc="Footer button of the tab archive panel that deletes every archived tab of this workspace without opening them.">
+    Clear archive
+  </message>
+
+  <!-- Settings > Performance -->
+  <message name="IDS_ORB_SETTINGS_TAB_ARCHIVE_TITLE" desc="Heading of the tab archive settings on the Performance settings page.">
+    Tab archive
+  </message>
+  <message name="IDS_ORB_SETTINGS_TAB_ARCHIVE_LABEL" desc="Label of the setting that picks after how long an unused tab is closed and moved to the tab archive.">
+    Archive idle tabs
+  </message>
+  <message name="IDS_ORB_SETTINGS_TAB_ARCHIVE_SUB" desc="Second line of the 'Archive idle tabs' setting.">
+    Tabs you haven't used for this long move to the archive at the start of the tab strip. Pinned tabs, tabs playing sound or using your camera, microphone or screen, and tabs with unsaved changes stay open.
+  </message>
+  <message name="IDS_ORB_SETTINGS_TAB_ARCHIVE_12_HOURS" desc="Choice of the 'Archive idle tabs' setting.">
+    12 hours
+  </message>
+  <message name="IDS_ORB_SETTINGS_TAB_ARCHIVE_1_DAY" desc="Choice of the 'Archive idle tabs' setting (the default).">
+    1 day
+  </message>
+  <message name="IDS_ORB_SETTINGS_TAB_ARCHIVE_3_DAYS" desc="Choice of the 'Archive idle tabs' setting.">
+    3 days
+  </message>
+  <message name="IDS_ORB_SETTINGS_TAB_ARCHIVE_1_WEEK" desc="Choice of the 'Archive idle tabs' setting.">
+    1 week
+  </message>
+  <message name="IDS_ORB_SETTINGS_TAB_ARCHIVE_NEVER" desc="Choice of the 'Archive idle tabs' setting that turns automatic archiving off.">
+    Never
+  </message>
+  <message name="IDS_ORB_SETTINGS_TAB_ARCHIVE_GROUPS" desc="Label of the switch that lets tabs inside tab groups be archived too.">
+    Include tabs in groups
+  </message>
+  <message name="IDS_ORB_SETTINGS_TAB_ARCHIVE_GROUPS_SUB" desc="Second line of the 'Include tabs in groups' switch.">
+    Grouped tabs are archived too and go back into their group when you reopen them.
+  </message>
+</grit-part>

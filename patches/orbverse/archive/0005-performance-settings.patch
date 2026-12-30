@@ -1,0 +1,251 @@
+Orbverse tab archive 5/5 (docs/TAB-ARCHIVE.md "Settings"): Settings >
+Performance, under Memory saver.
+
+- "Archive idle tabs": 12 hours / 1 day (default) / 3 days / 1 week / Never
+  as one row of 28 px pills (the "How soon" style from speed/0009), backed
+  by orbverse.tab_archive.idle_hours (int, hours, 0 = Never).
+- "Include tabs in groups" switch (orbverse.tab_archive.include_groups,
+  default off), hidden while archiving is Never.
+- settingsPrivate allowlist for both prefs and the strings
+  (AddOrbverseTabArchiveStrings, chrome/app/orbverse_tab_archive_strings.grdp).
+
+diff --git a/chrome/browser/extensions/api/settings_private/prefs_util.cc b/chrome/browser/extensions/api/settings_private/prefs_util.cc
+--- a/chrome/browser/extensions/api/settings_private/prefs_util.cc
++++ b/chrome/browser/extensions/api/settings_private/prefs_util.cc
+@@ -42,6 +42,7 @@
+ #include "chrome/browser/orbverse/ntp/ntp_prefs.h"  // nogncheck
+ #include "chrome/browser/orbverse/protections/orbverse_protections.h"  // nogncheck
+ #include "chrome/browser/orbverse/security/orbverse_security_prefs.h"  // nogncheck
++#include "chrome/browser/orbverse/tab_archive/tab_archive_prefs.h"  // nogncheck
+ #include "chrome/common/pref_names.h"
+ #include "components/autofill/core/common/autofill_prefs.h"
+ #include "components/bookmarks/common/bookmark_pref_names.h"
+@@ -487,6 +488,12 @@
+   // tabs" (extras/0042, docs/FEATURES-EXTRAS-PLAN.md 5).
+   (*s_allowlist)[orbverse::media::kAutoPipOnTabSwitchPref] =
+       settings_api::PrefType::kBoolean;
++  // ORBVERSE: Settings > Performance, "Archive idle tabs" and "Include tabs
++  // in groups" (archive/0005, docs/TAB-ARCHIVE.md).
++  (*s_allowlist)[orbverse::tab_archive::prefs::kIdleHours] =
++      settings_api::PrefType::kNumber;
++  (*s_allowlist)[orbverse::tab_archive::prefs::kIncludeGroups] =
++      settings_api::PrefType::kBoolean;
+   // ORBVERSE: Settings > Appearance > New tab page (SettingsNewTab.png).
+   (*s_allowlist)[orbverse::ntp::kLogoVisible] =
+       settings_api::PrefType::kBoolean;
+diff --git a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+--- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
++++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+@@ -4687,6 +4687,24 @@
+   html_source->AddLocalizedStrings(kLocalizedStrings);
+ }
+ 
++// ORBVERSE: Settings > Performance, tab archive (archive/0005,
++// docs/TAB-ARCHIVE.md). Strings in chrome/app/orbverse_tab_archive_strings.grdp.
++void AddOrbverseTabArchiveStrings(content::WebUIDataSource* html_source) {
++  static constexpr webui::LocalizedString kLocalizedStrings[] = {
++      {"orbTabArchiveTitle", IDS_ORB_SETTINGS_TAB_ARCHIVE_TITLE},
++      {"orbTabArchiveLabel", IDS_ORB_SETTINGS_TAB_ARCHIVE_LABEL},
++      {"orbTabArchiveSub", IDS_ORB_SETTINGS_TAB_ARCHIVE_SUB},
++      {"orbTabArchive12Hours", IDS_ORB_SETTINGS_TAB_ARCHIVE_12_HOURS},
++      {"orbTabArchive1Day", IDS_ORB_SETTINGS_TAB_ARCHIVE_1_DAY},
++      {"orbTabArchive3Days", IDS_ORB_SETTINGS_TAB_ARCHIVE_3_DAYS},
++      {"orbTabArchive1Week", IDS_ORB_SETTINGS_TAB_ARCHIVE_1_WEEK},
++      {"orbTabArchiveNever", IDS_ORB_SETTINGS_TAB_ARCHIVE_NEVER},
++      {"orbTabArchiveGroups", IDS_ORB_SETTINGS_TAB_ARCHIVE_GROUPS},
++      {"orbTabArchiveGroupsSub", IDS_ORB_SETTINGS_TAB_ARCHIVE_GROUPS_SUB},
++  };
++  html_source->AddLocalizedStrings(kLocalizedStrings);
++}
++
+ // ORBVERSE: Settings > Search rows (docs/SEARCH.md). Strings in
+ // chrome/app/orbverse_search_strings.grdp.
+ void AddOrbverseSearchStrings(content::WebUIDataSource* html_source) {
+@@ -4745,6 +4763,7 @@
+   AddOrbverseMediaStrings(html_source);     // ORBVERSE
+   AddOrbverseSearchStrings(html_source);    // ORBVERSE
+   AddOrbverseExtrasStrings(html_source);    // ORBVERSE: extras/0042
++  AddOrbverseTabArchiveStrings(html_source);  // ORBVERSE: archive/0005
+   AddSafetyHubStrings(html_source);
+   AddShortcutInputStrings(html_source);
+   AddResetStrings(html_source, profile);
+diff --git a/chrome/browser/resources/settings/performance_page/memory_page.html.ts b/chrome/browser/resources/settings/performance_page/memory_page.html.ts
+--- a/chrome/browser/resources/settings/performance_page/memory_page.html.ts
++++ b/chrome/browser/resources/settings/performance_page/memory_page.html.ts
+@@ -81,5 +81,39 @@
+       </settings-radio-group>
+     </div>
+   </cr-collapse>
++  <!-- ORBVERSE: tab archive (docs/TAB-ARCHIVE.md "Settings"): after how
++       long an unused tab closes and moves to the archive at the start of
++       the tab strip. Same pills as "How soon"; the groups switch hides
++       while archiving is off. -->
++  <div class="cr-row orb-tab-archive" id="orbTabArchiveRow">
++    <div class="orb-how-soon-text">
++      <div class="cr-padded-text" id="orbTabArchiveLabel">
++        $i18n{orbTabArchiveLabel}
++      </div>
++      <div class="cr-secondary-text">$i18n{orbTabArchiveSub}</div>
++    </div>
++  </div>
++  <div class="cr-row continuation orb-tab-archive-pills">
++    <div class="orb-pills" role="radiogroup"
++        aria-labelledby="orbTabArchiveLabel"
++        @keydown="${this.onOrbTabArchiveKeydown_}">
++      ${this.orbTabArchiveOptions_().map(option => html`
++        <button class="orb-pill" role="radio"
++            data-hours="${option.value}"
++            aria-checked="${this.isOrbTabArchivePicked_(option.value)}"
++            tabindex="${this.isOrbTabArchivePicked_(option.value) ? 0 : -1}"
++            ?disabled="${this.isOrbTabArchiveEnforced_()}"
++            @click="${this.onOrbTabArchivePillClick_}">
++          ${option.label}
++        </button>
++      `)}
++    </div>
++  </div>
++  <settings-toggle-button class="hr" id="orbTabArchiveGroups"
++      pref-key="orbverse.tab_archive.include_groups"
++      label="$i18n{orbTabArchiveGroups}"
++      sub-label="$i18n{orbTabArchiveGroupsSub}"
++      ?hidden="${this.isOrbTabArchiveOff_()}">
++  </settings-toggle-button>
+ </settings-section><!--_html_template_end_-->`;
+ }
+diff --git a/chrome/browser/resources/settings/performance_page/memory_page.ts b/chrome/browser/resources/settings/performance_page/memory_page.ts
+--- a/chrome/browser/resources/settings/performance_page/memory_page.ts
++++ b/chrome/browser/resources/settings/performance_page/memory_page.ts
+@@ -28,6 +28,11 @@
+ export const MEMORY_SAVER_MODE_AGGRESSIVENESS_PREF =
+     'performance_tuning.high_efficiency_mode.aggressiveness';
+ 
++// ORBVERSE: tab archive (docs/TAB-ARCHIVE.md "Settings"). Hours an unused
++// tab stays before it moves to the archive; 0 = Never.
++export const ORB_TAB_ARCHIVE_HOURS_PREF = 'orbverse.tab_archive.idle_hours';
++const ORB_TAB_ARCHIVE_DEFAULT_HOURS = 24;
++
+ const SettingsMemoryPageElementBase = PrefServiceObserverMixinLit(CrLitElement);
+ 
+ export interface SettingsMemoryPageElement {
+@@ -55,6 +60,7 @@
+       numericCheckedValue_: {type: Number},
+       memorySaverStatePref_: {type: Object},
+       aggressivenessPref_: {type: Object},
++      orbTabArchivePref_: {type: Object},
+     };
+   }
+ 
+@@ -67,6 +73,9 @@
+   // ORBVERSE: mirrors the "How soon" pref for the pills.
+   private accessor aggressivenessPref_: chrome.settingsPrivate.PrefObject|
+       undefined;
++  // ORBVERSE: mirrors the "Archive idle tabs" pref for its pills.
++  private accessor orbTabArchivePref_: chrome.settingsPrivate.PrefObject|
++      undefined;
+ 
+   private metricsProxy_: PerformanceMetricsProxy =
+       PerformanceMetricsProxyImpl.getInstance();
+@@ -76,6 +85,80 @@
+     this.mirrorPref(MEMORY_SAVER_MODE_PREF, 'memorySaverStatePref_');
+     this.mirrorPref(
+         MEMORY_SAVER_MODE_AGGRESSIVENESS_PREF, 'aggressivenessPref_');
++    this.mirrorPref(ORB_TAB_ARCHIVE_HOURS_PREF, 'orbTabArchivePref_');
++  }
++
++  // ORBVERSE: "Archive idle tabs" pills (docs/TAB-ARCHIVE.md "Settings").
++  protected orbTabArchiveOptions_(): Array<{value: number, label: string}> {
++    return [
++      {value: 12, label: loadTimeData.getString('orbTabArchive12Hours')},
++      {value: 24, label: loadTimeData.getString('orbTabArchive1Day')},
++      {value: 72, label: loadTimeData.getString('orbTabArchive3Days')},
++      {value: 168, label: loadTimeData.getString('orbTabArchive1Week')},
++      {value: 0, label: loadTimeData.getString('orbTabArchiveNever')},
++    ];
++  }
++
++  private orbTabArchiveHours_(): number {
++    const value = this.orbTabArchivePref_ ?
++        this.orbTabArchivePref_.value as number :
++        ORB_TAB_ARCHIVE_DEFAULT_HOURS;
++    // Any other stored value counts as the default (as in C++).
++    return this.orbTabArchiveOptions_().some(option => option.value === value) ?
++        value :
++        ORB_TAB_ARCHIVE_DEFAULT_HOURS;
++  }
++
++  protected isOrbTabArchivePicked_(value: number): boolean {
++    return this.orbTabArchiveHours_() === value;
++  }
++
++  protected isOrbTabArchiveOff_(): boolean {
++    return this.orbTabArchiveHours_() === 0;
++  }
++
++  protected isOrbTabArchiveEnforced_(): boolean {
++    return !!this.orbTabArchivePref_ &&
++        this.orbTabArchivePref_.enforcement ===
++        chrome.settingsPrivate.Enforcement.ENFORCED;
++  }
++
++  private setOrbTabArchiveHours_(value: number) {
++    if (this.isOrbTabArchiveEnforced_() ||
++        value === this.orbTabArchiveHours_()) {
++      return;
++    }
++    PrefService.getInstance().setPrefValue(ORB_TAB_ARCHIVE_HOURS_PREF, value);
++  }
++
++  protected onOrbTabArchivePillClick_(e: Event) {
++    const value = Number((e.currentTarget as HTMLElement).dataset['hours']);
++    this.setOrbTabArchiveHours_(value);
++  }
++
++  // Arrow keys move the pick, as in a radio group.
++  protected onOrbTabArchiveKeydown_(e: KeyboardEvent) {
++    const isRtl = document.documentElement.dir === 'rtl';
++    let step = 0;
++    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
++      step = isRtl && e.key === 'ArrowRight' ? -1 : 1;
++    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
++      step = isRtl && e.key === 'ArrowLeft' ? 1 : -1;
++    }
++    if (step === 0) {
++      return;
++    }
++    e.preventDefault();
++    const options = this.orbTabArchiveOptions_();
++    const current = options.findIndex(
++        option => option.value === this.orbTabArchiveHours_());
++    const next = options[(current + step + options.length) % options.length]!;
++    this.setOrbTabArchiveHours_(next.value);
++    this.updateComplete.then(() => {
++      const pill = this.shadowRoot.querySelector<HTMLElement>(
++          `.orb-pill[data-hours="${next.value}"]`);
++      pill?.focus();
++    });
+   }
+ 
+   // ORBVERSE: "How soon" pills (docs/SPEED-PLAN.md 7). Later = 4 h,
+diff --git a/chrome/browser/resources/settings/performance_page/memory_page.css b/chrome/browser/resources/settings/performance_page/memory_page.css
+--- a/chrome/browser/resources/settings/performance_page/memory_page.css
++++ b/chrome/browser/resources/settings/performance_page/memory_page.css
+@@ -59,3 +59,19 @@
+   cursor: default;
+   opacity: var(--cr-disabled-opacity);
+ }
++
++/* ORBVERSE: tab archive (docs/TAB-ARCHIVE.md "Settings"): the label row,
++ * then the five pills on their own row. */
++.orb-tab-archive {
++  align-items: center;
++  display: flex;
++  min-height: 44px;
++}
++
++.orb-tab-archive-pills {
++  padding-block-end: 8px;
++}
++
++.orb-tab-archive-pills .orb-pills {
++  flex-wrap: wrap;
++}
