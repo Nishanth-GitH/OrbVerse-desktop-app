@@ -38,6 +38,7 @@
   hosts (Geist default font, F9, no address-bar chip) and restyled
   (patches/orbverse/extras/0020-0024, docs/FEATURES-EXTRAS-PLAN.md 2.6/3.7).
 - Widevine licence / VMP signing: request sent by the owner on 2026-12-30 via the widevine.com contact form (as independent developer, reply to hello@orbverse.in). Business registration (Udyam) deferred. Until then protected video uses the component-updater CDM without VMP: strict services (e.g. Netflix) may refuse or play at low quality.
+- FIRST COMPLETE BUILD 2026-12-30: run 52807302305 (artifact orbverse-x64: installer, portable zip, chromedriver, SHA256SUMS; MSIX built, check it is in the artifact). Seeded/resumed lineage, not a clean build (a clean full build is required before a Store release). Build cache not saved (key mismatch: ungoogled_chromium) - to fix.
 - Owner steps pending:
   Microsoft Partner Center identity values (docs/PACKAGING.md), lawyer
   review of licences before sale.
