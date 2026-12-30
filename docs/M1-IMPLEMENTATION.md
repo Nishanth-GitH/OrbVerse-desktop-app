@@ -1566,8 +1566,18 @@ of `patches/series` (`fixes/0004`, `omnibox/0008`, `ui/0028`, `ntp/0004`),
 | 20 | Translucent panels on picture backgrounds | Semi-transparent fills only | `orbverse_ntp.css` + `ntp/0004` (tiles): `backdrop-filter: blur(24px) saturate(140%)`, 66-72 % fill, 1 px edge; solid under reduced transparency |
 | 21 | Two highlighted rows in the "+" menu / suggestions | `:hover` and the keyboard selection both highlighted | Pointer moves focus/selection; only the active row is highlighted |
 
+| 22 | Page icons always shown, shield count, buttons outside the pill jump | Chromium layout | `omnibox/0009`: page icons revealed on hover (attention icons stay), no shield count (src-overlay), bar width glides when a toolbar button comes or goes |
+| 23 | Tab groups drawn with Chromium's underline | Chromium style | `ui/0029`: one tinted container (group colour at 12 %, radius 10) behind the group's chip and tabs (horizontal strip) |
+
 ### Still not done
 
+- Vertical tab strip (item 23): not restyled. In 159 its tab rows come from
+  the shared tab strip view set into `VerticalTabStripRegionView`, and the
+  vertical group header/rows were not reworked here; only the bookmarks bar
+  default (off) and the group container apply wherever `TabGroupUnderline`
+  is used. The group chip keeps Chromium's filled style.
+- Page icons: an icon whose bubble opens by itself (not after a click)
+  becomes visible at the next bar update, not necessarily at once.
 - Command bar list hover vs keyboard highlight (Views, item 21) was not
   changed.
 - Page info: the whole bubble is not rebuilt to V1_SiteInfo.png
@@ -1591,4 +1601,10 @@ of `patches/series` (`fixes/0004`, `omnibox/0008`, `ui/0028`, `ntp/0004`),
 - `ui/0028`: `MdTextButton::SetStyle(ui::ButtonStyle::kText)` and
   `SetCustomPadding()`; `Textfield::SetBackgroundColor(ColorId)`,
   `RemoveHoverEffect()`; `LoadDataResourceBytesForScale(IDR_PRODUCT_LOGO_16)`.
-
+- `omnibox/0009`: `PageActionView::IsChipVisible()/IsAnchoredMessageVisible()/
+  IsBubbleShowing()` and its `Add*VisibilityChangedCallback()`s (159);
+  `View::SetNotifyEnterExitOnChild()`, `OnMouseEntered()` override;
+  `AnimationSequenceBlock::Offset()`; `OrbverseBarWidthAnimator` uses
+  `gfx::SlideAnimation`, `gfx::Tween::RectValueBetween()`.
+- `ui/0029`: `TabGroupUnderline` now paints with `DrawRoundRect`; vertical
+  tab strip styles (if they reuse it) also get the tint.

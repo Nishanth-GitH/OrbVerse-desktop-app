@@ -36,13 +36,10 @@ namespace orbverse_adblock {
 namespace {
 constexpr int kIconSize = 14;
 constexpr base::TimeDelta kCoalesce = base::Milliseconds(250);
-// docs/DESIGN.md 9 (D5): the shield fades in on the first block of a page,
-// the count changes with a short cross-fade (the new number fades up from
-// 35 %), site on/off cross-fades the shield and shield-off icons.
-constexpr base::TimeDelta kFirstBlockFade = base::Milliseconds(150);
-constexpr base::TimeDelta kCountFade = base::Milliseconds(120);
+// docs/DESIGN.md 9 (D5): site on/off cross-fades the shield and shield-off
+// icons. (The count is no longer shown in the bar; the shield is revealed on
+// hover with the other page icons.)
 constexpr base::TimeDelta kSiteToggleFade = base::Milliseconds(160);
-constexpr float kCountFadeFrom = 0.35f;
 }  // namespace
 
 AdblockShieldView::AdblockShieldView(WebContentsGetter web_contents_getter)
@@ -105,7 +102,11 @@ void AdblockShieldView::Refresh(bool animate) {
                     site_on ? kColorToolbarButtonIcon
                             : kColorToolbarButtonIconInactive,
                     kIconSize));
-  SetText(count > 0 ? base::NumberToString16(count) : std::u16string());
+  // Owner spec 2026-12-31 (docs/DESIGN.md 2.1): no blocked count in the
+  // address bar; the shield alone, revealed with the other page icons on
+  // hover (LocationBarView). The count stays in the tooltip, the accessible
+  // name and the panel.
+  SetText(std::u16string());
   std::u16string name;
   if (!site_on) {
     name = u"Ad blocker, turned off for this site";
@@ -119,12 +120,10 @@ void AdblockShieldView::Refresh(bool animate) {
   PreferredSizeChanged();
 
   if (animate) {
+    // The view's own layer opacity belongs to the hover reveal
+    // (LocationBarView), so only the icon cross-fades here.
     if (site_on != shown_site_on_) {
       FadeIn(image_container_view(), 0.0f, kSiteToggleFade);
-    } else if (shown_count_ == 0 && count > 0) {
-      FadeIn(this, 0.0f, kFirstBlockFade);
-    } else if (count != shown_count_ && count > 0) {
-      FadeIn(label(), kCountFadeFrom, kCountFade);
     }
   }
   shown_count_ = count;

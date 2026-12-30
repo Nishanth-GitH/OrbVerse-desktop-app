@@ -268,3 +268,7 @@ orbverse/fixes/0004-orbverse-commands-without-actions.patch
 orbverse/omnibox/0008-first-build-address-bar-fixes.patch
 orbverse/ui/0028-first-build-ui-fixes.patch
 orbverse/ntp/0004-first-build-ntp-fixes.patch
+# orbverse item 22/23 follow-ups: page icons on hover, bar width glide, tab
+# group container (docs/M1-IMPLEMENTATION.md "First build UI fixes").
+orbverse/omnibox/0009-page-icons-on-hover.patch
+orbverse/ui/0029-tab-group-container.patch

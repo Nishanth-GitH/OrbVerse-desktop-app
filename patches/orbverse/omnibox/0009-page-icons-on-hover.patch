@@ -1,0 +1,393 @@
+Orbverse address bar: page icons on hover, width glides (item 22).
+
+Owner spec 2026-12-31 (docs/DESIGN.md 2.1, "Page icons"):
+  * Inside the pill, the page icons (every page action: star, password key,
+    zoom, cookies, share..., and the Orbverse ad blocker shield) are hidden
+    at rest and fade/slide in (150 ms, ease-out, 20 ms apart) while the
+    pointer is over the bar; they hide 250 ms after it leaves, and while the
+    address is focused or edited. Only their layers' opacity and transform
+    change, so the layout and the centred domain never move. Hidden icons let
+    clicks through to the bar.
+  * An icon that needs attention (a suggestion chip such as "Save
+    password", an anchored message, or its bubble open) stays visible
+    without hover until dealt with. Content setting icons (blocked pop-up,
+    camera or microphone in use, blocked downloads) and the permission chip
+    are always shown, as before.
+  * The bar now hears pointer enter/exit for its whole subtree, so moving
+    between the text and the icons is not a leave.
+  * Outside the pill: when a toolbar button right of the bar appears or
+    disappears (downloads, extensions, media, side panel...), the bar's width
+    glides to its new size (180 ms, ease-out; reduced motion and window
+    resizes: at once). Which buttons show is Chromium's own logic: downloads
+    only while downloading or recently finished (not pinned), extensions only
+    with at least one extension, media only while media plays.
+The shield's count is removed in src-overlay (adblock_shield_view.cc).
+Applies after omnibox/0008.
+
+--- a/chrome/browser/ui/views/location_bar/location_bar_view.h
++++ b/chrome/browser/ui/views/location_bar/location_bar_view.h
+@@ -17,6 +17,7 @@
+ #include "base/memory/raw_ptr.h"
+ #include "base/memory/weak_ptr.h"
+ #include "base/scoped_observation.h"
++#include "base/timer/timer.h"
+ #include "build/build_config.h"
+ #include "chrome/browser/ui/location_bar/location_bar.h"
+ #include "chrome/browser/ui/omnibox/omnibox_popup_state_manager.h"
+@@ -478,6 +479,7 @@
+   bool OnMousePressed(const ui::MouseEvent& event) override;
+   bool OnMouseDragged(const ui::MouseEvent& event) override;
+   void OnMouseReleased(const ui::MouseEvent& event) override;
++  void OnMouseEntered(const ui::MouseEvent& event) override;
+   void OnMouseMoved(const ui::MouseEvent& event) override;
+   void OnMouseExited(const ui::MouseEvent& event) override;
+   void ShowContextMenu(const gfx::Point& p,
+@@ -671,6 +673,17 @@
+   void OrbverseApplyRestState();
+   std::u16string OrbverseGetDomainText() const;
+   void OrbverseRefreshReloadButton();
++  // Orbverse: page icons (page actions and the ad blocker shield) are hidden
++  // at rest and revealed while the pointer is over the bar (owner spec
++  // 2026-12-31, docs/DESIGN.md 2.1). An icon that needs attention (a chip,
++  // an anchored message, its bubble open) stays visible. Only layer opacity
++  // and transform change, so the layout (and the centred domain) never moves.
++  void OrbverseSetActionsHovered(bool hovered);
++  void OrbverseUpdateActionsReveal(bool animate);
++  void OrbverseActionsHoverEnded();
++  bool orbverse_actions_hovered_ = false;
++  base::OneShotTimer orbverse_actions_hide_timer_;
++  std::vector<base::CallbackListSubscription> orbverse_page_action_subscriptions_;
+   raw_ptr<views::Label> orbverse_domain_label_ = nullptr;
+   raw_ptr<views::Label> orbverse_path_label_ = nullptr;
+   raw_ptr<views::ImageButton> orbverse_reload_button_ = nullptr;
+--- a/chrome/browser/ui/views/location_bar/location_bar_view.cc
++++ b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+@@ -86,6 +86,7 @@
+ #include "chrome/browser/ui/views/omnibox/omnibox_popup_webui_content.h"
+ #include "chrome/browser/ui/views/omnibox/omnibox_view_views.h"
+ #include "chrome/browser/ui/views/page_action/page_action_container_view.h"
++#include "chrome/browser/ui/views/page_action/page_action_view.h"
+ #include "chrome/browser/ui/views/page_action/page_action_view_params.h"
+ #include "chrome/browser/ui/views/page_info/page_info_bubble_specification.h"
+ #include "chrome/browser/ui/views/page_info/page_info_bubble_view.h"
+@@ -636,6 +637,36 @@
+ 
+   hover_animation_.SetSlideDuration(base::Milliseconds(200));
+ 
++  // Orbverse: page icons revealed on hover. The bar hears enter/exit for the
++  // whole subtree, so moving between the text and the icons is not a leave.
++  if (!is_popup_mode_) {
++    SetNotifyEnterExitOnChild(true);
++    if (page_action_container_) {
++      for (views::View* child : page_action_container_->children()) {
++        auto* page_action =
++            views::AsViewClass<page_actions::PageActionView>(child);
++        if (!page_action) {
++          continue;
++        }
++        auto refresh = base::BindRepeating(
++            [](base::WeakPtr<LocationBarView> view,
++               page_actions::PageActionView*) {
++              if (view) {
++                view->OrbverseUpdateActionsReveal(/*animate=*/true);
++              }
++            },
++            weak_factory_.GetWeakPtr());
++        orbverse_page_action_subscriptions_.push_back(
++            page_action->AddChipVisibilityChangedCallback(refresh));
++        orbverse_page_action_subscriptions_.push_back(
++            page_action->AddAnchoredMessageVisibilityChangedCallback(refresh));
++        orbverse_page_action_subscriptions_.push_back(
++            page_action->AddVisibilityChangedCallback(refresh));
++      }
++    }
++    OrbverseUpdateActionsReveal(/*animate=*/false);
++  }
++
+   is_initialized_ = true;
+ }
+ 
+@@ -2062,6 +2093,10 @@
+   omnibox_view_->OnMouseReleased(AdjustMouseEventLocationForOmniboxView(event));
+ }
+ 
++void LocationBarView::OnMouseEntered(const ui::MouseEvent& event) {
++  OnOmniboxHovered(true);
++}
++
+ void LocationBarView::OnMouseMoved(const ui::MouseEvent& event) {
+   OnOmniboxHovered(true);
+ }
+@@ -2392,6 +2427,7 @@
+ 
+   // Orbverse: tab switches and navigations snap to the right state.
+   OrbverseUpdateCentered(/*animate=*/false);
++  OrbverseUpdateActionsReveal(/*animate=*/true);
+ 
+   InvalidateLayout();
+   SchedulePaint();
+@@ -2426,6 +2462,7 @@
+ 
+   // Orbverse: glide the centred domain to the left edge.
+   OrbverseUpdateCentered(/*animate=*/true);
++  OrbverseUpdateActionsReveal(/*animate=*/true);
+ 
+   // The AI mode page action should only be visible when the omnibox
+   // is focused, so if there is a change in focus, refresh the icon.
+@@ -2466,6 +2503,7 @@
+ 
+   // Orbverse: glide back to the centred domain.
+   OrbverseUpdateCentered(/*animate=*/true);
++  OrbverseUpdateActionsReveal(/*animate=*/true);
+ }
+ 
+ bool LocationBarView::IsFullWebUiOmniboxReady() const {
+@@ -2474,6 +2512,11 @@
+ }
+ 
+ void LocationBarView::OnOmniboxHovered(bool is_hovering) {
++  // Orbverse: the text field reports leaving when the pointer moves on to the
++  // page icons, which are still inside the bar.
++  if (!is_hovering && IsMouseHovered()) {
++    return;
++  }
+   if (is_hovering) {
+     // Only show the hover animation when omnibox is in unfocused steady state.
+     if (!omnibox_view_->HasFocus()) {
+@@ -2482,6 +2525,7 @@
+   } else {
+     hover_animation_.Hide();
+   }
++  OrbverseSetActionsHovered(is_hovering);
+ }
+ 
+ void LocationBarView::OnTouchUiChanged() {
+@@ -2820,6 +2864,101 @@
+   }
+ }
+ 
++void LocationBarView::OrbverseSetActionsHovered(bool hovered) {
++  if (hovered) {
++    orbverse_actions_hide_timer_.Stop();
++    if (!orbverse_actions_hovered_) {
++      orbverse_actions_hovered_ = true;
++      OrbverseUpdateActionsReveal(/*animate=*/true);
++    }
++    return;
++  }
++  if (!orbverse_actions_hovered_ || orbverse_actions_hide_timer_.IsRunning()) {
++    return;
++  }
++  // A short delay, so the pointer can travel to an icon.
++  orbverse_actions_hide_timer_.Start(
++      FROM_HERE, base::Milliseconds(250),
++      base::BindOnce(&LocationBarView::OrbverseActionsHoverEnded,
++                     base::Unretained(this)));
++}
++
++void LocationBarView::OrbverseActionsHoverEnded() {
++  if (IsMouseHovered()) {
++    return;
++  }
++  orbverse_actions_hovered_ = false;
++  OrbverseUpdateActionsReveal(/*animate=*/true);
++}
++
++void LocationBarView::OrbverseUpdateActionsReveal(bool animate) {
++  if (is_popup_mode_ || !omnibox_view_) {
++    return;
++  }
++  // Revealed while hovered at rest; hidden while the address is edited.
++  const bool reveal =
++      orbverse_actions_hovered_ && !omnibox_view_->HasFocus() &&
++      !GetOmniboxController()->edit_model()->user_input_in_progress();
++  std::vector<views::View*> icons;
++  if (page_action_container_) {
++    for (views::View* child : page_action_container_->children()) {
++      icons.push_back(child);
++    }
++  }
++  if (orbverse_adblock_shield_) {
++    icons.push_back(orbverse_adblock_shield_);
++  }
++  const bool rich = animate && GetWidget() &&
++                    gfx::Animation::ShouldRenderRichAnimation();
++  int shown = 0;
++  for (views::View* icon : icons) {
++    // Needs attention: a chip ("Save password"...), an anchored message or
++    // its bubble open. Such an icon shows without hover until dealt with.
++    bool attention = false;
++    if (auto* page_action =
++            views::AsViewClass<page_actions::PageActionView>(icon)) {
++      attention = page_action->IsChipVisible() ||
++                  page_action->IsAnchoredMessageVisible() ||
++                  page_action->IsBubbleShowing();
++    }
++    const bool show = reveal || attention;
++    // Hidden icons let clicks through to the bar (they focus the address).
++    icon->SetCanProcessEventsWithinSubtree(show);
++    if (!icon->layer()) {
++      icon->SetPaintToLayer();
++      icon->layer()->SetFillsBoundsOpaquely(false);
++    }
++    ui::Layer* layer = icon->layer();
++    const float target = show ? 1.0f : 0.0f;
++    if (layer->GetTargetOpacity() == target) {
++      continue;
++    }
++    if (!rich) {
++      layer->GetAnimator()->StopAnimating();
++      layer->SetOpacity(target);
++      layer->SetTransform(gfx::Transform());
++      continue;
++    }
++    // Fade and slide 6 px in from the right (150 ms, ease-out), 20 ms apart;
++    // out together (layer transforms are unmirrored).
++    if (show) {
++      layer->SetTransform(
++          gfx::Transform::MakeTranslation(GetMirrored() ? -6 : 6, 0));
++    }
++    const base::TimeDelta delay =
++        show && icon->GetVisible() ? base::Milliseconds(20 * shown++)
++                                   : base::TimeDelta();
++    views::AnimationBuilder()
++        .SetPreemptionStrategy(
++            ui::LayerAnimator::IMMEDIATELY_ANIMATE_TO_NEW_TARGET)
++        .Once()
++        .Offset(std::min(delay, base::Milliseconds(100)))
++        .SetDuration(base::Milliseconds(150))
++        .SetOpacity(layer, target, gfx::Tween::EASE_OUT)
++        .SetTransform(layer, gfx::Transform(), gfx::Tween::EASE_OUT);
++  }
++}
++
+ void LocationBarView::OrbverseRefreshReloadButton() {
+   // 26 x 26 round button with a 14 px icon (docs/DESIGN.md 2.1).
+   SetImageFromVectorIconWithColor(
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.h
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.h
+@@ -68,6 +68,7 @@
+ class ToolbarDivider;
+ class OverflowButton;
+ class OrbverseLoadProgressLine;
++class OrbverseBarWidthAnimator;
+ class PerformanceInterventionButton;
+ 
+ namespace views {
+@@ -393,6 +394,9 @@
+   raw_ptr<ToolbarButton> forward_ = nullptr;
+   raw_ptr<ReloadButton> reload_ = nullptr;
+   raw_ptr<OrbverseLoadProgressLine> orbverse_progress_line_ = nullptr;
++  // Orbverse: animates the address bar's width when a button right of it
++  // appears or disappears (owner spec 2026-12-31).
++  std::unique_ptr<OrbverseBarWidthAnimator> orbverse_bar_width_animator_;
+   raw_ptr<WebUIToolbarWebView> toolbar_webview_ = nullptr;
+   raw_ptr<HomeButton> home_ = nullptr;
+   raw_ptr<SplitTabsToolbarButton> split_tabs_ = nullptr;
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.cc
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+@@ -156,6 +156,8 @@
+ #include "ui/compositor/layer_animation_element.h"
+ #include "ui/compositor/layer_animator.h"
+ #include "ui/gfx/animation/animation.h"
++#include "ui/gfx/animation/animation_delegate.h"
++#include "ui/gfx/animation/slide_animation.h"
+ #include "ui/gfx/animation/tween.h"
+ #include "ui/gfx/geometry/transform.h"
+ #include "ui/gfx/canvas.h"
+@@ -430,6 +432,72 @@
+ BEGIN_METADATA(OrbverseLoadProgressLine)
+ END_METADATA
+ 
++// Orbverse: when a dynamic toolbar button right of the address bar (downloads,
++// extensions, media, side panel...) appears or disappears, the bar's width
++// glides to its new size (180 ms, ease-out) instead of jumping (owner spec
++// 2026-12-31, docs/DESIGN.md 2.1). Only width changes at an unchanged
++// toolbar width animate: window resizes, tab switches before the window is
++// shown and reduced motion lay out at once. The toolbar's layout places the
++// bar at its target; this then puts it back at the animated width.
++class OrbverseBarWidthAnimator : public gfx::AnimationDelegate {
++ public:
++  explicit OrbverseBarWidthAnimator(views::View* bar) : bar_(bar) {
++    animation_.SetSlideDuration(base::Milliseconds(180));
++    animation_.SetTweenType(gfx::Tween::EASE_OUT);
++  }
++  OrbverseBarWidthAnimator(const OrbverseBarWidthAnimator&) = delete;
++  OrbverseBarWidthAnimator& operator=(const OrbverseBarWidthAnimator&) =
++      delete;
++  ~OrbverseBarWidthAnimator() override = default;
++
++  // Called at the end of ToolbarView::Layout(), with the bar at its target.
++  void OnLaidOut(int toolbar_width) {
++    const gfx::Rect target = bar_->bounds();
++    const bool same_row = !last_target_.IsEmpty() &&
++                          toolbar_width == last_toolbar_width_ &&
++                          target.y() == last_target_.y() &&
++                          target.height() == last_target_.height();
++    if (same_row && target != last_target_ && bar_->GetWidget() &&
++        bar_->GetWidget()->IsVisible() &&
++        gfx::Animation::ShouldRenderRichAnimation()) {
++      from_ = animation_.is_animating() ? current_ : last_target_;
++      to_ = target;
++      animation_.Reset();
++      animation_.Show();
++      Apply();
++    } else if (same_row && animation_.is_animating() && target == to_) {
++      Apply();  // Another layout during the glide.
++    } else if (animation_.is_animating()) {
++      animation_.End();
++    }
++    last_target_ = target;
++    last_toolbar_width_ = toolbar_width;
++  }
++
++  // gfx::AnimationDelegate:
++  void AnimationProgressed(const gfx::Animation* animation) override {
++    Apply();
++  }
++  void AnimationEnded(const gfx::Animation* animation) override {
++    bar_->SetBoundsRect(to_);
++  }
++
++ private:
++  void Apply() {
++    current_ = gfx::Tween::RectValueBetween(animation_.GetCurrentValue(),
++                                            from_, to_);
++    bar_->SetBoundsRect(current_);
++  }
++
++  const raw_ptr<views::View> bar_;
++  gfx::SlideAnimation animation_{this};
++  gfx::Rect last_target_;
++  int last_toolbar_width_ = 0;
++  gfx::Rect from_;
++  gfx::Rect to_;
++  gfx::Rect current_;
++};
++
+ ////////////////////////////////////////////////////////////////////////////////
+ // ToolbarView, public:
+ 
+@@ -635,6 +703,8 @@
+     location_bar_ = location_bar_view_;
+     orbverse_progress_line_ =
+         AddChildView(std::make_unique<OrbverseLoadProgressLine>());
++    orbverse_bar_width_animator_ =
++        std::make_unique<OrbverseBarWidthAnimator>(location_bar_view_);
+   } else {
+     location_bar_ = toolbar_webview_->GetLocationBar();
+   }
+@@ -1711,6 +1781,13 @@
+   // happen.
+   LayoutSuperclass<AccessiblePaneView>(this);
+ 
++  // Orbverse: the address bar's width glides when a button beside it comes or
++  // goes.
++  if (orbverse_bar_width_animator_ && location_bar_view_ &&
++      location_bar_view_->GetVisible()) {
++    orbverse_bar_width_animator_->OnLaidOut(width());
++  }
++
+   // Orbverse: the load line runs along the bottom of the address row, as wide
+   // as the address bar.
+   if (orbverse_progress_line_ && location_bar_view_) {

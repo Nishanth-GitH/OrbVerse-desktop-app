@@ -1,0 +1,84 @@
+Orbverse tab strip: a tab group is one tinted container.
+
+Owner reference 2026-12-31 (design prototype): the group's chip and tabs sit
+on one rounded container in the group colour at 12 % (radius 10, 4 px top
+inset, above the part of the tabs that overlaps the toolbar) instead of
+Chromium's coloured underline. TabGroupUnderline keeps its place and bounds
+logic; it now spans the tabs' height, paints the tint and lets clicks
+through. The group chip itself is still Chromium's (filled in the group
+colour).
+
+--- a/chrome/browser/ui/views/tabs/tab_group_underline.cc
++++ b/chrome/browser/ui/views/tabs/tab_group_underline.cc
+@@ -4,6 +4,8 @@
+ 
+ #include "chrome/browser/ui/views/tabs/tab_group_underline.h"
+ 
++#include <algorithm>
++
+ #include "chrome/browser/ui/layout_constants.h"
+ #include "chrome/browser/ui/views/tabs/common/tab_group_style.h"
+ #include "chrome/browser/ui/views/tabs/tab.h"
+@@ -11,10 +13,12 @@
+ #include "chrome/browser/ui/views/tabs/tab_group_style_views.h"
+ #include "chrome/browser/ui/views/tabs/tab_group_views.h"
+ #include "components/tab_groups/tab_group_id.h"
++#include "third_party/skia/include/core/SkColor.h"
+ #include "ui/base/metadata/metadata_impl_macros.h"
+ #include "ui/gfx/canvas.h"
+ #include "ui/gfx/geometry/insets.h"
+ #include "ui/gfx/geometry/rect.h"
++#include "ui/gfx/geometry/rect_f.h"
+ #include "ui/views/background.h"
+ #include "ui/views/view.h"
+ #include "ui/views/view_utils.h"
+@@ -29,7 +33,11 @@
+ TabGroupUnderline::TabGroupUnderline(TabGroupViews* tab_group_views,
+                                      const tab_groups::TabGroupId& group,
+                                      const TabGroupStyleViews& style)
+-    : tab_group_views_(tab_group_views), group_(group), style_(style) {}
++    : tab_group_views_(tab_group_views), group_(group), style_(style) {
++  // Orbverse: the "underline" is now a tinted container behind the whole
++  // group (see OnPaint()); it covers the tabs, so it must let clicks through.
++  SetCanProcessEventsWithinSubtree(false);
++}
+ 
+ void TabGroupUnderline::UpdateBounds(const views::View* const leading_view,
+                                      const views::View* const trailing_view) {
+@@ -59,12 +67,14 @@
+ }
+ 
+ void TabGroupUnderline::OnPaint(gfx::Canvas* canvas) {
+-  SkPath path = style_->GetUnderlinePath(GetLocalBounds());
++  // Orbverse (design prototype, owner reference 2026-12-31): a tab group is
++  // one rounded container in the group colour at 12 %, spanning the group's
++  // chip and tabs, not Chromium's coloured underline.
+   cc::PaintFlags flags;
+   flags.setAntiAlias(true);
+-  flags.setColor(tab_group_views_->GetGroupColor());
++  flags.setColor(SkColorSetA(tab_group_views_->GetGroupColor(), 0x1F));
+   flags.setStyle(cc::PaintFlags::kFill_Style);
+-  canvas->DrawPath(path, flags);
++  canvas->DrawRoundRect(gfx::RectF(GetLocalBounds()), 10.0f, flags);
+ }
+ 
+ gfx::Insets TabGroupUnderline::GetInsetsForUnderline(
+@@ -110,11 +120,13 @@
+   gfx::Rect group_bounds = ToEnclosingRect(leading_bounds);
+   group_bounds.UnionEvenIfEmpty(ToEnclosingRect(trailing_bounds));
+ 
+-  int y = group_bounds.bottom() -
+-          GetLayoutConstant(LayoutConstant::kTabstripToolbarOverlap);
+-
+-  return gfx::Rect(group_bounds.x(), y - kStrokeThickness, group_bounds.width(),
+-                   kStrokeThickness);
++  // Orbverse: the container runs the tabs' height (above the part of the tab
++  // that overlaps the toolbar), with a 4 px inset at the top.
++  const int bottom = group_bounds.bottom() -
++                     GetLayoutConstant(LayoutConstant::kTabstripToolbarOverlap);
++  const int top = group_bounds.y() + 4;
++  return gfx::Rect(group_bounds.x(), top, group_bounds.width(),
++                   std::max(bottom - top, kStrokeThickness));
+ }
+ 
+ BEGIN_METADATA(TabGroupUnderline)
