@@ -1,0 +1,80 @@
+Orbverse tab archive 3/5 (docs/TAB-ARCHIVE.md): the "Open tab archive"
+command and the app menu row.
+
+- BrowserCommandController enables IDC_ORB_TAB_ARCHIVE in normal windows of
+  regular profiles and runs it through
+  orbverse::tab_archive::ShowTabArchivePanel() (header-only target
+  //chrome/browser/orbverse/tab_archive:commands; defined in the views
+  target //chrome/browser links). The command has no ActionItem, so under
+  Chromium 159's Actions updater it is kept by OrbverseCommandUpdater
+  (fixes/0004), like every IDC_ORB_* command.
+- App menu: "Tab archive" with the Lucide archive icon right under History
+  (regular profiles only).
+- The command bar row is in src-overlay command_bar_actions.cc.
+
+diff --git a/chrome/browser/ui/browser_command_controller.cc b/chrome/browser/ui/browser_command_controller.cc
+--- a/chrome/browser/ui/browser_command_controller.cc
++++ b/chrome/browser/ui/browser_command_controller.cc
+@@ -48,6 +48,7 @@
+ #include "chrome/browser/orbverse/command_bar/command_bar_hooks.h"
+ #include "chrome/browser/orbverse/protections/orbverse_protections.h"
+ #include "chrome/browser/orbverse/screenshot/screenshot_commands.h"
++#include "chrome/browser/orbverse/tab_archive/tab_archive_commands.h"
+ #include "chrome/browser/ui/toasts/api/toast_id.h"
+ #include "chrome/browser/ui/toasts/toast_controller.h"
+ #include "chrome/browser/orbverse/workspaces/workspace_commands.h"  // nogncheck
+@@ -787,6 +788,12 @@
+     return;
+   }
+ 
++  // ORBVERSE: tab archive panel (55700, archive/0003).
++  if (orbverse::tab_archive::IsTabArchiveCommand(id)) {
++    orbverse::tab_archive::ShowTabArchivePanel(browser_);
++    return;
++  }
++
+   // ORBVERSE: workspaces and profiles commands (55100-55199).
+   if (orbverse::workspaces::IsWorkspaceCommand(id)) {
+     orbverse::workspaces::ExecuteWorkspaceCommand(browser_, id);
+@@ -2130,6 +2137,13 @@
+   command_updater_->UpdateCommandEnabled(
+       IDC_ORB_COMMAND_BAR,
+       browser_->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL);
++  // ORBVERSE: the tab archive, in normal windows of regular profiles (never
++  // in private windows or Guest; docs/TAB-ARCHIVE.md). An IDC_ORB_* command
++  // without an ActionItem: OrbverseCommandUpdater (fixes/0004) keeps it.
++  command_updater_->UpdateCommandEnabled(
++      IDC_ORB_TAB_ARCHIVE,
++      browser_->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL &&
++          profile()->IsRegularProfile());
+ 
+   if (profile()->IsIncognitoProfile()) {
+     command_updater_->UpdateCommandEnabled(IDC_CLEAR_BROWSING_DATA, true);
+diff --git a/chrome/browser/ui/BUILD.gn b/chrome/browser/ui/BUILD.gn
+--- a/chrome/browser/ui/BUILD.gn
++++ b/chrome/browser/ui/BUILD.gn
+@@ -681,6 +681,7 @@
+       "//chrome/browser/orbverse/command_bar:hooks",  # ORBVERSE
+       "//chrome/browser/orbverse/protections",  # ORBVERSE
+       "//chrome/browser/orbverse/screenshot:commands",  # ORBVERSE
++      "//chrome/browser/orbverse/tab_archive:commands",  # ORBVERSE: archive
+       "//chrome/browser/ui/toasts",  # ORBVERSE: extras/0044
+       "//chrome/browser/ui/toasts/api:toasts",  # ORBVERSE: extras/0044
+       "//chrome/browser/orbverse/workspaces",  # ORBVERSE
+diff --git a/chrome/browser/ui/toolbar/app_menu_model.cc b/chrome/browser/ui/toolbar/app_menu_model.cc
+--- a/chrome/browser/ui/toolbar/app_menu_model.cc
++++ b/chrome/browser/ui/toolbar/app_menu_model.cc
+@@ -2492,6 +2492,13 @@
+                   vector_icons::kOrbverseHistoryIcon);
+   SetElementIdentifierAt(GetIndexOfCommandId(IDC_SHOW_HISTORY).value(),
+                          kHistoryMenuItem);
++  // ORBVERSE: tab archive (docs/TAB-ARCHIVE.md), under History. Regular
++  // profiles only: private windows and Guest never archive tabs.
++  if (profile->IsRegularProfile()) {
++    AddItemWithStringIdAndVectorIcon(this, IDC_ORB_TAB_ARCHIVE,
++                                     IDS_ORB_TAB_ARCHIVE_MENU,
++                                     vector_icons::kOrbverseArchiveIcon);
++  }
+   AddItemWithStringIdAndVectorIcon(this, IDC_SHOW_DOWNLOADS, IDS_ORBVERSE_MENU_DOWNLOADS,
+                   vector_icons::kOrbverseDownloadIcon);
+   SetElementIdentifierAt(GetIndexOfCommandId(IDC_SHOW_DOWNLOADS).value(),

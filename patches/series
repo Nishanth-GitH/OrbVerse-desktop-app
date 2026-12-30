@@ -299,3 +299,14 @@ orbverse/ntp/0005-prompt-box-modes.patch
 orbverse/branding2/0001-copyright-and-company.patch
 orbverse/branding2/0002-about-open-source-licences.patch
 orbverse/branding2/0003-credits-orbverse-style.patch
+# orbverse/archive: idle tabs move to a per-workspace tab archive
+# (docs/TAB-ARCHIVE.md): command, strings and icon; service and window
+# controller; menu row; the button in the horizontal strip and the vertical
+# strip header; Settings > Performance. Kept last: edits lines that
+# workspaces/*, extras/0041, branding2/0001, fixes/0001, ui/0004, ui/0009
+# and speed/0009 added.
+orbverse/archive/0001-ids-strings-icon.patch
+orbverse/archive/0002-build-service-window.patch
+orbverse/archive/0003-command-and-menu.patch
+orbverse/archive/0004-tab-strip-button.patch
+orbverse/archive/0005-performance-settings.patch

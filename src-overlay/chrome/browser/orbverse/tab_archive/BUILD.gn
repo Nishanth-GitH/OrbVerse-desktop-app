@@ -1,0 +1,101 @@
+# Copyright (c) 2026 The ORBVERSE Project. All rights reserved.
+# Proprietary and confidential. Use, copying or distribution requires
+# written permission. See the LICENSE file.
+
+# Orbverse tab archive (docs/TAB-ARCHIVE.md): idle tabs move from the tab
+# strip into a per-profile, per-workspace archive. Linked into
+# //chrome/browser by patch archive/0002. Must not depend on
+# //chrome/browser itself (cycle); uses header-only targets instead.
+
+assert(!is_android)
+
+# Header-only command ids and the panel entry point, for
+# //chrome/browser/ui:browser_command_controller (patch archive/0003).
+# ShowTabArchivePanel() is defined in
+# //chrome/browser/ui/views/orbverse/tab_archive.
+source_set("commands") {
+  sources = [ "tab_archive_commands.h" ]
+  deps = [ "//chrome/app:command_ids" ]
+}
+
+# Model, file store, rules, prefs and the keyed service. No window code, so
+# the unit tests link only this.
+source_set("core") {
+  sources = [
+    "tab_archive_entry.cc",
+    "tab_archive_entry.h",
+    "tab_archive_policy.cc",
+    "tab_archive_policy.h",
+    "tab_archive_prefs.cc",
+    "tab_archive_prefs.h",
+    "tab_archive_service.cc",
+    "tab_archive_service.h",
+    "tab_archive_service_factory.cc",
+    "tab_archive_service_factory.h",
+    "tab_archive_store.cc",
+    "tab_archive_store.h",
+  ]
+  public_deps = [
+    "//base",
+    "//components/history/core/browser",
+    "//components/keyed_service/core",
+    "//components/tab_groups",
+    "//url",
+  ]
+  deps = [
+    "//base:i18n",
+    "//chrome/browser/history",
+    "//chrome/browser/orbverse/workspaces:core",
+    "//chrome/browser/profiles:profile",
+    "//components/keyed_service/content",
+    "//components/pref_registry",
+    "//components/prefs",
+  ]
+}
+
+# The per-window controller: picks idle tabs, closes them into the archive
+# and reopens them. Owned by BrowserWindowFeatures (patch archive/0002).
+source_set("tab_archive") {
+  sources = [
+    "tab_archive_window_controller.cc",
+    "tab_archive_window_controller.h",
+  ]
+  public_deps = [
+    ":commands",
+    ":core",
+    "//ui/base/unowned_user_data",
+  ]
+  deps = [
+    "//chrome/browser:primitives",
+    "//chrome/browser/orbverse/workspaces",
+    "//chrome/browser/performance_manager",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/ui:browser_tabrestore",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/tabs:tab_enums",
+    "//chrome/browser/ui/tabs:tab_group",
+    "//chrome/browser/ui/tabs:tab_strip",
+    "//components/favicon/content",
+    "//components/performance_manager",
+    "//components/prefs",
+    "//components/sessions",
+    "//components/tabs:public",
+    "//content/public/browser",
+    "//ui/gfx",
+  ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [
+    "tab_archive_entry_unittest.cc",
+    "tab_archive_policy_unittest.cc",
+  ]
+  deps = [
+    ":core",
+    "//base",
+    "//base/test:test_support",
+    "//testing/gtest",
+    "//url",
+  ]
+}

@@ -158,6 +158,12 @@ const Action kActions[] = {
     {"show_history", IDS_ORBVERSE_CMDBAR_ACTION_HISTORY, 0, "visited",
      &vector_icons::kOrbverseHistoryIcon, ActionHandler::kCommand,
      IDC_SHOW_HISTORY},
+    // Tab archive (docs/TAB-ARCHIVE.md, patch archive/0003): enabled in
+    // normal windows of regular profiles only.
+    {"open_tab_archive", IDS_ORB_TAB_ARCHIVE_CMDBAR, 0,
+     "archived idle closed tabs restore reopen",
+     &vector_icons::kOrbverseArchiveIcon, ActionHandler::kCommand,
+     IDC_ORB_TAB_ARCHIVE},
     {"show_downloads", IDS_ORBVERSE_CMDBAR_ACTION_DOWNLOADS, 0, "files",
      &vector_icons::kOrbverseDownloadIcon, ActionHandler::kCommand,
      IDC_SHOW_DOWNLOADS},

@@ -1,0 +1,64 @@
+Orbverse tab archive 1/5 (docs/TAB-ARCHIVE.md): the command id, the strings
+file and the Lucide "archive" icon.
+
+- IDC_ORB_TAB_ARCHIVE (55700, range 55700-55719): "Open tab archive".
+- generated_resources.grd includes
+  src-overlay/chrome/app/orbverse_tab_archive_strings.grdp (and its
+  .gritdeps lists it).
+- components/vector_icons builds src-overlay
+  components/vector_icons/orbverse/orbverse_archive.icon
+  (vector_icons::kOrbverseArchiveIcon, Lucide "archive", lucide-static
+  1.96.0, ISC).
+
+Kept at the end of patches/series: edits lines that workspaces/0001,
+extras/0041, branding2/0001, fixes/0001 and ui/0004 added.
+
+diff --git a/chrome/app/chrome_command_ids.h b/chrome/app/chrome_command_ids.h
+--- a/chrome/app/chrome_command_ids.h
++++ b/chrome/app/chrome_command_ids.h
+@@ -614,6 +614,10 @@
+ #define IDC_ORB_SCREENSHOT_FULL_PAGE     55662
+ #define IDC_ORB_SCREENSHOT_SELECTION     55663
+ 
++// ORBVERSE: tab archive (55700-55719, docs/TAB-ARCHIVE.md). Opens the archive
++// panel of idle tabs (app menu under History, command bar).
++#define IDC_ORB_TAB_ARCHIVE              55700
++
+ // ORBVERSE: security and privacy (55300-55399, docs/SECURITY-SPEED-PLAN.md).
+ // Turns "Protections for this site" on/off for the current tab and reloads
+ // it (the lock-icon bubble's switch). Shortcut: Alt+Shift+S.
+diff --git a/chrome/app/generated_resources.grd b/chrome/app/generated_resources.grd
+--- a/chrome/app/generated_resources.grd
++++ b/chrome/app/generated_resources.grd
+@@ -409,6 +409,9 @@
+       <!-- ORBVERSE: branding strings (src-overlay, docs/BRANDING.md) -->
+       <part file="orbverse_branding_strings.grdp" />
+ 
++      <!-- ORBVERSE: tab archive strings (src-overlay, docs/TAB-ARCHIVE.md) -->
++      <part file="orbverse_tab_archive_strings.grdp" />
++
+       <!-- Strings that are only used when VR devices are supported -->
+       <if expr="enable_vr">
+         <part file="vr_strings.grdp" />
+diff --git a/chrome/app/generated_resources.grd.gritdeps b/chrome/app/generated_resources.grd.gritdeps
+--- a/chrome/app/generated_resources.grd.gritdeps
++++ b/chrome/app/generated_resources.grd.gritdeps
+@@ -23,6 +23,7 @@
+ chrome/app/orbverse_security_strings.grdp
+ chrome/app/orbverse_speed_strings.grdp
+ chrome/app/orbverse_split_reading_strings.grdp
++chrome/app/orbverse_tab_archive_strings.grdp
+ chrome/app/orbverse_ui_strings.grdp
+ chrome/app/orbverse_webui_strings.grdp
+ chrome/app/orbverse_workspaces_strings.grdp
+diff --git a/components/vector_icons/BUILD.gn b/components/vector_icons/BUILD.gn
+--- a/components/vector_icons/BUILD.gn
++++ b/components/vector_icons/BUILD.gn
+@@ -534,6 +534,7 @@
+     sources += [
+       "orbverse/orbverse_activity.icon",
+       "orbverse/orbverse_app_window.icon",
++      "orbverse/orbverse_archive.icon",  # ORBVERSE: tab archive
+       "orbverse/orbverse_arrow_left.icon",
+       "orbverse/orbverse_arrow_right.icon",
+       "orbverse/orbverse_book_open.icon",
