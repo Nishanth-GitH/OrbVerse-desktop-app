@@ -64,7 +64,6 @@ class AdblockShieldView : public views::LabelButton,
   WebContentsGetter web_contents_getter_;
   bool should_show_ = false;
   // What the last Refresh() showed, to pick the animation.
-  uint32_t shown_count_ = 0;
   bool shown_site_on_ = true;
   base::ScopedObservation<AdblockTabHelper, AdblockTabHelper::Observer>
       tab_observation_{this};

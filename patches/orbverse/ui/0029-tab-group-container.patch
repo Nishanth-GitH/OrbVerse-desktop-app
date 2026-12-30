@@ -1,12 +1,20 @@
-Orbverse tab strip: a tab group is one tinted container.
+Orbverse tab strip: group containers and chips, vertical strip metrics.
 
-Owner reference 2026-12-31 (design prototype): the group's chip and tabs sit
-on one rounded container in the group colour at 12 % (radius 10, 4 px top
-inset, above the part of the tabs that overlaps the toolbar) instead of
-Chromium's coloured underline. TabGroupUnderline keeps its place and bounds
-logic; it now spans the tabs' height, paints the tint and lets clicks
-through. The group chip itself is still Chromium's (filled in the group
-colour).
+Owner reference 2026-12-31 (design prototype) and item 23:
+  * A tab group is one rounded container in the group colour at 12 %
+    (radius 10, 4 px top inset, above the part of the tabs that overlaps the
+    toolbar) instead of Chromium's coloured underline. TabGroupUnderline
+    keeps its place and bounds logic; it now spans the tabs' height, paints
+    the tint and lets clicks through.
+  * Group chip: the group's name in the group colour on a light tint, no
+    solid slab (TabGroupHeader, horizontal; TabGroupHeaderView, the shared
+    header of the vertical strip). Unnamed groups keep a solid dot; temporary
+    (ephemeral) groups keep Chromium's look.
+  * Vertical strip: tab rows 36 high with 10 px corners (the active row's
+    fill, hover and selection come from VerticalTabStyleViews and the
+    Orbverse colour mixer), 32 px header buttons and button rows, 16 px
+    button icons. The saved tab groups ("everything") button is unpinned by
+    default (ui/0028), as in the horizontal strip.
 
 --- a/chrome/browser/ui/views/tabs/tab_group_underline.cc
 +++ b/chrome/browser/ui/views/tabs/tab_group_underline.cc
@@ -82,3 +90,122 @@ colour).
  }
  
  BEGIN_METADATA(TabGroupUnderline)
+--- a/chrome/browser/ui/views/tabs/tab_group_header.cc
++++ b/chrome/browser/ui/views/tabs/tab_group_header.cc
+@@ -53,6 +53,7 @@
+ #include "components/vector_icons/vector_icons.h"
+ #include "third_party/skia/include/core/SkPath.h"
+ #include "third_party/skia/include/core/SkRRect.h"
++#include "third_party/skia/include/core/SkColor.h"
+ #include "ui/base/interaction/element_identifier.h"
+ #include "ui/base/l10n/l10n_util.h"
+ #include "ui/base/metadata/metadata_impl_macros.h"
+@@ -715,7 +716,9 @@
+           frame_active ? kColorTabGroupEphemeralHeaderForegroundFrameActive
+                        : kColorTabGroupEphemeralHeaderForegroundFrameInactive));
+     } else {
+-      title_->SetEnabledColor(color_utils::GetColorWithMaxContrast(color_));
++      // Orbverse: the group's name in the group colour on the group's tint
++      // (ui/0029 container), not white on a solid slab.
++      title_->SetEnabledColor(color_);
+     }
+   }
+ }
+@@ -882,7 +885,12 @@
+           : gfx::RoundedCornersF(corner_radius);
+   title_chip_->SetBounds(named_origin.x() + GetUnfocusChipWidthWithGap(),
+                          chip_y, title_chip_width, chip_height);
+-  title_chip_->SetBackground(views::CreateRoundedRectBackground(color_, radii));
++  // Orbverse: no solid slab behind a named group's chip; a light tint (the
++  // group's container, ui/0029, is under it too).
++  title_chip_->SetBackground(
++      is_ephemeral_ ? views::CreateRoundedRectBackground(color_, radii)
++                    : views::CreateRoundedRectBackground(
++                          SkColorSetA(color_, 0x29), radii));
+ 
+   // Set the bounds of the sync icon first, followed by the title.
+   const int start_of_sync_icon = title_chip_insets.left();
+--- a/chrome/browser/ui/views/tabs/common/tab_group_header_view.cc
++++ b/chrome/browser/ui/views/tabs/common/tab_group_header_view.cc
+@@ -29,6 +29,7 @@
+ #include "components/tab_groups/tab_group_visual_data.h"
+ #include "components/tabs/public/tab_group.h"
+ #include "components/vector_icons/vector_icons.h"
++#include "third_party/skia/include/core/SkColor.h"
+ #include "ui/base/l10n/l10n_util.h"
+ #include "ui/base/metadata/metadata_impl_macros.h"
+ #include "ui/base/models/image_model.h"
+@@ -757,6 +758,11 @@
+         frame_active ? kColorTabGroupEphemeralHeaderForegroundFrameActive
+                      : kColorTabGroupEphemeralHeaderForegroundFrameInactive);
+   }
++  // Orbverse: a named group's name is drawn in the group colour on a 12 %
++  // tint of it (see UpdateBackground()); unnamed groups keep a solid dot.
++  if (!tab_group_visual_data_.title().empty()) {
++    return GetBackgroundColor();
++  }
+   return color_utils::GetColorWithMaxContrast(GetBackgroundColor());
+ }
+ 
+@@ -829,8 +835,14 @@
+   if (!GetColorProvider()) {
+     return;
+   }
++  // Orbverse: named groups sit on a 12 % tint of the group colour, not a
++  // solid slab (design prototype, owner reference 2026-12-31).
++  const SkColor background_color =
++      !IsEphemeralGroup() && !tab_group_visual_data_.title().empty()
++          ? SkColorSetA(GetBackgroundColor(), 0x1F)
++          : GetBackgroundColor();
+   SetBackground(views::CreateRoundedRectBackground(
+-      GetBackgroundColor(),
++      background_color,
+       TabGroupStyle::GetHeaderCornerRadii(
+           orientation_, delegate_->ShouldUseFocusedHeaderStyle(),
+           focus_animation_state_.progress)));
+--- a/chrome/browser/ui/layout_constants.cc
++++ b/chrome/browser/ui/layout_constants.cc
+@@ -165,10 +165,12 @@
+       return 20;
+     case LayoutConstant::kMainBackgroundRegionCornerRadius:
+     case LayoutConstant::kToolbarCornerRadius:
+-    case LayoutConstant::kVerticalTabCornerRadius:
+       return 8;
++    // Orbverse: vertical tab rows 36 high with 10 px corners (item 23).
++    case LayoutConstant::kVerticalTabCornerRadius:
++      return 10;
+     case LayoutConstant::kVerticalTabHeight:
+-      return 30;
++      return 36;
+     case LayoutConstant::kVerticalTabPinnedHeight:
+       return 32;
+     case LayoutConstant::kVerticalTabMinWidth:
+@@ -179,22 +181,24 @@
+       return 12;
+     case LayoutConstant::kVerticalTabStripCollapsedVerticalPadding:
+       return 8;
++    // Orbverse: 16 px icons in the vertical strip's buttons (Lucide size).
+     case LayoutConstant::kVerticalTabStripComboButtonIconSize:
+-      return 18;
++      return 16;
+     case LayoutConstant::kVerticalTabStripButtonIconSize:
+-      return 20;
++      return 16;
+     case LayoutConstant::kVerticalTabStripTopButtonPadding:
+       return 4;
+     case LayoutConstant::kVerticalTabStripFlatEdgeButtonPadding:
+       return 2;
+     case LayoutConstant::kVerticalTabStripTopButtonContainerHeight:
+-      return 28;
++      return 32;
+     case LayoutConstant::kVerticalTabStripNewTabButtonSize:
+       return 32;
+     case LayoutConstant::kVerticalTabStripCollapseButtonSize:
+       return 32;
++    // Orbverse: 32 px hit size for the strip's header buttons.
+     case LayoutConstant::kVerticalTabStripTopContainerButtonSize:
+-      return 28;
++      return 32;
+     case LayoutConstant::kVerticalTabPinnedBorderThickness:
+       return 1;
+     default:
