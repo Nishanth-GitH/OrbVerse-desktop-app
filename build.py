@@ -208,6 +208,31 @@ def _gn_args(args, source_tree):
     return gn_flags
 
 
+def _check_only(args):  # orbverse-key: ignore
+    """--check-only (docs/BUILD.md "Compile check job", scripts/compile_check.py):  # orbverse-key: ignore
+    regenerate the ninja files, then build only the outputs of what ORBVERSE  # orbverse-key: ignore
+    touches with ninja -k 0 (no packaging). Exit codes as the normal build:  # orbverse-key: ignore
+    124 deadline, 125 compile errors."""  # orbverse-key: ignore
+    sys.path.insert(0, str(_ROOT_DIR / 'scripts'))  # orbverse-key: ignore
+    import compile_check  # orbverse-key: ignore
+    sys.path.pop(0)  # orbverse-key: ignore
+    ninja = 'third_party\\ninja\\ninja.exe'  # orbverse-key: ignore
+    jobs = ['-j', str(args.thread_count)] if args.thread_count is not None else []  # orbverse-key: ignore
+    print('[orbverse-check] regenerating ninja files (gn gen through ninja)', flush=True)  # orbverse-key: ignore
+    _run_build_process_timeout(ninja, '-C', 'out\\Default', 'build.ninja',  # orbverse-key: ignore
+                               timeout=_ninja_timeout(args.ninja_deadline))  # orbverse-key: ignore
+    compile_check.write_check_ninja(_ROOT_DIR, Path('out', 'Default'),  # orbverse-key: ignore
+                                    report_path=_ROOT_DIR / 'build' / 'check-targets.txt',  # orbverse-key: ignore
+                                    files_glob=args.check_files_glob)  # orbverse-key: ignore
+    timeout = _ninja_timeout(args.ninja_deadline)  # orbverse-key: ignore
+    print('[orbverse-time] check ninja time limit {:.0f} min'.format(timeout / 60), flush=True)  # orbverse-key: ignore
+    try:  # orbverse-key: ignore
+        _run_build_process_timeout(ninja, '-k', '0', *jobs, '-C', 'out\\Default',  # orbverse-key: ignore
+                                   '-f', compile_check.CHECK_NINJA, compile_check.CHECK_TARGET,  # orbverse-key: ignore
+                                   timeout=timeout)  # orbverse-key: ignore
+    finally:  # orbverse-key: ignore
+        _report_disk('after check ninja')  # orbverse-key: ignore
+# orbverse-key: ignore
 def main():
     """CLI Entrypoint"""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -254,12 +279,23 @@ def main():
         default=None,
         help=('CI: Unix time (seconds) by which ninja must stop. Its time limit is '
               'the time left, clamped to 30 min .. 4.5 h (default: 4.5 h)'))
+    parser.add_argument(  # orbverse-key: ignore
+        '--check-only',  # orbverse-key: ignore
+        action='store_true',  # orbverse-key: ignore
+        help=('CI compile check (check-x64.yml): on an existing tree, build only the '  # orbverse-key: ignore
+              'outputs of ORBVERSE-touched files (scripts/compile_check.py), no packaging'))  # orbverse-key: ignore
+    parser.add_argument(  # orbverse-key: ignore
+        '--check-files-glob',  # orbverse-key: ignore
+        default='',  # orbverse-key: ignore
+        help='with --check-only: comma separated fnmatch patterns of touched files to check')  # orbverse-key: ignore
     args = parser.parse_args()
 
     # Set common variables
     source_tree = _ROOT_DIR / 'build' / 'src'
     downloads_cache = _ROOT_DIR / 'build' / 'download_cache'
 
+    if args.check_only and (not args.ci or not (source_tree / 'BUILD.gn').exists()):  # orbverse-key: ignore
+        parser.error('--check-only needs --ci and a restored tree (build/src/BUILD.gn)')  # orbverse-key: ignore
     _report_disk('build.py start')
     if not args.ci or not (source_tree / 'BUILD.gn').exists():
         # Incremental build cache metadata (scripts/build_cache.py) is only
@@ -487,6 +523,9 @@ def main():
 
     _report_disk('before ninja')
     _report_pgo_profiles()
+    if args.check_only:  # orbverse-key: ignore
+        _check_only(args)  # orbverse-key: ignore
+        return  # orbverse-key: ignore
 
     # Ninja commandline
     ninja_commandline = ['third_party\\ninja\\ninja.exe']

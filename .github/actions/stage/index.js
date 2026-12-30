@@ -503,6 +503,10 @@ function ninjaJobs(value) {
 async function run() {
     process.on('SIGINT', function() {
     })
+    if (core.getInput('mode') === 'check') {
+        await runCheck();
+        return;
+    }
     const finished = core.getBooleanInput('finished', {required: true});
     const from_artifact = core.getBooleanInput('from_artifact', {required: true});
     console.log(`finished: ${finished}, artifact: ${from_artifact}`);
@@ -611,6 +615,113 @@ async function run() {
         throw new Error(`Build failed: ${outcome.reason}${incrementalHint()}.${saved}`);
     } else {
         throw new Error(`Build failed with exit code ${retCode}${incrementalHint()}`);
+    }
+}
+
+// Compile check (check-x64.yml, docs/BUILD.md "Compile check job"): restore
+// the relay state of run ORBVERSE_RESUME_FROM_RUN exactly like a resumed
+// stage 1 (restoreResume), then `build.py --check-only` builds only the
+// outputs of ORBVERSE-touched files with ninja -k 0. Never saves, uploads or
+// deletes relay state or packages: its only artifact is CHECK_ARTIFACT.
+// Fails if there are compile errors (or the check did not complete).
+const CHECK_ARTIFACT = 'check-errors';
+// ninja stops by job start + this (job limit 360 min): the report still fits.
+const CHECK_NINJA_MIN = 330;
+const CHECK_LOG = `${ROOT}\\check-build.log`;
+const CHECK_DIR = `${ROOT}\\check-errors`;
+const CHECK_TARGETS = `${ROOT}\\build\\check-targets.txt`;
+
+async function runCheck() {
+    const token = core.getInput('github-token');
+    delete process.env['INPUT_GITHUB-TOKEN'];
+    const runId = (process.env.ORBVERSE_RESUME_FROM_RUN || '').trim();
+    if (!runId) {
+        throw new Error('check mode needs resume_from_run (a run that saved build-artifact)');
+    }
+    await diskReport('check start');
+    // Before the cache key check: it includes the pinned libclang bindings.
+    await exec.exec('python', ['-m', 'pip', 'install', 'httplib2==0.22.0', 'clang==21.1.7'], {
+        cwd: ROOT,
+        ignoreReturnCode: true
+    });
+    // Throws on any problem: a compile check without the tree is pointless.
+    await restoreResume(runId, token);
+
+    const deadline = jobStartMs() + CHECK_NINJA_MIN * 60 * 1000;
+    const jobs = ninjaJobs(process.env.ORBVERSE_NINJA_JOBS);
+    console.log(`[orbverse-time] check: ninja deadline ${new Date(deadline).toISOString()} ` +
+        `(${Math.floor((deadline - Date.now()) / 60000)} min from now), ${jobs} jobs`);
+    const args = ['build.py', '--ci', '--check-only', '-j', String(jobs),
+        '--ninja-deadline', String(Math.floor(deadline / 1000))];
+    const glob_ = (process.env.ORBVERSE_CHECK_FILES_GLOB || '').trim();
+    if (glob_) {
+        args.push('--check-files-glob', glob_);
+    }
+    const logFd = fs.openSync(CHECK_LOG, 'w');
+    const toLog = line => {
+        try {
+            fs.writeSync(logFd, line + '\n');
+        } catch (e) {
+            // never fail over the log
+        }
+    };
+    let retCode = -1;
+    try {
+        retCode = await exec.exec('python', args, {
+            cwd: ROOT,
+            ignoreReturnCode: true,
+            listeners: {stdline: toLog, errline: toLog}
+        });
+    } catch (e) {
+        core.warning(`[orbverse-check] build.py did not run: ${e.message}`);
+    } finally {
+        fs.closeSync(logFd);
+    }
+    await diskReport(`after check build.py (exit ${retCode})`);
+
+    let res = {errors: -1, reason: `build.py exit ${retCode}`};
+    try {
+        await io.rmRF(CHECK_DIR);
+        const out = await python(['scripts/build_errors.py', 'finish', '--exit-code', String(retCode),
+            '--log', CHECK_LOG, '--out', CHECK_DIR], {silent: true});
+        res = JSON.parse(out.stdout.trim().split('\n').pop());
+    } catch (e) {
+        core.warning(`[orbverse-check] build_errors.py failed: ${e.message}`);
+    }
+    fs.mkdirSync(CHECK_DIR, {recursive: true});
+    const md = path.join(CHECK_DIR, 'compile-errors.md');
+    let targetsLine = '';
+    if (fs.existsSync(CHECK_TARGETS)) {
+        fs.copyFileSync(CHECK_TARGETS, path.join(CHECK_DIR, 'check-targets.txt'));
+        targetsLine = fs.readFileSync(CHECK_TARGETS, 'utf8').split('\n')[0];
+    }
+    let verdict;
+    if (res.errors > 0) {
+        verdict = `**Compile check: ${res.errors} failed step(s)** (${res.reason}). ${targetsLine}`;
+    } else if (retCode === 0) {
+        verdict = `**Compile check: clean.** ${targetsLine}`;
+    } else if (retCode === BUILD_TIMEOUT_EXIT_CODE) {
+        verdict = `**Compile check INCOMPLETE: ninja reached its deadline** with no errors so far. ${targetsLine}`;
+    } else {
+        verdict = `**Compile check failed before compiling** (${res.reason}); see the job log ` +
+            'and check-build.log in the artifact.';
+    }
+    await summary(verdict);
+    if (fs.existsSync(md)) {
+        await summary(fs.readFileSync(md, 'utf8'));
+    }
+    try {
+        if (fs.existsSync(CHECK_LOG)) {
+            fs.copyFileSync(CHECK_LOG, path.join(CHECK_DIR, 'check-build.log'));
+        }
+        const files = fs.readdirSync(CHECK_DIR).map(f => path.join(CHECK_DIR, f));
+        const artifact = new DefaultArtifactClient();
+        await artifact.uploadArtifact(CHECK_ARTIFACT, files, CHECK_DIR, {retentionDays: 14});
+    } catch (e) {
+        core.warning(`[orbverse-check] ${CHECK_ARTIFACT} not uploaded: ${e.message}`);
+    }
+    if (retCode !== 0) {
+        throw new Error(verdict.replace(/\*\*/g, ''));
     }
 }
 

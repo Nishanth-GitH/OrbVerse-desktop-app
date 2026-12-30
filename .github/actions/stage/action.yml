@@ -9,6 +9,10 @@ inputs:
   from_artifact:
     description: If a previous stage already uploaded build artifacts, the stage will resume building
     required: true
+  mode:
+    description: "build (relay stage) or check (compile check, check-x64.yml: restore resume_from_run, build only ORBVERSE-touched outputs, report errors; never saves or deletes relay state)"
+    required: false
+    default: build
   github-token:
     description: Token to find and download the build cache of earlier runs (needs actions read)
     required: false

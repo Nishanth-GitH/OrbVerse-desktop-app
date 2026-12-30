@@ -79,7 +79,7 @@ jobs:
       - name: Check generated workflow is up to date
         run: |
           python3 scripts/gen_workflow.py
-          git diff --exit-code .github/workflows/build-x64.yml
+          git diff --exit-code .github/workflows/build-x64.yml .github/workflows/check-x64.yml
   build-1:
     needs: patch-check
     runs-on: windows-2022
