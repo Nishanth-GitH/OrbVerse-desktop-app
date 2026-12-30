@@ -9,7 +9,10 @@
 // "Incremental builds"): stage 1 may restore the tree of an earlier build,
 // the finishing stage uploads its tree as the next cache; seeding from the
 // relay state of an old failed run (docs/BUILD.md "Seeding from a failed
-// run", workflow_dispatch inputs seed_from_run / seed).
+// run", workflow_dispatch inputs seed_from_run / seed); after a compile
+// error the stage still saves the relay state and fails, and stage 1 of a
+// later run can continue it (docs/BUILD.md "After a compile error",
+// workflow_dispatch input resume_from_run).
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -20,9 +23,19 @@ import { DefaultArtifactClient } from '@actions/artifact';
 import * as glob from '@actions/glob';
 
 const BUILD_TIMEOUT_EXIT_CODE = 124;
+// build.py: ninja ended with errors (-k 0: every independent step was tried).
+const NINJA_FAILED_EXIT_CODE = 125;
 const ROOT = 'C:\\orbverse';
 const STATE_ARTIFACT = 'build-artifact';
 const FINAL_ARTIFACT = 'orbverse-x64';
+// Small artifact: every FAILED: ninja step + its first error line.
+const ERRORS_ARTIFACT = 'compile-errors';
+// The relay state of a stage that failed on compile errors is kept longer
+// than a relay hand-over (4 days): it is what resume_from_run continues.
+const STATE_RETENTION_DAYS = 4;
+const FAILED_STATE_RETENTION_DAYS = 7;
+const BUILD_LOG = `${ROOT}\\stage-build.log`;
+const ERRORS_DIR = `${ROOT}\\compile-errors`;
 const CACHE_DIR = `${ROOT}\\build\\orbverse-cache`;
 // GitHub allows 1-90 days for public repositories (upload-artifact docs);
 // a larger value is capped by the repository setting.
@@ -51,7 +64,7 @@ async function diskReport(label) {
         `@{n='FreeGB';e={[math]::Round($_.Free/1GB,1)}} -AutoSize`], {ignoreReturnCode: true});
 }
 
-async function uploadWithRetry(artifact, name, files, rootDir) {
+async function uploadWithRetry(artifact, name, files, rootDir, retentionDays = STATE_RETENTION_DAYS) {
     for (let i = 0; i < 5; ++i) {
         try {
             await artifact.deleteArtifact(name);
@@ -59,7 +72,7 @@ async function uploadWithRetry(artifact, name, files, rootDir) {
             // ignored
         }
         try {
-            await artifact.uploadArtifact(name, files, rootDir, {retentionDays: 4, compressionLevel: 0});
+            await artifact.uploadArtifact(name, files, rootDir, {retentionDays, compressionLevel: 0});
             return;
         } catch (e) {
             console.error(`Upload artifact failed: ${e}`);
@@ -276,22 +289,81 @@ async function restoreSeed(runId, seedInput, token) {
     return 'seed';
 }
 
-// Stage 1: restore the cache of an earlier build if one fits exactly, or the
-// seed (seed_from_run). Returns 'incremental', 'seed' or 'full'. Never
-// throws: any problem = full build.
+// Resume mode (workflow_dispatch input resume_from_run): the relay state a
+// failed run saved after a compile error. It carries build\\orbverse-cache
+// (full, incremental or seeded lineage), so the normal build cache restore
+// runs on it: same key checks, tracked files reset to pristine, the CURRENT
+// ORBVERSE re-applied, unchanged files keep their mtimes. Returns 'resume';
+// throws on any problem (caller falls back to a full build).
+async function restoreResume(runId, token) {
+    if (!/^[0-9]+$/.test(runId)) {
+        throw new Error(`resume_from_run must be a run id, got ${JSON.stringify(runId)}`);
+    }
+    if (runId === String(process.env.GITHUB_RUN_ID)) {
+        throw new Error('resume_from_run is this run');
+    }
+    const dl = roomiestDir('orbverse-resume-dl').dir;
+    try {
+        const dlCode = await exec.exec(process.execPath, [`${import.meta.dirname}\\download.js`,
+            STATE_ARTIFACT, dl, runId], {ignoreReturnCode: true,
+            env: {...process.env, ORBVERSE_GH_TOKEN: token}});
+        if (dlCode !== 0) {
+            throw new Error(`download of ${STATE_ARTIFACT} from run ${runId} failed ` +
+                '(expired, or that run saved no state)');
+        }
+        await diskReport('after resume artifact download');
+        const zip = path.join(dl, 'artifacts.zip');
+        if (!fs.existsSync(zip)) {
+            throw new Error(`${STATE_ARTIFACT} of run ${runId} has no artifacts.zip: ${fs.readdirSync(dl)}`);
+        }
+        await removeTree();
+        const x = await exec.exec('7z', ['x', zip, `-o${ROOT}\\build`, '-y'],
+            {ignoreReturnCode: true, silent: true});
+        await io.rmRF(dl);
+        if (x !== 0) {
+            throw new Error(`7z extract failed (${x})`);
+        }
+    } finally {
+        await io.rmRF(dl);
+    }
+    await diskReport('after resume unpack');
+    if (!fs.existsSync(path.join(CACHE_DIR, 'manifest.json'))) {
+        throw new Error(`the state of run ${runId} has no orbverse-cache manifest`);
+    }
+    const restore = await python(['scripts/build_cache.py', 'restore', '--resume-from', runId,
+        '--build', `${ROOT}\\build`]);
+    if (restore.exitCode !== 0) {
+        throw new Error(`build_cache.py restore --resume-from failed (${restore.exitCode}): ` +
+            `${restore.stderr.trim().split('\n').pop()}`);
+    }
+    const stats = restore.stdout.split('\n').find(l => l.includes('[orbverse-cache] restored'));
+    const lineage = restore.stdout.split('\n').find(l => l.includes('[orbverse-cache] resuming'));
+    await summary(`**Build path: RESUME** from the state run ${runId} saved after its compile ` +
+        `error. ${lineage || ''} ${stats || ''}`);
+    return 'resume';
+}
+
+// Stage 1: restore the saved state of a failed run (resume_from_run), the
+// seed (seed_from_run) or the cache of an earlier build if one fits exactly.
+// Returns 'resume', 'incremental', 'seed' or 'full'. Never throws: any
+// problem = full build (ninja still stops by the deadline, so the progress
+// of that full build is saved).
 async function tryRestoreCache(token) {
     let dl = null;
     try {
         const decide = await python(['scripts/build_cache.py', 'decide']);
         const dec = JSON.parse(decide.stdout.trim().split('\n').pop());
-        const seedRun = String(process.env.ORBVERSE_SEED_FROM_RUN || '').trim();
         if (dec.mode !== 'try-cache') {
             await summary(`**Build path: FULL** (${dec.reason})` +
-                (seedRun ? ` (seed_from_run ${seedRun} ignored)` : ''));
+                (dec.source !== 'cache' ? ` (${dec.note} ignored)` : ''));
             return 'full';
         }
-        if (seedRun) {
-            return await restoreSeed(seedRun, String(process.env.ORBVERSE_SEED || '').trim(), token);
+        if (dec.source === 'resume') {
+            console.log(`[orbverse-cache] ${dec.note}`);
+            return await restoreResume(String(dec.run), token);
+        }
+        if (dec.source === 'seed') {
+            return await restoreSeed(String(dec.run), String(process.env.ORBVERSE_SEED || '').trim(), token);
         }
         const keyOut = await python(['scripts/build_cache.py', 'key'], {silent: true});
         if (keyOut.exitCode !== 0) {
@@ -340,7 +412,7 @@ async function tryRestoreCache(token) {
         if (dl) {
             await io.rmRF(dl);
         }
-        await summary(`**Build path: FULL** (cache/seed restore failed: ${e.message})`);
+        await summary(`**Build path: FULL** (cache/seed/resume restore failed: ${e.message})`);
         return 'full';
     }
 }
@@ -474,13 +546,34 @@ async function run() {
         `${new Date(ninjaDeadline).toISOString()} (job limit ${JOB_LIMIT_MIN} min - ` +
         `${STATE_SAVE_MIN} min state save - ${JOB_MARGIN_MIN} min margin; ` +
         `${Math.floor((ninjaDeadline - Date.now()) / 60000)} min from now)`);
-    const retCode = await exec.exec('python', ['build.py', '--ci', '-j', String(jobs),
-        '--ninja-deadline', String(Math.floor(ninjaDeadline / 1000))], {
-        cwd: ROOT,
-        ignoreReturnCode: true
-    });
+    // build.py output also goes to BUILD_LOG: build_errors.py reads every
+    // FAILED: ninja step from it.
+    const logFd = fs.openSync(BUILD_LOG, 'w');
+    const toLog = line => {
+        try {
+            fs.writeSync(logFd, line + '\n');
+        } catch (e) {
+            // never fail the build over the error log
+        }
+    };
+    let retCode;
+    try {
+        retCode = await exec.exec('python', ['build.py', '--ci', '-j', String(jobs),
+            '--ninja-deadline', String(Math.floor(ninjaDeadline / 1000))], {
+            cwd: ROOT,
+            ignoreReturnCode: true,
+            listeners: {stdline: toLog, errline: toLog}
+        });
+    } finally {
+        fs.closeSync(logFd);
+    }
     await diskReport(`after build.py (exit ${retCode})`);
-    if (retCode === 0) {
+    const outcome = await stageOutcome(retCode);
+    console.log(`[orbverse-stage] ${outcome.action}: ${outcome.reason}`);
+    if (outcome.errors > 0) {
+        await reportCompileErrors(artifact);
+    }
+    if (outcome.action === 'finished') {
         core.setOutput('finished', true);
         // package.py writes orbverse_<version>_* (installer, portable zip,
         // chromedriver zip, MSIX packages, SHA256SUMS).
@@ -497,33 +590,102 @@ async function run() {
             // ignored: stage 1 may finish without a state artifact
         }
         await produceCache(artifact, token);
-    } else if (retCode === BUILD_TIMEOUT_EXIT_CODE) {
-        await new Promise(r => setTimeout(r, 5000));
-        // build/orbverse-cache (build cache metadata) travels with the tree.
-        const parts = [`${ROOT}\\build\\src`];
-        if (fs.existsSync(CACHE_DIR)) {
-            parts.push(CACHE_DIR);
-        }
-        await exec.exec('7z', ['a', '-tzip', `${ROOT}\\artifacts.zip`,
-            ...parts, '-mx=3', '-mtc=on'], {ignoreReturnCode: true});
-        await diskReport('after 7z archive');
-        await uploadWithRetry(artifact, STATE_ARTIFACT, [`${ROOT}\\artifacts.zip`], ROOT);
+    } else if (outcome.action === 'save-continue') {
+        await saveState(artifact, STATE_RETENTION_DAYS);
         core.setOutput('finished', false);
-    } else {
-        let hint = '';
+    } else if (outcome.action === 'save-fail') {
+        // Keep the work: the same relay state as on a timeout, then fail the
+        // job, so the next stage of this run does not start (its needs: fails).
+        core.setOutput('finished', false);
+        const runId = process.env.GITHUB_RUN_ID;
+        let saved = '';
         try {
-            const m = JSON.parse(fs.readFileSync(path.join(CACHE_DIR, 'manifest.json'), 'utf8'));
-            if (m.generation > 0) {
-                hint = ' (incremental build from the build cache' +
-                    (m.seeded_from ? `, seeded from run ${m.seeded_from.run_id}` : '') +
-                    ': if this is not a real compile error, re-run with force_full_build or ' +
-                    '"[full build]" in the commit message)';
-            }
+            await saveState(artifact, FAILED_STATE_RETENTION_DAYS);
+            saved = ` Relay state saved as ${STATE_ARTIFACT} (${FAILED_STATE_RETENTION_DAYS} days): ` +
+                `after fixing, dispatch build-x64 with resume_from_run=${runId} ` +
+                '(docs/BUILD.md "After a compile error").';
         } catch (e) {
-            // no manifest
+            saved = ` Relay state NOT saved: ${e.message}.`;
         }
-        throw new Error(`Build failed with exit code ${retCode}${hint}`);
+        await summary(`**Stage failed: ${outcome.errors} compile error(s)** (${outcome.reason}).${saved}`);
+        throw new Error(`Build failed: ${outcome.reason}${incrementalHint()}.${saved}`);
+    } else {
+        throw new Error(`Build failed with exit code ${retCode}${incrementalHint()}`);
     }
+}
+
+function incrementalHint() {
+    try {
+        const m = JSON.parse(fs.readFileSync(path.join(CACHE_DIR, 'manifest.json'), 'utf8'));
+        if (m.generation > 0) {
+            return ' (incremental build from the build cache' +
+                (m.seeded_from ? `, seeded from run ${m.seeded_from.run_id}` : '') +
+                (m.resumed_from ? `, resumed from run ${m.resumed_from.run_id}` : '') +
+                ': if this is not a real compile error, re-run with force_full_build or ' +
+                '"[full build]" in the commit message)';
+        }
+    } catch (e) {
+        // no manifest
+    }
+    return '';
+}
+
+// What the stage does after build.py (scripts/build_errors.py stage_outcome):
+// finished | save-continue | save-fail | fail. Also writes ERRORS_DIR.
+// Without a usable answer from Python, decide by the exit code alone.
+async function stageOutcome(retCode) {
+    try {
+        await io.rmRF(ERRORS_DIR);
+        const out = await python(['scripts/build_errors.py', 'finish', '--exit-code', String(retCode),
+            '--log', BUILD_LOG, '--out', ERRORS_DIR, '--run-id', String(process.env.GITHUB_RUN_ID || '')],
+            {silent: true});
+        const res = JSON.parse(out.stdout.trim().split('\n').pop());
+        if (['finished', 'save-continue', 'save-fail', 'fail'].includes(res.action)) {
+            return res;
+        }
+        throw new Error(`unknown action ${res.action}`);
+    } catch (e) {
+        core.warning(`[orbverse-stage] build_errors.py failed (${e.message}); deciding by exit code`);
+        const action = retCode === 0 ? 'finished' : retCode === BUILD_TIMEOUT_EXIT_CODE ? 'save-continue' :
+            retCode === NINJA_FAILED_EXIT_CODE ? 'save-fail' : 'fail';
+        return {action, reason: `build.py exit ${retCode}`, errors: 0};
+    }
+}
+
+// Job summary + artifact compile-errors. Best effort.
+async function reportCompileErrors(artifact) {
+    try {
+        const md = path.join(ERRORS_DIR, 'compile-errors.md');
+        if (!fs.existsSync(md)) {
+            return;
+        }
+        await summary(fs.readFileSync(md, 'utf8'));
+        const files = fs.readdirSync(ERRORS_DIR).map(f => path.join(ERRORS_DIR, f));
+        try {
+            await artifact.deleteArtifact(ERRORS_ARTIFACT);
+        } catch (e) {
+            // none yet (an earlier stage of this run may have uploaded one)
+        }
+        await artifact.uploadArtifact(ERRORS_ARTIFACT, files, ERRORS_DIR, {retentionDays: 14});
+    } catch (e) {
+        core.warning(`[orbverse-stage] compile errors not uploaded: ${e.message}`);
+    }
+}
+
+// Pack build/src (+ build/orbverse-cache, the build cache metadata, which
+// travels with the tree) and upload it as the relay state artifact. ninja
+// stopped by its deadline, so STATE_SAVE_MIN are left for this.
+async function saveState(artifact, retentionDays) {
+    await new Promise(r => setTimeout(r, 5000));
+    const parts = [`${ROOT}\\build\\src`];
+    if (fs.existsSync(CACHE_DIR)) {
+        parts.push(CACHE_DIR);
+    }
+    console.log(`[orbverse-time] saving relay state, ${minutesLeft()} min left in this job`);
+    await exec.exec('7z', ['a', '-tzip', `${ROOT}\\artifacts.zip`,
+        ...parts, '-mx=3', '-mtc=on'], {ignoreReturnCode: true});
+    await diskReport('after 7z archive');
+    await uploadWithRetry(artifact, STATE_ARTIFACT, [`${ROOT}\\artifacts.zip`], ROOT, retentionDays);
 }
 
 run().catch(err => core.setFailed(err.message));

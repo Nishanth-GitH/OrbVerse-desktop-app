@@ -29,8 +29,13 @@ on:
         type: boolean
         required: false
         default: false
+      resume_from_run:
+        description: 'Resume (docs/BUILD.md "After a compile error"): id of a run that failed on compile errors and saved its build-artifact; stage 1 continues that tree with the current commit. Preferred over seed_from_run; empty = normal'
+        type: string
+        required: false
+        default: ''
       seed_from_run:
-        description: 'Seed mode (docs/BUILD.md "Seeding from a failed run"): id of an old failed run whose build-artifact (relay state) stage 1 continues; empty = normal'
+        description: 'Seed mode (docs/BUILD.md "Seeding from a failed run"): id of an old failed run whose build-artifact (relay state) stage 1 continues; empty = normal. Ignored when resume_from_run is set'
         type: string
         required: false
         default: ''
@@ -58,6 +63,7 @@ on:
       - 'src-overlay/**'
       - 'scripts/apply_orbverse.py'
       - 'scripts/build_cache.py'
+      - 'scripts/build_errors.py'
       - 'scripts/build_seed.py'
       - 'scripts/check_patches.py'
       - 'scripts/orbverse_patchlib.py'
@@ -132,6 +138,9 @@ STAGE = '''  build-{n}:
           # stage 1 only. Empty on pushes.
           ORBVERSE_SEED_FROM_RUN: ${{{{ inputs.seed_from_run }}}}
           ORBVERSE_SEED: ${{{{ inputs.seed }}}}
+          # Resume the state a failed run saved after a compile error
+          # (docs/BUILD.md "After a compile error"); stage 1 only.
+          ORBVERSE_RESUME_FROM_RUN: ${{{{ inputs.resume_from_run }}}}
           # ninja -j (default 4 = all vCPUs; docs/BUILD.md "Parallel jobs").
           ORBVERSE_NINJA_JOBS: ${{{{ vars.ORBVERSE_NINJA_JOBS }}}}
         with:

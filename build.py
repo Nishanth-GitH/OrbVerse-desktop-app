@@ -46,6 +46,10 @@ _ROOT_DIR = Path(__file__).resolve().parent
 _GLUE_DIR = _ROOT_DIR / 'ungoogled-chromium-windows'
 _PATCH_BIN_RELPATH = Path('third_party/git/usr/bin/patch.exe')
 _BUILD_TIMEOUT_EXIT_CODE = 124
+# Lines tagged orbverse-key: ignore are CI control only (they cannot change  # orbverse-key: ignore
+# compiled output): the build cache key skips them (scripts/build_cache.py).  # orbverse-key: ignore
+# ninja ended with errors (CI: -k 0, every independent target was tried).  # orbverse-key: ignore
+_NINJA_FAILED_EXIT_CODE = 125  # orbverse-key: ignore
 # CI ninja time limit (seconds). With --ninja-deadline the limit is the time
 # left until that deadline, clamped to [min, max]; without it, max.
 _NINJA_TIMEOUT_MAX = 4.5 * 60 * 60
@@ -486,6 +490,10 @@ def main():
 
     # Ninja commandline
     ninja_commandline = ['third_party\\ninja\\ninja.exe']
+    if args.ci:  # orbverse-key: ignore
+        # Keep going after a failed step: collect every compile error of the  # orbverse-key: ignore
+        # stage and build all independent targets until the deadline.  # orbverse-key: ignore
+        ninja_commandline += ['-k', '0']  # orbverse-key: ignore
     if args.thread_count is not None:
         ninja_commandline.append('-j')
         ninja_commandline.append(args.thread_count)
@@ -519,3 +527,9 @@ if __name__ == '__main__':
         main()
     except _BuildTimeout:
         sys.exit(_BUILD_TIMEOUT_EXIT_CODE)
+    except RuntimeError as exc:  # orbverse-key: ignore
+        if str(exc) != 'Build failed!':  # orbverse-key: ignore
+            raise  # orbverse-key: ignore
+        print('[orbverse-build] ninja failed (compile errors); exit code {}'.format(  # orbverse-key: ignore
+            _NINJA_FAILED_EXIT_CODE), flush=True)  # orbverse-key: ignore
+        sys.exit(_NINJA_FAILED_EXIT_CODE)  # orbverse-key: ignore
