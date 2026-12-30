@@ -15,7 +15,7 @@
 #include "base/values.h"
 #include "content/public/renderer/render_frame.h"
 #include "gin/converter.h"
-#include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
+#include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
 #include "third_party/blink/public/platform/scheduler/web_agent_group_scheduler.h"
 #include "third_party/blink/public/platform/task_type.h"
 #include "third_party/blink/public/platform/web_isolated_world_info.h"
@@ -24,6 +24,7 @@
 #include "third_party/blink/public/platform/web_url.h"
 #include "third_party/blink/public/web/web_css_origin.h"
 #include "third_party/blink/public/web/web_document.h"
+#include "third_party/blink/public/web/web_frame.h"
 #include "third_party/blink/public/web/web_local_frame.h"
 #include "third_party/blink/public/web/web_script_source.h"
 #include "url/gurl.h"
@@ -428,10 +429,28 @@ void CosmeticFrameObserver::OnDestruct() {
 mojom::CosmeticResources* CosmeticFrameObserver::GetResources() {
   if (!resources_.is_bound() || !resources_.is_connected()) {
     resources_.reset();
-    render_frame()->GetBrowserInterfaceBroker().GetInterface(
-        resources_.BindNewPipeAndPassReceiver());
+    render_frame()->GetRemoteAssociatedInterfaces()->GetInterface(&resources_);
   }
   return resources_.get();
+}
+
+GURL CosmeticFrameObserver::RulesUrl() const {
+  blink::WebLocalFrame* frame = render_frame()->GetWebFrame();
+  GURL url = GURL(frame->GetDocument().Url());
+  if (url.SchemeIsHTTPOrHTTPS()) {
+    return url;
+  }
+  if (!url.IsAboutBlank() && !url.IsAboutSrcdoc()) {
+    return GURL();
+  }
+  // about:blank / about:srcdoc: the rules of the parent document, if it is
+  // in this process (same origin) and an http(s) page.
+  blink::WebFrame* parent = frame->Parent();
+  if (!parent || !parent->IsWebLocalFrame()) {
+    return GURL();
+  }
+  GURL parent_url = GURL(parent->ToWebLocalFrame()->GetDocument().Url());
+  return parent_url.SchemeIsHTTPOrHTTPS() ? parent_url : GURL();
 }
 
 void CosmeticFrameObserver::DidCreateDocumentElement() {
@@ -446,7 +465,7 @@ void CosmeticFrameObserver::DidCreateDocumentElement() {
   specific_selectors_.clear();
 
   blink::WebLocalFrame* frame = render_frame()->GetWebFrame();
-  const GURL url = GURL(frame->GetDocument().Url());
+  const GURL url = RulesUrl();
   if (!url.SchemeIsHTTPOrHTTPS()) {
     return;
   }

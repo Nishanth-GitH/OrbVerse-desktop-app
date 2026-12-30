@@ -14,6 +14,7 @@
 #include "chrome/browser/orbverse/protections/orbverse_protections.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
+#include "mojo/public/cpp/bindings/self_owned_associated_receiver.h"
 #include "mojo/public/cpp/bindings/self_owned_receiver.h"
 #include "url/gurl.h"
 
@@ -45,6 +46,18 @@ void CosmeticResourcesHost::Bind(
     content::RenderFrameHost* frame,
     mojo::PendingReceiver<mojom::CosmeticResources> receiver) {
   mojo::MakeSelfOwnedReceiver(
+      std::make_unique<CosmeticResourcesHost>(frame->GetGlobalId()),
+      std::move(receiver));
+}
+
+// static
+void CosmeticResourcesHost::BindAssociated(
+    content::RenderFrameHost* frame,
+    mojo::PendingAssociatedReceiver<mojom::CosmeticResources> receiver) {
+  if (!frame) {
+    return;
+  }
+  mojo::MakeSelfOwnedAssociatedReceiver(
       std::make_unique<CosmeticResourcesHost>(frame->GetGlobalId()),
       std::move(receiver));
 }

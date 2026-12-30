@@ -10,6 +10,7 @@
 
 #include "components/orbverse_adblock/common/adblock.mojom.h"
 #include "content/public/browser/global_routing_id.h"
+#include "mojo/public/cpp/bindings/pending_associated_receiver.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 
 class GURL;
@@ -24,9 +25,20 @@ namespace orbverse_adblock {
 // One per frame connection, self-owned by its Mojo receiver. UI thread.
 class CosmeticResourcesHost : public mojom::CosmeticResources {
  public:
-  // Binder registered in chrome_browser_interface_binders.cc.
+  // Binder registered in chrome_browser_interface_binders.cc (kept for
+  // compatibility; the renderer uses the associated binder below).
   static void Bind(content::RenderFrameHost* frame,
                    mojo::PendingReceiver<mojom::CosmeticResources> receiver);
+
+  // Frame-associated binder, registered in
+  // ChromeContentBrowserClient::RegisterAssociatedInterfaceBindersForRenderFrameHost
+  // (patch adblock/0010). Associated with the frame's channel, so the
+  // renderer's sync GetForUrl() at document creation is ordered after the
+  // commit IPC and never waits for the new document's BrowserInterfaceBroker
+  // (which the browser only binds at DidCommitNavigation).
+  static void BindAssociated(
+      content::RenderFrameHost* frame,
+      mojo::PendingAssociatedReceiver<mojom::CosmeticResources> receiver);
 
   explicit CosmeticResourcesHost(content::GlobalRenderFrameHostId frame_id);
   CosmeticResourcesHost(const CosmeticResourcesHost&) = delete;
