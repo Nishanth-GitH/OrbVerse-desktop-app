@@ -573,3 +573,24 @@ Rules:
 - Sites keep their own scrollbars. Pages that use `scrollbar-color`, `scrollbar-width` or `::-webkit-scrollbar` are drawn as the site asks; Orbverse only changes the defaults.
 - Orbverse pages have no custom scrollbar CSS: they use the native overlay scrollbar.
 - Menus have no scrollbar (long menus scroll with the arrow rows at the top and bottom, unchanged), and the address-bar suggestion list does not scroll.
+
+## 14. Global style layer (added 2026-12-30)
+
+The first real build showed Chromium surfaces nobody had restyled (owner reports: Tab search, thick white focus rings on drop-downs, fields and the picked Settings section, the media controls panel). `patches/orbverse/style/` is a base layer under every surface, so Chromium pages and bubbles that have no design of their own still follow the tokens and shapes above. It sits at the end of `patches/series` ("# orbverse/style global").
+
+| Patch | What it covers |
+|---|---|
+| `style/0001` | **Focus and outlines, native and WebUI.** A second colour mixer, `AddOrbverseStyleColorMixer()`, runs right after `AddOrbverseColorMixer()` (themes, high contrast and forced colours skipped). Focus rings are `dim`, not `ink` (`kColorSysStateFocusRing`, `kColorFocusableBorderFocused`; WebUI's `--cr-focus-outline-color` follows). Field, drop-down and button outlines are transparent; drop-downs are filled like fields (`sel`); slider tracks `sel`; Tab search background `pop`. `views::Combobox` and `views::Textfield` draw their focus ring only for keyboard focus (Tab), not on a click. |
+| `style/0002` | **Shared WebUI controls** (`ui/webui/resources/cr_elements`, used by every chrome:// page and WebUI bubble). `--orbverse-base/fill/pop/sel/ink/dim/edge` variables over `--color-sys-*`; 32 px `sel` pill buttons (main button `ink`); round `fill` fields with no underline; `pop` dialogs and menus with 18 px corners, the `edge` shadow and 18 / 14 padding; menu rows 32 high with 10 px corners and gaps instead of lines; side lists (`cr-nav-menu-item`) in `dim` with the picked row `ink` on `sel`; `fill` drop-downs; a `pop` toast pill; `pop` tooltips with 10 px corners. Focus rings only on `:focus-visible`. |
+| `style/0003` | **Tab search** (Ctrl+Shift+A) as `SearchTabs.png`: `sel` search pill, one-line 34 px rows (16 px icon, title, host in `dim`), labels in `dim`, no tiles, times or lines; internal pages read `orbverse://…`. |
+| `style/0004` | **Media controls panel**: 12 px corners, 64 px artwork, 32 px `ink` play button, 16 px icons, 13 px text with a medium title. **Live Caption is off everywhere** (`captions::IsLiveCaptionFeatureSupported()` returns false): it needs Google's speech model (SODA), which this build never downloads. The panel's Live Caption and Caption settings rows and Settings › Accessibility's Live Caption rows go away; Windows caption preferences stay. |
+| `style/0005` | **chrome://version** as `Version.png`: Geist Mono labels in `dim`, values in `ink`, 44 px rows, no logo or colons. |
+
+Already covered elsewhere, so the layer leaves it alone: page layout, Geist and the switch (webui/0001, 0005, extras/0022); History, Downloads, Bookmarks and Extensions pages (webui/0007–0010, 0014, 0015); internal pages through `text_defaults.css` (webui/0011); native colours, menus, prompt cards, permission prompts, the zoom, find, download, hover-card and autofill surfaces (theme/0001, ui/*).
+
+Known gaps (still Chromium):
+
+- **Native font.** Views draws browser UI with the Windows UI font (Segoe UI Variable). Geist is bundled only as a WebUI woff2 (extras/0022); Skia's DirectWrite font manager uses the system font collection, so Views cannot use a private font without a custom font collection. Sizes and weights follow the design (ui/0016 and style/0004 use 13 px body and 13 px medium titles).
+- **Internal page favicons** (blue Settings gear, Extensions puzzle piece and so on) are Chromium's PNG resources. They show in tabs, Tab search and History. Replacing them needs new monochrome assets.
+- **Tab search width** is set by the native bubble (320 px). The design is 360 px.
+- **Pages with their own layout** (Password manager, Print preview, Flags and other internal pages) only get the shared controls from style/0002, not a page-specific layout.
