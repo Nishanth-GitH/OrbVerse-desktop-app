@@ -241,3 +241,7 @@ orbverse/extras/0044-protections-toast.patch
 orbverse/extras/0045-private-ntp-suggestions.patch
 orbverse/extras/0046-ntp-tile-hue-by-site.patch
 orbverse/extras/0047-speed-startup-history.patch
+# orbverse/fixes from the first full compile (30 Dec 2026)
+orbverse/fixes/0001-generated-resources-gritdeps.patch
+orbverse/fixes/0002-aho-corasick-allow-unsafe.patch
+orbverse/fixes/0003-ntp-third-party-resource-ids.patch

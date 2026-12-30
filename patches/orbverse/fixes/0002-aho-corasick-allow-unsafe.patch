@@ -1,0 +1,15 @@
+# ORBVERSE build fix: the ad blocker (adblock-rust) pulls in aho-corasick via
+# regex; Chromium never built it before and its GN target forbids unsafe
+# code, which the crate needs (unsafe trait Automaton).
+
+--- a/third_party/rust/aho_corasick/v1/BUILD.gn
++++ b/third_party/rust/aho_corasick/v1/BUILD.gn
+@@ -58,7 +58,7 @@
+   cargo_pkg_repository = "https://github.com/BurntSushi/aho-corasick"
+   cargo_pkg_version = "1.1.5"
+ 
+-  allow_unsafe = false
++  allow_unsafe = true
+ 
+   deps = [ "//third_party/rust/memchr/v2:lib" ]
+   features = [

@@ -288,7 +288,7 @@ index a86ae1b..2c46f4d 100644
 +      return;
 +    }
 +    e.preventDefault();
-+    const count = MemorySaverModeAggressiveness.COUNT as number;
++    const count: number = MemorySaverModeAggressiveness.COUNT;
 +    const next = (this.orbPickedAggressiveness_() + step + count) % count;
 +    this.setOrbAggressiveness_(next);
 +    this.updateComplete.then(() => {

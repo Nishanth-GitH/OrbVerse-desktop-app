@@ -1,0 +1,24 @@
+# ORBVERSE build fix: list the Orbverse string parts of generated_resources.grd
+# in its .gritdeps file (checked by grit_info.py --check-grit-deps).
+
+--- a/chrome/app/generated_resources.grd.gritdeps
++++ b/chrome/app/generated_resources.grd.gritdeps
+@@ -14,6 +14,18 @@
+ chrome/app/media_live_preview_strings.grdp
+ chrome/app/media_router_strings.grdp
+ chrome/app/nearby_share_strings.grdp
++chrome/app/orbverse_capture_strings.grdp
++chrome/app/orbverse_cmdbar_strings.grdp
++chrome/app/orbverse_default_browser_strings.grdp
++chrome/app/orbverse_link_preview_strings.grdp
++chrome/app/orbverse_media_strings.grdp
++chrome/app/orbverse_search_strings.grdp
++chrome/app/orbverse_security_strings.grdp
++chrome/app/orbverse_speed_strings.grdp
++chrome/app/orbverse_split_reading_strings.grdp
++chrome/app/orbverse_ui_strings.grdp
++chrome/app/orbverse_webui_strings.grdp
++chrome/app/orbverse_workspaces_strings.grdp
+ chrome/app/os_settings_search_tag_strings.grdp
+ chrome/app/os_settings_strings.grdp
+ chrome/app/password_manager_ui_strings.grdp
