@@ -175,8 +175,13 @@ class WiringTest(unittest.TestCase):
         self.assertIn('ORBVERSE_CHECK_FILES_GLOB: ${{ inputs.files_glob }}', yml)
         self.assertIn('actions: read', yml)
         self.assertNotIn('actions: write', yml)
-        # The relay never runs the check mode.
-        self.assertNotIn('mode: check', BUILD_YML.read_text())
+        # build-x64 carries the check mode only as a dispatch-only job behind
+        # check_only, with its own concurrency group; relay jobs skip then.
+        build = BUILD_YML.read_text()
+        self.assertEqual(build.count('mode: check'), 1)
+        self.assertIn("if: ${{ inputs.check_only }}", build)
+        self.assertIn("if: ${{ !inputs.check_only }}", build)
+        self.assertIn("${{ inputs.check_only && '-check' || '' }}", build)
 
     def test_check_mode_never_touches_relay_artifacts(self):
         js = INDEX_JS.read_text()

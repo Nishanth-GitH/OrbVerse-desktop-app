@@ -45,6 +45,16 @@ on:
         type: string
         required: false
         default: ''
+      check_only:
+        description: 'Compile check only (docs/BUILD.md "Compile check job"): restore resume_from_run and compile only ORBVERSE-touched files; no relay, own concurrency group'
+        type: boolean
+        required: false
+        default: false
+      files_glob:
+        description: 'check_only: optional comma separated fnmatch patterns of ORBVERSE-touched paths (empty = all)'
+        type: string
+        required: false
+        default: ''
   push:
     branches:
       - '{BRANCH}'
@@ -82,11 +92,39 @@ permissions:
   actions: write
 
 concurrency:
-  group: build-x64-${{{{ github.ref }}}}
+  # check_only runs get their own group: they never cancel a relay run
+  group: build-x64-${{{{ github.ref }}}}${{{{ inputs.check_only && '-check' || '' }}}}
   cancel-in-progress: true
 
 jobs:
+  check:
+    # Compile check (docs/BUILD.md "Compile check job"), dispatch only.
+    if: ${{{{ inputs.check_only }}}}
+    runs-on: windows-2022
+    timeout-minutes: 360
+    steps:
+      - name: Record job start
+        shell: pwsh
+        run: |
+          "ORBVERSE_JOB_START_MS=$([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())" >> $env:GITHUB_ENV
+      - uses: actions/checkout@v7
+        with:
+          submodules: 'recursive'
+          persist-credentials: false
+      - name: Prepare
+        uses: ./.github/actions/prepare
+      - name: Compile check
+        uses: ./.github/actions/stage
+        env:
+          ORBVERSE_RESUME_FROM_RUN: ${{{{ inputs.resume_from_run }}}}
+          ORBVERSE_CHECK_FILES_GLOB: ${{{{ inputs.files_glob }}}}
+          ORBVERSE_NINJA_JOBS: ${{{{ vars.ORBVERSE_NINJA_JOBS }}}}
+        with:
+          mode: check
+          finished: false
+          from_artifact: false
   patch-check:
+    if: ${{{{ !inputs.check_only }}}}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

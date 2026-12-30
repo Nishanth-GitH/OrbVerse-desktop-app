@@ -470,7 +470,7 @@ class SeedWorkflowTest(unittest.TestCase):
     def test_inputs_and_env(self):
         self.assertIn('seed_from_run:', self.yml)
         self.assertIn('      seed:', self.yml)
-        stages = self.yml.count('uses: ./.github/actions/stage')
+        stages = self.yml.count('uses: ./.github/actions/stage') - 1  # minus the check_only job
         self.assertEqual(self.yml.count('ORBVERSE_SEED_FROM_RUN: ${{ inputs.seed_from_run }}'),
                          stages)
         self.assertEqual(self.yml.count('ORBVERSE_SEED: ${{ inputs.seed }}'), stages)

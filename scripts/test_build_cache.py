@@ -380,7 +380,7 @@ class WorkflowTest(unittest.TestCase):
         self.assertIn('force_full_build:', self.yml)
         self.assertIn('actions: write', self.yml)
         self.assertEqual(self.yml.count('ORBVERSE_FORCE_FULL_BUILD: ${{ inputs.force_full_build }}'),
-                         self.yml.count('uses: ./.github/actions/stage'))
+                         self.yml.count('uses: ./.github/actions/stage') - 1)  # minus the check_only job
         self.assertIn("- 'scripts/build_cache.py'", self.yml)
 
     def test_stage_action_uses_same_names_as_python(self):

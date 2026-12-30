@@ -279,7 +279,7 @@ class WorkflowTest(unittest.TestCase):
 
     def test_stage_passes_ninja_jobs_variable(self):
         self.assertEqual(self.build.count(
-            'ORBVERSE_NINJA_JOBS: ${{ vars.ORBVERSE_NINJA_JOBS }}'), 16)
+            'ORBVERSE_NINJA_JOBS: ${{ vars.ORBVERSE_NINJA_JOBS }}'), 17)  # 16 stages + check_only job
         self.assertIn('ORBVERSE_NINJA_JOBS', gen_workflow.STAGE)
 
     def test_stage_action_defaults_to_four_jobs(self):
