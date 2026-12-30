@@ -7,9 +7,13 @@
 Tooling only (docs/TESTING.md section 4): reviewers whose network cannot
 reach the artifact storage host can still read the job log. Each image is
 downscaled and written between ORBSHOT-BEGIN/ORBSHOT-END marker lines.
+After the images: summary.md (with the Chromium leftovers and styling
+flags), leftovers.json and results.json, each after an ORBSHOT-TEXT line,
+and one ORBSHOT-TEXT leftover line per leftover hit (easy to grep).
 """
 import base64
 import io
+import json
 import sys
 from pathlib import Path
 
@@ -38,12 +42,32 @@ def main(argv):
         for i in range(0, len(data), 4000):
             print(data[i:i + 4000])
         print('ORBSHOT-END ' + rel)
-    for name in ('summary.md', 'results.json'):
+    for name in ('summary.md', 'leftovers.json', 'results.json'):
         p = root / name
         if p.is_file():
             print('ORBSHOT-TEXT ' + name)
             print(p.read_text(encoding='utf-8', errors='replace'))
+    for line in leftover_lines(root / 'leftovers.json'):
+        print(line)
     return 0
+
+
+def leftover_lines(path):
+    """'ORBSHOT-TEXT leftover <page> <where> "<term>" x<count> [themes]: example'
+    for each hit of leftovers.json (none if the file is missing or bad)."""
+    try:
+        data = json.loads(Path(path).read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return []
+    lines = []
+    for h in data.get('leftovers', []):
+        lines.append('ORBSHOT-TEXT leftover {} {} "{}" x{} [{}]: {}'.format(
+            h.get('name'), h.get('source'), h.get('term'), h.get('count'),
+            ','.join(h.get('themes', [])), (h.get('examples') or [''])[0]))
+    for s in data.get('styling', []):
+        lines.append('ORBSHOT-TEXT styling {} [{}]: {}'.format(
+            s.get('name'), s.get('theme'), '; '.join(s.get('flags', []))))
+    return lines
 
 
 if __name__ == '__main__':
