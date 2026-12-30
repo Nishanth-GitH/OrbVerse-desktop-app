@@ -180,7 +180,7 @@ class WiringTest(unittest.TestCase):
         build = BUILD_YML.read_text()
         self.assertEqual(build.count('mode: check'), 1)
         self.assertIn("if: ${{ inputs.check_only }}", build)
-        self.assertIn("if: ${{ !inputs.check_only }}", build)
+        self.assertIn("if: ${{ !inputs.check_only && !inputs.ui_shots_from_run }}", build)
         self.assertIn("${{ inputs.check_only && '-check' || '' }}", build)
 
     def test_check_mode_never_touches_relay_artifacts(self):

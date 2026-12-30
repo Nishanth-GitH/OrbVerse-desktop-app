@@ -55,6 +55,11 @@ on:
         type: string
         required: false
         default: ''
+      ui_shots_from_run:
+        description: 'UI screenshots only (docs/TESTING.md section 4): id of a build-x64 run whose orbverse-x64 artifact still exists; runs only the ui-shots job against it, no relay, own concurrency group'
+        type: string
+        required: false
+        default: ''
   push:
     branches:
       - '{BRANCH}'
@@ -92,8 +97,9 @@ permissions:
   actions: write
 
 concurrency:
-  # check_only runs get their own group: they never cancel a relay run
-  group: build-x64-${{{{ github.ref }}}}${{{{ inputs.check_only && '-check' || '' }}}}
+  # check_only and ui_shots_from_run runs get their own groups: they never
+  # cancel a relay run
+  group: build-x64-${{{{ github.ref }}}}${{{{ inputs.check_only && '-check' || '' }}}}${{{{ inputs.ui_shots_from_run && '-ui' || '' }}}}
   cancel-in-progress: true
 
 jobs:
@@ -124,7 +130,8 @@ jobs:
           finished: false
           from_artifact: false
   patch-check:
-    if: ${{{{ !inputs.check_only }}}}
+    # Skipped in the dispatch-only modes, so the relay (needs chain) skips too.
+    if: ${{{{ !inputs.check_only && !inputs.ui_shots_from_run }}}}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -230,6 +237,57 @@ FOOTER = '''  complete:
         with:
           name: orbverse-smoke
           path: smoke
+          retention-days: 14
+          if-no-files-found: warn
+  ui-shots:
+    # Full-window screenshots of the browser UI (docs/TESTING.md section 4,
+    # scripts/ui_shots.py). Never blocks anything: release depends on
+    # complete only, the job may fail without failing the run, the script
+    # exits 0. After a finished relay, or alone with the dispatch input
+    # ui_shots_from_run (relay jobs skip then; artifact of that run).
+    needs: complete
+    if: ${{{{ !cancelled() && (needs.complete.result == 'success' || inputs.ui_shots_from_run) }}}}
+    runs-on: windows-2022
+    timeout-minutes: 75
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v8
+        if: ${{{{ !inputs.ui_shots_from_run }}}}
+        with:
+          name: orbverse-x64
+          path: dl
+      - uses: actions/download-artifact@v8
+        if: ${{{{ inputs.ui_shots_from_run }}}}
+        with:
+          name: orbverse-x64
+          path: dl
+          run-id: ${{{{ inputs.ui_shots_from_run }}}}
+          github-token: ${{{{ github.token }}}}
+      - name: Screen 1920x1080
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          Add-Type -AssemblyName System.Windows.Forms
+          [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+      - name: Install test tooling (pywinauto, Pillow, mss; not shipped)
+        continue-on-error: true
+        run: python -m pip install --disable-pip-version-check pywinauto pillow mss
+      - name: UI screenshots
+        continue-on-error: true
+        run: python scripts/ui_shots.py --artifact-dir dl --out ui-shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: orbverse-ui-shots
+          path: ui-shots
           retention-days: 14
           if-no-files-found: warn
   release:
