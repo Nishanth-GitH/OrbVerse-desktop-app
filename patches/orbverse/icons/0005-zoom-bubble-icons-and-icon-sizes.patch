@@ -1,0 +1,124 @@
+Orbverse icons: Lucide zoom bubble buttons, larger toolbar and bar icons.
+
+Zoom bubble (after ui/0019): the "-" and "+" text buttons become Lucide
+minus / plus icon buttons (18 px icons, every button at least 32 px high).
+The "Only on <site>" line shows the host for web sites and the address bar
+name for internal pages (orbverse://adblock, not "adblock"), and no line
+for other schemes.
+
+Sizes (after ui/0001, owner feedback "icons are too small"): toolbar
+icons 18 px in the 32 px buttons (insets 8 to 7), address bar icons
+(page actions, permission and status icons) 14 to 16 px.
+
+--- a/chrome/browser/ui/views/location_bar/zoom_bubble_view.cc
++++ b/chrome/browser/ui/views/location_bar/zoom_bubble_view.cc
+@@ -6,8 +6,10 @@
+ 
+ #include <algorithm>
+ #include <cmath>
++#include <initializer_list>
+ #include <memory>
+ #include <optional>
++#include <utility>
+ 
+ #include "base/auto_reset.h"
+ #include "base/check.h"
+@@ -29,6 +31,7 @@
+ #include "components/zoom/page_zoom.h"
+ #include "components/zoom/zoom_controller.h"
+ #include "content/public/browser/web_contents.h"
++#include "content/public/common/url_constants.h"
+ #include "extensions/browser/extension_zoom_request_client.h"
+ #include "extensions/common/api/extension_action/action_info.h"
+ #include "extensions/common/manifest_handlers/icons_handler.h"
+@@ -59,6 +62,7 @@
+ #include "ui/views/layout/box_layout_view.h"
+ #include "ui/views/view_class_properties.h"
+ #include "ui/views/widget/widget.h"
++#include "url/gurl.h"
+ 
+ namespace {
+ 
+@@ -254,11 +258,19 @@
+ 
+   // "Only on <site>" when the level is kept per site (the default mode).
+   auto* zoom_controller = zoom::ZoomController::FromWebContents(web_contents());
+-  std::u16string host =
+-      base::UTF8ToUTF16(web_contents()->GetLastCommittedURL().host());
++  const GURL& page_url = web_contents()->GetLastCommittedURL();
++  std::u16string host = base::UTF8ToUTF16(page_url.host());
+   if (host.starts_with(u"www.")) {
+     host.erase(0, 4);
+   }
++  // ORBVERSE (icons/0005): web sites show their host; internal pages show the
++  // name the address bar shows (orbverse://adblock, not "adblock"); other
++  // schemes (extensions, files) have no site line.
++  if (page_url.SchemeIs(content::kChromeUIScheme)) {
++    host = u"orbverse://" + host;
++  } else if (!page_url.SchemeIsHTTPOrHTTPS()) {
++    host.clear();
++  }
+   if (zoom_controller &&
+       zoom_controller->zoom_mode() == zoom::ZoomController::ZOOM_MODE_DEFAULT &&
+       !host.empty()) {
+@@ -325,6 +337,26 @@
+                              l10n_util::GetStringUTF16(IDS_ZOOM_SET_DEFAULT),
+                              IDS_ACCNAME_ZOOM_SET_DEFAULT);
+ 
++  // ORBVERSE (icons/0005): "-" and "+" are Lucide minus / plus icons (18 px,
++  // docs/DESIGN.md "Icons") on the same equal pill buttons; every button is
++  // at least 32 px high so the hit area matches the toolbar buttons.
++  const std::pair<views::Button*, const gfx::VectorIcon*> icon_buttons[] = {
++      {zoom_out_button_.get(), &vector_icons::kOrbverseMinusIcon},
++      {zoom_in_button_.get(), &vector_icons::kOrbversePlusIcon}};
++  for (const auto& [button, icon] : icon_buttons) {
++    auto* text_button = static_cast<views::MdTextButton*>(button);
++    text_button->SetText(std::u16string());
++    text_button->SetImageModel(
++        views::Button::STATE_NORMAL,
++        ui::ImageModel::FromVectorIcon(*icon, ui::kColorIcon, 18));
++  }
++  for (views::Button* button :
++       {zoom_out_button_.get(), zoom_in_button_.get(), reset_button_.get()}) {
++    const gfx::Size size = button->GetPreferredSize();
++    button->SetPreferredSize(
++        gfx::Size(size.width(), std::max(32, size.height())));
++  }
++
+   UpdateZoomPercent();
+   StartTimerIfNecessary();
+ }
+--- a/chrome/browser/ui/layout_constants.cc
++++ b/chrome/browser/ui/layout_constants.cc
+@@ -94,7 +94,9 @@
+     // LINT.IfChange(LocationBarIconSize)
+     case LayoutConstant::kLocationBarIconSize:
+       // Orbverse: 14 px icons inside the address bar.
+-      return touch_ui ? 20 : 14;
++      // ORBVERSE (icons/0005): 16 px; 14 px page action icons read as tiny
++      // on a 100 % display (owner feedback, docs/DESIGN.md "Icons").
++      return touch_ui ? 20 : 16;
+     // LINT.ThenChange(//chrome/browser/ui/omnibox/omnibox_edit_model.cc:SuperGIconSize)
+     case LayoutConstant::kLocationBarIconLabelBubbleSpaceBesideSeparator:
+       return 8;
+@@ -140,7 +142,9 @@
+       // Orbverse: 32 x 32 round buttons with 16 px icons.
+       return touch_ui ? 48 : 32;
+     case LayoutConstant::kToolbarButtonIconSize:
+-      return touch_ui ? kDefaultTouchableIconSize : 16;
++      // ORBVERSE (icons/0005): 18 px Lucide icons in the 32 px buttons
++      // (7 px insets below), docs/DESIGN.md "Icons".
++      return touch_ui ? kDefaultTouchableIconSize : 18;
+     case LayoutConstant::kToolbarDividerCornerRadius:
+       return 1;
+     case LayoutConstant::kToolbarDividerHeight:
+@@ -231,7 +235,8 @@
+     }
+ 
+     case TOOLBAR_BUTTON:
+-      return gfx::Insets(touch_ui ? 12 : 8);
++      // ORBVERSE (icons/0005): 7 + 18 + 7 = the 32 px button.
++      return gfx::Insets(touch_ui ? 12 : 7);
+ 
+     case BROWSER_APP_MENU_CHIP_PADDING:
+       if (touch_ui) {

@@ -43,5 +43,14 @@ This repository contains or builds on third-party work:
   Reading mode; the licence text is in src-overlay/third_party/
   orbverse_geist/LICENSE and appears in chrome://credits.
 
+* Lucide icons (npm package "lucide-static" 1.96.0)
+  https://lucide.dev
+  Copyright (c) 2026 Lucide Icons and Contributors (parts derived from
+  Feather, Copyright (c) 2013-present Cole Bemis). ISC. Converted to Chromium
+  vector icons in src-overlay/components/vector_icons/orbverse/ and, by
+  scripts/lucide_icons.py, in patches/orbverse/icons/ (which replace
+  Chromium's own .icon files); the licence text is in src-overlay/
+  third_party/orbverse_lucide/LICENSE and appears in chrome://credits.
+
 "Chrome" and "Google" are trademarks of Google LLC. Orbverse is not
 affiliated with or endorsed by Google.

@@ -1,0 +1,269 @@
+Orbverse icons: page context menu with a Lucide icon column.
+
+Every row of the page, link, image, media and text context menus gets its
+Lucide icon (16 px, menu icon colour) in one icon column: arrow-left Back,
+arrow-right Forward, rotate-cw Reload, download Save as, printer Print,
+camera Screenshot, book-open Reading mode, code-xml View page source,
+terminal Inspect, external-link / app-window / hat-glasses / columns-2 for
+the link openers, link / copy for copy rows, scissors, clipboard, undo-2,
+redo-2, text-select, search, globe, languages, qr-code,
+picture-in-picture-2, repeat, sliders-horizontal, smile, minimize.
+
+Rows that need Google services this build does not have are hidden: Cast
+(Media Router), Lens and the Google image / region searches. Orbverse's
+own "Screenshot" (IDC_ORB_SCREENSHOT, the extras/0041 capture bar) sits
+after Print. Separators left doubled or leading by the removals go away.
+New Lucide icons (same converter as ui/0004) are listed in
+components/vector_icons/BUILD.gn.
+
+--- a/components/vector_icons/BUILD.gn
++++ b/components/vector_icons/BUILD.gn
+@@ -589,6 +589,27 @@
+       "orbverse/orbverse_square_dashed_mouse_pointer.icon",
+     ]
+ 
++    # ORBVERSE: page context menu icon column (icons/0006, same Lucide set
++    # and converter as above).
++    sources += [
++      "orbverse/orbverse_clipboard.icon",
++      "orbverse/orbverse_code_xml.icon",
++      "orbverse/orbverse_external_link.icon",
++      "orbverse/orbverse_image_down.icon",
++      "orbverse/orbverse_languages.icon",
++      "orbverse/orbverse_link.icon",
++      "orbverse/orbverse_minimize.icon",
++      "orbverse/orbverse_picture_in_picture_2.icon",
++      "orbverse/orbverse_qr_code.icon",
++      "orbverse/orbverse_redo_2.icon",
++      "orbverse/orbverse_repeat.icon",
++      "orbverse/orbverse_scissors.icon",
++      "orbverse/orbverse_sliders_horizontal.icon",
++      "orbverse/orbverse_smile.icon",
++      "orbverse/orbverse_text_select.icon",
++      "orbverse/orbverse_undo_2.icon",
++    ]
++
+     if (is_chromeos) {
+       sources += [ "notification_download_old.icon" ]
+     }
+--- a/chrome/browser/renderer_context_menu/render_view_context_menu.h
++++ b/chrome/browser/renderer_context_menu/render_view_context_menu.h
+@@ -399,6 +399,9 @@
+   void AddItemWithOptionalIcon(int command,
+                                int string,
+                                const gfx::VectorIcon& icon);
++  // ORBVERSE (icons/0006): hides Google-only rows, adds "Screenshot" and
++  // gives every row its Lucide icon.
++  void OrbverseDecorateMenu();
+   bool IsPasswordField() const;
+   bool ShouldUseSimplifiedTextSelection() const;
+ 
+--- a/chrome/browser/renderer_context_menu/render_view_context_menu.cc
++++ b/chrome/browser/renderer_context_menu/render_view_context_menu.cc
+@@ -818,9 +818,108 @@
+     return IDC_CONTENT_CONTEXT_OPENLINKNEWTAB;
+   }
+ 
++  // ORBVERSE (icons/0006): the "Screenshot" row counts as Print.
++  if (id == IDC_ORB_SCREENSHOT) {
++    return IDC_PRINT;
++  }
++
+   return id;
+ }
+ 
++// ORBVERSE (icons/0006): the Lucide icon shown in the page context menu's
++// icon column for `command_id`, or nullptr (docs/DESIGN.md "Icons").
++const gfx::VectorIcon* OrbverseContextMenuIcon(int command_id) {
++  switch (command_id) {
++    case IDC_BACK:
++      return &vector_icons::kOrbverseArrowLeftIcon;
++    case IDC_FORWARD:
++      return &vector_icons::kOrbverseArrowRightIcon;
++    case IDC_RELOAD:
++    case IDC_CONTENT_CONTEXT_RELOADFRAME:
++      return &vector_icons::kOrbverseRotateCwIcon;
++    case IDC_SAVE_PAGE:
++    case IDC_CONTENT_CONTEXT_SAVELINKAS:
++    case IDC_CONTENT_CONTEXT_SAVEAVAS:
++    case IDC_CONTENT_CONTEXT_SAVEPLUGINAS:
++      return &vector_icons::kOrbverseDownloadIcon;
++    case IDC_CONTENT_CONTEXT_SAVEIMAGEAS:
++    case IDC_CONTENT_CONTEXT_SAVEVIDEOFRAMEAS:
++      return &vector_icons::kOrbverseImageDownIcon;
++    case IDC_PRINT:
++      return &vector_icons::kOrbversePrinterIcon;
++    case IDC_ORB_SCREENSHOT:
++      return &vector_icons::kOrbverseCameraIcon;
++    case IDC_CONTENT_CONTEXT_OPEN_IN_READING_MODE:
++      return &vector_icons::kOrbverseBookOpenIcon;
++    case IDC_VIEW_SOURCE:
++    case IDC_CONTENT_CONTEXT_VIEWFRAMESOURCE:
++      return &vector_icons::kOrbverseCodeXmlIcon;
++    case IDC_CONTENT_CONTEXT_INSPECTELEMENT:
++    case IDC_CONTENT_CONTEXT_INSPECTBACKGROUNDPAGE:
++      return &vector_icons::kOrbverseTerminalIcon;
++    case IDC_CONTENT_CONTEXT_OPENLINKNEWTAB:
++    case IDC_CONTENT_CONTEXT_OPENIMAGENEWTAB:
++    case IDC_CONTENT_CONTEXT_OPENAVNEWTAB:
++    case IDC_CONTENT_CONTEXT_OPEN_ORIGINAL_IMAGE_NEW_TAB:
++      return &vector_icons::kOrbverseExternalLinkIcon;
++    case IDC_CONTENT_CONTEXT_OPENLINKNEWWINDOW:
++      return &vector_icons::kOrbverseAppWindowIcon;
++    case IDC_CONTENT_CONTEXT_OPENLINKOFFTHERECORD:
++      return &vector_icons::kOrbverseHatGlassesIcon;
++    case IDC_CONTENT_CONTEXT_OPENLINKSPLITVIEW:
++      return &vector_icons::kOrbverseColumns2Icon;
++    case IDC_CONTENT_CONTEXT_ORBVERSE_PREVIEW_LINK:
++      return &vector_icons::kOrbverseBookOpenIcon;
++    case IDC_CONTENT_CONTEXT_COPYLINKLOCATION:
++    case IDC_CONTENT_CONTEXT_COPYIMAGELOCATION:
++    case IDC_CONTENT_CONTEXT_COPYAVLOCATION:
++    case IDC_CONTENT_CONTEXT_COPYLINKTOTEXT:
++      return &vector_icons::kOrbverseLinkIcon;
++    case IDC_CONTENT_CONTEXT_COPYLINKTEXT:
++    case IDC_CONTENT_CONTEXT_COPY:
++    case IDC_CONTENT_CONTEXT_COPYIMAGE:
++    case IDC_CONTENT_CONTEXT_COPYVIDEOFRAME:
++      return &vector_icons::kOrbverseCopyIcon;
++    case IDC_CONTENT_CONTEXT_CUT:
++      return &vector_icons::kOrbverseScissorsIcon;
++    case IDC_CONTENT_CONTEXT_PASTE:
++    case IDC_CONTENT_CONTEXT_PASTE_AND_MATCH_STYLE:
++      return &vector_icons::kOrbverseClipboardIcon;
++    case IDC_CONTENT_CONTEXT_DELETE:
++      return &vector_icons::kOrbverseTrash2Icon;
++    case IDC_CONTENT_CONTEXT_UNDO:
++      return &vector_icons::kOrbverseUndo2Icon;
++    case IDC_CONTENT_CONTEXT_REDO:
++      return &vector_icons::kOrbverseRedo2Icon;
++    case IDC_CONTENT_CONTEXT_SELECTALL:
++      return &vector_icons::kOrbverseTextSelectIcon;
++    case IDC_CONTENT_CONTEXT_SEARCHWEBFOR:
++    case IDC_CONTENT_CONTEXT_SEARCHWEBFORNEWTAB:
++      return &vector_icons::kOrbverseSearchIcon;
++    case IDC_CONTENT_CONTEXT_GOTOURL:
++      return &vector_icons::kOrbverseGlobeIcon;
++    case IDC_CONTENT_CONTEXT_TRANSLATE:
++    case IDC_CONTENT_CONTEXT_PARTIAL_TRANSLATE:
++      return &vector_icons::kOrbverseLanguagesIcon;
++    case IDC_CONTENT_CONTEXT_GENERATE_QR_CODE:
++      return &vector_icons::kOrbverseQrCodeIcon;
++    case IDC_CONTENT_CONTEXT_PICTUREINPICTURE:
++      return &vector_icons::kOrbversePictureInPicture2Icon;
++    case IDC_CONTENT_CONTEXT_LOOP:
++      return &vector_icons::kOrbverseRepeatIcon;
++    case IDC_CONTENT_CONTEXT_CONTROLS:
++      return &vector_icons::kOrbverseSlidersHorizontalIcon;
++    case IDC_CONTENT_CONTEXT_EMOJI:
++      return &vector_icons::kOrbverseSmileIcon;
++    case IDC_CONTENT_CONTEXT_EXIT_FULLSCREEN:
++      return &vector_icons::kOrbverseMinimizeIcon;
++    case IDC_CONTENT_CONTEXT_ADD_LINK_TO_READING_LIST:
++      return &vector_icons::kOrbverseBookmarkIcon;
++    default:
++      return nullptr;
++  }
++}
++
+ // Returns UMA enum value for command specified by `id` or -1 if not found.
+ int FindUMAEnumValueForCommand(int id, UmaEnumIdLookupType type) {
+   if (RenderViewContextMenu::IsContentCustomCommandId(id)) {
+@@ -1623,6 +1722,8 @@
+     AppendPrintPreviewItems();
+   }
+ 
++  OrbverseDecorateMenu();
++
+   // Remove any redundant trailing separator.
+   size_t count = menu_model_.GetItemCount();
+   if (count > 0 &&
+@@ -3839,6 +3940,11 @@
+     case IDC_PRINT:
+       return IsPrintPreviewEnabled();
+ 
++    // ORBVERSE (icons/0006): the screenshot bar, as the app menu opens it.
++    case IDC_ORB_SCREENSHOT:
++      return GetBrowser() &&
++             chrome::IsCommandEnabled(GetBrowser(), IDC_ORB_SCREENSHOT);
++
+     case IDC_CONTENT_CONTEXT_SEARCHWEBFOR:
+     case IDC_CONTENT_CONTEXT_SEARCHWEBFORNEWTAB:
+       return navigation_allowed &&
+@@ -4373,6 +4479,12 @@
+       ExecPrint();
+       break;
+ 
++    case IDC_ORB_SCREENSHOT:
++      if (BrowserWindowInterface* browser = GetBrowser()) {
++        chrome::ExecuteCommand(browser, IDC_ORB_SCREENSHOT);
++      }
++      break;
++
+     case IDC_ROUTE_MEDIA:
+       ExecRouteMedia();
+       break;
+@@ -6387,6 +6499,63 @@
+ }
+ #endif  // !BUILDFLAG(IS_ANDROID)
+ 
++void RenderViewContextMenu::OrbverseDecorateMenu() {
++  // ORBVERSE (icons/0006): rows that need Google services this build does not
++  // have (Lens, image search by Google, Google Cast) are not shown.
++  for (int command_id :
++       {IDC_ROUTE_MEDIA, IDC_CONTENT_CONTEXT_LENS_REGION_SEARCH,
++        IDC_CONTENT_CONTEXT_WEB_REGION_SEARCH, IDC_CONTENT_CONTEXT_LENS_OVERLAY,
++        IDC_CONTENT_CONTEXT_SEARCHWEBFORIMAGE,
++        IDC_CONTENT_CONTEXT_SEARCHLENSFORIMAGE,
++        IDC_CONTENT_CONTEXT_SEARCHWEBFORVIDEOFRAME,
++        IDC_CONTENT_CONTEXT_SEARCHLENSFORVIDEOFRAME,
++        IDC_CONTENT_CONTEXT_GLICSHAREIMAGE}) {
++    std::optional<size_t> index = menu_model_.GetIndexOfCommandId(command_id);
++    if (index.has_value()) {
++      menu_model_.RemoveItemAt(*index);
++    }
++  }
++
++  // Orbverse's own "Screenshot" row after Print on the page menu.
++  std::optional<size_t> print_index =
++      menu_model_.GetIndexOfCommandId(IDC_PRINT);
++  if (print_index.has_value() &&
++      !menu_model_.GetIndexOfCommandId(IDC_ORB_SCREENSHOT).has_value() &&
++      GetBrowser()) {
++    menu_model_.InsertItemWithStringIdAt(*print_index + 1, IDC_ORB_SCREENSHOT,
++                                         IDS_ORBVERSE_SCREENSHOT_MENU);
++  }
++
++  // No separator at the top or twice in a row after the removals.
++  for (size_t i = 0; i < menu_model_.GetItemCount();) {
++    const bool separator =
++        menu_model_.GetTypeAt(i) == ui::MenuModel::TYPE_SEPARATOR;
++    if (separator &&
++        (i == 0 ||
++         menu_model_.GetTypeAt(i - 1) == ui::MenuModel::TYPE_SEPARATOR)) {
++      menu_model_.RemoveItemAt(i);
++      continue;
++    }
++    ++i;
++  }
++
++  // Every row gets its Lucide icon in one icon column (16 px, menu icon
++  // colour); rows that already have an icon keep it.
++  for (size_t i = 0; i < menu_model_.GetItemCount(); ++i) {
++    if (menu_model_.GetTypeAt(i) == ui::MenuModel::TYPE_SEPARATOR ||
++        !menu_model_.GetIconAt(i).IsEmpty()) {
++      continue;
++    }
++    if (const gfx::VectorIcon* icon =
++            OrbverseContextMenuIcon(menu_model_.GetCommandIdAt(i))) {
++      menu_model_.SetIcon(
++          i, ui::ImageModel::FromVectorIcon(
++                 *icon, ui::kColorMenuIcon,
++                 ui::SimpleMenuModel::kDefaultIconSize));
++    }
++  }
++}
++
+ void RenderViewContextMenu::AddItemWithOptionalIcon(
+     int command,
+     int string,
