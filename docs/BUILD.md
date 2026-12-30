@@ -124,8 +124,15 @@ a `src-overlay/` file, so a finished build is kept and reused.
    `patches/skip-upstream.txt`, the three GN flag files, `build.py` and
    `scripts/orbverse_patchlib.py`, and the toolchain (MSVC tools version and
    installed Windows SDKs via vswhere, Python major.minor, the pinned
-   `clang` bindings). ORBVERSE patches and overlays are NOT in the key: they
-   are re-applied. Lines of `build.py` / `orbverse_patchlib.py` that end in
+   `clang` bindings). In the two directories, `.git` and Python bytecode
+   (`__pycache__/`, `*.pyc`, `*.pyo`) are left out: bytecode appears the
+   first time a step imports `ungoogled-chromium/utils` and embeds source
+   mtimes, so with it the same checkout had one key in `restore` and another
+   in `name` (the first complete build, run 52807302305, a resumed seeded
+   lineage, was not cached: "cache key differs in: ungoogled_chromium").
+   When `name` refuses a tree it logs each differing component with the
+   manifest and current value. ORBVERSE patches and overlays are NOT in the
+   key: they are re-applied. Lines of `build.py` / `orbverse_patchlib.py` that end in
    `# orbverse-key: ignore` are left out of their hash: CI control only
    (ninja `-k 0`, exit codes), never anything that shapes the compiled
    output (GN args, patches, toolchain). Tag only complete statements that

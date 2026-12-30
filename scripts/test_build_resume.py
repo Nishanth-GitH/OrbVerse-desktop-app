@@ -374,6 +374,40 @@ class ResumeSeededLineageTest(unittest.TestCase):
         self.assertEqual(sum('SEED MODE' in l for l in self.logs), 1)
         self.assertEqual((self.tree / 'out/Default/obj/new.obj').stat().st_mtime_ns, LATER)
 
+    def name(self, repo):
+        """`build_cache.py name` (produceCache) -> (exit code, stdout, stderr)."""
+        out, err = io.StringIO(), io.StringIO()
+        with unittest.mock.patch.object(build_cache, 'toolchain_info',
+                                        lambda: dict(tbc.TOOLCHAIN)), \
+                redirect_stdout(out), unittest.mock.patch('sys.stderr', err):
+            code = build_cache.main(['name', '--root', str(repo), '--build', str(self.build)])
+        return code, out.getvalue(), err.getvalue()
+
+    def test_finished_resumed_seeded_build_is_cached_under_current_key(self):
+        # Run 52807302305: resume of a seeded lineage, finished, but
+        # produceCache refused: "cache key differs in: ungoogled_chromium".
+        build_cache.restore(self.tree, self.cache, tbc.components(self.repo3),
+                            root=self.repo3, log=self.logs.append, resume_from='99',
+                            apply_fn=tbs.emulated_apply, now_ns=LATER + 3600 * 10**9)
+        # build.py and the domain substitution import ungoogled-chromium/utils
+        # after the key was computed: bytecode appears in the key directory.
+        tbc.write(self.repo3 / 'ungoogled-chromium' / 'utils' / '__pycache__' /
+                  'domain_substitution.cpython-312.pyc', b'\xcb\r\r\nmtime')
+        code, out, err = self.name(self.repo3)
+        self.assertEqual(code, 0, err)
+        self.assertEqual(out.strip(), build_cache.artifact_name(tbc.components(self.repo3)))
+        manifest = build_cache.load_manifest(self.cache)
+        self.assertEqual(manifest['key'], build_cache.cache_key(tbc.components(self.repo3)))
+        self.assertEqual(manifest['seeded_from']['run_id'], 1)
+        # The check itself is not relaxed: a real input change during the
+        # relay still refuses the cache, and says which component and values.
+        tbc.write(self.repo3 / 'ungoogled-chromium' / 'patches' / 'new.patch', 'x\n')
+        code, out, err = self.name(self.repo3)
+        self.assertEqual(code, build_cache.EXIT_NO_CACHE)
+        self.assertEqual(out, '')
+        self.assertIn('cache key differs in: ungoogled_chromium', err)
+        self.assertIn('ungoogled_chromium: manifest "', err)
+
     def test_key_change_after_seeded_run_falls_back(self):
         tbc.write(self.repo3 / 'flags.orbverse.gn', 'c=9\n')
         with self.assertRaisesRegex(build_cache.CacheError, 'cache key differs in: flags'):
