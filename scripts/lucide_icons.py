@@ -113,8 +113,9 @@ MAPPING = {
                        V + 'warning_old', V + 'warning_filled'],
     'octagon-alert': [V + 'dangerous_chrome_refresh_old', V + 'dangerous_old',
                       V + 'dangerous_filled'],
-    'circle-dot': [O + 'product_chrome_refresh_old', O + 'chrome_product',
-                   V + 'radio_button_checked', V + 'radio_button_checked_old'],
+    # The omnibox product icons (chrome_product, product_chrome_refresh_old)
+    # are the Orbverse mark from branding/overlay, so they are not mapped here.
+    'circle-dot': [V + 'radio_button_checked', V + 'radio_button_checked_old'],
     'search': [V + 'search', V + 'search_chrome_refresh_old', V + 'search_old',
                C + 'search_menu_old'],
     'sparkles': [O + 'spark', O + 'search_spark', O + 'search_spark_old'],
