@@ -165,7 +165,7 @@ diff --git a/chrome/browser/resources/settings/performance_page/memory_page.ts b
 +
 +  private orbTabArchiveHours_(): number {
 +    const value = this.orbTabArchivePref_ ?
-+        this.orbTabArchivePref_.value as number :
++        this.orbTabArchivePref_.value :
 +        ORB_TAB_ARCHIVE_DEFAULT_HOURS;
 +    // Any other stored value counts as the default (as in C++).
 +    return this.orbTabArchiveOptions_().some(option => option.value === value) ?

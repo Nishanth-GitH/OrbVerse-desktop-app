@@ -152,15 +152,16 @@ Applies after every other Orbverse patch.
        prefs::kShowManagedBookmarksInBookmarkBar, true,
 --- a/chrome/browser/ui/views/page_info/page_info_main_view.cc
 +++ b/chrome/browser/ui/views/page_info/page_info_main_view.cc
-@@ -452,9 +452,14 @@
+@@ -452,9 +452,15 @@
                            GetLayoutConstant(LayoutConstant::kPageInfoIconSize) +
                            layout_provider->GetDistanceMetric(
                                views::DISTANCE_RELATED_LABEL_HORIZONTAL);
 +  // Orbverse: "Reset permission" is a small text button whose text lines up
 +  // with the row text above (no tonal pill floating under the row; docs/
 +  // DESIGN.md site info, pictures-new/V1_SiteInfo.png).
-+  reset_button_->SetStyle(ui::ButtonStyle::kText);
-+  reset_button_->SetCustomPadding(gfx::Insets::VH(4, 0));
++  auto* orbverse_reset = static_cast<views::MdTextButton*>(reset_button_.get());
++  orbverse_reset->SetStyle(ui::ButtonStyle::kText);
++  orbverse_reset->SetCustomPadding(gfx::Insets::VH(4, 0));
    reset_button_->SetProperty(
        views::kMarginsKey,
 -      gfx::Insets::TLBR(controls_spacing, side_offset, controls_spacing, 0));

@@ -61,9 +61,12 @@ html:not([dark]) {
 html[orbverse-picture] {
   --orbverse-text: rgb(255, 255, 255);
   --orbverse-text-dim: rgb(227, 229, 232);
-  --orbverse-field: rgba(20, 22, 26, .72);
-  --orbverse-field-focus: rgba(20, 22, 26, .84);
-  --orbverse-sheet: rgba(20, 22, 26, .78);
+  /* Frosted glass on a picture (see "Frosted glass" below). */
+  --orbverse-glass: blur(24px) saturate(140%);
+  --orbverse-glass-edge: inset 0 0 0 1px rgba(255, 255, 255, .07);
+  --orbverse-field: rgba(20, 22, 26, .66);
+  --orbverse-field-focus: rgba(20, 22, 26, .74);
+  --orbverse-sheet: rgba(20, 22, 26, .66);
   --orbverse-sheet-padding: 18px 12px 12px;
   --orbverse-veil: rgba(12, 14, 18, .2);
 }
@@ -236,6 +239,9 @@ html[orbverse-picture] cr-most-visited {
   --orbverse-tile-purple: rgba(20, 22, 26, .62);
   --orbverse-tile-cyan: rgba(20, 22, 26, .62);
   --orbverse-tile-orange: rgba(20, 22, 26, .62);
+  /* Read by most_visited.css for the tile squares (ntp/0004). */
+  --orbverse-tile-backdrop: var(--orbverse-glass);
+  --orbverse-tile-edge: var(--orbverse-glass-edge);
 }
 
 /* First use (design/pictures/NewTabFirst.png): only "Add", a line and
@@ -566,21 +572,8 @@ button:focus-visible,
  * them instead of letting the picture show through. A 64-72 % dark fill keeps
  * white text above WCAG AA on any of the pictures; a 1 px light edge. One
  * backdrop layer per element, none on scrolling areas. The plain page keeps
- * solid fills; reduced transparency gets solid fills too. */
-html[orbverse-picture] {
-  --orbverse-glass: blur(24px) saturate(140%);
-  --orbverse-glass-edge: inset 0 0 0 1px rgba(255, 255, 255, .07);
-  --orbverse-field: rgba(20, 22, 26, .66);
-  --orbverse-field-focus: rgba(20, 22, 26, .74);
-  --orbverse-sheet: rgba(20, 22, 26, .66);
-}
-
-html[orbverse-picture] cr-most-visited {
-  /* Read by most_visited.css for the tile squares (ntp/0004). */
-  --orbverse-tile-backdrop: var(--orbverse-glass);
-  --orbverse-tile-edge: var(--orbverse-glass-edge);
-}
-
+ * solid fills; reduced transparency gets solid fills too. The variables are
+ * set in the html[orbverse-picture] blocks near the top. */
 html[orbverse-picture] .prompt-box,
 html[orbverse-picture] .prompt-menu,
 html[orbverse-picture] #lists,
