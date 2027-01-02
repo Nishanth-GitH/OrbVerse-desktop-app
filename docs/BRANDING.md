@@ -20,6 +20,7 @@ pages whose font is not Geist or that use Google blue.
 | "Chromium" in messages | `scripts/rebrand.py`, `branding/rebrand.json` | Every whole-word "Chromium" in the listed `.grd`/`.grdp` message text becomes "Orbverse", translations renamed to the new grit ids (all 81 languages) |
 | "Chrome" in messages | `branding/rebrand.json` `"chrome"` lists | "Chrome" and "Google Chrome" become "Orbverse" in the listed messages only (see below) |
 | Copyright, company, About | `patches/orbverse/branding2/0001-0003` | See "Legal lines" |
+| ungoogled-chromium wording | `patches/orbverse/polish/0001` | Version line "(Official Build)" (ungoogled adds ", ungoogled-chromium"), flags read "Orbverse flag.", no chrome://ungoogled-first-run, "Private" also in mnemonic and omnibox action strings |
 | Logos | `branding/overlay/`, `branding/render_logo_icons.py` | Product PNGs and SVGs, app/document/PDF ICOs, Start tiles, wordmarks, product vector icons, installer icons |
 
 ## Legal lines
@@ -125,10 +126,12 @@ in the source. It does not ask for a credit on the About page. So:
   contextual tasks ("Search in Chrome"), Safe Browsing enhanced protection,
   mobile promos, Chrome for Testing, Family Link, Chrome app deprecation:
   not in the `"chrome"` lists; they never show in Orbverse.
-* **chrome://flags descriptions and internal pages**: hard-coded English in
-  C++ (`flag_descriptions.cc`) and in some internal pages (net-export help,
-  field-trial notices). Developer surfaces; the ui-shots scan lists what it
-  finds there.
+* **Internal pages**: hard-coded English in some internal pages (net-export
+  help, field-trial notices, chrome://gpu URLs, histogram names, the PDF
+  viewer extension's name in extensions-internals). Developer surfaces; the
+  ui-shots scan lists what it finds there. chrome://flags names and
+  descriptions say "Orbverse" where they said "Chromium" or
+  "ungoogled-chromium" (polish/0001, replaced when the page lists them).
 * **ChromiumOS / Chromium OS** strings: never shown on Windows.
 * **DevTools**: excluded from the owner rule.
 * **Orbverse's own strings**: "A theme made for Chromium"

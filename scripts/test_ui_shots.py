@@ -488,6 +488,31 @@ class OutputTest(unittest.TestCase):
             self.assertIn('ORBSHOT-TEXT leftovers.json', buf.getvalue())
             self.assertIn('ORBSHOT-TEXT leftover flags', buf.getvalue())
 
+    def test_shots_to_log_image_lines_decode(self):
+        jpeg = bytes(range(256)) * 9
+        lines = shots_to_log.image_lines('dark/001-new-tab.png', jpeg)
+        self.assertTrue(lines[0].startswith('ORBSHOT-INFO dark/001-new-tab.png bytes=2304 '))
+        self.assertEqual(lines[1], 'ORBSHOT-BEGIN dark/001-new-tab.png')
+        self.assertEqual(lines[-1], 'ORBSHOT-END dark/001-new-tab.png')
+        body = lines[2:-1]
+        self.assertTrue(all(len(b) == shots_to_log.LINE_WIDTH for b in body[:-1]))
+        self.assertTrue(all(b.isascii() for b in lines))
+        # As GitHub's raw log download stores it: timestamps on every line
+        # and a byte order mark where a stored log block starts.
+        log = ['\ufeff2027-01-02T03:31:40.9734258Z ' + line if i == 3 else
+               '2027-01-02T03:31:40.9734258Z ' + line for i, line in enumerate(lines)]
+        self.assertEqual(shots_to_log.decode_log('\n'.join(log)),
+                         [('dark/001-new-tab.png', jpeg, '')])
+        # A lost character is reported, not written as a broken picture.
+        broken = list(lines)
+        broken[3] = broken[3][:-4]
+        [(name, data, problem)] = shots_to_log.decode_log('\n'.join(broken))
+        self.assertIsNone(data)
+        self.assertTrue(problem)
+        # Old logs (no INFO line) still decode.
+        self.assertEqual(shots_to_log.decode_log('\n'.join(lines[1:])),
+                         [('dark/001-new-tab.png', jpeg, '')])
+
 
 class HelperTest(unittest.TestCase):
 

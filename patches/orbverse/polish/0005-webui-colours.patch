@@ -1,0 +1,447 @@
+Orbverse polish: WebUI colours are Orbverse, not Google blue.
+
+The screenshot scan (docs/TESTING.md section 4) found Google blues
+(#8ab4f8, #4285f4, #669df6, #a8c7fa, #062e6f, #1a73e8, #0b57d0, ...) on
+every Settings page, History, Bookmarks, Password Manager, Extensions,
+Flags and the warning pages, and in light mode dark search fields, dark
+switches and an invisible picked Settings section. Cause: in 159 those
+pages load chrome://theme/colors.css (the --color-* variables of the colour
+mixer, theme/0001) only with the WebUI refresh 2026 feature, which is off,
+so every --color-sys-* variable the Orbverse style layer reads was missing
+and the upstream Material fallbacks (and some dark-only Orbverse
+fallbacks) were used.
+  * Settings, History, Downloads, Bookmarks, Extensions, Password Manager,
+    Management and Certificate manager always load colors.css, so they
+    follow the colour mixer (and window tint) in light and dark mode.
+  * cr_shared_vars.css: the fallbacks (--cr-fallback-color-*, used before
+    colors.css loads and on pages that never load it) and the
+    --google-blue-* palette are the Orbverse tokens in light and dark:
+    primary `ink` with `base` on it, containers `fill`, surfaces `base` /
+    `pop` / `fill` / `sel`, outlines `off`, errors `live`;
+    --md-background-color is `base`. Search fields use `fill` in both modes
+    (was #272727 in light mode too).
+  * cr-toggle reads the --orbverse-* tokens (light and dark fallbacks)
+    instead of dark-only fallbacks.
+  * chrome://flags: its own palette is the Orbverse tokens (`ink` links,
+    picked tab and focus, `dim` secondary text, `fill` inputs, `base` page
+    and toolbar, `caution` warnings).
+  * Warning and error pages: links and the https-only / lookalike / SSL
+    pages' own blues are `ink`.
+  * chrome://downloads: no Chromium illustration on the empty page.
+
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.ts
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.ts
+@@ -106,13 +106,11 @@
+   override connectedCallback() {
+     super.connectedCallback();
+ 
+-    const enableThemedColors =
+-        loadTimeData.getString('webuiRefresh2026') !== '' ||
+-        loadTimeData.getString('settingsRefresh2026') !== '';
+-    if (enableThemedColors) {
+-      this.addThemedColors_();
+-      ColorChangeUpdater.forDocument().start();
+-    }
++    // Orbverse: always load the theme colours (chrome://theme/colors.css), so
++    // Settings follows the Orbverse colour mixer in light and dark mode
++    // (docs/DESIGN.md "Global style layer").
++    this.addThemedColors_();
++    ColorChangeUpdater.forDocument().start();
+     document.documentElement.classList.remove('loading');
+ 
+     // Preload bold Roboto so it doesn't load and flicker the first time used.
+--- a/chrome/browser/resources/history/app.ts
++++ b/chrome/browser/resources/history/app.ts
+@@ -267,12 +267,11 @@
+     // </if>
+ 
+     // <if expr="not is_android">
+-    const enableWebuiRefresh2026 =
+-        loadTimeData.getString('webuiRefresh2026') !== '';
+-    if (enableWebuiRefresh2026) {
+-      this.addThemedColors_();
+-      ColorChangeUpdater.forDocument().start();
+-    }
++    // Orbverse: always load the theme colours (chrome://theme/colors.css),
++    // so the page follows the Orbverse colour mixer in light and dark mode
++    // (docs/DESIGN.md "Global style layer").
++    this.addThemedColors_();
++    ColorChangeUpdater.forDocument().start();
+     // </if>
+ 
+     this.eventTracker_.add(document, 'click', onDocumentClick);
+--- a/chrome/browser/resources/downloads/manager.ts
++++ b/chrome/browser/resources/downloads/manager.ts
+@@ -130,12 +130,11 @@
+     this.toggleAttribute('loading', true);
+     document.documentElement.classList.remove('loading');
+ 
+-    const enableWebuiRefresh2026 =
+-        loadTimeData.getString('webuiRefresh2026') !== '';
+-    if (enableWebuiRefresh2026) {
+-      this.addThemedColors_();
+-      ColorChangeUpdater.forDocument().start();
+-    }
++    // Orbverse: always load the theme colours (chrome://theme/colors.css),
++    // so the page follows the Orbverse colour mixer in light and dark mode
++    // (docs/DESIGN.md "Global style layer").
++    this.addThemedColors_();
++    ColorChangeUpdater.forDocument().start();
+ 
+     this.listenerIds_ = [
+       this.browserProxy_.callbackRouter.clearAll.addListener(
+--- a/chrome/browser/resources/bookmarks/app.ts
++++ b/chrome/browser/resources/bookmarks/app.ts
+@@ -96,12 +96,11 @@
+   override connectedCallback() {
+     super.connectedCallback();
+ 
+-    const enableWebuiRefresh2026 =
+-        loadTimeData.getString('webuiRefresh2026') !== '';
+-    if (enableWebuiRefresh2026) {
+-      this.addThemedColors_();
+-      ColorChangeUpdater.forDocument().start();
+-    }
++    // Orbverse: always load the theme colours (chrome://theme/colors.css),
++    // so the page follows the Orbverse colour mixer in light and dark mode
++    // (docs/DESIGN.md "Global style layer").
++    this.addThemedColors_();
++    ColorChangeUpdater.forDocument().start();
+     document.documentElement.classList.remove('loading');
+ 
+     // These events are added to the document because capture doesn't work
+--- a/chrome/browser/resources/extensions/manager.ts
++++ b/chrome/browser/resources/extensions/manager.ts
+@@ -214,12 +214,11 @@
+   override connectedCallback() {
+     super.connectedCallback();
+ 
+-    const enableWebuiRefresh2026 =
+-        loadTimeData.getString('webuiRefresh2026') !== '';
+-    if (enableWebuiRefresh2026) {
+-      this.addThemedColors_();
+-      ColorChangeUpdater.forDocument().start();
+-    }
++    // Orbverse: always load the theme colours (chrome://theme/colors.css),
++    // so the page follows the Orbverse colour mixer in light and dark mode
++    // (docs/DESIGN.md "Global style layer").
++    this.addThemedColors_();
++    ColorChangeUpdater.forDocument().start();
+ 
+     document.documentElement.classList.remove('loading');
+     document.fonts.load('bold 12px Roboto');
+--- a/chrome/browser/resources/password_manager/password_manager_app.ts
++++ b/chrome/browser/resources/password_manager/password_manager_app.ts
+@@ -168,12 +168,11 @@
+   override connectedCallback() {
+     super.connectedCallback();
+ 
+-    const enableWebuiRefresh2026 =
+-        loadTimeData.getString('webuiRefresh2026') !== '';
+-    if (enableWebuiRefresh2026) {
+-      this.addThemedColors_();
+-      ColorChangeUpdater.forDocument().start();
+-    }
++    // Orbverse: always load the theme colours (chrome://theme/colors.css),
++    // so the page follows the Orbverse colour mixer in light and dark mode
++    // (docs/DESIGN.md "Global style layer").
++    this.addThemedColors_();
++    ColorChangeUpdater.forDocument().start();
+ 
+     const narrowQuery = window.matchMedia('(max-width: 1300px)');
+     this.narrow_ = narrowQuery.matches;
+--- a/chrome/browser/resources/management/management_ui.ts
++++ b/chrome/browser/resources/management/management_ui.ts
+@@ -183,12 +183,11 @@
+     this.getThreatProtectionInfo_();
+ 
+     // <if expr="not is_android">
+-    const enableWebuiRefresh2026 =
+-        loadTimeData.getString('webuiRefresh2026') !== '';
+-    if (enableWebuiRefresh2026) {
+-      this.addThemedColors_();
+-      ColorChangeUpdater.forDocument().start();
+-    }
++    // Orbverse: always load the theme colours (chrome://theme/colors.css),
++    // so the page follows the Orbverse colour mixer in light and dark mode
++    // (docs/DESIGN.md "Global style layer").
++    this.addThemedColors_();
++    ColorChangeUpdater.forDocument().start();
+     // </if>
+ 
+     this.addWebUiListener(
+--- a/chrome/browser/resources/certificate_manager/certificate_manager.ts
++++ b/chrome/browser/resources/certificate_manager/certificate_manager.ts
+@@ -250,12 +250,11 @@
+ 
+   override connectedCallback() {
+     super.connectedCallback();
+-    const enableWebuiRefresh2026 =
+-        loadTimeData.getString('webuiRefresh2026') !== '';
+-    if (enableWebuiRefresh2026) {
+-      this.addThemedColors_();
+-      ColorChangeUpdater.forDocument().start();
+-    }
++    // Orbverse: always load the theme colours (chrome://theme/colors.css),
++    // so the page follows the Orbverse colour mixer in light and dark mode
++    // (docs/DESIGN.md "Global style layer").
++    this.addThemedColors_();
++    ColorChangeUpdater.forDocument().start();
+   }
+ 
+   override firstUpdated() {
+--- a/ui/webui/resources/cr_elements/cr_shared_vars.css
++++ b/ui/webui/resources/cr_elements/cr_shared_vars.css
+@@ -396,8 +396,7 @@
+   --cr-menu-shadow: rgba(0, 0, 0, .24) 0 8px 24px 0;
+   --cr-toolbar-overlay-animation-duration: 150ms;
+   /* Search fields on the page are `fill` pills (History.png, Settings.png). */
+-  --cr-toolbar-search-field-background:
+-      var(--color-sys-base-container, #272727);
++  --cr-toolbar-search-field-background: var(--orbverse-fill);
+ }
+ 
+ /* stylelint-disable no-duplicate-selectors -- the Orbverse block above uses
+@@ -456,3 +455,110 @@
+     --orbverse-edge: 0 12px 48px rgba(0, 0, 0, .55);
+   }
+ }
++
++/* Orbverse (polish/0005): no Google blue (docs/DESIGN.md 1.1, monochrome).
++ * Pages read the Material colours through --color-sys-* (colors.css) first
++ * and fall back to --cr-fallback-color-* before colors.css loads or where a
++ * page never loads it (chrome://flags, internal pages, interstitials); many
++ * upstream styles also use --google-blue-* directly (links, checked
++ * controls, picked rows, ripples). All of them are the Orbverse tokens here:
++ * primary = `ink` with `base` on it, containers `fill`, surfaces `base` /
++ * `pop` / `fill` / `sel`, outlines `off`, errors `live`. Light first, dark
++ * below; both kept last so they win over the upstream blocks above. */
++html,
++html[webui-refresh-2026] {
++  --orbverse-off: var(--color-sys-outline, #8a8a8a);
++
++  --google-blue-50-rgb: 239, 239, 239;
++  --google-blue-100-rgb: 233, 233, 233;
++  --google-blue-200-rgb: 220, 220, 220;
++  --google-blue-300-rgb: 94, 94, 94;
++  --google-blue-400-rgb: 94, 94, 94;
++  --google-blue-500-rgb: 23, 23, 23;
++  --google-blue-600-rgb: 23, 23, 23;
++  --google-blue-700-rgb: 23, 23, 23;
++  --google-blue-800-rgb: 23, 23, 23;
++  --google-blue-900-rgb: 23, 23, 23;
++
++  --cr-fallback-color-outline: rgb(138, 138, 138);
++  --cr-fallback-color-primary: rgb(23, 23, 23);
++  --cr-fallback-color-on-primary: rgb(247, 247, 247);
++  --cr-fallback-color-primary-container: rgb(233, 233, 233);
++  --cr-fallback-color-on-primary-container: rgb(23, 23, 23);
++  --cr-fallback-color-secondary-container: rgb(233, 233, 233);
++  --cr-fallback-color-on-secondary-container: rgb(23, 23, 23);
++  --cr-fallback-color-neutral-container: rgb(233, 233, 233);
++  --cr-fallback-color-neutral-outline: rgb(138, 138, 138);
++  --cr-fallback-color-surface: rgb(247, 247, 247);
++  --cr-fallback-color-surface1: rgb(247, 247, 247);
++  --cr-fallback-color-surface2: rgb(255, 255, 255);
++  --cr-fallback-color-surface3: rgb(233, 233, 233);
++  --cr-fallback-color-surface4: rgb(233, 233, 233);
++  --cr-fallback-color-surface5: rgb(239, 239, 239);
++  --cr-fallback-color-on-surface-rgb: 23, 23, 23;
++  --cr-fallback-color-surface-variant: rgb(233, 233, 233);
++  --cr-fallback-color-on-surface-variant: rgb(94, 94, 94);
++  --cr-fallback-color-on-surface-subtle: rgb(94, 94, 94);
++  --cr-fallback-color-inverse-primary: rgb(247, 247, 247);
++  --cr-fallback-color-inverse-surface: rgb(23, 23, 23);
++  --cr-fallback-color-inverse-on-surface: rgb(247, 247, 247);
++  --cr-fallback-color-tonal-container: rgb(233, 233, 233);
++  --cr-fallback-color-on-tonal-container: rgb(23, 23, 23);
++  --cr-fallback-color-tonal-outline: rgb(138, 138, 138);
++  --cr-fallback-color-error: rgb(200, 40, 30);
++  --cr-fallback-color-divider: transparent;
++  --cr-fallback-color-state-on-subtle-rgb_: 23, 23, 23;
++  --cr-fallback-color-state-ripple-primary-rgb_: 23, 23, 23;
++  --cr-fallback-color-base-container: rgb(233, 233, 233);
++  --md-background-color: rgb(247, 247, 247);
++}
++
++@media (prefers-color-scheme: dark) {
++  html,
++  html[webui-refresh-2026] {
++    --orbverse-off: var(--color-sys-outline, #6b6b6b);
++
++    --google-blue-50-rgb: 50, 50, 50;
++    --google-blue-100-rgb: 50, 50, 50;
++    --google-blue-200-rgb: 160, 160, 160;
++    --google-blue-300-rgb: 242, 242, 242;
++    --google-blue-400-rgb: 160, 160, 160;
++    --google-blue-500-rgb: 242, 242, 242;
++    --google-blue-600-rgb: 242, 242, 242;
++    --google-blue-700-rgb: 242, 242, 242;
++    --google-blue-800-rgb: 242, 242, 242;
++    --google-blue-900-rgb: 242, 242, 242;
++
++    --cr-fallback-color-outline: rgb(107, 107, 107);
++    --cr-fallback-color-primary: rgb(242, 242, 242);
++    --cr-fallback-color-on-primary: rgb(25, 25, 25);
++    --cr-fallback-color-primary-container: rgb(39, 39, 39);
++    --cr-fallback-color-on-primary-container: rgb(242, 242, 242);
++    --cr-fallback-color-secondary-container: rgb(39, 39, 39);
++    --cr-fallback-color-on-secondary-container: rgb(242, 242, 242);
++    --cr-fallback-color-neutral-container: rgb(39, 39, 39);
++    --cr-fallback-color-neutral-outline: rgb(107, 107, 107);
++    --cr-fallback-color-surface: rgb(25, 25, 25);
++    --cr-fallback-color-surface1: rgb(25, 25, 25);
++    --cr-fallback-color-surface2: rgb(36, 36, 36);
++    --cr-fallback-color-surface3: rgb(39, 39, 39);
++    --cr-fallback-color-surface4: rgb(39, 39, 39);
++    --cr-fallback-color-surface5: rgb(50, 50, 50);
++    --cr-fallback-color-on-surface-rgb: 242, 242, 242;
++    --cr-fallback-color-surface-variant: rgb(39, 39, 39);
++    --cr-fallback-color-on-surface-variant: rgb(160, 160, 160);
++    --cr-fallback-color-on-surface-subtle: rgb(160, 160, 160);
++    --cr-fallback-color-inverse-primary: rgb(25, 25, 25);
++    --cr-fallback-color-inverse-surface: rgb(242, 242, 242);
++    --cr-fallback-color-inverse-on-surface: rgb(25, 25, 25);
++    --cr-fallback-color-tonal-container: rgb(39, 39, 39);
++    --cr-fallback-color-on-tonal-container: rgb(242, 242, 242);
++    --cr-fallback-color-tonal-outline: rgb(107, 107, 107);
++    --cr-fallback-color-error: rgb(255, 122, 112);
++    --cr-fallback-color-divider: transparent;
++    --cr-fallback-color-state-on-subtle-rgb_: 242, 242, 242;
++    --cr-fallback-color-state-ripple-primary-rgb_: 242, 242, 242;
++    --cr-fallback-color-base-container: rgb(39, 39, 39);
++    --md-background-color: rgb(25, 25, 25);
++  }
++}
+--- a/ui/webui/resources/cr_elements/cr_toggle/cr_toggle.css
++++ b/ui/webui/resources/cr_elements/cr_toggle/cr_toggle.css
+@@ -217,11 +217,10 @@
+ :host {
+   --cr-toggle-bar-border: none;
+   --cr-toggle-bar-width: 36px;
+-  --cr-toggle-checked-bar-color: var(--color-sys-on-surface, #f2f2f2);
+-  --cr-toggle-checked-button-color: var(--color-sys-base, #191919);
+-  --cr-toggle-unchecked-bar-color: var(--color-sys-outline, #6b6b6b);
+-  --cr-toggle-unchecked-button-color:
+-      var(--color-sys-base-container-elevated, #242424);
++  --cr-toggle-checked-bar-color: var(--orbverse-ink);
++  --cr-toggle-checked-button-color: var(--orbverse-base);
++  --cr-toggle-unchecked-bar-color: var(--orbverse-off);
++  --cr-toggle-unchecked-button-color: var(--orbverse-pop);
+ }
+ 
+ :host,
+@@ -233,7 +232,7 @@
+ 
+ :host([checked]:active) #knob,
+ :host([checked]:hover) #knob {
+-  --cr-toggle-checked-button-color: var(--color-sys-base, #191919);
++  --cr-toggle-checked-button-color: var(--orbverse-base);
+ }
+ 
+ #bar {
+--- a/components/webui/flags/resources/app.css
++++ b/components/webui/flags/resources/app.css
+@@ -39,34 +39,38 @@
+   --google-red-300: rgb(242, 139, 130);
+   --google-red-700: rgb(197, 34, 31);
+ 
+-  --interactive-color: var(--google-blue-600);
+-  --primary-color: var(--google-grey-900);
+-  --secondary-color: var(--google-grey-700);
+-  --warning-color: var(--google-red-700);
+-
+-  --focus-shadow-color: rgb(11, 87, 208);
+-  --input-background: var(--google-grey-100);
+-  --link-color: var(--google-blue-700);
+-  --separator-color: rgba(0, 0, 0, .06);
+-  --toolbar-color: white;
++  /* Orbverse (polish/0005): the design tokens (docs/DESIGN.md 1.1),
++   * monochrome, no Google blue: `ink` text, links and picked tab, `dim`
++   * secondary text, `fill` inputs, `base` page and toolbar, `caution`
++   * warnings. */
++  --interactive-color: #171717;
++  --primary-color: #171717;
++  --secondary-color: #5e5e5e;
++  --warning-color: #9a4d00;
++
++  --focus-shadow-color: #5e5e5e;
++  --input-background: #e9e9e9;
++  --link-color: #171717;
++  --separator-color: transparent;
++  --toolbar-color: #f7f7f7;
+ 
+-  background: white;
++  background: #f7f7f7;
+ }
+ 
+ @media (prefers-color-scheme: dark) {
+   :host {
+-    --interactive-color: var(--google-blue-300);
+-    --primary-color: var(--google-grey-200);
+-    --secondary-color: var(--google-grey-500);
+-    --warning-color: var(--google-red-300);
+-
+-    --focus-shadow-color: rgb(168, 199, 250);
+-    --input-background: rgba(0, 0, 0, .3);
+-    --link-color: var(--google-blue-300);
+-    --separator-color: rgba(255, 255, 255, .1);
+-    --toolbar-color: var(--google-grey-900-white-4-percent);
++    --interactive-color: #f2f2f2;
++    --primary-color: #f2f2f2;
++    --secondary-color: #a0a0a0;
++    --warning-color: #f5a524;
++
++    --focus-shadow-color: #a0a0a0;
++    --input-background: #272727;
++    --link-color: #f2f2f2;
++    --separator-color: transparent;
++    --toolbar-color: #191919;
+ 
+-    background: var(--google-grey-900);
++    background: #191919;
+   }
+ }
+ 
+--- a/components/security_interstitials/core/common/resources/interstitial_common.css
++++ b/components/security_interstitials/core/common/resources/interstitial_common.css
+@@ -525,6 +525,16 @@
+   --orbverse-ink: #171717;
+   --orbverse-dim: #5e5e5e;
+   --orbverse-caution: #9a4d00;
++  /* polish/0005: no Google blue in links or the https-only and lookalike
++   * pages' own sheets (they read these variables). */
++  --google-blue-50: var(--orbverse-sel);
++  --google-blue-100: var(--orbverse-sel);
++  --google-blue-300: var(--orbverse-ink);
++  --google-blue-600: var(--orbverse-ink);
++  --google-blue-700: var(--orbverse-ink);
++  --learn-more-link-color: var(--orbverse-ink);
++  --tonal-container: var(--orbverse-fill);
++  --on-tonal-container: var(--orbverse-ink);
+   --background-color: var(--orbverse-base);
+   --error-code-color: var(--orbverse-dim);
+   --heading-color: var(--orbverse-ink);
+@@ -641,3 +651,10 @@
+     transition: none;
+   }
+ }
++
++/* polish/0005: links are `ink` on every warning, also where a page's own
++ * sheet sets a Google blue (interstitial_ssl.css). */
++body:not(#orbverse-error-page) a:link,
++body:not(#orbverse-error-page) a:visited {
++  color: var(--orbverse-ink);
++}
+--- a/chrome/browser/resources/downloads/manager.css
++++ b/chrome/browser/resources/downloads/manager.css
+@@ -124,3 +124,9 @@
+ cr-toast-manager {
+   --downloads-card-width: min(704px, 100%);
+ }
++
++/* Orbverse (polish/0005): no Chromium illustration on the empty page, only
++ * the line of text (as History and Bookmarks). */
++#no-downloads .illustration {
++  display: none;
++}

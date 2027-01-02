@@ -586,6 +586,7 @@ The first real build showed Chromium surfaces nobody had restyled (owner reports
 | `style/0003` | **Tab search** (Ctrl+Shift+A) as `SearchTabs.png`: `sel` search pill, one-line 34 px rows (16 px icon, title, host in `dim`), labels in `dim`, no tiles, times or lines; internal pages read `orbverse://…`. |
 | `style/0004` | **Media controls panel**: 12 px corners, 64 px artwork, 32 px `ink` play button, 16 px icons, 13 px text with a medium title. **Live Caption is off everywhere** (`captions::IsLiveCaptionFeatureSupported()` returns false): it needs Google's speech model (SODA), which this build never downloads. The panel's Live Caption and Caption settings rows and Settings › Accessibility's Live Caption rows go away; Windows caption preferences stay. |
 | `style/0005` | **chrome://version** as `Version.png`: Geist Mono labels in `dim`, values in `ink`, 44 px rows, no logo or colons. |
+| `polish/0005` | **Colours reach every page.** In 159, Settings, History, Downloads, Bookmarks, Extensions, Password Manager, Management and Certificate manager load `chrome://theme/colors.css` only with the WebUI refresh 2026 feature (off), so the `--color-sys-*` variables this layer reads were missing and Google blue fallbacks showed (screenshot run 53213564177). They now always load it. The upstream fallbacks (`--cr-fallback-color-*`) and the `--google-blue-*` palette in `cr_shared_vars.css` are the tokens in light and dark (primary `ink` on `base`, containers `fill`, outlines `off`, errors `live`), so pages without colors.css (Flags, internal pages, PDF viewer, print preview before load) are monochrome too. chrome://flags, warning and error page links, and the switch follow the tokens; the Downloads empty page has no illustration. |
 
 Already covered elsewhere, so the layer leaves it alone: page layout, Geist and the switch (webui/0001, 0005, extras/0022); History, Downloads, Bookmarks and Extensions pages (webui/0007–0010, 0014, 0015); internal pages through `text_defaults.css` (webui/0011); native colours, menus, prompt cards, permission prompts, the zoom, find, download, hover-card and autofill surfaces (theme/0001, ui/*).
 
@@ -594,7 +595,8 @@ Known gaps (still Chromium):
 - **Native font.** Views draws browser UI with the Windows UI font (Segoe UI Variable). Geist is bundled only as a WebUI woff2 (extras/0022); Skia's DirectWrite font manager uses the system font collection, so Views cannot use a private font without a custom font collection. Sizes and weights follow the design (ui/0016 and style/0004 use 13 px body and 13 px medium titles).
 - **Internal page favicons** (blue Settings gear, Extensions puzzle piece and so on) are Chromium's PNG resources. They show in tabs, Tab search and History. Replacing them needs new monochrome assets.
 - **Tab search width** is set by the native bubble (320 px). The design is 360 px.
-- **Pages with their own layout** (Password manager, Print preview, Flags and other internal pages) only get the shared controls from style/0002, not a page-specific layout.
+- **Pages with their own layout** (Password manager, Print preview, Flags and other internal pages) only get the shared controls from style/0002 and the colours from polish/0005, not a page-specific layout.
+- **Error page font.** Net error pages and warnings are not WebUI and cannot load the bundled Geist, so they use the system UI font.
 
 ## Rule: no Chromium UI (owner, 2026-12-31)
 

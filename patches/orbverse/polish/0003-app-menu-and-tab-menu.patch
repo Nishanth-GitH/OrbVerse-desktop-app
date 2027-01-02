@@ -1,0 +1,112 @@
+Orbverse polish: app menu without Cast, tab menu with Lucide icons.
+
+  * App menu > More: no "Cast..." row. Casting needs Google's Media Router
+    component and cloud services, which this build does not ship (the page
+    context menu already hides it, icons/0006).
+  * Tab context menu: every row gets a Lucide icon (16 px, menu icon
+    colour) in one icon column, as the page context menu (icons/0006):
+    plus New tab, columns-2 split view rows, square-plus groups, ungroup
+    Remove from group, app-window move to window, rotate-cw Reload, copy
+    Duplicate, pin / pin-off, volume-x / volume-2, gauge Keep this site
+    awake, bookmark Reading list, panel-left tabs on the side, x Close,
+    square-x Close other tabs / to the right. Upstream's few Material icons
+    (only with menu simplification) are replaced. The upstream icons used
+    draw Lucide already (scripts/lucide_icons.py MAPPING).
+
+--- a/chrome/browser/ui/toolbar/app_menu_model.cc
++++ b/chrome/browser/ui/toolbar/app_menu_model.cc
+@@ -2570,10 +2570,8 @@
+                   vector_icons::kOrbverseBookOpenIcon);
+   AddItemWithStringIdAndVectorIcon(more, IDC_QRCODE_GENERATOR, IDS_ORBVERSE_MENU_COPY_LINK,
+                   vector_icons::kOrbverseCopyIcon);
+-  if (media_router::MediaRouterEnabled(profile)) {
+-    AddItemWithStringIdAndVectorIcon(more, IDC_ROUTE_MEDIA, IDS_ORBVERSE_MENU_CAST,
+-                    vector_icons::kOrbverseCastIcon);
+-  }
++  // ORBVERSE: no "Cast..." row. Casting needs Google's Media Router
++  // extension and cloud services, which this build does not ship.
+   more->AddSeparator(ui::NORMAL_SEPARATOR);
+   AddItemWithStringIdAndVectorIcon(more, IDC_CLEAR_BROWSING_DATA,
+                   IDS_ORBVERSE_MENU_DELETE_BROWSING_DATA,
+--- a/chrome/browser/ui/tabs/tab_menu_model.cc
++++ b/chrome/browser/ui/tabs/tab_menu_model.cc
+@@ -77,7 +77,58 @@
+ 
+ namespace {
+ constexpr int kTabMenuIconSize = 16;
++
++// ORBVERSE (polish/0003): the Lucide icon of a tab context menu row, as the
++// page context menu has (icons/0006, docs/DESIGN.md "Icons"), or nullptr.
++// The upstream icons used here draw Lucide (scripts/lucide_icons.py):
++// kNewTabInGroupRefreshOldIcon square-plus, kUngroupIcon ungroup, kKeepIcon
++// pin, kKeepOffIcon pin-off, kVolume*Icon volume-x / volume-2, kSpeedIcon
++// gauge, kCloseGroupRefreshOldIcon square-x, kFilterTiltShiftIcon focus.
++const gfx::VectorIcon* OrbverseTabMenuIcon(int command_id,
++                                           bool will_pin,
++                                           bool will_mute) {
++  switch (command_id) {
++    case TabStripModel::CommandNewTabToRight:
++      return &vector_icons::kOrbversePlusIcon;
++    case TabStripModel::CommandSwapWithActiveSplit:
++    case TabStripModel::CommandAddToSplit:
++    case TabStripModel::CommandArrangeSplit:
++      return &vector_icons::kOrbverseColumns2Icon;
++    case TabStripModel::CommandToggleFocusGroup:
++      return &kFilterTiltShiftIcon;
++    case TabStripModel::CommandAddToExistingGroup:
++    case TabStripModel::CommandAddToNewGroup:
++      return &kNewTabInGroupRefreshOldIcon;
++    case TabStripModel::CommandRemoveFromGroup:
++      return &kUngroupIcon;
++    case TabStripModel::CommandMoveToExistingWindow:
++    case TabStripModel::CommandMoveTabsToNewWindow:
++      return &vector_icons::kOrbverseAppWindowIcon;
++    case TabStripModel::CommandReload:
++      return &vector_icons::kOrbverseRotateCwIcon;
++    case TabStripModel::CommandDuplicate:
++      return &vector_icons::kOrbverseCopyIcon;
++    case TabStripModel::CommandTogglePinned:
++      return will_pin ? &views::kKeepIcon : &kKeepOffIcon;
++    case TabStripModel::CommandToggleSiteMuted:
++      return will_mute ? &vector_icons::kVolumeOffIcon
++                       : &vector_icons::kVolumeUpIcon;
++    case TabStripModel::CommandOrbverseKeepSiteAwake:
++      return &kSpeedIcon;
++    case TabStripModel::CommandAddToReadLater:
++      return &vector_icons::kOrbverseBookmarkIcon;
++    case TabStripModel::CommandToggleVertical:
++      return &vector_icons::kOrbversePanelLeftIcon;
++    case TabStripModel::CommandCloseTab:
++      return &vector_icons::kOrbverseXIcon;
++    case TabStripModel::CommandCloseOtherTabs:
++    case TabStripModel::CommandCloseTabsToRight:
++      return &kCloseGroupRefreshOldIcon;
++    default:
++      return nullptr;
++  }
+ }
++}  // namespace
+ 
+ DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(TabMenuModel, kAddANoteTabMenuItem);
+ DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(TabMenuModel, kSplitTabsMenuItem);
+@@ -714,6 +765,20 @@
+   SetEnabledAt(GetItemCount() - 1,
+                tab_strip_->IsContextMenuCommandEnabled(
+                    context_tab, TabStripModel::CommandCloseTabsToRight));
++
++  // ORBVERSE (polish/0003): every row gets its Lucide icon in one icon column
++  // (16 px, menu icon colour), replacing the few Material icons upstream sets.
++  for (size_t i = 0; i < GetItemCount(); ++i) {
++    if (GetTypeAt(i) == ui::MenuModel::TYPE_SEPARATOR) {
++      continue;
++    }
++    if (const gfx::VectorIcon* icon =
++            OrbverseTabMenuIcon(GetCommandIdAt(i), will_pin, will_mute)) {
++      SetIcon(i, ui::ImageModel::FromVectorIcon(
++                     *icon, ui::kColorMenuIcon,
++                     ui::SimpleMenuModel::kDefaultIconSize));
++    }
++  }
+ }
+ 
+ DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(TabMenuModel,

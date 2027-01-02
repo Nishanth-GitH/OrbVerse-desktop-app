@@ -1,0 +1,35 @@
+Orbverse polish: the Welcome page opens on first run.
+
+defaultbrowser/0006 adds chrome://welcome/ as the first-run tab, but
+StartupTabProviderImpl::GetInitialPrefsTabsForState() drops every
+chrome://welcome URL (IsWelcomePageUrl(): Chrome's welcome pages were
+removed upstream), so a first run showed the new tab page (screenshot
+046-welcome-first-run). chrome://welcome is the Orbverse Welcome page, so
+only Chrome's old chrome://welcome-win10 is still skipped.
+
+--- a/chrome/browser/ui/startup/startup_tab_provider.cc
++++ b/chrome/browser/ui/startup/startup_tab_provider.cc
+@@ -89,17 +89,16 @@
+ }
+ 
+ bool IsWelcomePageUrl(const GURL& url) {
+-  static constexpr std::string_view kChromeUIWelcomeHost = "welcome";
++  // ORBVERSE: chrome://welcome is the Orbverse Welcome page
++  // (defaultbrowser/0006), the first-run tab chrome_browser_main.cc adds, so
++  // it is not skipped here. Only Chrome's removed Windows 10 welcome page is.
+ #if BUILDFLAG(IS_WIN)
+   static constexpr std::string_view kChromeUIWelcomeWin10Host = "welcome-win10";
+-#endif
+-
+   return url.SchemeIs(content::kChromeUIScheme) &&
+-         (url.host() == kChromeUIWelcomeHost
+-#if BUILDFLAG(IS_WIN)
+-          || url.host() == kChromeUIWelcomeWin10Host
++         url.host() == kChromeUIWelcomeWin10Host;
++#else
++  return false;
+ #endif
+-         );
+ }
+ 
+ }  // namespace

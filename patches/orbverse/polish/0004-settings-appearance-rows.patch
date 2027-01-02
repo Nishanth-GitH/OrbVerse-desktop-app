@@ -1,0 +1,47 @@
+Orbverse polish: Settings > Appearance without sync and Google rows.
+
+  * No "Show tab groups in bookmarks bar" (saved tab groups in the bookmarks
+    bar are off) and no "Automatically pin new tab groups created on any
+    device to the bookmarks bar" (there is no sync across devices).
+  * Side panel position: no per-panel rows. The only configurable panel is
+    Google's search panel ("Google Search"), which this build does not have;
+    the one remaining row sets the position of every panel.
+
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
+@@ -215,16 +215,9 @@
+     `}
+ 
+ 
+-    <settings-toggle-button class="hr" id="showSavedTabGroups"
+-        pref-key="bookmark_bar.show_tab_groups"
+-        label="$i18n{showTabGroupsInBookmarksBar}"
+-        ?hidden="${this.showOrganizerPanelEnabled_}">
+-    </settings-toggle-button>
+-
+-    <settings-toggle-button class="hr" id="autoPinNewTabGroups"
+-        pref-key="auto_pin_new_tab_groups" label="$i18n{autoPinNewTabGroups}"
+-        ?hidden="${this.showOrganizerPanelEnabled_}">
+-    </settings-toggle-button>
++    <!-- Orbverse: no "Show tab groups in bookmarks bar" or "Automatically
++         pin new tab groups created on any device" rows: saved tab groups in
++         the bookmarks bar are off and there is no sync across devices. -->
+ 
+     ${this.showCtrlTabMru_ ? html`
+       <settings-toggle-button class="hr" id="ctrlTabMru"
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page.ts
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page.ts
+@@ -346,9 +346,11 @@
+   protected accessor tabStripUnificationEnabled_: boolean =
+       loadTimeData.getBoolean('tabStripUnificationEnabled');
+ 
++  // Orbverse: no per-panel position rows. The only configurable panel is
++  // Google's search panel, which this build does not have; the one
++  // "Orbverse panels" row sets the position of every panel.
+   protected accessor configurableSidePanels_:
+-      Array<{id: string, label: string}> =
+-          JSON.parse(loadTimeData.getString('configurableSidePanelAlignments'));
++      Array<{id: string, label: string}> = [];
+ 
+   private appearanceBrowserProxy_: AppearanceBrowserProxy =
+       AppearanceBrowserProxyImpl.getInstance();
