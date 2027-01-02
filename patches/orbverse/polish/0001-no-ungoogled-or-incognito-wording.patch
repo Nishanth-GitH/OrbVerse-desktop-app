@@ -1,0 +1,312 @@
+Orbverse polish: no ungoogled-chromium or Incognito wording users can see.
+
+docs/DESIGN.md "Rule: no Chromium UI"; first screenshot run after the
+branding2 patches (run 53213564177, docs/TESTING.md section 4).
+  * Version strings: ungoogled's add-extra-channel-info.patch makes About,
+    chrome://version and Settings > Safety check read "(Official Build,
+    ungoogled-chromium)". Back to "Official Build" / "Developer Build"
+    (the original message text, so the translations match again).
+  * chrome://flags: ungoogled's flag descriptions end in
+    "ungoogled-chromium flag." (66 flags). FlagsState replaces
+    "ungoogled-chromium" and "Chromium" with "Orbverse" in each flag's name
+    and description when the page lists them ("Orbverse flag.").
+  * chrome://ungoogled-first-run (ungoogled's first-run-page.patch, title
+    "ungoogled-chromium first run page", links to ungoogled's wiki) is no
+    longer registered or listed in chrome://chrome-urls. First run already
+    opens the Orbverse Welcome page instead (defaultbrowser/0006).
+  * "Private" wording (ui/0006, ui/0015) also where a mnemonic splits the
+    word ("Open link in inco&gnito window" -> "Open link in Pri&vate
+    window", and the Orbverse-app variants), the omnibox actions ("Open
+    Private window", "Close all Private windows") and the private new tab
+    page's third-party cookie note ("When you're in Private mode ...").
+    The Settings cookie bullet that also names the browser keeps its text:
+    it is the only message scripts/rebrand.py renames in
+    privacy_sandbox_strings.grd, and its check needs one with translations.
+  * Settings > Appearance: the bookmarks bar choice "Only show on New Tab
+    page" did not fit its drop-down; it reads "New tab page only" (also in
+    the bookmarks bar's own menu). The side panel position row reads "All
+    panels" (polish/0004 removes the per-panel rows above it).
+
+--- a/components/version_ui_strings.grdp
++++ b/components/version_ui_strings.grdp
+@@ -4,10 +4,10 @@
+     About Version
+   </message>
+   <message name="IDS_VERSION_UI_OFFICIAL" desc="official build on the about:version page">
+-    Official Build, ungoogled-chromium
++    Official Build
+   </message>
+   <message name="IDS_VERSION_UI_UNOFFICIAL" desc="unofficial build on the about:version page">
+-    Developer Build, ungoogled-chromium
++    Developer Build
+   </message>
+   <message name="IDS_VERSION_UI_32BIT" desc="32-bit on the chrome://version page">
+     (32-bit)
+--- a/components/webui/flags/flags_state.cc
++++ b/components/webui/flags/flags_state.cc
+@@ -712,9 +712,17 @@
+      }
+     }
+ 
++    // ORBVERSE: no Chromium branding on chrome://flags (docs/DESIGN.md "Rule:
++    // no Chromium UI"): "ungoogled-chromium flag." reads "Orbverse flag.".
++    base::ReplaceSubstringsAfterOffset(&desc, 0, "ungoogled-chromium",
++                                       "Orbverse");
++    base::ReplaceSubstringsAfterOffset(&desc, 0, "Chromium", "Orbverse");
++    std::string name = entry.visible_name;
++    base::ReplaceSubstringsAfterOffset(&name, 0, "Chromium", "Orbverse");
++
+     base::DictValue data;
+     data.Set("internal_name", entry.internal_name);
+-    data.Set("name", entry.visible_name);
++    data.Set("name", name);
+     data.Set("description", desc);
+ 
+     base::ListValue supported_platforms;
+--- a/chrome/browser/ui/webui/chrome_web_ui_configs.cc
++++ b/chrome/browser/ui/webui/chrome_web_ui_configs.cc
+@@ -57,7 +57,6 @@
+ #include "chrome/browser/ui/webui/suggest_internals/suggest_internals_ui.h"
+ #include "chrome/browser/ui/webui/sync_internals/sync_internals_ui.h"
+ #include "chrome/browser/ui/webui/translate_internals/translate_internals_ui.h"
+-#include "chrome/browser/ui/webui/ungoogled_first_run.h"
+ #include "chrome/browser/ui/webui/usb_internals/usb_internals_ui.h"
+ #include "chrome/browser/ui/webui/version/version_ui.h"
+ #include "components/enterprise/buildflags/buildflags.h"
+@@ -337,7 +336,8 @@
+   map.AddWebUIConfig(std::make_unique<SuggestInternalsUIConfig>());
+   map.AddWebUIConfig(std::make_unique<SyncInternalsUIConfig>());
+   map.AddWebUIConfig(std::make_unique<TranslateInternalsUIConfig>());
+-  map.AddWebUIConfig(std::make_unique<UngoogledFirstRunUIConfig>());
++  // ORBVERSE: no chrome://ungoogled-first-run (ungoogled-chromium wording and
++  // links); first run opens the Orbverse Welcome page (chrome://welcome).
+   map.AddWebUIConfig(std::make_unique<UsbInternalsUIConfig>());
+   map.AddWebUIConfig(std::make_unique<user_actions_ui::UserActionsUIConfig>());
+   map.AddWebUIConfig(std::make_unique<VersionUIConfig>());
+--- a/chrome/common/webui_url_constants.cc
++++ b/chrome/common/webui_url_constants.cc
+@@ -82,7 +82,6 @@
+ // Add hosts here to be suggested by BuiltinProvider.
+ base::span<const base::cstring_view> ChromeURLHosts() {
+   static constexpr auto kChromeURLHosts = std::to_array<base::cstring_view>({
+-      "ungoogled-first-run",
+       kChromeUIAboutHost,
+       kChromeUIAccessibilityHost,
+       kChromeUIActorInternalsHost,
+--- a/chrome/app/generated_resources.grd
++++ b/chrome/app/generated_resources.grd
+@@ -854,13 +854,13 @@
+           </message>
+           <!-- Also update IDS_CONTENT_CONTEXT_OPENLINKOFFTHERECORD_INAPP in google_chrome_strings.grd and chromium_strings.grd. -->
+           <message name="IDS_CONTENT_CONTEXT_OPENLINKOFFTHERECORD" desc="The name of the open a link in Incognito window command">
+-            Open link in inco&amp;gnito window
++            Open link in Pri&amp;vate window
+           </message>
+           <message name="IDS_CONTENT_CONTEXT_OPENLINK_ISOLATED" desc="The name of the open a link in Isolated window command">
+             Open link in i&amp;solated window
+           </message>
+           <message name="IDS_CONTENT_CONTEXT_OPENLINKOFFTHERECORD_V2" desc="The name of the open a link in Incognito window command">
+-            Open link in Inco&amp;gnito window
++            Open link in Pri&amp;vate window
+           </message>
+           <message name="IDS_CONTENT_CONTEXT_OPENLINK_ISOLATED_V2" desc="The name of the open a link in Isolated window command">
+             Open link in I&amp;solated window
+@@ -1170,7 +1170,7 @@
+           </message>
+           <!-- Also update IDS_CONTENT_CONTEXT_OPENLINKOFFTHERECORD_INAPP in google_chrome_strings.grd and chromium_strings.grd. -->
+           <message name="IDS_CONTENT_CONTEXT_OPENLINKOFFTHERECORD" desc="In Title Case: The name of the open a link in Incognito window command">
+-            Open Link in Inco&amp;gnito Window
++            Open Link in Pri&amp;vate Window
+           </message>
+           <message name="IDS_CONTENT_CONTEXT_OPENLINK_ISOLATED" desc="In Title Case: The name of the open a link in Isolated window command">
+             Open Link in I&amp;solated Window
+@@ -1179,7 +1179,7 @@
+             Open Link in I&amp;solated Window
+           </message>
+           <message name="IDS_CONTENT_CONTEXT_OPENLINKOFFTHERECORD_V2" desc="In Title Case: The name of the open a link in Incognito window command">
+-            Open Link in Inco&amp;gnito Window
++            Open Link in Pri&amp;vate Window
+           </message>
+           <message name="IDS_CONTENT_CONTEXT_OPENLINKSPLITVIEW" desc="In Title Case: The name of the open a link in split view command">
+             Open Link in Split View
+--- a/chrome/app/chromium_strings.grd
++++ b/chrome/app/chromium_strings.grd
+@@ -1841,10 +1841,10 @@
+             Open link in new Chromium &amp;tab
+           </message>
+           <message name="IDS_CONTENT_CONTEXT_OPENLINKOFFTHERECORD_INAPP" desc="The name of the command to open a link in an Incognito browser window when the user is in an app window">
+-            Open link in Chromium inco&amp;gnito window
++            Open link in Chromium Pri&amp;vate window
+           </message>
+           <message name="IDS_CONTENT_CONTEXT_OPENLINKOFFTHERECORD_INAPP_V2" desc="The name of the command to open a link in an Incognito browser window when the user is in an app window">
+-            Open link in Chromium Inco&amp;gnito window
++            Open link in Chromium Pri&amp;vate window
+           </message>
+         </if>
+         <if expr="use_titlecase">
+@@ -1852,10 +1852,10 @@
+             Open Link in New Chromium &amp;tab
+           </message>
+           <message name="IDS_CONTENT_CONTEXT_OPENLINKOFFTHERECORD_INAPP" desc="In Title Case: The name of the command to open a link in an Incognito browser window when the user is in an app window">
+-            Open Link in Chromium Inco&amp;gnito Window
++            Open Link in Chromium Pri&amp;vate Window
+           </message>
+           <message name="IDS_CONTENT_CONTEXT_OPENLINKOFFTHERECORD_INAPP_V2" desc="In Title Case: The name of the command to open a link in an Incognito browser window when the user is in an app window">
+-            Open Link in Chromium Inco&amp;gnito Window
++            Open Link in Chromium Pri&amp;vate Window
+           </message>
+         </if>
+ 
+--- a/components/omnibox_pedal_ui_strings.grdp
++++ b/components/omnibox_pedal_ui_strings.grdp
+@@ -44,16 +44,16 @@
+   </message>
+ 
+   <message name="IDS_OMNIBOX_PEDAL_LAUNCH_INCOGNITO_HINT" desc="The button text contents to suggest pedal action, LAUNCH_INCOGNITO">
+-    Open Incognito window
++    Open Private window
+   </message>
+   <message name="IDS_OMNIBOX_PEDAL_LAUNCH_INCOGNITO_SUGGESTION_CONTENTS" desc="The button hover tooltip text to describe pedal action, LAUNCH_INCOGNITO">
+-    Open a new Incognito window to browse privately
++    Open a new Private window to browse privately
+   </message>
+   <message name="IDS_ACC_OMNIBOX_PEDAL_LAUNCH_INCOGNITO_SUFFIX" desc="Suffix for spoken suggestion description with pedal action button, to explain keystroke used to LAUNCH_INCOGNITO.">
+-    <ph name="LAUNCH_INCOGNITO_FOCUSED_FRIENDLY_MATCH_TEXT">$1<ex>The Chromium Projects http://www.chromium.org bookmark</ex></ph>, press Tab then Enter to open a new Incognito window to browse privately
++    <ph name="LAUNCH_INCOGNITO_FOCUSED_FRIENDLY_MATCH_TEXT">$1<ex>The Chromium Projects http://www.chromium.org bookmark</ex></ph>, press Tab then Enter to open a new Private window to browse privately
+   </message>
+   <message name="IDS_ACC_OMNIBOX_PEDAL_LAUNCH_INCOGNITO" desc="Announcement when pedal action button is focused, LAUNCH_INCOGNITO">
+-    Open Incognito Window button, activate to open a new Incognito window to browse privately
++    Open Private Window button, activate to open a new Private window to browse privately
+   </message>
+ 
+   <message name="IDS_OMNIBOX_PEDAL_LAUNCH_ISOLATED_HINT" desc="The button text contents to suggest pedal action, LAUNCH_ISOLATED">
+@@ -327,16 +327,16 @@
+   </message>
+ 
+   <message name="IDS_OMNIBOX_PEDAL_CLOSE_INCOGNITO_WINDOWS_HINT" desc="The button text contents to suggest pedal action, CLOSE_INCOGNITO_WINDOWS">
+-    Close all Incognito windows
++    Close all Private windows
+   </message>
+   <message name="IDS_OMNIBOX_PEDAL_CLOSE_INCOGNITO_WINDOWS_SUGGESTION_CONTENTS" desc="The button hover tooltip text to describe pedal action, CLOSE_INCOGNITO_WINDOWS">
+-    Close all Incognito windows that are currently open
++    Close all Private windows that are currently open
+   </message>
+   <message name="IDS_ACC_OMNIBOX_PEDAL_CLOSE_INCOGNITO_WINDOWS_SUFFIX" desc="Suffix for spoken suggestion description with pedal action button, to explain keystroke used to CLOSE_INCOGNITO_WINDOWS.">
+-    <ph name="CLOSE_INCOGNITO_WINDOWS_FOCUSED_FRIENDLY_MATCH_TEXT">$1<ex>The Chromium Projects http://www.chromium.org bookmark</ex></ph>, Press tab then Enter to close all Incognito windows that are currently open
++    <ph name="CLOSE_INCOGNITO_WINDOWS_FOCUSED_FRIENDLY_MATCH_TEXT">$1<ex>The Chromium Projects http://www.chromium.org bookmark</ex></ph>, Press tab then Enter to close all Private windows that are currently open
+   </message>
+   <message name="IDS_ACC_OMNIBOX_PEDAL_CLOSE_INCOGNITO_WINDOWS" desc="Announcement when pedal action button is focused, CLOSE_INCOGNITO_WINDOWS">
+-    Close Incognito windows button, activate to close all Incognito windows that are currently open
++    Close Private windows button, activate to close all Private windows that are currently open
+   </message>
+ 
+   <message name="IDS_OMNIBOX_PEDAL_CLOSE_ISOLATED_WINDOWS_HINT" desc="The button text contents to suggest pedal action, CLOSE_ISOLATED_WINDOWS">
+@@ -526,22 +526,22 @@
+   <!-- Same as IDS_OMNIBOX_PEDAL_LAUNCH_INCOGNITO_HINT but
+        with "window" changed to "tab". -->
+   <message name="IDS_ANDROID_OMNIBOX_PEDAL_LAUNCH_INCOGNITO_HINT" desc="The button text contents to suggest pedal action, LAUNCH_INCOGNITO">
+-    Open Incognito tab
++    Open Private tab
+   </message>
+   <!-- Same as IDS_OMNIBOX_PEDAL_LAUNCH_INCOGNITO_SUGGESTION_CONTENTS but
+        with "window" changed to "tab". -->
+   <message name="IDS_ANDROID_OMNIBOX_PEDAL_LAUNCH_INCOGNITO_SUGGESTION_CONTENTS" desc="The button hover tooltip text to describe pedal action, LAUNCH_INCOGNITO">
+-    Open a new Incognito tab to browse privately
++    Open a new Private tab to browse privately
+   </message>
+   <!-- Same as IDS_ACC_OMNIBOX_PEDAL_LAUNCH_INCOGNITO_SUFFIX but
+        with "window" changed to "tab". -->
+   <message name="IDS_ANDROID_ACC_OMNIBOX_PEDAL_LAUNCH_INCOGNITO_SUFFIX" desc="Suffix for spoken suggestion description with pedal action button, to explain keystroke used to LAUNCH_INCOGNITO.">
+-    <ph name="LAUNCH_INCOGNITO_FOCUSED_FRIENDLY_MATCH_TEXT">$1<ex>The Chromium Projects http://www.chromium.org bookmark</ex></ph>, press Tab then Enter to open a new Incognito tab to browse privately
++    <ph name="LAUNCH_INCOGNITO_FOCUSED_FRIENDLY_MATCH_TEXT">$1<ex>The Chromium Projects http://www.chromium.org bookmark</ex></ph>, press Tab then Enter to open a new Private tab to browse privately
+   </message>
+   <!-- Same as IDS_ACC_OMNIBOX_PEDAL_LAUNCH_INCOGNITO but
+        with "window" changed to "tab". -->
+   <message name="IDS_ANDROID_ACC_OMNIBOX_PEDAL_LAUNCH_INCOGNITO" desc="Announcement when pedal action button is focused, LAUNCH_INCOGNITO">
+-    Open Incognito tab button, activate to open a new Incognito tab to browse privately
++    Open Private tab button, activate to open a new Private tab to browse privately
+   </message>
+ 
+   <!-- The IDS_IOS_OMNIBOX_PEDAL_* strings below are platform-specific
+@@ -574,7 +574,7 @@
+   </message>
+   <!-- Same as IDS_OMNIBOX_PEDAL_LAUNCH_INCOGNITO_HINT but with "window" changed to "tab" and title case instead of sentence case -->
+   <message name="IDS_IOS_OMNIBOX_PEDAL_LAUNCH_INCOGNITO_HINT" desc="In Title Case: The button text contents to suggest pedal action, LAUNCH_INCOGNITO">
+-    Open Incognito Tab
++    Open Private Tab
+   </message>
+   <!-- Same as IDS_OMNIBOX_PEDAL_RUN_CHROME_SAFETY_CHECK_HINT but title case instead of sentence case -->
+   <message name="IDS_IOS_OMNIBOX_PEDAL_RUN_CHROME_SAFETY_CHECK_HINT" desc="In Title Case: The button text contents to suggest pedal action, RUN_CHROME_SAFETY_CHECK">
+@@ -595,7 +595,7 @@
+   <!-- iOS Omnibox Actions non-title strings -->
+   <!-- Same as IDS_OMNIBOX_PEDAL_LAUNCH_INCOGNITO_SUGGESTION_CONTENTS but with "window" changed to "tab" -->
+   <message name="IDS_IOS_OMNIBOX_PEDAL_LAUNCH_INCOGNITO_SUGGESTION_CONTENTS" desc="The button hover tooltip text to describe pedal action, LAUNCH_INCOGNITO">
+-    Open a new Incognito tab to browse privately
++    Open a new Private tab to browse privately
+   </message>
+   <!-- Same as IDS_OMNIBOX_PEDAL_MANAGE_PASSWORDS_HINT, but title case instead of sentence case -->
+   <message name="IDS_IOS_OMNIBOX_PEDAL_MANAGE_PASSWORDS_HINT" desc="In Title Case: The button text contents to suggest pedal action, MANAGE_PASSWORDS">
+--- a/components/privacy_sandbox_strings.grd
++++ b/components/privacy_sandbox_strings.grd
+@@ -300,7 +300,7 @@
+       <if expr="_google_chrome">
+         <then>
+           <message name="IDS_SETTINGS_COOKIES_BLOCK_THIRD_PARTY_SETTINGS_ALLOW_BULLET_THREE" desc="This text is for a bullet that provides detail about the first setting option. It describes the key new detail that now applies to this setting option." formatter_data="android_java">
+-            When you're in Incognito mode, Chrome blocks sites from using third-party cookies
++            When you're in Private mode, Chrome blocks sites from using third-party cookies
+           </message>
+         </then>
+         <else>
+@@ -338,7 +338,7 @@
+       <if expr="_google_chrome">
+         <then>
+           <message name="IDS_PRIVACY_GUIDE_COOKIE_SETTINGS_ALLOW_THINGS_TO_CONSIDER_BULLET_TWO" desc="This text is for a bullet that provides key considerations about the first setting option. It describes the key new detail that now applies to this setting option.">
+-            When you're in Incognito mode, Chrome blocks sites from using third-party cookies
++            When you're in Private mode, Chrome blocks sites from using third-party cookies
+           </message>
+         </then>
+         <else>
+@@ -388,10 +388,10 @@
+         Third-party cookies are blocked
+       </message>
+       <message name="IDS_INCOGNITO_NTP_BLOCK_THIRD_PARTY_COOKIES_DESCRIPTION_DESKTOP" desc="This text is for the body of the “Third-party cookies are blocked” section. It specifies the scope of blocking third-party cookies and informs the user of possible functional impacts, a means of addressing it, and a link to learn how to do so.">
+-        When you're in Incognito mode, sites can't use third-party cookies. If a site that relies on these cookies isn't working, you can <ph name="START_LINK">&lt;a target="_blank" href="$1" aria-description="$2"&gt;</ph>try giving that site temporary access to third-party cookies<ph name="END_LINK">&lt;/a&gt;</ph>.
++        When you're in Private mode, sites can't use third-party cookies. If a site that relies on these cookies isn't working, you can <ph name="START_LINK">&lt;a target="_blank" href="$1" aria-description="$2"&gt;</ph>try giving that site temporary access to third-party cookies<ph name="END_LINK">&lt;/a&gt;</ph>.
+       </message>
+       <message name="IDS_INCOGNITO_NTP_BLOCK_THIRD_PARTY_COOKIES_DESCRIPTION_ANDROID" desc="This text is for the body of the “Third-party cookies are blocked” section. It specifies the scope of blocking third-party cookies and informs the user of possible functional impacts, a means of addressing it, and a link to learn how to do so." formatter_data="android_java">
+-        When you're in Incognito mode, sites can't use third-party cookies. If a site that relies on these cookies isn't working, you can <ph name="BEGIN_LINK">&lt;link&gt;</ph>try giving that site temporary access to third-party cookies<ph name="END_LINK">&lt;/link&gt;</ph>.
++        When you're in Private mode, sites can't use third-party cookies. If a site that relies on these cookies isn't working, you can <ph name="BEGIN_LINK">&lt;link&gt;</ph>try giving that site temporary access to third-party cookies<ph name="END_LINK">&lt;/link&gt;</ph>.
+       </message>
+     </messages>
+   </release>
+--- a/chrome/app/settings_strings.grdp
++++ b/chrome/app/settings_strings.grdp
+@@ -334,7 +334,7 @@
+       Always show
+     </message>
+     <message name="IDS_SETTINGS_BOOKMARKS_BAR_ONLY_SHOW_ON_NTP" desc="Label for the dropdown option to only show the bookmarks bar on the New Tab page.">
+-      Only show on New Tab page
++      New tab page only
+     </message>
+     <message name="IDS_SETTINGS_BOOKMARKS_BAR_ALWAYS_HIDE" desc="Label for the dropdown option to always hide the bookmarks bar.">
+       Always hide
+@@ -382,7 +382,7 @@
+       Google Search
+     </message>
+     <message name="IDS_SETTINGS_SIDE_PANEL_ALIGNMENT_CHROME_PANELS" desc="Label for the default Chrome Panels alignment setting.">
+-      Chrome Panels
++      All panels
+     </message>
+     <message name="IDS_SETTINGS_SIDE_PANEL_ALIGNMENT_A11Y_LABEL" is_accessibility_with_no_ui="true" desc="Accessible label for side panel alignment dropdown menus, combining the side panel item name and the side panel position category name for screen readers.">
+       <ph name="ITEM_NAME">$1<ex>Google Search AI Mode</ex></ph> <ph name="CATEGORY_NAME">$2<ex>Side panel position</ex></ph>
+--- a/chrome/app/bookmarks_strings.grdp
++++ b/chrome/app/bookmarks_strings.grdp
+@@ -144,7 +144,7 @@
+         Always show
+       </message>
+       <message name="IDS_BOOKMARK_BAR_SUBMENU_ONLY_ON_NTP" desc="Menu item to only show the bookmark bar on the new tab page">
+-        Only show on New Tab Page
++        New tab page only
+       </message>
+     </if>
+   </if>

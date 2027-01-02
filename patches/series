@@ -310,3 +310,15 @@ orbverse/archive/0002-build-service-window.patch
 orbverse/archive/0003-command-and-menu.patch
 orbverse/archive/0004-tab-strip-button.patch
 orbverse/archive/0005-performance-settings.patch
+# orbverse/polish: leftovers from the first full screenshot run (run
+# 53213564177, docs/TESTING.md section 4): no ungoogled-chromium or
+# Incognito wording, the Welcome page on first run, no Cast row, Lucide
+# icons in the tab menu, no sync or Google rows in Settings > Appearance,
+# and WebUI colours from the Orbverse colour mixer instead of Google blue.
+# Kept last: edits lines that ui/0006, ui/0005, speed/0008, webui/0005,
+# webui/0008, webui/0003, style/0002, webui/0018 and workspaces/* added.
+orbverse/polish/0001-no-ungoogled-or-incognito-wording.patch
+orbverse/polish/0002-welcome-page-on-first-run.patch
+orbverse/polish/0003-app-menu-and-tab-menu.patch
+orbverse/polish/0004-settings-appearance-rows.patch
+orbverse/polish/0005-webui-colours.patch

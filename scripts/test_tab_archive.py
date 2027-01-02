@@ -5,7 +5,7 @@
 """Offline checks of the tab archive (docs/TAB-ARCHIVE.md).
 
   * patches/orbverse/archive/0001-0005 exist and are the last, contiguous,
-    in-order block of patches/series;
+    in-order block of patches/series (only orbverse/polish/ may follow);
   * they apply in order: every context line of an archive hunk that another
     Orbverse patch adds to the same file comes from a patch earlier in the
     series (scripts/check_patches.py does the real apply against the pinned
@@ -120,6 +120,9 @@ class SeriesTest(unittest.TestCase):
 
     def test_last_contiguous_block_in_order(self):
         entries = series_entries()
+        # Only the later orbverse/polish block may follow the archive block.
+        while entries and entries[-1].startswith('orbverse/polish/'):
+            entries = entries[:-1]
         self.assertEqual(entries[-len(EXPECTED):], EXPECTED)
         self.assertEqual(
             [e for e in entries if e.startswith('orbverse/archive/')], EXPECTED)

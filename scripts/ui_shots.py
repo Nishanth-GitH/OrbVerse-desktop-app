@@ -364,8 +364,9 @@ USER_PAGES = (
         _page('speed-report', 'chrome://speed-report/', 'Orbverse: speed report'),
         _page('pages', 'chrome://pages/', 'Orbverse: internal pages list'),
         _page('chrome-urls', 'chrome://chrome-urls/', 'chrome://chrome-urls (about:about)'),
+        # Not registered since polish/0001: an error page is expected.
         _page('ungoogled-first-run', 'chrome://ungoogled-first-run/',
-              'ungoogled-chromium first run page'),
+              'Removed upstream first-run page (error page expected)'),
         _page('dino', 'chrome://dino/', 'Dino game'),
         _page('error-dns', 'http://orbverse-ui-test.invalid/',
               'Error page: name not resolved', wait=2),

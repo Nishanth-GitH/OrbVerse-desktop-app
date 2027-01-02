@@ -173,6 +173,14 @@ Local pages come from a server the script runs on `127.0.0.1` (article, link, im
 
 **Output.** Artifact `orbverse-ui-shots` (14 days): `dark/NNN-<name>.png`, `light/NNN-<name>.png`, `text/<theme>/<name>.txt`, `index.html` (contact sheet), `results.json`, `leftovers.json`, `summary.md`.
 
+**Pictures in the job log** (`scripts/shots_to_log.py`, for reviewers who cannot reach the artifact host). Each picture is a 1280 px wide JPEG written as `ORBSHOT-INFO <name> bytes=<n> b64=<m> sha256=<hex>`, `ORBSHOT-BEGIN <name>`, the base64 in ASCII lines of exactly 1000 characters (the last one shorter), and `ORBSHOT-END <name>`. GitHub's raw log download adds a timestamp before every line and a byte order mark (U+FEFF) at the start of each stored log block; a decoder that keeps the mark gets "Incorrect padding" for the pictures that span a block start (8 of 347 in run 53213564177). Decode with the script, which strips timestamps, byte order marks, zero-width characters and anything that is not base64, and checks the length and SHA-256 of each picture (logs without `ORBSHOT-INFO` lines still decode):
+
+```
+python3 scripts/shots_to_log.py --decode job.log ui-shots-decoded
+```
+
+It writes `ui-shots-decoded/<theme>/NNN-<name>.jpg`, prints each picture that fails its check and exits 1 if any did.
+
 **Run only this job** against an existing build: dispatch build-x64 with `ui_shots_from_run=<run id>` (docs/BUILD.md, "How to trigger a build"). The relay does not run; the artifact of that run is used.
 
 **Run it yourself** on Windows (the window must stay in front; do not touch mouse or keyboard while it runs):
